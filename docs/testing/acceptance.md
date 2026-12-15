@@ -51,3 +51,11 @@ clean build paths 加跑 ArenaGeometryCheck、TimedItemsCheck、GrantDisplayChec
 ## rc.5 回归
 
 clean build paths 执行 RoundOptionsCheck，比较两房各 40 轮，检查 0%、5%、100%、单色、非法声明及 11、16、19 时序。RoundLayoutsCheck 检查 1120 对布局、精确格数、可达性及旧随机序列。运行 VerifyGamepacks 后执行 node scripts/CheckGamepackCI.mjs，覆盖同 ID 替换、传递依赖、别名冲突、缺依赖、目录错配和损坏内置包。实服夹具仅取 build/api3plus/packs/tiles_sample.zip。勿同时安装 build/api3 的旧同 ID 夹具。详见 dist/0.1.0-rc.5/验证记录.md。
+
+## TNTRun 1.0.2 固定服
+
+2026-12-15，rc.5，原版与增强端，候选 SHA-256 `1EF041A1237318411165B4F79DB63C594363D891A55A38AC53B048ADCDC06631`。本地证据 `dist/tntrun-1.0.2-rc.5/验收记录.md` 和同目录功能图解。
+
+- 实服通过圆面与水平限位抽查、同格声音去重、切换清准备、经典无发放、派对两周期与双端提示、对投击退、空中羽毛、第九格入口、同名升级与回退隔离。控制台辅助定位。精确 8 tick、400/800 tick、离线与同刻淘汰过滤只做离线断言。跨房击退拒绝、落地后再次使用未实测。
+- **阻塞** 二号房同层新格分别站 (1028.9,161,4.5) 与 (1020.5,161,4.5)。两秒后前者中心已空仍着地，后者跌至 Y=155。双人挤开后也可静止跨两次发放。Game.tick 仅检查脚底中心，漏掉邻格支撑。
+- 复测条件为旧方形与新圆形均覆盖格边、四格角、同格双人、跳过空格和场外下落。静止者不能永久停留，正常移动不额外成片消格，同格只触发一次声音与延时移除。复测前保持 Draft。

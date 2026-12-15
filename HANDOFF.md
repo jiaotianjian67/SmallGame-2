@@ -1,5 +1,13 @@
 # 0.1.0-rc.5 · #3 回合扩展 · 2026-12-15
 
+## 2026-12-15 · TNT Run 1.0.2 固定服验收
+
+[PR #7](https://github.com/jiaotianjian67/SmallGame-2/pull/7) 候选 083ff7935758e885bf771023b91142a9c51bd7c6 暂缓合入。双端实测发现通用踩踏只看中心格，玩家可卡在已消失格旁持续领道具。[复现与复测门槛](docs/testing/acceptance.md#tntrun-102-固定服) 供核心处理，旁路保留原 ZIP。方圆切换仅为 [接口草案](API_REQUESTS.md#方圆切换草案--待确认尚无可执行指令)，尚未实现。
+
+固定服已同名回退并复核两个 1.0.1 包，空房无隔离。图解、验收记录、录音和哈希清单在本机 `dist/tntrun-1.0.2-rc.5/`。本次未改核心或游戏包。
+
+## rc.5 原交接
+
 基线 5c883e9，本地 api/3-round-options。核心 2907f499aa0cf2b2e9d33e281f44d04630470455，含 CI 的提交 5a2b79debc8b135a46b57323dbdfa941cdf004c8。未推送、合并或发布。未修改任何游戏包，未进入 0.2.0。[字段与候选迁移](docs/packs/format.md#rc5-回合扩展)。
 
 - 固定服 .local/server/world，127.0.0.1:25585。控制文件 .local/playrc5.cmds，日志 .local/playrc5.log。备份 .local/backups/before-rc5-1830。临时夹具已撤下，恢复原 arena_3 和绑定，两个 1.0.1 ZIP 未变。运行 JAR SHA-256 为 CC3DC7E3865E6777BF02C686F3EECDE272DEEE5F996C1A78E2AFA6FCC089810F。
