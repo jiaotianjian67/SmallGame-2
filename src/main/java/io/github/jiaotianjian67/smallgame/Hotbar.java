@@ -105,6 +105,7 @@ public final class Hotbar {
         var nextBelt=active&&match?room.belt(p.getUUID()):null;
         boolean sameBelt=nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
+        if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         if(!fresh && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
         spectating=watching;
         if(fresh || locked!=active)InventoryLock.sync(p,active);
@@ -113,9 +114,10 @@ public final class Hotbar {
         if(!kind.equals(item)||fresh&&!kind.isEmpty()){
             item=kind;
             boolean feather=kind.equals("double_jump_feather");
-            offhand=kind.isEmpty()?null:new ItemStack(feather?Items.FEATHER:Items.SNOWBALL);
+            boolean marker=kind.startsWith("minecraft:");
+            offhand=kind.isEmpty()?null:new ItemStack(marker?BuiltInRegistries.ITEM.getValue(Identifier.parse(kind)):feather?Items.FEATHER:Items.SNOWBALL);
             if(offhand!=null)offhand.set(DataComponents.CUSTOM_NAME,Component.literal(
-                feather?"§b二段跳羽毛 · 空中选第 1–8 格右键":"§b击退雪球 · 选第 1–8 格右键"));
+                marker?"§c持有标记 · 左键点人传出":feather?"§b二段跳羽毛 · 空中选第 1–8 格右键":"§b击退雪球 · 选第 1–8 格右键"));
             p.connection.send(new ClientboundSetPlayerInventoryPacket(40,offhand==null?p.getInventory().getItem(40):offhand));
         }
         ItemStack compass=new ItemStack(Items.COMPASS);

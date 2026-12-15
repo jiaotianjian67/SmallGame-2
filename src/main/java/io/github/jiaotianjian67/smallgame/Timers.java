@@ -55,6 +55,11 @@ final class Timers {
                 target="";
                 previous="";
             }
+            var state=r.game.ownership();
+            if(state!=null&&state.holds(id)){
+                target="";
+                return select(now,r.start,HolderDisplay.status(state,id,now)+" · 左键传出");
+            }
             if(round!=r.game.round()){
                 round=r.game.round();
                 for(Field field:r.game.fields(id))if(field.id().equals("target"))

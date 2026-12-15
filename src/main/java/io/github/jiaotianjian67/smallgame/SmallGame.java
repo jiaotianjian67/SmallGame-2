@@ -83,6 +83,9 @@ public final class SmallGame implements ModInitializer {
     public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         if(live!=null)live.use(p,hand,sequence);
     }
+    public static void attack(ServerPlayer p,int targetEntityId){
+        if(live!=null)live.attack(p,targetEntityId);
+    }
     public static void dig(ServerPlayer p,BlockPos pos,int sequence,boolean start){
         if(live!=null)live.dig(p,pos,sequence,start);
     }
@@ -243,6 +246,19 @@ final class Platform {
         d.feedback(-1,true);
         if(cover.layers(d.cell)==0||160+cover.targetY(d.cell)!=d.pos.getY())s.dig=null;
         else d.restart(now,cover.layers(d.cell));
+    }
+    void attack(ServerPlayer p,int targetEntityId){
+        Room r=seats.get(p.getUUID());
+        if(r==null||r.game==null||r.game.ownership()==null)return;
+        try{
+            if(!r.contact.attack(r,p,targetEntityId,now+1))return;
+            tell(p,"已传出标记");
+            r.holders.sync(r,now+1);
+            update(r);
+        }catch(RuntimeException e){
+            SmallGame.LOG.error("Handoff aborted "+r.key,e);
+            finish(r,false);
+        }
     }
     void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         if(SmallGame.watching(p,false))return;
@@ -512,7 +528,8 @@ final class Platform {
         if(r.opening!=null)r.opening.detach(p);
         var view=r.spectators.remove(id);
         if(view!=null)view.detach(p);
-        cancelDig(id);seats.remove(id);r.items.remove(id);r.remove(id,now);
+        cancelDig(id);seats.remove(id);r.items.remove(id);r.holders.remove(id);
+        r.remove(id,r.game!=null&&r.game.ownership()!=null?now+1:now);
         try{
             if(p!=null){close(p);arenas.restore(p);display(p);}
         }catch(RuntimeException failure){
@@ -606,6 +623,7 @@ final class Platform {
                 r.countdown=0;
                 r.game.rebase(now);r.start=now;r.building=false;
                 r.grantItems(now);
+                r.holders.sync(r,now);
                 SmallGame.LOG.info("Started {} {} revision {} layers {} tick={}",r.key,r.match,r.pack.hash(),r.game.board().layers(),now);
                 for(var p:players){session(p).pending="";open(p,"hud");}
             }
@@ -619,6 +637,11 @@ final class Platform {
             if(p!=null)feet.put(id,arenas.foot(p,r.pack.id(),r.slot));
         }
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
+        boolean roleChanged=false;
+        if(r.game.ownership()!=null){
+            r.contact.tick(r);
+            roleChanged=r.holders.sync(r,now);
+        }
         if(!r.game.done() && r.game.cover()!=null && r.game.cover().segmented()){
             for(UUID id:r.members.keySet()){
                 Session s=sessions.get(id);
@@ -650,7 +673,7 @@ final class Platform {
         for(UUID id:r.members.keySet())if(!r.game.alive(id)&&!r.offline.containsKey(id)&&!r.spectators.containsKey(id))
             watch(r,id,shot(r),false);
         observe(r);
-        if(granted||now%5==0)update(r);
+        if(roleChanged||granted||now%5==0)update(r);
     }
 
     private SpectatorView.Shot shot(Room r){
@@ -723,6 +746,7 @@ final class Platform {
     private void finish(Room r,boolean success){
         if(r.finished)return;
         for(UUID id:r.members.keySet())cancelDig(id);
+        r.holders.clear();
         if(!r.finish())return;
         rooms.remove(r.key);
         SmallGame.LOG.info("Finish {} {} {} tick={}",r.key,r.match,!success?"中止":r.game.winner()==null?"无人获胜":"有冠军",now);

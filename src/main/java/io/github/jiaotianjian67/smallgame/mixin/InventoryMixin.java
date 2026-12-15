@@ -83,8 +83,10 @@ abstract class InventoryMixin {
     }
 
     @Inject(method="handleAttack",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
-    private void smallgame$attack(CallbackInfo ci){
-        if(SmallGame.locked(player))ci.cancel();
+    private void smallgame$attack(ServerboundAttackPacket packet,CallbackInfo ci){
+        if(!SmallGame.locked(player))return;
+        ci.cancel();
+        SmallGame.attack(player,packet.entityId());
     }
 
     // Edit requests are filtered asynchronously. Check at commit time on the server thread.

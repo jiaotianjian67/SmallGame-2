@@ -147,6 +147,7 @@ final class Pages {
                 buttons.add(b("继续","room","ender_pearl"));
                 buttons.add(b("离开房间","leave","barrier"));
                 buttons.add(home);
+                HolderDisplay.fields(r,id,platform.now,fields);
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
             }
             case "hud"->{
@@ -154,8 +155,9 @@ final class Pages {
                 title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
                 if(!r.modes.isEmpty())fields.add(f("sg_mode","模式",r.modeLabel()));
                 itemHint(r,id,fields,platform.now,Wire.enhanced(p));
+                HolderDisplay.fields(r,id,platform.now,fields);
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
-                else fields.add(f("out","已淘汰","自由旁观 · /sg leave 退出"));
+                else fields.add(f("out","已淘汰",r.game.ownership()!=null&&r.game.ownership().expired(id)?"持有到期 · /sg leave 退出":"自由旁观 · /sg leave 退出"));
             }
             case "result"->{
                 var report=s.report;

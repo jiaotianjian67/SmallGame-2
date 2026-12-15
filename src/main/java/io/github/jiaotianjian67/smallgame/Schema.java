@@ -124,7 +124,7 @@ final class Schema {
                 "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
-                "room:modes","items:knockback_snowball").contains(capability), "缺少必需能力 "+v);
+                "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","items:holder_speed").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -138,7 +138,7 @@ final class Schema {
         JsonObject a = data.getAsJsonObject("arena");
         boolean stepped=a.has("radiusSteps"),covered=a.has("cover");
         if(a.has("shape")){
-            keys(a,"shape radius radiusSteps maxLayers outerMargin layers spacing palette underlay cover");
+            keys(a,"shape radius radiusSteps maxLayers outerMargin innerMargin layers spacing palette underlay cover");
             check(required.contains("arena:circle") && str(a,"shape").equals("circle"),"圆形需声明 arena:circle");
             if(stepped){
                 check(required.contains("arena:radius_steps"),"缺少 arena:radius_steps");
@@ -190,7 +190,11 @@ final class Schema {
             if(stepped||covered||max>8)check(layers==1,"动态半径、覆盖层及大房间仅支持单层");
             int radius=ArenaGeometry.radius(a,n);
             int size=radius==0?a.get("size").getAsInt():radius*2+1;
-            ArenaGeometry.validateSpawns(size,n);
+            if(a.has("innerMargin")){
+                check(required.contains("arena:inner_margin")&&radius>=6&&layers==1&&!backed&&!covered
+                    &&exact(a,"outerMargin",0,0)==0,"安全内界要求声明能力、实心单层圆场、半径至少 6、外扩 0");
+                ArenaGeometry.validateSpawns(size,n,exact(a,"innerMargin",1,2));
+            }else ArenaGeometry.validateSpawns(size,n);
             cells=Math.max(cells,layers*(radius==0?size*size:ArenaGeometry.count(radius)));
         }
         JsonObject palette = a.getAsJsonObject("palette");
@@ -201,6 +205,7 @@ final class Schema {
         }
         var variables = rules(data.getAsJsonObject("rules"),backed ? cells*2 : cells,required,a);
         JsonObject views = data.getAsJsonObject("views");
+        validateOwnership(data.getAsJsonObject("rules"),required,a,pack,views);
         keys(views,"goal title fields buttons hotbar");
         if(views.has("hotbar")){
             check(!covered,"工具栏与目标投影互斥");
@@ -261,6 +266,60 @@ final class Schema {
         }
     }
 
+    private static int exact(JsonObject obj,String key,int min,int max){
+        int n=number(obj,key,min,max);
+        check(obj.get(key).getAsBigDecimal().compareTo(java.math.BigDecimal.valueOf(n))==0,key+" 须为整数");
+        return n;
+    }
+    private static void validateOwnership(JsonObject rules,Set<String> required,JsonObject arena,Pack pack,JsonObject views){
+        var modes=rules.has("modes")?rules.getAsJsonArray("modes"):new JsonArray();
+        boolean enabled=modes.asList().stream().anyMatch(v->v.getAsJsonObject().has("ownership"));
+        if(arena.has("innerMargin")||enabled){
+            var events=rules.getAsJsonArray("events");
+            check(events.size()==1&&str(events.get(0).getAsJsonObject(),"on").equals("fall"),
+                "内界或归属模式只支持静态地面及 fall 淘汰");
+        }
+        if(!enabled)return;
+        check(required.contains("rules:ownership")&&pack.grace()==0&&"lastAlive".equals(str(rules,"end"))
+            &&!views.has("hotbar")&&!arena.has("cover")&&rules.getAsJsonObject("variables").isEmpty(),
+            "限时归属需要 rules:ownership、grace=0、lastAlive、空变量且不占用其他物品栏");
+        for(var value:modes){
+            var mode=value.getAsJsonObject();
+            keys(mode,"id label ownership");
+            check(mode.has("ownership")&&mode.get("ownership").isJsonObject(),"各模式均须配置 ownership");
+            var c=mode.getAsJsonObject("ownership");
+            keys(c,"startTicks decreaseTicks minTicks randomMinPercent hidden counts rangeTenths cooldownTicks immunityTicks duelImmunityTicks speedPercent item warningTicks");
+            int initial=exact(c,"startTicks",1,72000);
+            exact(c,"minTicks",1,initial);
+            exact(c,"decreaseTicks",0,72000);
+            exact(c,"randomMinPercent",1,100);
+            check(c.has("hidden")&&c.get("hidden").isJsonPrimitive()&&c.getAsJsonPrimitive("hidden").isBoolean(),"hidden 须为布尔");
+            exact(c,"rangeTenths",1,30);
+            for(String k:List.of("cooldownTicks","immunityTicks","duelImmunityTicks"))exact(c,k,0,100);
+            if(c.has("speedPercent")){
+                check(required.contains("items:holder_speed"),"缺少 items:holder_speed");
+                exact(c,"speedPercent",0,30);
+            }
+            check(Set.of("minecraft:baked_potato","minecraft:blaze_powder","minecraft:amethyst_shard").contains(str(c,"item")),"不支持的持有标记");
+            var steps=c.getAsJsonArray("counts");
+            check(steps!=null&&!steps.isEmpty()&&steps.size()<=15,"counts 需要 1–15 档");
+            int last=0;
+            for(var step:steps){
+                var s=step.getAsJsonObject();
+                keys(s,"from count");
+                last=exact(s,"from",last==0?2:last+1,last==0?2:pack.max());
+                exact(s,"count",1,Math.min(4,last-1));
+            }
+            var warnings=c.getAsJsonArray("warningTicks");
+            check(warnings!=null&&warnings.size()>=1&&warnings.size()<=4,"warningTicks 需要 1–4 档");
+            int upper=initial;
+            for(var warning:warnings){
+                var entry=new JsonObject();
+                entry.add("warningTicks",warning);
+                upper=exact(entry,"warningTicks",1,upper)-1;
+            }
+        }
+    }
     private static boolean modes(JsonObject rules,Set<String> required,JsonObject arena){
         if(!rules.has("modes")){
             check(!arena.has("cover"),"覆盖层必须配置工具模式");
@@ -273,7 +332,7 @@ final class Schema {
         boolean grants=false;
         for(var raw:modes){
             var mode=raw.getAsJsonObject();
-            keys(mode,"id label grant sparseStages loadout");
+            keys(mode,"id label grant sparseStages loadout ownership");
             check(mode.has("loadout")==arena.has("cover"),"每种模式的 loadout 与 cover 须成对配置");
             if(mode.has("loadout")){
                 check(required.containsAll(Set.of("items:loadout","items:knockback_snowball")),"工具模式缺少能力声明");

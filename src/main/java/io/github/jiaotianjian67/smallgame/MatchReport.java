@@ -24,6 +24,7 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
         long time=game.score(id);
         String place=winner==null?"不排名":"第 "+game.rank(id)+" 名";
         String personal=game.alive(id)?"存活至结束":result==Result.WIN?"胜局已锁定 · 挑战结束":"已淘汰";
+        if(game.ownership()!=null&&game.ownership().expired(id))personal="持有到期";
         return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
             winner==null?"无人获胜":"冠军 · "+r.members.getOrDefault(winner,r.lockedWinnerName),place,time/20.0+" 秒",personal,result);
     }
@@ -36,11 +37,11 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
     }
     static void eliminated(ServerPlayer p,Game game,UUID id){
         String summary="第 "+game.rank(id)+" 名 · 生存 "+game.score(id)/20.0+" 秒";
-        showScene(p,Result.LOSS,"已淘汰",summary);
+        showScene(p,Result.LOSS,game.ownership()!=null&&game.ownership().expired(id)?"持有到期":"已淘汰",summary);
         p.sendSystemMessage(Component.literal("个人结算 · "+summary+" · 3 秒后可自由旁观").withStyle(ChatFormatting.YELLOW));
     }
     void scene(ServerPlayer p){
-        showScene(p,result,result.label,summary());
+        showScene(p,result,result.label,personal.equals("持有到期")?personal+" · "+summary():summary());
     }
     private static void showScene(ServerPlayer p,Result result,String label,String summary){
         var c=p.connection;

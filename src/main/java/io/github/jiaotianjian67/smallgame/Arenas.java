@@ -513,13 +513,39 @@ public final class Arenas {
         return Objects.requireNonNull(games.get(new Room(game,slot)), "比赛场地不存在");
     }
 
+    private static void enforceInset(ServerPlayer p,FieldState field){
+        var b=field.board;
+        var c=field.center;
+        double x=p.getX()-c.getX(),y=p.getY()-c.getY(),z=p.getZ()-c.getZ();
+        if(!ArenaGeometry.inside(b,x,z)||y<1){
+            var target=ArenaGeometry.inset(b,x,y,z);
+            var tile=new Pos((int)Math.floor(target.x()),0,(int)Math.floor(target.z()));
+            var floor=field.at(tile);
+            var box=p.getBoundingBox().move(target.x()-x,target.y()-y,target.z()-z);
+            if(!field.originals.containsKey(tile)||!safe(field.world,floor)||!field.world.noCollision(p,box))
+                throw new IllegalStateException("内界缺少安全脚点");
+            double tx=c.getX()+target.x(),ty=c.getY()+target.y(),tz=c.getZ()+target.z();
+            if(y<1)teleport(p,field.world,tx,ty,tz,p.getYRot(),p.getXRot());
+            else if(!p.teleportTo(field.world,tx,ty,tz,Set.of(net.minecraft.world.entity.Relative.DELTA_Y),
+                    p.getYRot(),p.getXRot(),false))throw new IllegalStateException("内界限位失败");
+        }
+        // Private, low-rate boundary hint, independent of the gameplay overlays.
+        if(field.world.getGameTime()%10!=0)return;
+        double radius=ArenaGeometry.limit(b),distance=Math.hypot(x-.5,z-.5);
+        if(distance<radius-1.5)return;
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket(
+            ParticleTypes.END_ROD,false,false,c.getX()+.5+(x-.5)*radius/distance,c.getY()+1.4,
+            c.getZ()+.5+(z-.5)*radius/distance,.16f,.3f,.16f,0f,4));
+    }
+
     public Foot foot(ServerPlayer p,String game,int slot) {
         Room room=new Room(game,slot);
         BlockPos c=room.center();
         if (p.level()!=level(game)) return new Foot(0,-200,0,false);
         var field=games.get(room);
-        if(field!=null && field.live && field.built && field.board.radius()>0 && field.participants.contains(p.getUUID())
-                && !ArenaGeometry.inside(field.board,p.getX()-c.getX(),p.getZ()-c.getZ())) {
+        boolean constrained=field!=null && field.live && field.built && field.board.radius()>0 && field.participants.contains(p.getUUID());
+        if(constrained&&field.board.innerMargin()>0)enforceInset(p,field);
+        else if(constrained&&!ArenaGeometry.inside(field.board,p.getX()-c.getX(),p.getZ()-c.getZ())) {
             double dx=p.getX()-c.getX()-.5,dz=p.getZ()-c.getZ()-.5;
             double scale=(field.board.radius()+field.board.outerMargin()-.05)/Math.hypot(dx,dz);
             if(!p.teleportTo(field.world,c.getX()+.5+dx*scale,p.getY(),c.getZ()+.5+dz*scale,

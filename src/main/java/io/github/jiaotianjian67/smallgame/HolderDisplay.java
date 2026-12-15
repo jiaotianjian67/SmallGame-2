@@ -1,0 +1,101 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.*;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.*;
+import net.minecraft.world.entity.ai.attributes.*;
+import static io.github.jiaotianjian67.smallgame.Api.Field;
+
+/** Changes to room roles drive presentation; no token or deadline in an inventory. */
+final class HolderDisplay {
+    private static final Identifier SPEED=Identifier.parse("smallgame:holder_speed");
+    private final Map<UUID,ServerPlayer> boosted=new HashMap<>();
+    private final Set<UUID> seenExpired=new HashSet<>();
+    private Set<UUID> last=Set.of();
+    private int danger=-1,round;
+    private long soundTick=-1,particleTick=-1;
+
+    static void speed(AttributeInstance attribute,int percent){
+        if(attribute==null)return;
+        attribute.removeModifier(SPEED);
+        if(percent>0)attribute.addTransientModifier(new AttributeModifier(SPEED,percent/100.0,
+            AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+    void remove(UUID id){
+        var player=boosted.remove(id);
+        if(player!=null)speed(player.getAttribute(Attributes.MOVEMENT_SPEED),0);
+    }
+    void clear(){
+        for(var id:List.copyOf(boosted.keySet()))remove(id);
+    }
+    static String status(Ownership state,UUID id,long now){
+        String level=switch(state.danger(now)){
+            case 0->state.hidden()?"时限未知":"进行中";
+            case 1->"危险";
+            default->"极度危险";
+        };
+        return (state.holds(id)?"你持有 · ":"")+level;
+    }
+    static void fields(Room r,UUID id,long now,List<Field> fields){
+        var state=r.game.ownership();
+        if(state==null||r.game.done()||r.building)return;
+        fields.add(new Field("sg_round","第 "+state.round()+" 轮",status(state,id,now),state.item(),"left"));
+        int i=0;
+        for(var holder:state.holders())
+            fields.add(new Field("sg_holder"+(++i),"持有者 "+i,r.members.getOrDefault(holder,"已离场"),state.item(),"right"));
+    }
+    boolean sync(Room r,long now){
+        var state=r.game.ownership();
+        if(state==null)return false;
+        var owners=state.holders();
+        int level=state.danger(now);
+        boolean changed=level!=danger||round!=state.round()||!owners.equals(last);
+        boolean pulse=!owners.isEmpty()&&now%5==0&&particleTick!=now;
+        if(!changed&&!pulse&&!r.game.done())return false;
+        if(pulse)particleTick=now;
+        var server=r.matchLevel.getServer().getPlayerList();
+        var viewers=new ArrayList<ServerPlayer>();
+        for(var id:r.members.keySet()){
+            var p=server.getPlayer(id);
+            if(p!=null&&p.level()==r.matchLevel&&!p.hasDisconnected())viewers.add(p);
+        }
+        for(var id:last)if(!owners.contains(id))remove(id);
+        boolean expired=false;
+        for(var p:viewers){
+            UUID id=p.getUUID();
+            if(owners.contains(id)){
+                if(!last.contains(id)&&state.speedPercent()>0){
+                    boosted.put(id,p);
+                    speed(p.getAttribute(Attributes.MOVEMENT_SPEED),state.speedPercent());
+                }
+                if(changed&&(!last.contains(id)||round!=state.round()||danger!=level))
+                    Platform.tell(p,"你正持有标记 · 左键点中其他玩家传出 · "+status(state,id,now));
+                if(pulse)particles(viewers,p,false,level);
+            }else if(state.expired(id)&&seenExpired.add(id)){
+                expired=true;
+                particles(viewers,p,true,level);
+            }
+        }
+        if((expired||changed)&&soundTick!=now){
+            soundTick=now;
+            var tone=expired?SoundEvents.NOTE_BLOCK_BASS:level>0?SoundEvents.NOTE_BLOCK_BELL:SoundEvents.NOTE_BLOCK_PLING;
+            for(var p:viewers)p.connection.send(new ClientboundSoundPacket(tone,SoundSource.PLAYERS,
+                p.getX(),p.getY(),p.getZ(),.65f,expired?.6f:1f+level*.2f,p.getRandom().nextLong()));
+        }
+        if(changed){
+            last=Set.copyOf(owners);
+            danger=level;
+            round=state.round();
+        }
+        return changed;
+    }
+    private static void particles(List<ServerPlayer> viewers,ServerPlayer p,boolean expired,int level){
+        var type=expired?ParticleTypes.EXPLOSION:level>0?ParticleTypes.FLAME:ParticleTypes.END_ROD;
+        var packet=new ClientboundLevelParticlesPacket(type,true,true,p.getX(),p.getY()+(expired?1:2.3),p.getZ(),
+            .15f,.1f,.15f,.01f,expired?1:4);
+        for(var viewer:viewers)viewer.connection.send(packet);
+    }
+}

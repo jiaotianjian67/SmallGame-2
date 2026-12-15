@@ -25,6 +25,8 @@ public final class Game {
     private String timer, target;
     private boolean done;
     private UUID winner;
+    private final Ownership ownership;
+    Ownership ownership(){return ownership;}
     private int writes;
     private int rounds;
     private final List<Room.Stage> stages;
@@ -46,6 +48,7 @@ public final class Game {
         roster=Set.copyOf(players);
         check(roster.size()==players.size() && players.size()>=pack.min() && players.size()<=pack.max(),"房间人数不符合规则");
         now=this.start=start;
+        ownership=mode==null||mode.ownership()==null?null:new Ownership(mode.ownership(),players,start,seed);
         random=new Random(seed);
         var data=pack.data();
         views=data.getAsJsonObject("views");
@@ -75,7 +78,8 @@ public final class Game {
             }
         }
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
-                arena.has("underlay")?str(arena,"underlay"):"",circle,margin);
+                arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
+                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0);
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
         emit("start",null,null,null,Map.of());
     }
@@ -84,12 +88,13 @@ public final class Game {
     public void rebase(long tick) {
         check(now==start && tick>=start && !done && eliminated.isEmpty(),"仅开局前可校时");
         long delay=tick-start;
+        if(ownership!=null)ownership.rebase(delay);
         if(limit!=0)limit=Math.addExact(limit,delay);
         if(deadline!=0)deadline=Math.addExact(deadline,delay);
         if(timer!=null)due=Math.addExact(due,delay);
         now=start=tick;
     }
-    public int round() {return rounds;}
+    public int round() {return ownership==null?rounds:ownership.round();}
     public String hotbarTarget() {
         return !done && target!=null && views.has("hotbar") ? target.substring("minecraft:".length()) : "";
     }
@@ -97,6 +102,7 @@ public final class Game {
     public boolean done() {return done;}
     public UUID winner() {return winner;}
     public long deadline() {
+        if(ownership!=null)return ownership.visibleDeadline();
         if(done || limit==0) return deadline;
         return deadline==0?limit:Math.min(deadline,limit);
     }
@@ -108,7 +114,9 @@ public final class Game {
     public String title() {return str(views,"title");}
     public List<Button> buttons() {return buttons;}
     public void quit(UUID id,long tick) {
-        if (!done && alive(id)) eliminated.put(id,tick);
+        if(done||!alive(id))return;
+        eliminated.put(id,tick);
+        if(ownership!=null)ownership.leave(id,tick);
     }
 
     private void change(Pos pos,boolean erase,Effects effects) {
@@ -280,12 +288,14 @@ public final class Game {
             deadline=0;
             emit(event,null,null,effects,feet);
         }
+        if(ownership!=null)for(UUID id:ownership.advance(now))eliminated.put(id,now);
         int survivors=roster.size()-eliminated.size();
         // Resolve only after all eliminations for this tick. A duel can have a winner
         // before it ends; later falls never revoke the result.
         if(survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
-        if(survivors==0 || (survivors==1 && roster.size()!=2) || (limit!=0 && now>=limit)) {
+        if(survivors==0 || (survivors==1 && (ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
             done=true;
+            if(ownership!=null)ownership.finish();
             timer=null;
             deadline=0;
             scheduled.clear();

@@ -8,7 +8,7 @@ final class Room {
         Stage(int from,int safeCells){this(from,safeCells,0);}
     }
     record Mode(String id,String label,int from,int every,int intervalTicks,List<String> pool,
-                int repeatFrom,List<Stage> sparseStages,Loadout loadout) {
+                int repeatFrom,List<Stage> sparseStages,Loadout loadout,com.google.gson.JsonObject ownership) {
         boolean grants(int round){
             if(from==0||round<from)return false;
             int base=repeatFrom==0?from:repeatFrom;
@@ -19,6 +19,8 @@ final class Room {
     private Mode selected;
     private int lastRound;
     net.minecraft.server.level.ServerLevel matchLevel;
+    final Contact contact=new Contact();
+    final HolderDisplay holders=new HolderDisplay();
     final MatchItems items=new MatchItems();
     private final Map<UUID,String> charges=new HashMap<>();
     private final Map<UUID,String> notices=new HashMap<>();
@@ -63,7 +65,7 @@ final class Room {
                 grant!=null&&grant.has("every")?grant.get("every").getAsInt():1,interval,
                 interval==0?List.of():grant.getAsJsonArray("pool").asList().stream().map(v->v.getAsString()).toList(),
                 grant!=null&&grant.has("repeatFrom")?grant.get("repeatFrom").getAsInt():0,
-                List.copyOf(stages),Loadout.parse(mode.getAsJsonObject("loadout"))));
+                List.copyOf(stages),Loadout.parse(mode.getAsJsonObject("loadout")),mode.getAsJsonObject("ownership")));
         }
         return List.copyOf(result);
     }

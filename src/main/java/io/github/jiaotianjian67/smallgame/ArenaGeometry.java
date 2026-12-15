@@ -31,26 +31,47 @@ final class ArenaGeometry {
     static boolean inside(Board board,double x,double z) {
         double dx=x-.5, dz=z-.5;
         if(board.radius()==0)return Math.max(Math.abs(dx),Math.abs(dz))<=board.size()*.5;
-        int limit=board.radius()+board.outerMargin();
+        int limit=limit(board);
         return dx*dx+dz*dz<=limit*limit;
     }
-    static Pos spawn(Board board,int index,int total) {
-        return spawn(board.size(),index,total);
+    static int limit(Board b){return b.radius()+b.outerMargin()-b.innerMargin();}
+    // A centre within radius-1 always has a supporting tile: rounding moves
+    // the point by at most sqrt(0.5) blocks. Preserve height during a jump.
+    static Foot inset(Board board,double x,double y,double z){
+        if(board.innerMargin()==0)throw new IllegalArgumentException("未启用内界");
+        double dx=x-.5,dz=z-.5;
+        if(!inside(board,x,z)){
+            double scale=(limit(board)-.25)/Math.hypot(dx,dz);
+            x=.5+dx*scale;
+            z=.5+dz*scale;
+        }
+        return new Foot(x,Math.max(1,y),z,y<=1);
     }
-    private static Pos spawn(int size,int index,int total){
+    static Pos spawn(Board board,int index,int total) {
+        return spawn(board.size(),index,total,board.innerMargin());
+    }
+    private static Pos spawn(int size,int index,int total,int innerMargin){
         double angle=2*Math.PI*index/total;
         int distance=size/3;
+        if(innerMargin>0)distance=Math.min(distance,size/2-innerMargin-1);
         return new Pos((int)Math.round(distance*Math.cos(angle)),0,(int)Math.round(distance*Math.sin(angle)));
     }
     static void validateSpawns(int size,int total){
+        validateSpawns(size,total,0);
+    }
+    static void validateSpawns(int size,int total,int innerMargin){
+        Schema.check(innerMargin>=0&&innerMargin<=2&&(innerMargin==0||size/2>=6),"内界圆场半径至少为 6");
         var used=new HashSet<Pos>();
         for(int i=0;i<total;i++){
-            var pos=spawn(size,i,total);
-            Schema.check(tile(pos.x(),pos.z(),size/2)&&used.add(pos),"场地落点重叠或越界，人数 "+total);
+            var pos=spawn(size,i,total,innerMargin);
+            Schema.check(tile(pos.x(),pos.z(),size/2-innerMargin)&&used.add(pos),"场地落点重叠或越界，人数 "+total);
         }
     }
     static void validate(Board board) {
         boolean circle=board.radius()!=0;
+        if(board.innerMargin()!=0 && (board.innerMargin()<1 || board.innerMargin()>2 || board.radius()<6
+                || board.outerMargin()!=0 || board.layers()!=1))
+            throw new IllegalArgumentException("内界仅支持半径至少 6 的单层无外扩圆场");
         if (board.size()<9 || board.size()%2==0 || board.layers()<1 || board.spacing()<4 || board.spacing()>6
                 || (circle ? board.radius()<4 || board.radius()>(board.layers()==1?17:16) || board.size()!=2*board.radius()+1
                         || board.outerMargin()<0 || board.outerMargin()>6 || board.layers()>20
