@@ -193,6 +193,7 @@ function join(name) {
         if(id===9)log('boss',b[16],b.toString('utf8',17).replace(/[\x00-\x1f�]+/g,' ').trim());
         if(id===108)log('inventory',b[0],b[1]?read(b,2)[0]:'empty',b.toString('utf8',3).includes('控制中心')?'compass':'');
         if(id===47)log('particles');
+        if(id===117)log('sound',read(b)[0],b.toString('hex'));
         if(labels[id]) {
             const text=b.toString('utf8').replace(/[\x00-\x1f�]+/g,' ').trim().slice(0,1024);
             if(id!==18&&id!==20||text.length>3)log(labels[id],text);

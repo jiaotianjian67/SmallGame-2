@@ -9,8 +9,6 @@ class VerifyGamepacks {
         Path root = Files.createTempDirectory("sg-verify-");
         try {
             Path packs = Files.createDirectory(root.resolve("packs"));
-            for (String sample : List.of("TNTRun", "ColorParty"))
-                Files.copy(Path.of("build/packs", sample+".zip"), packs.resolve(sample+".zip"));
             Path games = Path.of("gamepacks");
             Set<String> ids = new TreeSet<>();
             if (Files.exists(games)) try (var dirs = Files.list(games)) {
@@ -31,10 +29,21 @@ class VerifyGamepacks {
                     }
                 }
             }
+            int expected=ids.size();
+            for (String sample : List.of("TNTRun", "ColorParty")) {
+                Path source=Path.of("build/packs",sample+".zip");
+                try (var zip=new ZipFile(source.toFile());
+                     var reader=new java.io.InputStreamReader(zip.getInputStream(zip.getEntry("manifest.json")),java.nio.charset.StandardCharsets.UTF_8)){
+                    String id=com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().get("id").getAsString();
+                    if(ids.contains(id))continue;
+                }
+                Files.copy(source,packs.resolve(sample+".zip"));
+                expected++;
+            }
             var loader = new Packs(root);
             String result = loader.reload();
             System.out.println(result);
-            if (loader.all().size()!=2+ids.size()) throw new IllegalStateException("Invalid pack or catalog conflict");
+            if (loader.all().size()!=expected) throw new IllegalStateException("Invalid pack or catalog conflict");
             for (String id : ids) {
                 var pack = Objects.requireNonNull(loader.all().get(id), id);
                 try (var input = Files.newInputStream(packs.resolve(id+".zip"))) {

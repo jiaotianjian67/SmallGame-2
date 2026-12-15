@@ -4,7 +4,7 @@ import java.util.*;
 import static io.github.jiaotianjian67.smallgame.Api.*;
 
 final class Room {
-    record Mode(String id,String label,int from,int every) {
+    record Mode(String id,String label,int from,int every,int intervalTicks,List<String> pool) {
         boolean grants(int round){return from>0&&round>=from&&(round-from)%every==0;}
     }
     final List<Mode> modes;
@@ -12,7 +12,9 @@ final class Room {
     private int lastRound;
     net.minecraft.server.level.ServerLevel matchLevel;
     final MatchItems items=new MatchItems();
-    private final Set<UUID> charges=new HashSet<>();
+    private final Map<UUID,String> charges=new HashMap<>();
+    private final Map<UUID,String> notices=new HashMap<>();
+    private long lastPeriod;
     private final Map<UUID,Long> consumed=new HashMap<>();
     final Pack pack;
     final int slot;
@@ -24,7 +26,7 @@ final class Room {
     final Set<UUID> benched=new HashSet<>();
     long countdown,start;
     Game game;
-    boolean finished;
+    boolean finished,building;
     final UUID match=UUID.randomUUID();
     Room(Pack pack,int slot){
         this.pack=pack;this.slot=slot;key=pack.id()+":"+slot;
@@ -38,9 +40,11 @@ final class Room {
         for(var entry:array){
             var mode=entry.getAsJsonObject();
             var grant=mode.getAsJsonObject("grant");
+            int interval=grant!=null&&grant.has("intervalTicks")?grant.get("intervalTicks").getAsInt():0;
             result.add(new Mode(mode.get("id").getAsString(),mode.get("label").getAsString(),
-                grant==null?0:grant.get("from").getAsInt(),
-                grant!=null&&grant.has("every")?grant.get("every").getAsInt():1));
+                grant==null||interval>0?0:grant.get("from").getAsInt(),
+                grant!=null&&grant.has("every")?grant.get("every").getAsInt():1,interval,
+                interval==0?List.of():grant.getAsJsonArray("pool").asList().stream().map(v->v.getAsString()).toList()));
         }
         return List.copyOf(result);
     }
@@ -58,27 +62,64 @@ final class Room {
         if(selected==next)return;
         selected=next;ready.clear();countdown=0;
     }
-    void grantItems(){
-        if(game==null||finished||game.done()){charges.clear();return;}
-        if(selected==null||selected.from()==0)return;
-        if(!charges.isEmpty())charges.removeIf(id->!game.alive(id));
+    void grantItems(){grantItems(start);}
+    boolean grantItems(long now){
+        if(game==null||finished||game.done()){charges.clear();notices.clear();return false;}
+        if(building||selected==null)return false;
+        if(!charges.isEmpty())charges.keySet().removeIf(id->!game.alive(id));
+        if(selected.intervalTicks()>0){
+            long period=(now-start)/selected.intervalTicks();
+            if(period<=lastPeriod)return false;
+            lastPeriod=period;
+            notices.clear();
+            charges.clear();
+            var pool=selected.pool();
+            var random=java.util.concurrent.ThreadLocalRandom.current();
+            for(UUID id:members.keySet())if(MatchItems.present(this,id)){
+                String item=pool.get(random.nextInt(pool.size()));
+                charges.put(id,item);
+                notices.put(id,item);
+            }
+            return true;
+        }
+        if(selected.from()==0)return false;
         int round=game.round();
-        if(round<=lastRound)return;
+        if(round<=lastRound)return false;
         lastRound=round;
-        if(selected.grants(round))for(UUID id:members.keySet())
-            if(!offline.containsKey(id)&&game.alive(id))charges.add(id);
+        if(!selected.grants(round))return false;
+        for(UUID id:members.keySet())
+            if(MatchItems.present(this,id))charges.put(id,"knockback_snowball");
+        return true;
     }
-    boolean hasItem(UUID id){
-        return charges.contains(id)&&!offline.containsKey(id)&&!finished&&!game.done()&&game.alive(id);
+    long nextGrant(UUID id){
+        if(selected==null||selected.intervalTicks()==0||!MatchItems.present(this,id))return 0;
+        return start+(lastPeriod+1)*selected.intervalTicks();
+    }
+    String grantNotice(UUID id,long now){
+        String kind=notices.get(id);
+        if(kind==null||!MatchItems.present(this,id))return "";
+        long elapsed=now-start-lastPeriod*selected.intervalTicks();
+        if(elapsed<0||elapsed>=40)return "";
+        return "获得道具 · "+("double_jump_feather".equals(kind)?"二段跳羽毛":"击退雪球");
+    }
+    void offlineItems(UUID id){
+        if(selected!=null&&selected.intervalTicks()>0)charges.remove(id);
+        notices.remove(id);
+    }
+    boolean hasItem(UUID id){return !item(id).isEmpty();}
+    String item(UUID id){
+        return MatchItems.present(this,id)?charges.getOrDefault(id,""):"";
     }
     boolean consumeItem(UUID id,long tick){
         if(!hasItem(id)||tick<=consumed.getOrDefault(id,Long.MIN_VALUE))return false;
+        if(selected.intervalTicks()>0&&tick<start+lastPeriod*selected.intervalTicks())return false;
         charges.remove(id);consumed.put(id,tick);
         return true;
     }
     String unavailable(Pack current){
         if(current==null)return "已停用";
         if(!current.hash().equals(pack.hash()))return "旧版房间";
+        if(building)return "建场中";
         if(game!=null)return "比赛中";
         if(members.size()>=pack.max())return "已满";
         return "";
@@ -99,7 +140,7 @@ final class Room {
         else if(countdown==0)countdown=now+20L*pack.countdown();
     }
     void remove(UUID id,long now){
-        charges.remove(id);consumed.remove(id);
+        charges.remove(id);consumed.remove(id);notices.remove(id);
         members.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
     }
@@ -110,7 +151,7 @@ final class Room {
     }
     boolean finish(){
         if(finished)return false;
-        charges.clear();consumed.clear();items.clear();matchLevel=null;
+        charges.clear();consumed.clear();notices.clear();items.clear();matchLevel=null;
         finished=true;return true;
     }
 }

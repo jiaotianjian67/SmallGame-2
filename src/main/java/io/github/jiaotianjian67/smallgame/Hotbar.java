@@ -17,20 +17,24 @@ public final class Hotbar {
     private String target="";
     private ServerPlayer owner;
     private ItemStack offhand;
+    private String item="";
     int opening=-1;
 
     void update(ServerPlayer p,boolean active,Room room){
-        boolean match=room!=null && room.game!=null;
+        boolean match=room!=null && room.game!=null && !room.building;
         String next=match?room.game.hotbarTarget():"";
         boolean fresh=owner!=p;
-        boolean charged=active && match && room.hasItem(p.getUUID());
-        if(!fresh && active==locked && match==playing && next.equals(target) && charged==(offhand!=null))return;
+        String kind=active&&match?room.item(p.getUUID()):"";
+        if(!fresh && active==locked && match==playing && next.equals(target) && kind.equals(item))return;
         if(fresh || locked!=active)InventoryLock.sync(p,active);
         owner=p;locked=active;playing=match;target=next;
-        if(charged!=(offhand!=null)||fresh && charged){
-            offhand=charged?new ItemStack(Items.SNOWBALL):null;
-            if(charged)offhand.set(DataComponents.CUSTOM_NAME,Component.literal("§b击退雪球 · 选第 1–8 格右键"));
-            p.connection.send(new ClientboundSetPlayerInventoryPacket(40,charged?offhand:p.getInventory().getItem(40)));
+        if(!kind.equals(item)||fresh&&!kind.isEmpty()){
+            item=kind;
+            boolean feather=kind.equals("double_jump_feather");
+            offhand=kind.isEmpty()?null:new ItemStack(feather?Items.FEATHER:Items.SNOWBALL);
+            if(offhand!=null)offhand.set(DataComponents.CUSTOM_NAME,Component.literal(
+                feather?"§b二段跳羽毛 · 空中选第 1–8 格右键":"§b击退雪球 · 选第 1–8 格右键"));
+            p.connection.send(new ClientboundSetPlayerInventoryPacket(40,offhand==null?p.getInventory().getItem(40):offhand));
         }
         ItemStack compass=new ItemStack(Items.COMPASS);
         compass.set(DataComponents.CUSTOM_NAME,Component.literal("§b控制中心 §7· 右键打开"));
@@ -54,22 +58,22 @@ public final class Hotbar {
         Platform.Session s=platform.sessions.get(p.getUUID());
         if(s==null || !s.bar.locked || s.bar.owner!=p)return packet;
         ItemStack[] slots=s.bar.overlay;
-        ItemStack snow=s.bar.offhand;
+        ItemStack held=s.bar.offhand;
         if(packet instanceof ClientboundSetPlayerInventoryPacket one){
             int i=one.slot();
-            if(i==40 && snow!=null)return new ClientboundSetPlayerInventoryPacket(i,snow);
+            if(i==40 && held!=null)return new ClientboundSetPlayerInventoryPacket(i,held);
             if(i>=0 && i<9 && slots[i]!=null)return new ClientboundSetPlayerInventoryPacket(i,slots[i]);
         }else if(packet instanceof ClientboundContainerSetContentPacket all){
             // ServerPlayer.initMenu sends the first snapshot before assigning containerMenu.
             int base=all.containerId()==s.bar.opening?all.items().size()-9:offset(p,all.containerId());
             if(base<0 || base+9>all.items().size())return packet;
             var copy=new ArrayList<>(all.items());
-            if(all.containerId()==0 && copy.size()>45 && snow!=null)copy.set(45,snow);
+            if(all.containerId()==0 && copy.size()>45 && held!=null)copy.set(45,held);
             for(int i=0;i<9;i++)if(slots[i]!=null)copy.set(base+i,slots[i]);
             return new ClientboundContainerSetContentPacket(all.containerId(),all.stateId(),copy,all.carriedItem());
         }else if(packet instanceof ClientboundContainerSetSlotPacket one){
-            if(one.getContainerId()==0 && one.getSlot()==45 && snow!=null)
-                return new ClientboundContainerSetSlotPacket(0,one.getStateId(),45,snow);
+            if(one.getContainerId()==0 && one.getSlot()==45 && held!=null)
+                return new ClientboundContainerSetSlotPacket(0,one.getStateId(),45,held);
             int base=offset(p,one.getContainerId()), i=one.getSlot()-base;
             if(base>=0 && i>=0 && i<9 && slots[i]!=null)
                 return new ClientboundContainerSetSlotPacket(one.getContainerId(),one.getStateId(),one.getSlot(),slots[i]);

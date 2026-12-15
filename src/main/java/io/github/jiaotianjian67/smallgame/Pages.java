@@ -67,6 +67,12 @@ final class Pages {
             case "room"->{
                 if(r==null)return null;
                 title=r.pack.name()+" · "+r.slot+" 号房";
+                if(r.building){
+                    fields.add(new Field("building","场地生成中","完成后自动开始","minecraft:clock"));
+                    fields.add(f("mode","当前模式",r.modeLabel()));
+                    buttons.add(home);buttons.add(b("离开房间","leave","barrier"));
+                    break;
+                }
                 fields.add(f("rules","规则",r.pack.description()));
                 fields.add(f("ready","准备 "+r.ready.size()+"/"+r.members.size(),"至少 "+r.pack.min()+" 人，全员准备"));
                 r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
@@ -74,6 +80,7 @@ final class Pages {
                 if(!r.modes.isEmpty()){
                     fields.add(f("mode","当前模式",r.modeLabel()));
                     var mode=r.selectedMode();
+                    if(mode.intervalTicks()>0)fields.add(f("grant","定时道具",GrantClock.period(mode.intervalTicks())+"，上限 1 件"));
                     if(mode.from()>0)fields.add(f("grant","击退雪球","第 "+mode.from()+" 轮起每 "+mode.every()+" 轮发 1 枚，上限 1 枚"));
                     if(r.modes.size()>1){
                         UUID leader=r.leader();
@@ -88,18 +95,18 @@ final class Pages {
                 if(r==null||r.game==null)return null;
                 title="控制中心 · "+r.pack.name()+" "+r.slot+" 号房";
                 fields.add(f("mode","模式",r.modeLabel()));
-                itemHint(r,id,fields);
+                itemHint(r,id,fields,platform.now,true);
                 fields.addAll(r.game.fields(id));
                 buttons.add(b("继续","room","ender_pearl"));
                 buttons.add(b("离开房间","leave","barrier"));
                 buttons.add(home);
-                deadline=r.game.deadline();
+                deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
             }
             case "hud"->{
                 if(r==null||r.game==null)return null;
                 title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
                 if(!r.modes.isEmpty())fields.add(f("sg_mode","模式",r.modeLabel()));
-                itemHint(r,id,fields);
+                itemHint(r,id,fields,platform.now,Wire.enhanced(p));
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
                 else fields.add(f("out","已淘汰","跌出场地"));
             }
@@ -111,15 +118,25 @@ final class Pages {
             }
             case "confirm"->{
                 title="确认离开房间";
-                fields.add(f("warning","离开影响",r!=null&&r.game!=null?"本局将按弃权处理":"将释放当前席位"));
+                fields.add(f("warning","离开影响",r!=null&&r.building?"将中止全房建场":r!=null&&r.game!=null?"本局将按弃权处理":"将释放当前席位"));
                 buttons.add(b("确认离开","confirm","red_dye"));buttons.add(b("取消","cancel","lime_dye"));deadline=s.expires;
             }
             default->{return null;}
         }
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
     }
-    private static void itemHint(Room r,UUID id,List<Field> fields){
-        if(r.hasItem(id))fields.add(new Field("sg_item","雪球 ×1","1–8 格右键投掷","minecraft:snowball"));
+    private static void itemHint(Room r,UUID id,List<Field> fields,long now,boolean showClock){
+        if(r.building||r.finished||r.offline.containsKey(id)||r.game.done()||!r.game.alive(id))return;
+        long end=r.nextGrant(id);
+        if(showClock&&end>0){
+            fields.add(GrantClock.field(end,r.selectedMode().intervalTicks()));
+            String notice=r.grantNotice(id,now);
+            if(!notice.isEmpty())fields.add(new Field("sg:notice","道具",notice,"","left"));
+        }
+        switch(r.item(id)){
+            case "knockback_snowball"->fields.add(new Field("sg_item","雪球 ×1","1–8 格右键投掷","minecraft:snowball","left"));
+            case "double_jump_feather"->fields.add(new Field("sg_item","羽毛 ×1","1–8 格空中右键二段跳","minecraft:feather","left"));
+        }
     }
     static void roomTile(List<Field> fields,List<Button> buttons,Pack pack,int slot,Room current,Room other,String reason){
         Pack pinned=other==null?pack:other.pack;

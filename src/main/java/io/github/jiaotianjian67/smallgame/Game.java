@@ -18,7 +18,7 @@ public final class Game {
     private final JsonObject views;
     private final List<Button> buttons;
     private final Map<String,String> names = new LinkedHashMap<>();
-    private final long start,limit;
+    private long start,limit;
     private long now, due, deadline;
     private String timer, target;
     private boolean done;
@@ -40,22 +40,38 @@ public final class Game {
         rules.getAsJsonObject("variables").entrySet().forEach(e -> variables.put(e.getKey(),e.getValue().getAsInt()));
         for(var e:rules.getAsJsonArray("events")) events.put(str(e.getAsJsonObject(),"on"),e.getAsJsonObject());
         var arena=data.getAsJsonObject("arena");
-        int size=arena.get("size").getAsInt(), spacing=arena.get("spacing").getAsInt();
-        int depth=layers(arena.get("layers"),players.size()), radius=size/2;
+        int circle=arena.has("radius")?arena.get("radius").getAsInt():0;
+        int margin=arena.has("outerMargin")?arena.get("outerMargin").getAsInt():(circle>0?3:0);
+        int size=circle>0?circle*2+1:arena.get("size").getAsInt(), spacing=arena.get("spacing").getAsInt();
+        int depth=effectiveLayers(arena,players.size()), radius=size/2;
+        int area=circle>0?ArenaGeometry.count(circle):size*size;
         arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
         var floor=new LinkedHashMap<Pos,String>();
         var colors=new ArrayList<>(names.keySet());
         for (int l=0;l<depth;l++) {
             List<String> layer=new ArrayList<>();
-            for(int i=0;i<size*size;i++) layer.add(colors.get(i%colors.size()));
+            for(int i=0;i<area;i++) layer.add(colors.get(i%colors.size()));
             Collections.shuffle(layer,random);
-            for(int i=0;i<size*size;i++) floor.put(new Pos(i%size-radius,-spacing*l,i/size-radius),layer.get(i));
+            for(int i=0,index=0;i<size*size;i++){
+                int x=i%size-radius,z=i/size-radius;
+                if(circle==0 || ArenaGeometry.tile(x,z,circle))
+                    floor.put(new Pos(x,-spacing*l,z),layer.get(index++));
+            }
         }
-        board=new Board(size,depth,spacing,Map.copyOf(floor),arena.has("underlay")?str(arena,"underlay"):"");
+        board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
+                arena.has("underlay")?str(arena,"underlay"):"",circle,margin);
         emit("start",null,null,null);
     }
 
     public Board board() {return board;}
+    public void rebase(long tick) {
+        check(now==start && tick>=start && !done && eliminated.isEmpty(),"仅开局前可校时");
+        long delay=tick-start;
+        if(limit!=0)limit=Math.addExact(limit,delay);
+        if(deadline!=0)deadline=Math.addExact(deadline,delay);
+        if(timer!=null)due=Math.addExact(due,delay);
+        now=start=tick;
+    }
     public int round() {return rounds;}
     public String hotbarTarget() {
         return !done && target!=null && views.has("hotbar") ? target.substring("minecraft:".length()) : "";
@@ -122,6 +138,7 @@ public final class Game {
                     scheduled.putIfAbsent(pos,now+a.get("delay").getAsInt());
                 }
                 case "particle" -> effects.particle(pos);
+                case "sound" -> effects.sound(pos,str(a,"sound"));
                 case "eliminate" -> quit(id,now);
                 case "choose" -> choose(a,effects);
                 case "timer" -> {

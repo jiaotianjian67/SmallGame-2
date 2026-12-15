@@ -11,6 +11,7 @@ import net.minecraft.world.phys.*;
 final class MatchItems {
     private static final int CAP=8;
     private final List<Flight> active=new ArrayList<>(CAP);
+    private final Set<UUID> jumped=new HashSet<>();
 
     record Flight(UUID owner,Vec3 pos,Vec3 velocity,long born){
         boolean expired(long now){return now-born>=30;}
@@ -18,26 +19,61 @@ final class MatchItems {
     }
 
     static AABB bounds(int slot,Api.Board board){
-        int x=slot*512, radius=board.size()/2;
+        int x=slot*512, radius=board.size()/2+board.outerMargin();
         int bottom=160-(board.layers()-1)*board.spacing()-2;
         return new AABB(x-radius,bottom,-radius,x+radius+1,166,radius+1);
     }
 
     static boolean present(Room r,UUID id){
-        return !r.finished&&r.game!=null&&!r.game.done()&&r.members.containsKey(id)
+        return !r.finished&&!r.building&&r.game!=null&&!r.game.done()&&r.members.containsKey(id)
             &&!r.offline.containsKey(id)&&!r.benched.contains(id)&&r.game.alive(id);
     }
 
     private static boolean eligible(Room r,ServerPlayer p,AABB area){
         return p!=null&&p.level()==r.matchLevel&&present(r,p.getUUID())&&!p.hasDisconnected()
-            &&p.isAlive()&&!p.isSpectator()&&area.contains(p.position());
+            &&p.isAlive()&&!p.isSpectator()&&inside(r,area,p.position());
     }
 
+    static boolean inside(Room r,AABB area,Vec3 point){
+        return area.contains(point)&&ArenaGeometry.inside(r.game.board(),point.x-r.slot*512,point.z);
+    }
+
+    static Vec3 clipExit(Room r,AABB area,Vec3 from,Vec3 to){
+        // Both supported shapes are convex. Keep the last valid point to within 0.002 blocks.
+        for(int i=0;i<10;i++){
+            Vec3 mid=from.lerp(to,.5);
+            if(inside(r,area,mid))from=mid;else to=mid;
+        }
+        return from;
+    }
+
+    private boolean supported(ServerPlayer p){
+        return !p.level().noCollision(p,p.getBoundingBox().move(0,-.01,0));
+    }
+
+    boolean jump(Room r,UUID id,long now,boolean airborne){
+        if(!airborne||jumped.contains(id)||!r.item(id).equals("double_jump_feather")||!r.consumeItem(id,now))return false;
+        jumped.add(id);
+        return true;
+    }
+    void landed(UUID id){jumped.remove(id);}
+
     void use(Room r,ServerPlayer p,long now){
-        if(r.game==null||active.size()>=CAP||!r.hasItem(p.getUUID()))return;
+        UUID id=p.getUUID();
+        if(p.getInventory().getSelectedSlot()==8||!r.hasItem(id))return;
         AABB area=bounds(r.slot,r.game.board());
+        if(!eligible(r,p,area))return;
+        if(r.item(id).equals("double_jump_feather")){
+            if(jump(r,id,now,!p.onGround()&&!supported(p))){
+                var motion=p.getKnownMovement();
+                p.setDeltaMovement(motion.x,.42,motion.z);
+                p.hurtMarked=true;
+            }
+            return;
+        }
+        if(active.size()>=CAP||!r.item(id).equals("knockback_snowball"))return;
         Vec3 eye=p.getEyePosition();
-        if(!eligible(r,p,area)||!area.contains(eye))return;
+        if(!inside(r,area,eye))return;
         Vec3 speed=p.getLookAngle().scale(1.3);
         if(!(speed.lengthSqr()>1&&speed.lengthSqr()<2))return;
         if(r.consumeItem(p.getUUID(),now))active.add(new Flight(p.getUUID(),eye,speed,now));
@@ -49,9 +85,15 @@ final class MatchItems {
     }
 
     void tick(Room r,MinecraftServer server,long now){
-        if(active.isEmpty())return;
+        if(active.isEmpty()&&jumped.isEmpty())return;
         if(r.finished||r.game==null||r.game.done()||r.matchLevel==null){clear();return;}
         AABB area=bounds(r.slot,r.game.board());
+        for(UUID id:List.copyOf(jumped)){
+            var p=server.getPlayerList().getPlayer(id);
+            if(!r.game.alive(id)||!r.members.containsKey(id)||
+                eligible(r,p,area)&&p.onGround()&&supported(p))landed(id);
+        }
+        if(active.isEmpty())return;
         var players=new ArrayList<ServerPlayer>();
         for(UUID id:r.members.keySet()){
             var player=server.getPlayerList().getPlayer(id);
@@ -60,10 +102,10 @@ final class MatchItems {
         for(var it=active.listIterator();it.hasNext();){
             Flight f=it.next();
             ServerPlayer source=server.getPlayerList().getPlayer(f.owner);
-            if(f.expired(now)||!players.contains(source)||!area.contains(f.pos)){it.remove();continue;}
+            if(f.expired(now)||!players.contains(source)||!inside(r,area,f.pos)){it.remove();continue;}
             Flight next=f.step();
-            boolean leaving=!area.contains(next.pos);
-            Vec3 end=leaving?area.clip(next.pos,f.pos).orElse(f.pos):next.pos;
+            boolean leaving=!inside(r,area,next.pos);
+            Vec3 end=leaving?clipExit(r,area,f.pos,next.pos):next.pos;
             var block=r.matchLevel.clip(new ClipContext(f.pos,end,ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE,source));
             boolean stopped=leaving||block.getType()!=HitResult.Type.MISS;
@@ -94,5 +136,5 @@ final class MatchItems {
     }
 
     void remove(UUID id){active.removeIf(f->f.owner.equals(id));}
-    void clear(){active.clear();}
+    void clear(){active.clear();jumped.clear();}
 }

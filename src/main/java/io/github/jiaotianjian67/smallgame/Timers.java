@@ -8,16 +8,40 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent.BossBarColor;
 import net.minecraft.world.BossEvent.BossBarOverlay;
+import io.github.jiaotianjian67.smallgame.Api.Field;
+
+/** A reserved ID carries the absolute tick. Older 1.0 clients just render the readable period. */
+final class GrantClock {
+    private static final String PREFIX="sg:grant:";
+    static String period(int ticks){
+        return "每 "+(ticks%20==0?Integer.toString(ticks/20):Double.toString(ticks/20.0))+" 秒发放";
+    }
+    static Field field(long end,int ticks){
+        return new Field(PREFIX+end,"道具",period(ticks),"minecraft:clock","left");
+    }
+    static long end(Field f){
+        if(!f.id().startsWith(PREFIX))return 0;
+        try{return Math.max(0,Long.parseLong(f.id(),PREFIX.length(),f.id().length(),10));}
+        catch(NumberFormatException e){return 0;}
+    }
+    static String remaining(long end,long now){
+        long ticks=Math.max(0,end-now);
+        return "下次道具  "+(ticks/20+(ticks%20==0?0:1))+" 秒";
+    }
+    private GrantClock(){}
+}
 
 /** The vanilla timer follows membership, even when no panel is open. */
 final class Timers {
     private final Map<UUID,Bar> bars=new HashMap<>();
+    private final Map<UUID,Bar> grants=new HashMap<>();
     private static final class Bar {
         final ServerBossEvent event=new ServerBossEvent(UUID.randomUUID(),Component.empty(),
             BossBarColor.BLUE,BossBarOverlay.PROGRESS);
         UUID match;
         long end,span,seconds=-1;
         boolean preparing;
+        String notice="";
     }
 
     static long seconds(long now,long start,long end){
@@ -29,7 +53,7 @@ final class Timers {
 
     void update(ServerPlayer p,Room r,long now){
         UUID id=p.getUUID();
-        if(r==null||r.finished||r.offline.containsKey(id)||Wire.enhanced(p)
+        if(r==null||r.building||r.finished||r.offline.containsKey(id)||Wire.enhanced(p)
                 ||(r.game==null?r.countdown<=now:r.game.done()||!r.game.alive(id))){
             clear(p);return;
         }
@@ -51,9 +75,26 @@ final class Timers {
         // Vanilla interpolates changes. Send at most four progress samples per second.
         if(changed||end>0&&(end-now)%5==0)bar.event.setProgress(progress(now,end,bar.span));
         if(changed)bar.event.addPlayer(p);
+        long next=preparing?0:r.nextGrant(id);
+        if(next<=0){remove(grants,id);return;}
+        Bar grant=grants.computeIfAbsent(id,k->new Bar());
+        boolean reset=!r.match.equals(grant.match)||next!=grant.end;
+        long remaining=seconds(now,0,next);
+        String notice=r.grantNotice(id,now);
+        if(reset||remaining!=grant.seconds||!notice.equals(grant.notice)){
+            grant.match=r.match;grant.end=next;grant.seconds=remaining;grant.notice=notice;
+            grant.event.setColor(notice.isEmpty()?BossBarColor.PURPLE:BossBarColor.GREEN);
+            grant.event.setName(Component.literal((notice.isEmpty()?"":notice+" · ")+GrantClock.remaining(next,now)));
+        }
+        if(reset||(next-now)%5==0)grant.event.setProgress(progress(now,next,r.selectedMode().intervalTicks()));
+        if(reset)grant.event.addPlayer(p);
     }
     void clear(ServerPlayer p){
-        Bar old=bars.remove(p.getUUID());
+        remove(bars,p.getUUID());
+        remove(grants,p.getUUID());
+    }
+    private static void remove(Map<UUID,Bar> registry,UUID id){
+        Bar old=registry.remove(id);
         if(old!=null)old.event.removeAllPlayers();
     }
 }

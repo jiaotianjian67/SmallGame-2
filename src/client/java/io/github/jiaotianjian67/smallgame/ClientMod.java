@@ -132,6 +132,8 @@ public final class ClientMod implements ClientModInitializer {
     private static boolean hud(){return visible && base!=null && "hud".equals(view().page());}
     private static long now(){return view().now()+Math.max(0,(System.nanoTime()-received)/50_000_000L);}
     private static String value(Field f) {
+        long grant=GrantClock.end(f);
+        if(grant>0)return GrantClock.remaining(grant,now());
         if(view().started()>0 && f.id().equals("time")) {
             long s=Math.max(0,now()-view().started())/20;
             return "%02d:%02d".formatted(s/60,s%60);
@@ -172,12 +174,33 @@ public final class ClientMod implements ClientModInitializer {
     }
     private static void drawHud(GuiGraphicsExtractor g) {
         int w=Math.min(220,g.guiWidth()-16);
-        header(g,(g.guiWidth()-w)/2,5,w);
+        int center=(g.guiWidth()-w)/2;
+        header(g,center,5,w);
+        long grant=0;
+        String notice="";
+        for(var field:view().fields()){
+            long end=GrantClock.end(field);
+            if(end>0)grant=end;
+            if(field.id().equals("sg:notice"))notice=field.value();
+        }
+        int top=32;
+        if(grant>0){
+            String countdown=GrantClock.remaining(grant,now());
+            var font=Minecraft.getInstance().font;
+            int offset=font.width(countdown)+16;
+            boolean wrap=!notice.isEmpty()&&font.width(notice)>w-offset-6;
+            card(g,center,28,w,wrap?31:17,0xee102236);
+            label(g,countdown,center+8,32,w-16,MINT);
+            if(wrap)label(g,notice,center+8,46,w-16,GOLD);
+            else if(!notice.isEmpty())label(g,notice,center+offset,32,w-offset-6,GOLD);
+            top=wrap?63:49;
+        }
         int rowW=Math.min(165,g.guiWidth()/2-25);
         if(rowW<32) return;
-        int leftY=32,rightY=32,rightX=g.guiWidth()-rowW-5;
+        int leftY=top,rightY=top,rightX=g.guiWidth()-rowW-5;
         int bottom=g.guiHeight()-48;
         for(var f:view().fields()) {
+            if(grant>0&&(GrantClock.end(f)>0||f.id().equals("sg:notice")))continue;
             boolean left="left".equals(f.region());
             int x=left?5:rightX, y=left?leftY:rightY;
             if(y+21>bottom) continue;

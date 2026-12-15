@@ -107,7 +107,7 @@ final class Platform {
     void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         Session s=session(p);
         Room r=seats.get(p.getUUID());
-        boolean playing=r!=null && r.game!=null;
+        boolean playing=r!=null && r.game!=null && !r.building;
         if(!locked(p))return;
         if(sequence>=0 && !s.acceptUse(sequence))return;
         if(playing && p.getInventory().getSelectedSlot()!=8){
@@ -160,7 +160,9 @@ final class Platform {
             case "id"->catalog.keySet();
             case "alias"->catalog.values().stream().map(Pack::alias).toList();
             case "room"->catalog.keySet().stream().flatMap(id->java.util.stream.IntStream.rangeClosed(1,4).mapToObj(i->id+":"+i)).toList();
-            case "path"->List.of("manifest.countdown","arena.layers","arena.spacing","arena.size","views.title","views.fields","views.buttons","rules.events","rules.variables");
+            case "path"->List.of("manifest.countdown","arena.layers","arena.spacing","arena.size","arena.radius","arena.outerMargin","arena.maxLayers",
+                "rules.modes.0.grant.intervalTicks","rules.modes.1.grant.intervalTicks","rules.modes.2.grant.intervalTicks",
+                "rules.modes.3.grant.intervalTicks","views.title","views.fields","views.buttons","rules.events","rules.variables");
             default->List.of();
         };
     }
@@ -197,7 +199,7 @@ final class Platform {
         Session s=sessions.get(p.getUUID());
         if(s!=null&&s.key.equals(key)&&!s.page.equals("hud")){
             Room r=seats.get(p.getUUID());
-            s.page=r!=null&&r.game!=null?"hud":"";
+            s.page=r!=null&&r.game!=null&&!r.building?"hud":"";
             s.invalidate();
         }
     }
@@ -233,14 +235,14 @@ final class Platform {
         Session s=session(p);UUID id=p.getUUID();Room r=seats.get(id);
         String[] a=action.split(" ",2);
         switch(a[0]){
-            case "open"->open(p,r!=null?(r.game==null?"room":"hud"):!s.result.isEmpty()?"result":catalog.containsKey(s.detail)?"detail":"lobby");
+            case "open"->open(p,r!=null?(r.game==null||r.building?"room":"hud"):!s.result.isEmpty()?"result":catalog.containsKey(s.detail)?"detail":"lobby");
             case "page"->{s.offset=Integer.parseInt(a[1]);open(p,"lobby");}
             case "lobby"->{s.detail="";s.result="";open(p,"lobby");}
             case "detail"->{if(!catalog.containsKey(a[1]))throw new IllegalArgumentException("玩法已停用");s.detail=a[1];open(p,"detail");}
             case "room","cancel"->{
                 s.pending="";
                 if(r==null)throw new IllegalStateException("尚未加入");
-                open(p,r.game==null?"room":"hud");
+                open(p,r.game==null||r.building?"room":"hud");
             }
             case "mode"->{
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定模式");
@@ -258,7 +260,7 @@ final class Platform {
                     if(r.key.equals(target)){act(p,"room");return;}
                     confirm(p,"join "+target);return;
                 }
-                try{join(p,target);}catch(RuntimeException ex){if(action.equals("again"))open(p,"lobby");throw ex;}
+                try{join(p,target);}catch(RuntimeException ex){if(action.equals("again")&&!clearing.contains(target))open(p,"lobby");throw ex;}
             }
             case "exit","leave"->{
                 if(r!=null&&r.game!=null){confirm(p,action);return;}
@@ -282,6 +284,7 @@ final class Platform {
         String key=pack.id()+":"+slot;
         if(!arenas.available(pack.id()))return "未初始化或维度不足";
         if(blocked.contains(key))return "场地隔离";
+        if(clearing.contains(key))return "清场中";
         Room r=rooms.get(key);
         return r==null?"":r.unavailable(pack);
     }
@@ -324,9 +327,16 @@ final class Platform {
     }
     private void remove(Room r,UUID id,ServerPlayer p){
         seats.remove(id);r.items.remove(id);r.remove(id,now);
-        if(p!=null){close(p);arenas.restore(p);display(p);}
-        if(r.members.isEmpty()&&r.game==null)rooms.remove(r.key);
-        else if(r.game==null)update(r);
+        try{
+            if(p!=null){close(p);arenas.restore(p);display(p);}
+        }catch(RuntimeException failure){
+            blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,failure);
+            throw new IllegalStateException("恢复失败，已隔离房间，请重连恢复",failure);
+        }finally{
+            if(r.building)finish(r,false);
+            else if(r.members.isEmpty()&&r.game==null)rooms.remove(r.key);
+            else if(r.game==null)update(r);
+        }
     }
     void connect(ServerPlayer p){
         UUID id=p.getUUID();Room r=seats.get(id);
@@ -338,7 +348,7 @@ final class Platform {
             if(!reason.isEmpty())throw new IllegalStateException(reason);
             if(r.game!=null&&r.game.alive(id))arenas.resume(p,r.pack.id(),r.slot,r.suspended.get(id));
             r.suspended.remove(id);r.offline.remove(id);
-            open(p,r.game==null?"room":"hud");
+            open(p,r.game==null||r.building?"room":"hud");
         }catch(Exception ex){
             if(r!=null)remove(r,id,p);
             tell(p,"重连恢复失败 "+ex.getMessage());SmallGame.LOG.error("Reconnect",ex);
@@ -347,8 +357,8 @@ final class Platform {
     void disconnect(ServerPlayer p){
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
-            if(r!=null)r.items.remove(id);
-            if(r!=null&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
+            if(r!=null){r.items.remove(id);r.offlineItems(id);}
+            if(r!=null&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
                 if(r.game!=null)r.suspended.put(id,arenas.foot(p,r.pack.id(),r.slot));
                 r.offline.put(id,now+20L*r.pack.grace());r.ready.remove(id);r.countdown=0;
             }else if(r!=null)remove(r,id,null);
@@ -367,6 +377,7 @@ final class Platform {
                 finish(r,false);
             }
         }
+        terrainStep();
         for(var p:server.getPlayerList().getPlayers()){
             display(p);
             if(now%20!=0)continue;
@@ -383,16 +394,12 @@ final class Platform {
         if(r.game==null){
             if(r.countdown!=0&&r.countdown<=now){
                 r.begin(now);
-                var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
-                for(var p:players)close(p);
-                arenas.start(r.pack.id(),r.slot,r.game.board(),players);
-                r.matchLevel=players.getFirst().level();
-                r.grantItems();
-                SmallGame.LOG.info("Started {} {} revision {} layers {}",r.key,r.match,r.pack.hash(),r.game.board().layers());
-                for(var p:players){session(p).pending="";open(p,"hud");}
+                r.building=true;r.countdown=0;
+                terrain.addLast(r);update(r);
             }else if(now%10==0)update(r);
             return;
         }
+        if(r.building)return;
         Map<UUID,Foot> feet=new HashMap<>();
         for(UUID id:r.members.keySet()){
             if(!r.game.alive(id)||r.offline.containsKey(id))continue;
@@ -400,14 +407,42 @@ final class Platform {
             if(p!=null)feet.put(id,arenas.foot(p,r.pack.id(),r.slot));
         }
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
-        r.grantItems();
+        boolean granted=r.grantItems(now);
         if(!r.game.done())r.items.tick(r,server,now);
         for(UUID id:feet.keySet())if(!r.game.alive(id)&&r.benched.add(id)){
             var p=player(id);arenas.bench(p,r.pack.id(),r.slot);
             tell(p,"跌出场地，已淘汰 · 生存 "+r.game.score(id)/20.0+" 秒");
         }
         if(r.game.done())finish(r,true);
-        else if(now%5==0)update(r);
+        else if(granted||now%5==0)update(r);
+    }
+    private final Set<String> clearing=new HashSet<>();
+    private final Deque<Room> terrain=new ArrayDeque<>();
+    // One shared budget for construction and teardown, rotating across active jobs.
+    private void terrainStep(){
+        Room r=terrain.pollFirst();
+        if(r==null)return;
+        try{
+            if(r.finished){
+                if(arenas.clearStep(r.pack.id(),r.slot,1024))clearing.remove(r.key);
+                else terrain.addLast(r);
+                return;
+            }
+            if(!arenas.buildStep(r.pack.id(),r.slot,r.game.board(),1024)){
+                terrain.addLast(r);return;
+            }
+            var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
+            for(var p:players)close(p);
+            arenas.start(r.pack.id(),r.slot,r.game.board(),players);
+            r.matchLevel=players.getFirst().level();
+            r.game.rebase(now);r.start=now;r.building=false;
+            r.grantItems(now);
+            SmallGame.LOG.info("Started {} {} revision {} layers {}",r.key,r.match,r.pack.hash(),r.game.board().layers());
+            for(var p:players){session(p).pending="";open(p,"hud");}
+        }catch(Exception e){
+            if(r.finished){blocked.add(r.key);SmallGame.LOG.error("Quarantine "+r.key,e);}
+            else{SmallGame.LOG.error("Build aborted "+r.key,e);finish(r,false);}
+        }
     }
     private void finish(Room r,boolean success){
         if(!r.finish())return;
@@ -430,12 +465,16 @@ final class Platform {
                 }else tell(p,"本局中止，已退出房间");
             }catch(Exception e){blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,e);}
         }
-        try{if(r.game!=null)arenas.clear(r.pack.id(),r.slot);}
-        catch(Exception e){blocked.add(r.key);SmallGame.LOG.error("Quarantine "+r.key,e);}
+        if(r.game!=null){
+            terrain.remove(r);clearing.add(r.key);terrain.addLast(r);
+        }
     }
     void stop(){
         stopped=true;loader.shutdownNow();
         for(var r:List.copyOf(rooms.values()))finish(r,false);
+        for(var r:terrain)try{arenas.clear(r.pack.id(),r.slot);}
+        catch(Exception e){SmallGame.LOG.error("Shutdown cleanup "+r.key,e);}
+        terrain.clear();
         for(var p:server.getPlayerList().getPlayers()){timers.clear(p);close(p);Wire.disconnect(p);}
     }
 }

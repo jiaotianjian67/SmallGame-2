@@ -174,45 +174,123 @@ public final class Arenas {
         final Map<Pos,BlockState> supports = new HashMap<>();
         final Map<Pos,BlockState> expected;
         final Map<String,BlockState> palette = new HashMap<>();
-        boolean live = true;
+        final Board board;
+        final Iterator<Map.Entry<Pos,String>> scan;
+        final Map<UUID,Long> heard = new HashMap<>();
+        final Set<UUID> participants = new HashSet<>();
+        final Deque<Pos> placed = new ArrayDeque<>();
+        Iterator<Map.Entry<Pos,String>> build;
+        int areaIndex;
+        boolean live = true, built;
 
         FieldState(ServerLevel world, BlockPos center, Board board) {
             this.world = world;
             this.center = center;
+            this.board = board;
+            ArenaGeometry.validate(board);
             expected = board.layers()==1 && board.underlay().isEmpty() ? new HashMap<>() : null;
-            if (board.size()<9 || board.size()>25 || board.size()%2==0 || board.layers()<1
-                    || board.layers()>16 || board.spacing()<4 || board.spacing()>6
-                    || board.cells().size()!=board.size()*board.size()*board.layers())
-                throw new IllegalArgumentException("场地规模越界");
             palette.put("minecraft:air", Blocks.AIR.defaultBlockState());
             if (!board.underlay().isEmpty() && !board.underlay().equals("tnt"))
                 throw new IllegalArgumentException("未知底层");
-            for (var cell : board.cells().entrySet()) {
-                Pos p = cell.getKey();
-                if (p.x()< -board.size()/2 || p.x()>board.size()/2 || p.z()< -board.size()/2
-                        || p.z()>board.size()/2 || p.y()>0 || p.y() < -(board.layers()-1)*board.spacing()
-                        || p.y()%board.spacing()!=0) throw new IllegalArgumentException("相对坐标越界");
-                BlockPos b = at(p);
+            scan=board.cells().entrySet().iterator();
+        }
+        // Check the fall corridor too. The extra ring covers cells touched by a player's hitbox.
+        boolean checkMargin(int reads) {
+            if(board.radius()==0)return true;
+            int limit=board.radius()+board.outerMargin()+1, diameter=2*limit+1;
+            int height=(board.layers()-1)*board.spacing()+8;
+            int end=diameter*diameter*height;
+            while(areaIndex<end && reads-->0) {
+                int column=areaIndex/height;
+                int x=column%diameter-limit, z=column/diameter-limit, y=4-areaIndex%height;
+                areaIndex++;
+                if(!ArenaGeometry.tile(x,z,limit) || ArenaGeometry.tile(x,z,board.radius()) &&
+                        y>=-(board.layers()-1)*board.spacing()-(board.underlay().isEmpty()?0:1))continue;
+                BlockPos b=center.offset(x,y,z);
                 check(world,b);
-                BlockState old = world.getBlockState(b);
-                if (!old.isAir()) throw new IllegalStateException("场地非空 " + b);
-                originals.put(p,old);
-                if (!board.underlay().isEmpty()) {
-                    check(world,b.below());
-                    var support = world.getBlockState(b.below());
-                    if (!support.isAir() || world.hasNeighborSignal(b.below()))
-                        throw new IllegalStateException("底层非空或存在红石信号 " + b.below());
-                    supports.put(p,support);
+                if(!world.getBlockState(b).isAir())throw new IllegalStateException("场地外沿非空 "+b);
+            }
+            return areaIndex==end;
+        }
+        void inspect(Map.Entry<Pos,String> cell) {
+            Pos p = cell.getKey();
+            if (!ArenaGeometry.contains(board,p)) throw new IllegalArgumentException("相对坐标越界");
+            BlockPos b = at(p);
+            check(world,b);
+            BlockState old = world.getBlockState(b);
+            if (!old.isAir()) throw new IllegalStateException("场地非空 " + b);
+            originals.put(p,old);
+            if (!board.underlay().isEmpty()) {
+                check(world,b.below());
+                var support = world.getBlockState(b.below());
+                if (!support.isAir() || world.hasNeighborSignal(b.below()))
+                    throw new IllegalStateException("底层非空或存在红石信号 " + b.below());
+                supports.put(p,support);
+            }
+            palette.computeIfAbsent(cell.getValue(), name -> {
+                var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(name));
+                if (block == null || block == Blocks.AIR || block.defaultBlockState().hasBlockEntity()
+                        || !block.defaultBlockState().isCollisionShapeFullBlock(world, b))
+                    throw new IllegalArgumentException("非法地板 " + name);
+                return block.defaultBlockState();
+            });
+            for (int i=1;i<=(p.y()==0 ? 4 : board.spacing()-1);i++)
+                if (!world.getBlockState(b.above(i)).isAir()) throw new IllegalStateException("场地净空不足 " + b);
+        }
+        boolean advance(int budget) {
+            if (!live) throw new IllegalStateException("场地正在清理");
+            if (built) return true;
+            if (build==null) {
+                if(!checkMargin(Math.min(65536,budget)*16))return false;
+                int remaining=budget;
+                while(remaining-->0 && scan.hasNext()) inspect(scan.next());
+                if(scan.hasNext())return false;
+                build=board.cells().entrySet().iterator();
+            }
+            int cost=supports.isEmpty()?1:2;
+            while(budget>=cost && build.hasNext()) {
+                var entry=build.next();
+                Pos p=entry.getKey();
+                BlockPos b=at(p);
+                if(world.getBlockState(b)!=originals.get(p) || supports.containsKey(p)
+                        && (world.getBlockState(b.below())!=supports.get(p) || world.hasNeighborSignal(b.below())))
+                    throw new IllegalStateException("建场期间位置遭修改 "+b);
+                placed.addLast(p);
+                block(p,entry.getValue());
+                budget-=cost;
+            }
+            built=!build.hasNext();
+            return built;
+        }
+        boolean clean(int budget) {
+            live=false;
+            int cost=supports.isEmpty()?1:2;
+            while(budget>=cost && !placed.isEmpty()) {
+                Pos p=placed.getLast();
+                BlockPos b=at(p);
+                checkOwned(p,b);
+                put(world,b,originals.get(p));
+                if(supports.containsKey(p))put(world,b.below(),supports.get(p));
+                placed.removeLast();
+                budget-=cost;
+            }
+            return placed.isEmpty();
+        }
+        @Override public void sound(Pos pos,String sound) {
+            require(pos);
+            if(!"minecraft:entity.tnt.primed".equals(sound))throw new IllegalArgumentException("音效未声明");
+            BlockPos b=at(pos);
+            long tick=world.getGameTime();
+            var packet=new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                BuiltInRegistries.SOUND_EVENT.wrapAsHolder(net.minecraft.sounds.SoundEvents.TNT_PRIMED),
+                net.minecraft.sounds.SoundSource.BLOCKS,b.getX()+.5,b.getY()+1,b.getZ()+.5,.6f,1f,tick);
+            for(UUID id:participants) {
+                if(heard.getOrDefault(id,Long.MIN_VALUE)==tick)continue;
+                var player=world.getServer().getPlayerList().getPlayer(id);
+                if(player!=null && player.level()==world && player.distanceToSqr(b.getX()+.5,b.getY()+1,b.getZ()+.5)<=256) {
+                    player.connection.send(packet);
+                    heard.put(id,tick);
                 }
-                palette.computeIfAbsent(cell.getValue(), name -> {
-                    var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(name));
-                    if (block == null || block == Blocks.AIR || block.defaultBlockState().hasBlockEntity()
-                            || !block.defaultBlockState().isCollisionShapeFullBlock(world, b))
-                        throw new IllegalArgumentException("非法地板 " + name);
-                    return block.defaultBlockState();
-                });
-                for (int i=1;i<=(p.y()==0 ? 4 : board.spacing()-1);i++)
-                    if (!world.getBlockState(b.above(i)).isAir()) throw new IllegalStateException("场地净空不足 " + b);
             }
         }
         BlockPos at(Pos p) { return center.offset(p.x(),p.y(),p.z()); }
@@ -289,26 +367,40 @@ public final class Arenas {
         boolean primed = entity instanceof net.minecraft.world.entity.item.PrimedTnt;
         if (!primed && !(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return true;
         for (FieldState field : games.values()) {
-            if (field.world!=world || field.supports.isEmpty()) continue;
+            if (field.world!=world || field.supports.isEmpty() || field.build==null) continue;
             BlockPos rel = entity.blockPosition().subtract(field.center);
             if (field.supports.containsKey(new Pos(rel.getX(),rel.getY()+(primed?1:0),rel.getZ()))) return false;
         }
         return true;
     }
 
+    public boolean buildStep(String game,int slot,Board board,int budget) {
+        if(budget<2)throw new IllegalArgumentException("建场预算不足");
+        Room room=new Room(game,slot);
+        if(!available(game))throw new IllegalStateException("场地未就绪");
+        var field=games.computeIfAbsent(room,key->new FieldState(level(game),key.center(),board));
+        if(field.board!=board)throw new IllegalStateException("场地已租用");
+        return field.advance(budget);
+    }
+
     public void start(String game,int slot,Board board,List<ServerPlayer> players) {
         Room room = new Room(game,slot);
-        if (!available(game) || games.containsKey(room)) throw new IllegalStateException("场地未就绪");
-        FieldState field = new FieldState(level(game), room.center(), board);
-        games.put(room,field);
-        board.cells().forEach(field::block);
+        FieldState field = games.get(room);
+        if (field==null || !field.built || !field.live || field.board!=board || !field.participants.isEmpty())
+            throw new IllegalStateException("场地未就绪");
+        Set<Pos> occupied=new HashSet<>();
         int i=0;
         for (ServerPlayer p : players) {
             if (!room.equals(waiting.get(p.getUUID()))) throw new IllegalStateException("玩家不在本准备区");
-            double angle = 2 * Math.PI * i++ / players.size();
-            int radius = board.size()/3;
-            BlockPos floor = room.center().offset((int)Math.round(radius*Math.cos(angle)),0,(int)Math.round(radius*Math.sin(angle)));
+            Pos pos=ArenaGeometry.spawn(board,i++,players.size());
+            if(!occupied.add(pos) || !board.cells().containsKey(pos) || !safe(field.world,field.at(pos)))
+                throw new IllegalStateException("出生点不可用");
+        }
+        i=0;
+        for(ServerPlayer p:players) {
+            BlockPos floor=field.at(ArenaGeometry.spawn(board,i++,players.size()));
             move(p,field.world,floor);
+            field.participants.add(p.getUUID());
             waiting.remove(p.getUUID());
         }
     }
@@ -318,8 +410,18 @@ public final class Arenas {
     }
 
     public Foot foot(ServerPlayer p,String game,int slot) {
-        BlockPos c = new Room(game,slot).center();
+        Room room=new Room(game,slot);
+        BlockPos c=room.center();
         if (p.level()!=level(game)) return new Foot(0,-200,0,false);
+        var field=games.get(room);
+        if(field!=null && field.live && field.built && field.board.radius()>0 && field.participants.contains(p.getUUID())
+                && !ArenaGeometry.inside(field.board,p.getX()-c.getX(),p.getZ()-c.getZ())) {
+            double dx=p.getX()-c.getX()-.5,dz=p.getZ()-c.getZ()-.5;
+            double scale=(field.board.radius()+field.board.outerMargin()-.05)/Math.hypot(dx,dz);
+            if(!p.teleportTo(field.world,c.getX()+.5+dx*scale,p.getY(),c.getZ()+.5+dz*scale,
+                    Set.of(net.minecraft.world.entity.Relative.DELTA_Y),p.getYRot(),p.getXRot(),false))
+                throw new IllegalStateException("场地限位失败");
+        }
         return new Foot(p.getX()-c.getX(),p.getY()-c.getY(),p.getZ()-c.getZ(),p.onGround());
     }
 
@@ -331,21 +433,22 @@ public final class Arenas {
         if (!(Math.abs(f.x()) < 64 && Math.abs(f.z()) < 64 && f.y() > -128 && f.y() < 12))
             throw new IllegalArgumentException("重连位置越界");
         teleport(p,level(game),c.getX()+f.x(),c.getY()+f.y(),c.getZ()+f.z(),p.getYRot(),p.getXRot());
+        games.get(room).participants.add(p.getUUID());
         waiting.remove(p.getUUID());
     }
 
     public void clear(String game,int slot) {
+        clearStep(game,slot,Integer.MAX_VALUE);
+    }
+
+    public boolean clearStep(String game,int slot,int budget) {
+        if(budget<2)throw new IllegalArgumentException("清场预算不足");
         Room room = new Room(game,slot);
         FieldState field = games.get(room);
-        if (field == null) return;
-        field.live = false;
-        field.originals.keySet().forEach(p -> field.checkOwned(p,field.at(p)));
-        field.originals.forEach((p,s) -> {
-            BlockPos b = field.at(p);
-            put(field.world,b,s);
-            if (field.supports.containsKey(p)) put(field.world,b.below(),field.supports.get(p));
-        });
+        if (field == null) return true;
+        if(!field.clean(budget))return false;
         games.remove(room);
+        return true;
     }
 
     private record Snapshot(ServerLevel world,double x,double y,double z,float yaw,float pitch,
@@ -471,6 +574,8 @@ public final class Arenas {
     public void restore(ServerPlayer p) {
         Snapshot s = saved.get(p.getUUID());
         if (s == null) return;
+        var field=games.get(s.room);
+        if(field!=null)field.participants.remove(p.getUUID());
         waiting.remove(p.getUUID());
         s.apply(p);
         BlockPos b = BlockPos.containing(s.x,s.y,s.z).below();

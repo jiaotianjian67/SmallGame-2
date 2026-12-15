@@ -11,13 +11,15 @@ public final class Api {
         @Override public JsonObject data(){return data.deepCopy();}
     }
     public record Pos(int x,int y,int z) {}
-    public record Board(int size, int layers, int spacing, Map<Pos,String> cells, String underlay) {
+    public record Board(int size, int layers, int spacing, Map<Pos,String> cells, String underlay, int radius, int outerMargin) {
+        public Board(int size,int layers,int spacing,Map<Pos,String> cells,String underlay){this(size,layers,spacing,cells,underlay,0,0);}
         public Board(int size,int layers,int spacing,Map<Pos,String> cells){this(size,layers,spacing,cells,"");}
     }
     public interface Effects {
         void block(Pos pos,String id);
         default void replace(Map<Pos,String> cells){cells.forEach(this::block);}
         void particle(Pos pos);
+        default void sound(Pos pos,String sound){}
     }
     public record Foot(double x,double y,double z,boolean grounded) {}
     public record Field(String id,String label,String value,String icon,String region) {

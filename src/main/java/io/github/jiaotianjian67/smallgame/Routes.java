@@ -22,8 +22,8 @@ final class Routes {
         new Route("lobby","浏览游戏，不会自动退房",false),
         new Route("game <alias>","打开指定玩法详情",false),
         new Route("join <room>","加入房间，格式为 游戏ID:房号（1–4）",false),
-        new Route("room","查看当前房间或局内操作",false),
-        new Route("mode <preset>","首位在线成员选择房间模式，切换后须重新准备",false),
+        new Route("room","查看当前房间或比赛信息。道具模式用 1–8 格右键投掷雪球或在空中使用二段跳羽毛，9 格指南针打开控制中心",false),
+        new Route("mode <preset>","首位在线成员在建场前选择模式，切换后须重新准备。定时道具的发放周期见准备页",false),
         new Route("ready","准备",false),
         new Route("unready","取消准备",false),
         new Route("leave","离开房间，比赛中需确认弃权",false),
@@ -34,7 +34,7 @@ final class Routes {
         new Route("init","仅隔离服，检查并初始化预设场地",true),
         new Route("reload","重新读取游戏包并更新目录、帮助和补全",true),
         new Route("status","查看房间、玩家、耗时及网络统计",true),
-        new Route("edit <id> set <path> <json...>","修改草稿，如 arena.layers 8 或 arena.spacing 5（层顶间距 4–6），字符串须带 JSON 双引号",true),
+        new Route("edit <id> set <path> <json...>","修改草稿，如 arena.layers 8、arena.spacing 5（4–6）、arena.radius 16、arena.maxLayers 20、arena.outerMargin 3、rules.modes.1.grant.intervalTicks 400，字符串须带 JSON 双引号",true),
         new Route("edit <id> validate","校验草稿",true),
         new Route("edit <id> save","保存草稿并重载",true),
         new Route("edit <id> reload","从磁盘重读",true),
@@ -71,7 +71,7 @@ final class Routes {
         var platform=SmallGame.live;
         if(player==null||platform==null)return List.of();
         var room=platform.seats.get(player.getUUID());
-        if(room==null||room.game!=null||room.finished||!player.getUUID().equals(room.leader()))return List.of();
+        if(room==null||room.building||room.game!=null||room.finished||!player.getUUID().equals(room.leader()))return List.of();
         return room.modes.stream().map(Room.Mode::id).toList();
     }
     private static int run(CommandSourceStack src,Route r,String input){

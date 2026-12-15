@@ -93,6 +93,14 @@ final class Schema {
 
     private static final Pattern FORMULA = Pattern.compile("(players|[0-9]{1,4})(?:\\s*([+*\\-])\\s*([0-9]{1,4}))?");
     static int layers(JsonElement value, int players) {
+        return layerCount(value,players,16);
+    }
+    static int effectiveLayers(JsonObject arena,int players){
+        if(!arena.has("shape"))return layers(arena.get("layers"),players);
+        int cap=arena.has("maxLayers")?number(arena,"maxLayers",1,20):20;
+        return Math.min(cap,layerCount(arena.get("layers"),players,20));
+    }
+    private static int layerCount(JsonElement value,int players,int limit){
         Matcher m = FORMULA.matcher(value.getAsString());
         check(m.matches(), "arena.layers 表达式无效");
         int a = m.group(1).equals("players") ? players : Integer.parseInt(m.group(1));
@@ -100,7 +108,7 @@ final class Schema {
             int b = Integer.parseInt(m.group(3));
             a = switch (m.group(2)) { case "+" -> a+b; case "-" -> a-b; default -> a*b; };
         }
-        check(a >= 1 && a <= 16, "arena.layers 超出 1..16，人次 " + players);
+        check(a >= 1 && (a <= limit || limit==20 && m.group(1).equals("players")), "arena.layers 超出 1.."+limit+"，人次 " + players);
         return a;
     }
 
@@ -113,6 +121,7 @@ final class Schema {
         for (var v:m.getAsJsonArray("requires")) {
             String capability=text(v,48,"requires");
             check(Set.of("core:1","arena:underlay","views:hotbar","arena:patterns","rules:exclude_previous",
+                "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
                 "room:modes","items:knockback_snowball").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
@@ -124,16 +133,26 @@ final class Schema {
             text(m.get("description"),160,"description"),icon(m),id(str(m,"alias")),min,max,
             number(m,"countdown",1,60),number(m,"grace",0,60),data);
         JsonObject a = data.getAsJsonObject("arena");
-        keys(a,"size layers spacing palette underlay");
+        int area;
+        if(a.has("shape")){
+            keys(a,"shape radius maxLayers outerMargin layers spacing palette underlay");
+            check(required.contains("arena:circle") && str(a,"shape").equals("circle"),"圆形需声明 arena:circle");
+            area=ArenaGeometry.count(number(a,"radius",4,16));
+            if(a.has("outerMargin"))number(a,"outerMargin",0,6);
+        }else{
+            keys(a,"size layers spacing palette underlay");
+            int size=number(a,"size",9,25);
+            check(size%2==1,"arena.size 需要奇数");
+            area=size*size;
+        }
         boolean backed=a.has("underlay");
         if(backed) {
             check(required.contains("arena:underlay"),"底层需声明 arena:underlay");
             check(str(a,"underlay").equals("tnt"),"底层仅支持 tnt");
         }
-        check(number(a,"size",9,25)%2==1,"arena.size 需要奇数");
         number(a,"spacing",4,6);
         int cells=0;
-        for(int n=min;n<=max;n++) cells=Math.max(cells,layers(a.get("layers"),n)*a.get("size").getAsInt()*a.get("size").getAsInt());
+        for(int n=min;n<=max;n++) cells=Math.max(cells,effectiveLayers(a,n)*area);
         JsonObject palette = a.getAsJsonObject("palette");
         check(!palette.isEmpty(),"arena.palette 为空");
         for(String key:palette.keySet()) {
@@ -189,8 +208,23 @@ final class Schema {
             keys(mode,"id label grant");
             check(ids.add(id(str(mode,"id")))&&labels.add(text(mode.get("label"),12,"label")),"重复模式或名称");
             if(!mode.has("grant"))continue;
-            grants=true;
             var grant=mode.getAsJsonObject("grant");
+            if(grant.has("intervalTicks")||grant.has("pool")){
+                keys(grant,"intervalTicks pool");
+                check(required.contains("items:timed"),"缺少 items:timed");
+                number(grant,"intervalTicks",20,72000);
+                check(grant.has("pool")&&grant.get("pool").isJsonArray(),"缺少道具池");
+                var pool=grant.getAsJsonArray("pool");
+                check(pool.size()>=1&&pool.size()<=2,"道具池数量须为 1–2");
+                Set<String> seen=new HashSet<>();
+                for(var item:pool){
+                    String name=text(item,24,"pool");
+                    check(Set.of("knockback_snowball","double_jump_feather").contains(name)
+                        &&required.contains("items:"+name)&&seen.add(name),"未声明、未知或重复道具 "+name);
+                }
+                continue;
+            }
+            grants=true;
             keys(grant,"item from every");
             check(required.contains("items:knockback_snowball")&&str(grant,"item").equals("knockback_snowball"),
                 "未声明或未知道具，需 items:knockback_snowball");
@@ -212,6 +246,7 @@ final class Schema {
         }
         if(!action.has("patterns"))return false;
         check(required.contains("arena:patterns"),"缺少 arena:patterns");
+        check(!arena.has("shape"),"图案仅允许方形");
         int size=arena.get("size").getAsInt();
         check(!arena.has("underlay") && cells==size*size,"图案仅允许单层且无底层");
         check(arena.getAsJsonObject("palette").size()<=Math.min(8,size/2+1),"图案调色板过大");
@@ -252,7 +287,7 @@ final class Schema {
             String on = id(str(event,"on"));
             check(names.add(on),"重复事件 "+on);
             if(event.has("when")) check(on.equals("step")&&str(event,"when").equals("unscheduled"), "仅 step 支持 unscheduled");
-            boolean timer=false;
+            boolean timer=false,sound=false;
             int bulk=0,choices=0;
             boolean layout=false;
             for(var item:event.getAsJsonArray("actions")) {
@@ -260,10 +295,16 @@ final class Schema {
                 JsonObject action=item.getAsJsonObject();
                 String op=str(action,"op");
                 if(Set.of("step","fall").contains(on)) {
-                    check((on.equals("step") && Set.of("erase","particle").contains(op))
+                    check((on.equals("step") && Set.of("erase","particle","sound").contains(op))
                         || (on.equals("fall") && op.equals("eliminate")), "玩家事件不可执行 "+op);
-                } else check(!Set.of("erase","particle","eliminate").contains(op),"缺少玩家上下文");
+                } else check(!Set.of("erase","particle","sound","eliminate").contains(op),"缺少玩家上下文");
                 switch (op) {
+                    case "sound" -> {
+                        keys(action,"op sound");
+                        check(required.contains("effects:step_sound")&&event.has("when")&&!sound
+                            &&str(action,"sound").equals("minecraft:entity.tnt.primed"),"踩踏音效未授权、重复或不受支持");
+                        sound=true;
+                    }
                     case "erase" -> {
                         hasErase=true;
                         keys(action,"op delay");
@@ -306,6 +347,7 @@ final class Schema {
                     default -> throw new IllegalArgumentException("未知动作 "+op);
                 }
             }
+            check(!sound||hasErase,"踩踏音效需要同事件 erase");
             check(!layout||bulk==0,"换图自动恢复，不能在同一事件再执行批量动作");
             bulkWrites=Math.max(bulkWrites,layout?cells:bulk);
         }
