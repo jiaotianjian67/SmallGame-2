@@ -1,0 +1,259 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.io.IOException;
+import java.util.*;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.*;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import io.github.jiaotianjian67.smallgame.Api.Field;
+import io.github.jiaotianjian67.smallgame.Api.View;
+
+public final class ClientMod implements ClientModInitializer {
+    private static final int TEXT=0xffedf6ff, MUTED=0xffa2b7ce, MINT=0xff65ebc0, GOLD=0xffffd079;
+    private static final Map<String,ItemStack> icons=new LinkedHashMap<>();
+    private static Frames.State base;
+    private static long received, timerSpan, waiting, changed;
+    private static int serial, retries;
+    private static boolean ready,visible,deferred;
+    private static KeyMapping actions;
+
+    @Override public void onInitializeClient() {
+        actions=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.smallgame.actions",71,
+            KeyMapping.Category.register(Identifier.parse("smallgame:game"))));
+        ClientPlayNetworking.registerGlobalReceiver(Wire.Down.TYPE,(data,ctx)->receive(ctx.client(),data.data()));
+        ClientPlayConnectionEvents.JOIN.register((handler,sender,mc)->{
+            reset(mc); retries=100;
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler,mc)->reset(mc));
+        ClientTickEvents.END_CLIENT_TICK.register(mc->{
+            if(mc.getConnection()==null) return;
+            if(deferred && visible && mc.screen==null && !hud()) {
+                deferred=false;
+                mc.setScreen(new Panel());
+            }
+            if(!ready && retries>0 && --retries%10==9 && ClientPlayNetworking.canSend(Wire.Up.TYPE)) send(Frames.OFFER);
+            if(waiting>0 && System.nanoTime()-waiting>3_000_000_000L) {
+                waiting=0;
+                send(Frames.RESET);
+            }
+            while(actions.consumeClick()) {
+                if(mc.screen==null && hud() && !view().buttons().isEmpty()) mc.setScreen(new Panel());
+            }
+        });
+        HudElementRegistry.addLast(Identifier.parse("smallgame:overlay"),(g,partial)->{
+            if(hud() && !(Minecraft.getInstance().screen instanceof Panel)) drawHud(g);
+        });
+    }
+
+    private static void reset(Minecraft mc) {
+        ready=false; serial=retries=0;
+        clear(mc);
+    }
+    private static void clear(Minecraft mc) {
+        visible=false; deferred=false; waiting=0; base=null; icons.clear();
+        if(mc.screen instanceof Panel) mc.setScreen(null);
+    }
+    private static void send(byte[] bytes) {
+        if(ClientPlayNetworking.canSend(Wire.Up.TYPE)) ClientPlayNetworking.send(new Wire.Up(bytes));
+    }
+    private static void request(int kind,String action) {
+        if(base==null) return;
+        try {
+            send(Frames.request(kind,++serial,view().key(),action));
+        } catch(IOException ex) {send(Frames.RESET);}
+    }
+    private static void receive(Minecraft mc,byte[] bytes) {
+        if(Arrays.equals(bytes,Frames.ACCEPT)) {ready=true;return;}
+        if(!ready) return;
+        if(Arrays.equals(bytes,Frames.ERASE)) {clear(mc);return;}
+        try {
+            var next=Frames.decode(base,bytes);
+            var v=next.view();
+            boolean wasHud=hud();
+            boolean actionAnswered=waiting!=0;
+            boolean pageChange=base==null || !view().page().equals(v.page()) || !view().key().equals(v.key());
+            boolean rebuild=pageChange || !view().buttons().equals(v.buttons()) || view().fields().size()!=v.fields().size();
+            received=System.nanoTime();
+            if(pageChange || view().deadline()!=v.deadline()) {
+                timerSpan=Math.max(1,v.deadline()-v.now());
+                changed=received;
+            }
+            if(pageChange || !visible) {
+                icons.clear();
+                org.slf4j.LoggerFactory.getLogger("smallgame").info("SmallGame view page={} fields={} actions={} seq={}",
+                    v.page().replaceAll("[^a-z]",""),v.fields().size(),v.buttons().size(),next.seq());
+            }
+            base=next; visible=true; waiting=0;
+            deferred=false;
+            if(hud()) {
+                if((!wasHud || actionAnswered) && mc.screen instanceof Panel) mc.setScreen(null);
+                else if(rebuild && mc.screen instanceof Panel p) p.update(pageChange);
+            } else if(mc.screen instanceof Panel p) {
+                if(rebuild) p.update(pageChange);
+            } else if(mc.screen instanceof LevelLoadingScreen) deferred=true;
+            else mc.setScreen(new Panel());
+        } catch(IOException ex) {
+            clear(mc);send(Frames.RESET);
+        }
+    }
+
+    private static View view(){return base.view();}
+    private static boolean hud(){return visible && base!=null && "hud".equals(view().page());}
+    private static long now(){return view().now()+Math.max(0,(System.nanoTime()-received)/50_000_000L);}
+    private static String value(Field f) {
+        if(view().started()>0 && f.id().equals("time")) {
+            long s=Math.max(0,now()-view().started())/20;
+            return "%02d:%02d".formatted(s/60,s%60);
+        }
+        return f.value();
+    }
+    private static void icon(GuiGraphicsExtractor g,String id,int x,int y) {
+        if(id==null || id.isBlank()) return;
+        if(icons.size()>=256) icons.clear();
+        ItemStack stack=icons.computeIfAbsent(id,key->{
+            Identifier identifier=Identifier.tryParse(key);
+            if(identifier==null || !identifier.getNamespace().equals("minecraft")) return ItemStack.EMPTY;
+            var item=BuiltInRegistries.ITEM.getValue(identifier);
+            return item==null?ItemStack.EMPTY:new ItemStack(item);
+        });
+        if(!stack.isEmpty()) g.item(stack,x,y);
+    }
+    private static void card(GuiGraphicsExtractor g,int x,int y,int w,int h,int color) {
+        g.fill(x+2,y,x+w-2,y+h,color);
+        g.fill(x,y+2,x+2,y+h-2,color);
+        g.fill(x+w-2,y+2,x+w,y+h-2,color);
+    }
+    private static void label(GuiGraphicsExtractor g,String text,int x,int y,int width,int color) {
+        var font=Minecraft.getInstance().font;
+        String fit=font.width(text)>width?font.plainSubstrByWidth(text,Math.max(1,width-9))+"…":text;
+        g.text(font,fit,x,y,color,false);
+    }
+    private static void header(GuiGraphicsExtractor g,int x,int y,int w) {
+        var v=view();
+        int edge=System.nanoTime()-changed<650_000_000L?GOLD:MINT;
+        card(g,x,y,w,22,0xee102236);
+        label(g,v.title(),x+8,y+6,w-(v.deadline()>0?62:16),TEXT);
+        if(v.deadline()>0) {
+            long left=Math.max(0,v.deadline()-now());
+            label(g,((left+19)/20)+" 秒",x+w-45,y+6,42,left<=60?GOLD:MINT);
+            g.fill(x+2,y+20,x+2+(int)((w-4)*Math.min(1,left/(double)timerSpan)),y+22,edge);
+        } else g.fill(x+4,y+20,x+34,y+22,edge);
+    }
+    private static void drawHud(GuiGraphicsExtractor g) {
+        int w=Math.min(220,g.guiWidth()-16);
+        header(g,(g.guiWidth()-w)/2,5,w);
+        int rowW=Math.min(165,g.guiWidth()/2-25);
+        if(rowW<32) return;
+        int leftY=32,rightY=32,rightX=g.guiWidth()-rowW-5;
+        int bottom=g.guiHeight()-48;
+        for(var f:view().fields()) {
+            boolean left="left".equals(f.region());
+            int x=left?5:rightX, y=left?leftY:rightY;
+            if(y+21>bottom) continue;
+            card(g,x,y,rowW,20,0xd5112032);
+            icon(g,f.icon(),x+3,y+2);
+            int pad=f.icon().isBlank()?6:23,space=rowW-pad-4;
+            String data=value(f),text=f.label()+"  "+data;
+            if(Minecraft.getInstance().font.width(text)>space && !data.isBlank()) text=data;
+            label(g,text,x+pad,y+5,space,TEXT);
+            if(left) leftY+=21; else rightY+=21;
+        }
+        if(!view().buttons().isEmpty()) {
+            boolean left=rightY+14>bottom;
+            int y=left?leftY:rightY;
+            if(y+14<=bottom) label(g,"["+actions.getTranslatedKeyMessage().getString()+"] 操作",
+                left?8:rightX+3,y+3,rowW-3,MINT);
+        }
+    }
+
+    private static final class Panel extends Screen {
+        private int x,y,w,h,rows,offset,buttonPage,capacity,columns;
+        Panel(){super(Component.literal(view().title()));}
+        @Override public boolean isPauseScreen(){return false;}
+        @Override public void onClose() {
+            if(!hud() && visible) {
+                request(Frames.CLOSED,"");
+                visible=false; waiting=0;
+            }
+            super.onClose();
+        }
+        void update(boolean reset) {
+            if(reset) {offset=0;buttonPage=0;}
+            rebuildWidgets();
+        }
+        private void button(String title,int bx,int by,int bw,Runnable action) {
+            addRenderableWidget(Button.builder(Component.literal(title),b->action.run())
+                .bounds(bx,by,bw,20).build());
+        }
+        @Override protected void init() {
+            if(base==null) return;
+            w=Math.min(396,width-16); h=Math.min(316,height-16);
+            x=(width-w)/2; y=(height-h)/2;
+            columns=w>=285?3:2;
+            int buttonCount=view().buttons().size();
+            int buttonRows=Math.min(3,Math.max(1,(buttonCount+columns-1)/columns));
+            capacity=columns*buttonRows;
+            int bw=(w-16)/columns,by=y+h-31-buttonRows*22;
+            rows=Math.max(1,(by-y-38)/23);
+            offset=Math.clamp(offset,0,Math.max(0,view().fields().size()-rows));
+            buttonPage=Math.clamp(buttonPage,0,Math.max(0,(buttonCount-1)/capacity));
+            for(int i=0;i<capacity && buttonPage*capacity+i<buttonCount;i++) {
+                var option=view().buttons().get(buttonPage*capacity+i);
+                button(option.label(),x+8+i%columns*bw,by+i/columns*22,bw-2,()->{
+                    if(waiting!=0 || !visible) return;
+                    waiting=System.nanoTime();
+                    request(Frames.ACTION,option.action());
+                });
+            }
+            int bottom=y+h-26;
+            button(hud()?"继续":"关闭",x+w-64,bottom,56,this::onClose);
+            if(view().fields().size()>rows) {
+                button("↑",x+8,bottom,22,()->{offset=Math.max(0,offset-rows);});
+                button("↓",x+32,bottom,22,()->{offset=Math.min(view().fields().size()-rows,offset+rows);});
+            }
+            if(buttonCount>capacity) {
+                button("‹",x+60,bottom,22,()->{buttonPage--;rebuildWidgets();});
+                button("›",x+84,bottom,22,()->{buttonPage++;rebuildWidgets();});
+            }
+        }
+        @Override public boolean mouseScrolled(double mouseX,double mouseY,double dx,double dy) {
+            if(base==null) return false;
+            offset=Math.clamp(offset-(int)Math.signum(dy),0,Math.max(0,view().fields().size()-rows));
+            return true;
+        }
+        @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta) {
+            if(base==null) return;
+            card(g,x,y,w,h,0xf7101927);
+            header(g,x+5,y+5,w-10);
+            for(int i=0;i<rows && offset+i<view().fields().size();i++) {
+                var f=view().fields().get(offset+i);
+                int top=y+32+i*23;
+                boolean hover=mx>x+8 && mx<x+w-8 && my>=top && my<top+21;
+                card(g,x+8,top,w-16,21,hover?0xff30485d:0xff1a3044);
+                icon(g,f.icon(),x+11,top+2);
+                int left=x+(f.icon().isBlank()?14:32);
+                int lw=Math.min(w/3,font.width(f.label())+6);
+                label(g,f.label(),left,top+6,lw,MINT);
+                label(g,value(f),left+lw,top+6,x+w-14-left-lw,TEXT);
+                if(hover) g.setTooltipForNextFrame(Component.literal(f.label()+"  "+value(f)),mx,my);
+            }
+            String status=waiting>0?"等待确认…":view().buttons().size()>capacity?
+                "操作 "+(buttonPage+1)+"/"+((view().buttons().size()+capacity-1)/capacity):
+                view().fields().size()>rows?(offset+1)+"–"+(offset+rows)+" / "+view().fields().size():"SmallGame";
+            label(g,status,x+111,y+h-20,w-180,MUTED);
+            super.extractRenderState(g,mx,my,delta);
+        }
+    }
+}
