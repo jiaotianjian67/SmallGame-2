@@ -252,7 +252,7 @@ rules.json 示例
 ```
 
 - lowerLayers 和 holdTicks 必须同时出现，分别为整数 8 和 1–40。上层 min、max 仍为 1–8，min ≤ max。两个新键与 cooldownTicks 互斥。只使用 cooldownTicks 的旧包保留点击即挖、最后一片同时清支撑的行为。
-- 各模式继续配置 loadout，JSON 键 yield 表示每次成功的数量。上层、下层均按每片计算，托底不奖励。满栏仍可挖，超过上限的部分丢弃。
+- 各模式继续配置 loadout，JSON 键 yield 表示每片的奖励数量。上层、下层均按每片计算，托底不奖励。满栏仍可挖，超过上限的部分丢弃。
 - 第一片也必须按满 holdTicks。持有虚拟工具沿视线挖掘，距离不超过 4.5 格。松开、换目标、失去资格或切走工具会取消未完成的进度。上层挖尽才露出下层。下层最后一片挖完连同托底移除。碰撞和事务见[运行时](../game/runtime.md)。
 
 ### room:target_distance
@@ -276,3 +276,7 @@ rules.json 示例
 仅在 choose 取本房在线存活者的脚中心快照，计算到最近目标格中心的水平欧氏距离。首轮若没有足位快照则按普通布局。精确格数、可达覆盖和避免永久站位优先，在候选中尽量提高所有人中最小的距离，达到阶段目标即视作满足。此值是期望下限，无法保证每人每轮实际距离单调增加。沿用原有轮速和发放配置。
 
 日志 TargetDistance 包含 round、safeCells、requestedTenths、actualMilli（开赛顺序过滤后各人的距离向下取整至千分格，空数组表示没有快照）、degraded（正目标下无快照或有人未达标）。不附身份、坐标，不发给客户端。
+
+## rc.13 每次采集片数
+
+格式 1、L1，沿用 arena:segmented_cover。在 arena.cover 内可写 layersPerHarvest，整数 1 或 2，默认 1，仅与 lowerLayers 和 holdTicks 同用。非法配置拒载。每满 holdTicks 同列原子移除至多指定片数，可从上层余一片接着消耗下层第一片，不跨列。剩余不足按实际片数乘以 yield 计奖。写失败不给奖。升级先换核心，降级先换旧包。

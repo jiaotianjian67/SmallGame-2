@@ -1,3 +1,11 @@
+# 0.1.0-rc.13 · 2026-12-15
+
+本地 fix/rc13-opening-camera，开场 1dae95d，采集 0adbbc2，双人局及最终核心 a8545c8ffa7b3aa6069578167edf57634581e3c6。运行 JAR SHA-256 为 B0F4D7D1A38D55FF88FC8B59D39B2594D825F04836CE05430F0349097C2D47D0。
+
+原服 127.0.0.1:25585，控制文件 .local/playrc13c.cmds。保留 TNT Run 1.0.2、色盲派对 1.0.2 candidate-03 和雪球大战 1.2.0。恢复 rc.12 要先恢复雪球大战 1.1.1，再换核心，备份 .local/backups/before-rc13。不要覆盖世界或线上编辑。
+
+原准备倒计时后独立镜头环绕 120 tick，按出生脚位升高 8.5 格，悬停 60 tick 后开赛。双人胜者可在终局前确定，旁路测试应分别检查 winner() 和 done()。干净构建 20 项通过，三款经典模式完成原服双端验证。详见 dist/0.1.0-rc.13/功能图解.md 与 验证记录.md。未逐派对模式和高延迟验收。#29 仍需自然鼠标边走边转及丢帧条件复测，确认不漏挖、松手即停。未推送、合并、发布。
+
 # 0.1.0-rc.12 · 2026-12-15
 
 核心 7f57704f2ff68636e554da785a08da5b55ece2c0，分支 fix/rc12-spectator。运行 JAR SHA-256 为 9764F4D0C847E8545CE08113EA6E03236D8266D5507AC2DB44F65EEDE7B8D8A7。原服 127.0.0.1:25585 已保留雪球大战 1.1.1、色盲派对 1.0.2 candidate-03、TNT Run 1.0.2。控制文件 .local/playrc12b.cmds，rc.11 备份 .local/backups/before-rc12。
