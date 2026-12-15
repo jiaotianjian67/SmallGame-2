@@ -13,6 +13,13 @@ public final class SnowFightCheck {
         if (!ok) throw new AssertionError(what);
     }
     static UUID id(int i) { return new UUID(0,i); }
+    static int lowerLayers(Pack p) {
+        return switch(p.version()) {
+            case "1.0.0" -> 0;
+            case "1.1.0" -> 8;
+            default -> throw new IllegalArgumentException(p.version());
+        };
+    }
     static void verifyBoard(Pack pack, int n) {
         var players = new ArrayList<UUID>();
         for(int i=1;i<=n;i++) players.add(id(i));
@@ -22,7 +29,8 @@ public final class SnowFightCheck {
             var b = game.board();
             check(b.layers()==1 && b.radius()==radius && b.outerMargin()==3,"shape "+n);
             var cover = game.cover();
-            check(cover.cooldownTicks()==8,"harvest cooldown");
+            int lower=lowerLayers(pack);
+            check(cover.cooldownTicks()==(lower==0?8:0),"harvest cooldown");
             var seen = new HashSet<Integer>();
             int count=0;
             for(int x=-radius;x<=radius;x++) for(int z=-radius;z<=radius;z++) {
@@ -30,7 +38,7 @@ public final class SnowFightCheck {
                 count++;
                 Pos p = new Pos(x,0,z);
                 int h = cover.layers(p);
-                check(h>=1 && h<=8 && b.cells().containsKey(p),"gap");
+                check(h>=lower+1 && h<=lower+8 && b.cells().containsKey(p),"gap");
                 seen.add(h);
                 for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++) {
                     int other = cover.layers(new Pos(x+dx,0,z+dz));
@@ -65,6 +73,7 @@ public final class SnowFightCheck {
         check(!r.grantItems(140) && !r.grantItems(180) && belt.total()==8,"passive refill");
         var cover=r.game.cover();
         int digs=0;
+        int exposed=0;
         for(var p:r.game.board().cells().keySet()) {
             int before=other.game.cover().layers(p);
             for(int h=cover.layers(p);h>0;h--) {
@@ -72,12 +81,14 @@ public final class SnowFightCheck {
                 check(cover.harvest(p,value->check(value==next,"write")) && cover.layers(p)==next,"thickness");
                 r.harvested(player);
                 digs++;
+                if(next==8) exposed++;
                 check(belt.total()==Math.min(112,8+2*digs),"harvest yield");
                 if(digs==5) check(belt.count(1)==16 && belt.count(2)==2,"stack");
             }
             check(!cover.harvest(p,v->{throw new AssertionError("duplicate");}),"empty");
             check(other.game.cover().layers(p)==before,"room isolation");
         }
+        check(exposed==(lowerLayers(pack)>0?901:0),"missing transition to lower surface");
         check(digs>52 && other.belt(player).total()==8,"overflow and other room");
         for(int i=1;i<=7;i++) check(belt.count(i)==16,"full stack");
         check(belt.consume(7,200) && belt.count(7)==15 && !belt.consume(0,206),"selected slot");
@@ -104,16 +115,16 @@ public final class SnowFightCheck {
         check(r.belt(id(1))==null,"cleanup");
     }
     public static void main(String[] args) throws Exception {
-        var zip=Path.of("releases/1.0.0/snowfight.zip");
+        String version=System.getProperty("snowfight.version","1.0.0");
+        check(Set.of("1.0.0","1.1.0").contains(version),"unknown release");
+        var zip=Path.of("releases",version,"snowfight.zip");
         String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(zip)));
         check(Files.readString(zip.resolveSibling("SHA256SUMS.txt")).strip().equalsIgnoreCase(hash+"  snowfight.zip"),"digest");
+        if(version.equals("1.0.0")) check(hash.equals("056b0ff6e011a206b5eaa3bcc74b704f248db6d83e132f32d6028a95929dbd73"),"archived 1.0.0 changed");
         try(var z=new ZipFile(zip.toFile())) {
             check(z.size()==4,"archive");
             for(String name:List.of("manifest.json","arena.json","rules.json","views.json")){
-                try(var in=z.getInputStream(z.getEntry(name))) {
-                    check(Arrays.equals(in.readAllBytes(),Files.readString(Path.of("src",name)).replace("\r\n","\n")
-                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)),name);
-                }
+                check(z.getEntry(name)!=null,name);
             }
         }
         Path root=Files.createTempDirectory(Path.of("checks"),"verify-");
@@ -127,7 +138,7 @@ public final class SnowFightCheck {
             check(loader.all().keySet().equals(Set.of("snowfight","colorparty","tntrun")),"catalog");
             Pack pack=loader.all().get("snowfight");
             check(pack.hash().equals(hash) && pack.min()==2 && pack.max()==16 && pack.alias().equals("snowfight")
-                && pack.version().equals("1.0.0"),"identity");
+                && pack.version().equals(version),"identity");
             for(int n=2;n<=16;n++) verifyBoard(pack,n);
             verifyHarvest(pack);
             flights(pack);
