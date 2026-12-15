@@ -4,7 +4,7 @@
 
 |版本|SHA-256|用途|
 |---|---|---|
-|[1.1.0](snowfight.zip)|`810A5BC53AAD9C29908180A0D610FB0EA3AA14FB922A278E21885A8B600C687C`|目标 0.1.0-rc.11，待正向验证|
+|[1.1.0](snowfight.zip)|`810A5BC53AAD9C29908180A0D610FB0EA3AA14FB922A278E21885A8B600C687C`|0.1.0-rc.11 原服双端验收件|
 |[1.0.0](../1.0.0/snowfight.zip)|`056B0FF6E011A206B5EAA3BCC74B704F248DB6D83E132F32D6028A95929DBD73`|原服 rc.10 基线与同名回退|
 
 ## 相对 1.0.0 的变化
@@ -28,8 +28,25 @@ java -ea -cp "checks/build;$cp" io.github.jiaotianjian67.smallgame.RevisionCheck
 
 rc.10 核心 5d7bd7ce1e9ccc76d775c3798cd3819cebe958c4，实服 1.0.0 摘要与归档一致。RevisionCheck 退出 0，核对新 ZIP 四文件、摘要与允许的字段差异。旧核心冷加载拒绝缺少 arena:segmented_cover 的候选，热更保留旧修订，恢复旧文件成功。SnowFightCheck 在原包下分别与两款内置示例及两款 1.0.2 同目录加载，退出 0。
 
-预检使用开发中 rc.11 的加载、场地、房间与规则源码，独立输出至 checks/build/pre11，缺少的依赖来自 rc.10。RevisionCheck accept 和 SnowFightCheck（-Dsnowfight.version=1.1.0）均退出 0。已覆盖同名替换、占座修订隔离、非法 ZIP 回退、2–16 人与 8 种子、901 个位置从上层到下层再逐片耗尽、库存和终局。预检调用采集回调，不覆盖真实按键时序、世界写入和客户端。仍需配套完整 JAR 复验。
+最终验证使用核心 435f851b66cede4e3b2ba5e6725fd9186d4418f0，rc.11 JAR 的 SHA-256 为 6E9BD8C42FA059A11B4073A2F4A4CD433E67EAA7C22BE2D760D9A4C5E9547F4C。用 rc.11 和 accept 重跑上方命令，再执行以下命令。所有检查退出码均为 0。
 
-## 待验收
+```powershell
+$dist = "$core/dist/0.1.0-rc.11"
+$cp = "$dist/smallgame-0.1.0-rc.11.jar;" + (Get-Content "$core/.local/server.cp" -Raw).Trim()
+javac -encoding UTF-8 -proc:none -cp $cp -d checks/build checks/SnowFightCheck.java
+foreach ($v in '1.0.0','1.1.0') {
+    java -ea -cp $cp "$core/scripts/VerifyPreviousPacks.java" "releases/$v"
+    java -ea "-Dsnowfight.version=$v" -cp "checks/build;$cp" io.github.jiaotianjian67.smallgame.SnowFightCheck "$core/build/packs/TNTRun.zip" "$core/build/packs/ColorParty.zip"
+}
+java -ea '-Dsnowfight.version=1.1.0' -cp "checks/build;$cp" io.github.jiaotianjian67.smallgame.SnowFightCheck "$dist/TNTRun.zip" "$dist/ColorParty.zip"
+```
 
-rc.11 加载、同名升级与旧房锁定、双端持续挖掘与松手、裂纹音效、实际击退距离、支撑撤除、清场及重租待核对。未部署，不能将原版实测结果用于本版。
+两版本各测 2–16 人 × 8 个地形种子、库存、投掷额度、胜负、损坏文件回退与卸载。1.1.0 的 901 个位置均从上层切换到下层并逐片耗尽。两版本分别搭配内置 1.0.1 和 rc.10 时的两款 1.0.2 做共存检查。另用 rc.11 交付的两款包验证 1.1.0 共存。新旧房锁定与同名回退在隔离目录执行。
+
+## 主对话原服取证
+
+固定服 127.0.0.1:25585，1.1.0 游戏包提交 242098830b7e159dde42a8fb12970d419ba8982a。[双端 F2 对照](../../README.md#按住左键时的裂纹)已复核。截图下方的保存提示来自连续取图，未覆盖目标方块。
+
+- 表层厚度 1、2、8 片分别需 9、10、16 次成功采集。可见裂纹，松手与切槽能中断，下层最后一片可站立，耗尽后撤去支撑并落台。观测端两局分别收到 25 和 20 次破坏音效包。未主观试听。
+- #19 单独使用平坦雪面做对照。每版原版、增强端各投 3 次，水平位移从约 1.785 格增至 5.368 格，约 3.007 倍，生命值保持 20。该结果不代表在坡面、移动、碰撞或边界限位下每次都移动相同距离。
+- 16 人仅离线。尚未在本包实机逐项重验跨房、满载、各游戏副手的位移比例和全部结算入口。远端 main 仍需集成所依赖的公共核心，保留 Draft。
