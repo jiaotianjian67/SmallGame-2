@@ -16,7 +16,7 @@ public final class SnowFightCheck {
     static int lowerLayers(Pack p) {
         return switch(p.version()) {
             case "1.0.0" -> 0;
-            case "1.1.0", "1.1.1" -> 8;
+            case "1.1.0", "1.1.1", "1.2.0" -> 8;
             default -> throw new IllegalArgumentException(p.version());
         };
     }
@@ -72,24 +72,29 @@ public final class SnowFightCheck {
         check(r.isTool(player,0) && belt.count(1)==8 && belt.total()==8 && r.nextGrant(player)==0,"start");
         check(!r.grantItems(140) && !r.grantItems(180) && belt.total()==8,"passive refill");
         var cover=r.game.cover();
-        int digs=0;
+        int removed=0;
+        int batch=pack.version().equals("1.2.0")?2:1;
         int exposed=0;
         for(var p:r.game.board().cells().keySet()) {
             int before=other.game.cover().layers(p);
-            for(int h=cover.layers(p);h>0;h--) {
-                int next=h-1;
+            int initial=cover.layers(p), actions=0;
+            for(int h=initial;h>0;h-=batch) {
+                int next=Math.max(0,h-batch);
                 check(cover.harvest(p,value->check(value==next,"write")) && cover.layers(p)==next,"thickness");
-                r.harvested(player);
-                digs++;
-                if(next==8) exposed++;
-                check(belt.total()==Math.min(112,8+2*digs),"harvest yield");
-                if(digs==5) check(belt.count(1)==16 && belt.count(2)==2,"stack");
+                for(int i=0;i<h-next;i++) r.harvested(player);
+                actions++;
+                removed+=h-next;
+                if(h>8 && next<=8) exposed++;
+                int total=Math.min(112,8+2*removed);
+                check(belt.total()==total,"harvest yield");
+                check(belt.count(1)==Math.min(16,total) && belt.count(2)==Math.clamp(total-16,0,16),"stack");
             }
+            check(actions==(initial+batch-1)/batch,"actions per cell");
             check(!cover.harvest(p,v->{throw new AssertionError("duplicate");}),"empty");
             check(other.game.cover().layers(p)==before,"room isolation");
         }
         check(exposed==(lowerLayers(pack)>0?901:0),"missing transition to lower surface");
-        check(digs>52 && other.belt(player).total()==8,"overflow and other room");
+        check(removed>52 && other.belt(player).total()==8,"overflow and other room");
         for(int i=1;i<=7;i++) check(belt.count(i)==16,"full stack");
         check(belt.consume(7,200) && belt.count(7)==15 && !belt.consume(0,206),"selected slot");
         r.harvested(player);
@@ -116,7 +121,7 @@ public final class SnowFightCheck {
     }
     public static void main(String[] args) throws Exception {
         String version=System.getProperty("snowfight.version","1.0.0");
-        check(Set.of("1.0.0","1.1.0","1.1.1").contains(version),"unknown release");
+        check(Set.of("1.0.0","1.1.0","1.1.1","1.2.0").contains(version),"unknown release");
         var zip=Path.of("releases",version,"snowfight.zip");
         String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(zip)));
         check(Files.readString(zip.resolveSibling("SHA256SUMS.txt")).strip().equalsIgnoreCase(hash+"  snowfight.zip"),"digest");
@@ -146,8 +151,24 @@ public final class SnowFightCheck {
                 var g=new Game(pack,List.of(id(1),id(2)),0,42);
                 var fall=new Foot(0,-2.01,0,false);
                 g.tick(t,both?Map.of(id(1),fall,id(2),fall):Map.of(id(1),fall),null);
-                check(g.done() && Objects.equals(g.winner(),both?null:id(2)),"fall priority");
+                check(Objects.equals(g.winner(),both?null:id(2)),"fall priority");
+                boolean continued=!both && t<2400 && !Boolean.getBoolean("snowfight.legacyDuel");
+                check(g.done()!=continued,"duel settlement timing");
+                if(continued){
+                    g.tick(t+1,Map.of(id(2),fall),null);
+                    check(g.done() && id(2).equals(g.winner()),"locked winner fell");
+                    var timeout=new Game(pack,List.of(id(1),id(2)),0,42);
+                    timeout.tick(t,Map.of(id(1),fall),null);
+                    timeout.tick(2400,Map.of(),null);
+                    check(timeout.done() && id(2).equals(timeout.winner()),"locked winner timeout");
+                }
             }
+            var trio=new Game(pack,List.of(id(1),id(2),id(3)),0,42);
+            var below=new Foot(0,-2.01,0,false);
+            trio.tick(1,Map.of(id(1),below),null);
+            check(!trio.done() && trio.winner()==null,"two survivors");
+            trio.tick(2,Map.of(id(2),below),null);
+            check(trio.done() && id(3).equals(trio.winner()),"trio settlement");
             Files.writeString(snow,"broken");
             loader.reload();
             check(loader.all().get("snowfight").hash().equals(hash),"rollback");

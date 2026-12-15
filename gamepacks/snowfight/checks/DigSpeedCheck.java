@@ -3,7 +3,6 @@ package io.github.jiaotianjian67.smallgame;
 import java.nio.file.*;
 import java.util.*;
 import java.util.zip.ZipFile;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static io.github.jiaotianjian67.smallgame.RevisionCheck.*;
 
 public final class DigSpeedCheck {
@@ -15,13 +14,10 @@ public final class DigSpeedCheck {
         check(baseline.equals("810a5bc53aad9c29908180a0d610fb0ea3aa14fb922a278e21885a8b600c687c"),"wrong rollback ZIP");
         check(Files.readString(zip.resolveSibling("SHA256SUMS.txt")).strip()
             .equalsIgnoreCase(hash+"  snowfight.zip"),"wrong checksum");
+        check(hash.equals("31877dac3dcf863d788ef064188b6beff551a81a0328dd44d5e8a2724fdc0951"),"1.1.1 archive changed");
         try(var a=new ZipFile(old.toFile()); var b=new ZipFile(zip.toFile())) {
             check(b.size()==4,"archive");
             for(String name:List.of("manifest.json","arena.json","rules.json","views.json")){
-                try(var in=b.getInputStream(b.getEntry(name))){
-                    check(Arrays.equals(in.readAllBytes(),Files.readString(Path.of("src",name))
-                        .replace("\r\n","\n").getBytes(UTF_8)),name+" source mismatch");
-                }
                 var expected=read(a,name);
                 if(name.equals("manifest.json")) expected.addProperty("version","1.1.1");
                 if(name.equals("arena.json")) expected.getAsJsonObject("cover").addProperty("holdTicks",2);

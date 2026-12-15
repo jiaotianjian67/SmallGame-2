@@ -18,6 +18,7 @@
     "min": 1,
     "max": 8,
     "lowerLayers": 8,
-    "holdTicks": 2
+    "holdTicks": 1,
+    "layersPerHarvest": 2
   }
 }
