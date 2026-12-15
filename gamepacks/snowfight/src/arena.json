@@ -1,0 +1,17 @@
+{
+  "shape": "circle",
+  "layers": 1,
+  "spacing": 4,
+  "outerMargin": 3,
+  "radiusSteps": [
+    {"from": 2, "radius": 12},
+    {"from": 9, "radius": 13},
+    {"from": 11, "radius": 14},
+    {"from": 12, "radius": 15},
+    {"from": 14, "radius": 16},
+    {"from": 16, "radius": 17}
+  ],
+  "palette": {"snow": "积雪"},
+  "underlay": "minecraft:snow_block",
+  "cover": {"material": "minecraft:snow", "min": 1, "max": 8, "cooldownTicks": 8}
+}

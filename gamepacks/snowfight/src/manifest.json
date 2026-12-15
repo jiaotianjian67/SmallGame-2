@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "snowfight",
+  "alias": "snowfight",
+  "version": "1.0.0",
+  "name": "雪球大战",
+  "mode": "经典",
+  "description": "开局 8 枚雪球。第 1 格木铲左键铲一层雪，获得 2 枚，挖穿后留下永久洞。选第 2–8 格右键投球击退对手。120 秒内最后存活者获胜，超时多人或同时全灭无人获胜。",
+  "icon": "minecraft:snowball",
+  "min": 2,
+  "max": 16,
+  "countdown": 5,
+  "grace": 0,
+  "level": "L1",
+  "requires": [
+    "core:1", "room:large", "arena:circle", "arena:radius_steps",
+    "arena:underlay", "arena:cover", "room:modes",
+    "items:loadout", "items:knockback_snowball"
+  ],
+  "optional": [],
+  "depends": []
+}

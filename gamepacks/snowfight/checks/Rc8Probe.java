@@ -20,7 +20,10 @@ class Rc8Probe {
         var arena = """
             {"shape":"circle","radius":%s,"outerMargin":3,"layers":1,"spacing":5,"palette":{"%s":"测试面"}}
             """.formatted(radius,block);
-        var rules = Files.readString(Path.of("src/rules.json"));
+        // rc.8 不支持 loadout，仅保留原有判胜规则。
+        var json = com.google.gson.JsonParser.parseString(Files.readString(Path.of("src/rules.json"))).getAsJsonObject();
+        json.remove("modes");
+        var rules = json.toString();
         var views = Files.readString(Path.of("src/views.json"));
         try (var zip = new ZipOutputStream(Files.newOutputStream(file))) {
             for (var e : Map.of("manifest",manifest,"arena",arena,"rules",rules,"views",views).entrySet()) {

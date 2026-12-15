@@ -1,5 +1,20 @@
 {
   "variables": {},
+  "modes": [
+    {
+      "id": "classic",
+      "label": "经典",
+      "loadout": {
+        "tool": "wooden_shovel",
+        "toolSlot": 1,
+        "item": "knockback_snowball",
+        "firstSlot": 2,
+        "lastSlot": 8,
+        "initial": 8,
+        "yield": 2
+      }
+    }
+  ],
   "events": [
     {"on": "fall", "actions": [{"op": "eliminate"}]}
   ],

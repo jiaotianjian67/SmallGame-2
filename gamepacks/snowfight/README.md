@@ -1,6 +1,6 @@
 # 雪球大战 · SnowFight 1.0.0
 
-[玩法 #13](https://github.com/jiaotianjian67/SmallGame-2/issues/13) 当前处于开发期。ID、别名均为 `snowfight`。本目录的规则与 HUD 可离线验证，缺少公共能力时不能安装。尚未生成正式 ZIP。
+[玩法 #13](https://github.com/jiaotianjian67/SmallGame-2/issues/13) · [1.0.0 验收候选与验证记录](releases/1.0.0/NOTES.md)。ID、别名均为 `snowfight`。已通过 rc.9 离线验证，待原服实机。
 
 ## 经典模式
 
@@ -29,13 +29,13 @@
 
 ## 接口与参数
 
-- [#14](https://github.com/jiaotianjian67/SmallGame-2/issues/14) 目标 2–16 人。建议按开赛人数锁定半径，2–8 人为 12，9–16 人依次为 13、13、14、15、15、16、16、17。外扩 3 格仅作为下落空间。小局容易相持，需统计超时比例。
-- [#15](https://github.com/jiaotianjian67/SmallGame-2/issues/15) 单层平台的每格厚度为 1–8 片。最后一片仍须有支撑，铲完同步撤掉支撑。建议 8 tick 一铲，满仓仍可挖，超量作废。薄处易失足，需复测出生点与边沿。
-- [#16](https://github.com/jiaotianjian67/SmallGame-2/issues/16) 虚拟工具和多槽弹药。仅开局赠送 8 枚，此后只靠铲雪。建议投掷间隔 6 tick，验证多人同时投掷的公平性、弹道预算与网络流量。以上建议参数待平台确认与实测调优。
+- [#14](https://github.com/jiaotianjian67/SmallGame-2/issues/14) 2–16 人，准备倒计时 5 秒，断线宽限 0 秒。按开赛人数锁定半径，2–8 人为 12，9–16 人依次为 13、13、14、15、15、16、16、17。外扩 3 格仅作为下落空间。小局可能相持，需统计超时比例。
+- [#15](https://github.com/jiaotianjian67/SmallGame-2/issues/15) 每格 1–8 片雪，瞄准 4.5 格内的雪面左键采集，间隔 8 tick。最后一片铲完同步撤掉支撑。满仓仍可挖，超量作废。
+- [#16](https://github.com/jiaotianjian67/SmallGame-2/issues/16) 开局赠送 8 枚，此后只靠铲雪。投掷间隔 6 tick，个人最多 2 枚在途，全房最多 32 枚。只消耗所选格的雪球，空格请切换到有球的一格。
 
 ## 安装、更新与回退
 
-待接口交付后核对核心版本、能力清单、源码与 ZIP 四文件和 SHA-256。预期交付路径为 `releases/1.0.0/snowfight.zip`。只有服务端安装 L1 包。首次使用由管理员核对预设维度与绑定，按平台说明初始化。由主对话协调固定服备份，在世界 smallgame/packs 下放入一个同 ID 的包，执行 /sg reload，核对 /sg status、入口、开局修订与剩余空房。
+先核对 rc.9 核心和 [ZIP 摘要](releases/1.0.0/SHA256SUMS.txt)。从 rc.8 更换核心需正常保存、停服备份及重启。只有服务端安装 L1 包。首次使用由管理员核对预设维度与绑定，按平台说明初始化。由主对话协调固定服备份，在世界 smallgame/packs 下放入唯一的 [snowfight.zip](releases/1.0.0/snowfight.zip)，执行 /sg reload，核对 /sg status、入口、开局修订与剩余空房。
 
 升级前检查服内编辑，保存原 ZIP 到加载目录外。新版本同名替换，旧房保持原修订。回退时恢复旧件并重载，首次安装的回退为移出新包并重载。等待旧房退出，勿删除世界或自行改绑维度。
 
