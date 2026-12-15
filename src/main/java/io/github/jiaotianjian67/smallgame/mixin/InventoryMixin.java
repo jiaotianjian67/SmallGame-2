@@ -15,6 +15,16 @@ abstract class InventoryMixin {
     @Shadow public ServerPlayer player;
     private static final String THREAD="Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
 
+    @Inject(method="handleMovePlayer",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$scene(CallbackInfo ci){
+        if(SmallGame.watching(player,true))ci.cancel();
+    }
+
+    @Inject(method="handleTeleportToEntityPacket",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$restrictSpectate(CallbackInfo ci){
+        if(SmallGame.watching(player,false))ci.cancel();
+    }
+
     @Inject(method="handleContainerClick",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$click(CallbackInfo ci){
         // SmallGame's menu overrides clicked() and never moves items.

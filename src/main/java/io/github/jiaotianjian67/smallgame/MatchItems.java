@@ -26,7 +26,7 @@ final class MatchItems {
 
     static boolean present(Room r,UUID id){
         return !r.finished&&!r.building&&r.game!=null&&!r.game.done()&&r.members.containsKey(id)
-            &&!r.offline.containsKey(id)&&!r.benched.contains(id)&&r.game.alive(id);
+            &&!r.offline.containsKey(id)&&!r.spectators.containsKey(id)&&r.game.alive(id);
     }
 
     private static boolean eligible(Room r,ServerPlayer p,AABB area){

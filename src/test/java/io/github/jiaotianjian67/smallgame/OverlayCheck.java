@@ -4,7 +4,33 @@ import java.nio.file.Path;
 import java.util.UUID;
 
 public final class OverlayCheck {
+    private static void countdown(){
+        var samples=new Timers.Progress();
+        assert samples.sample(0,400,400,true)==1f;
+        for(int t=1;t<280;t++)
+            assert (samples.sample(t,400,400,false)>=0)==(t%5==0);
+        assert samples.sample(280,400,400,false)>0;
+        assert samples.sample(281,400,400,false)>0;
+        for(int duration:new int[]{20,40,100,120}){
+            long start=300,end=start+duration;
+            float visible=samples.sample(start,end,duration,true);
+            assert visible==1f;
+            // At 20 TPS the client advances halfway to a new target per tick.
+            for(long tick=start+1;tick<end-1;tick++){
+                float next=samples.sample(tick,end,duration,false);
+                assert next>=0 && next<visible;
+                assert samples.sample(tick,end,duration,false)<0;
+                visible=(visible+next)*.5f;
+            }
+            assert Math.abs(visible*duration-1f)<.001f;
+            assert samples.sample(end-1,end,duration,false)<0; // zero already targeted
+            assert samples.sample(end,end,duration,false)<0;
+            assert samples.sample(end,end+400,400,true)==1f;
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        countdown();
         var overlay=new Timers.Overlay();
         assert overlay.select(100,100,"").equals("已生存  00:00");
         assert overlay.select(119,100,"")==null;

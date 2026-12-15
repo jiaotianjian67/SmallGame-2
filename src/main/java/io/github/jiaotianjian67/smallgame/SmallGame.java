@@ -34,6 +34,16 @@ public final class SmallGame implements ModInitializer {
                 if(session!=null)session.resetUse();
             }
         });
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount)->{
+            if(live==null||!(entity instanceof ServerPlayer p))return true;
+            var r=live.seats.get(p.getUUID());
+            if(r==null||r.game==null||r.building||p.level()!=r.matchLevel)return true;
+            // Match participants normally have damage protection. Handle bypass damage
+            // before vanilla respawn can replace the player and lose their room.
+            p.setHealth(p.getMaxHealth());
+            r.game.quit(p.getUUID(),live.now+1);
+            return false;
+        });
         ServerEntityEvents.ALLOW_LOAD.register((entity,world,reason,loaded)->live==null||live.arenas.allowEntity(entity,world));
         CommandRegistrationCallback.EVENT.register((d,c,e)->Routes.register(d));
         ServerLifecycleEvents.SERVER_STARTED.register(s->{live=new Platform(s);live.start();});
@@ -61,6 +71,13 @@ public final class SmallGame implements ModInitializer {
     }
     public static boolean locked(ServerPlayer p){
         return live!=null && live.locked(p);
+    }
+    public static boolean watching(ServerPlayer p,boolean lockedOnly){
+        if(live==null)return false;
+        Room r=live.seats.get(p.getUUID());
+        if(r==null)return false;
+        var view=r.spectators.get(p.getUUID());
+        return view!=null&&(!lockedOnly||view.locked());
     }
     public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         if(live!=null)live.use(p,hand,sequence);
@@ -106,7 +123,6 @@ final class Platform {
         }
         String page="",detail="",pending="",key="";
         MatchReport report;
-        long announceAt;
         int offset,occupiedOffset;
         final Lobby.Results results=new Lobby.Results();
         long last=-100,expires;
@@ -209,6 +225,7 @@ final class Platform {
         else d.restart(now,cover.layers(d.cell));
     }
     void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
+        if(SmallGame.watching(p,false))return;
         Session s=session(p);
         Room r=seats.get(p.getUUID());
         boolean playing=r!=null && r.game!=null && !r.building;
@@ -371,6 +388,7 @@ final class Platform {
         s.vanilla.clear(p);Wire.clear(p);
     }
     private void act(ServerPlayer p,String action){
+        if(SmallGame.watching(p,true))return;
         Session s=session(p);UUID id=p.getUUID();Room r=seats.get(id);
         String[] a=action.split(" ",2);
         switch(a[0]){
@@ -409,7 +427,7 @@ final class Platform {
             case "exit","leave"->{
                 if(r!=null&&r.game!=null){confirm(p,action);return;}
                 if(r!=null)remove(r,id,p);
-                s.report=null;s.announceAt=0;s.detail="";
+                s.report=null;s.detail="";
                 if(action.equals("exit"))close(p);else open(p,"lobby");
             }
             case "confirm"->{
@@ -445,12 +463,13 @@ final class Platform {
         r.add(id,p.getName().getString(),pack);
         rooms.put(target,r);seats.put(id,r);
         display(p);
-        Session s=session(p);s.report=null;s.announceAt=0;s.pending="";s.detail="";
+        Session s=session(p);s.report=null;s.pending="";s.detail="";
         tell(p,"已加入 "+target+" · "+pack.description());
         open(p,"room");update(r);
     }
 
     void render(ServerPlayer p){
+        if(SmallGame.watching(p,true))return;
         Session s=session(p);if(s.page.isEmpty())return;
         View v=Pages.build(this,p,s);
         if(v==null){close(p);return;}
@@ -470,6 +489,8 @@ final class Platform {
         }
     }
     private void remove(Room r,UUID id,ServerPlayer p){
+        var view=r.spectators.remove(id);
+        if(view!=null)view.detach(p);
         cancelDig(id);seats.remove(id);r.items.remove(id);r.remove(id,now);
         try{
             if(p!=null){close(p);arenas.restore(p);display(p);}
@@ -487,6 +508,7 @@ final class Platform {
         try{
             arenas.restore(p);
             if(r==null||!r.offline.containsKey(id))return;
+            if(r.returnAt!=0){remove(r,id,null);return;}
             if(r.offline.get(id)<=now){remove(r,id,null);return;}
             String reason=arenas.enter(p,r.pack.id(),r.slot);
             if(!reason.isEmpty())throw new IllegalStateException(reason);
@@ -503,7 +525,7 @@ final class Platform {
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
             if(r!=null){r.items.remove(id);r.offlineItems(id);}
-            if(r!=null&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
+            if(r!=null&&r.returnAt==0&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
                 if(r.game!=null)r.suspended.put(id,arenas.foot(p,r.pack.id(),r.slot));
                 r.offline.put(id,now+20L*r.pack.grace());r.ready.remove(id);r.countdown=0;
             }else if(r!=null)remove(r,id,null);
@@ -531,9 +553,6 @@ final class Platform {
                 if(now>=s.report.expires()){
                     s.report=null;
                     if(s.page.equals("result"))close(p);
-                }else if(s.announceAt>0&&now>=s.announceAt){
-                    s.announceAt=0;
-                    s.report.show(p);
                 }
             }
             if(now%20!=0)continue;
@@ -543,6 +562,11 @@ final class Platform {
         long took=System.nanoTime()-t;maxNanos=Math.max(maxNanos,took);totalNanos+=took;samples++;
     }
     private void advance(Room r){
+        if(r.returnAt!=0){
+            if(now>=r.returnAt)finish(r,true);
+            else observe(r);
+            return;
+        }
         for(var e:Map.copyOf(r.offline).entrySet())if(now>=e.getValue())remove(r,e.getKey(),null);
         if(r.members.isEmpty()){finish(r,false);return;}
         if(r.game==null){
@@ -570,14 +594,57 @@ final class Platform {
                 if(r.finished)return;
             }
         }
-        boolean granted=r.grantItems(now);
-        if(!r.game.done())r.items.tick(r,server,now);
-        for(UUID id:feet.keySet())if(!r.game.alive(id)&&r.benched.add(id)){
-            var p=player(id);arenas.bench(p,r.pack.id(),r.slot);
-            tell(p,"跌出场地，已淘汰 · 生存 "+r.game.score(id)/20.0+" 秒");
+        if(r.game.done()){
+            r.returnAt=now+SpectatorView.DURATION;
+            r.items.clear();
+            var shot=shot(r);
+            SmallGame.LOG.info("Settlement {} tick={} returnAt={}",r.key,now,r.returnAt);
+            for(UUID id:r.members.keySet())if(!r.offline.containsKey(id))watch(r,id,shot,true);
+            return;
         }
-        if(r.game.done())finish(r,true);
-        else if(granted||now%5==0)update(r);
+        boolean granted=r.grantItems(now);
+        r.items.tick(r,server,now);
+        for(UUID id:r.members.keySet())if(!r.game.alive(id)&&!r.offline.containsKey(id)&&!r.spectators.containsKey(id))
+            watch(r,id,shot(r),false);
+        observe(r);
+        if(granted||now%5==0)update(r);
+    }
+
+    private SpectatorView.Shot shot(Room r){
+        double height=161;
+        for(UUID id:r.members.keySet()){
+            if(!r.game.alive(id)||r.offline.containsKey(id))continue;
+            var p=player(id);
+            if(p!=null){height=p.getY();break;}
+        }
+        return SpectatorView.overview(r,height);
+    }
+    private void watch(Room r,UUID id,SpectatorView.Shot shot,boolean terminal){
+        var p=player(id);
+        if(p==null||p.hasDisconnected())return;
+        cancelDig(id);
+        r.items.remove(id);
+        var previous=r.spectators.put(id,new SpectatorView(now,shot));
+        if(previous!=null)previous.detach(p);
+        Session s=session(p);
+        s.pending="";
+        if(p.containerMenu!=p.inventoryMenu)p.closeContainer();
+        close(p);
+        display(p);
+        r.spectators.get(id).start(p,r);
+        if(terminal){
+            s.report=MatchReport.create(r,id,now);
+            s.report.scene(p);
+        }else MatchReport.eliminated(p,r.game,id);
+    }
+    private void observe(Room r){
+        for(var entry:r.spectators.entrySet()){
+            var p=player(entry.getKey());
+            if(p!=null&&entry.getValue().tick(p,r,now)){
+                open(p,"hud");
+                tell(p,"可在本房自由飞行旁观 · /sg leave 退出");
+            }
+        }
     }
     private final Set<String> clearing=new HashSet<>();
     private final Deque<Room> terrain=new ArrayDeque<>();
@@ -615,19 +682,20 @@ final class Platform {
         for(UUID id:r.members.keySet())cancelDig(id);
         if(!r.finish())return;
         rooms.remove(r.key);
-        SmallGame.LOG.info("Finish {} {} {}",r.key,r.match,!success?"中止":r.game.winner()==null?"无人获胜":"有冠军");
+        SmallGame.LOG.info("Finish {} {} {} tick={}",r.key,r.match,!success?"中止":r.game.winner()==null?"无人获胜":"有冠军",now);
         for(UUID id:r.members.keySet()){
             seats.remove(id);
             ServerPlayer p=player(id);
             if(p==null||r.offline.containsKey(id))continue;
             try{
+                var view=r.spectators.remove(id);
+                if(view!=null)view.detach(p);
                 close(p);arenas.restore(p);display(p);Session s=session(p);s.pending="";
                 if(success){
-                    s.report=MatchReport.create(r,id,now);
+                    if(s.report==null)s.report=MatchReport.create(r,id,now);
                     s.results.record(r.pack,r.modeLabel(),s.report.summary(),s.report.result()==MatchReport.Result.WIN);
-                    // Let the dimension change finish before playing personal effects.
-                    s.announceAt=now+12;
-                }else tell(p,"本局中止，已退出房间");
+                    s.report.sendChat(p);
+                }else {s.report=null;tell(p,"本局中止，已退出房间");}
             }catch(Exception e){blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,e);}
         }
         if(r.game!=null){

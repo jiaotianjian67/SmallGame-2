@@ -19,7 +19,7 @@ import net.minecraft.world.item.*;
 /** Virtual items never enter inventory, saves, drops or the room snapshot. */
 public final class Hotbar {
     private final ItemStack[] overlay=new ItemStack[9];
-    private boolean locked, playing;
+    private boolean locked, playing, spectating;
     private String target="";
     private ServerPlayer owner;
     private ItemStack offhand;
@@ -98,13 +98,15 @@ public final class Hotbar {
     }
 
     private void updateOverlay(ServerPlayer p,boolean active,Room room){
-        boolean match=room!=null && room.game!=null && !room.building;
+        boolean watching=room!=null && room.spectators.containsKey(p.getUUID());
+        boolean match=!watching && room!=null && room.game!=null && !room.building;
         String next=match?room.game.hotbarTarget():"";
         boolean fresh=owner!=p;
         var nextBelt=active&&match?room.belt(p.getUUID()):null;
         boolean sameBelt=nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
-        if(!fresh && sameBelt && active==locked && match==playing && next.equals(target) && kind.equals(item))return;
+        if(!fresh && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
+        spectating=watching;
         if(fresh || locked!=active)InventoryLock.sync(p,active);
         belt=nextBelt;revision=belt==null?0:belt.revision();
         owner=p;locked=active;playing=match;target=next;
@@ -121,7 +123,7 @@ public final class Hotbar {
         ItemStack preview=next.isEmpty()?null:new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(next)));
         for(int slot=0;slot<9;slot++){
             ItemStack before=overlay[slot];
-            ItemStack after=!active?null:slot==(match?8:0)?compass:preview;
+            ItemStack after=!active||watching?null:slot==(match?8:0)?compass:preview;
             if(belt!=null&&slot<8){
                 int count=belt.count(slot);
                 after=slot==belt.spec.toolSlot()-1?tool(room.game.cover().segmented()):count>0?new ItemStack(Items.SNOWBALL,count):null;

@@ -155,7 +155,7 @@ final class Pages {
                 if(!r.modes.isEmpty())fields.add(f("sg_mode","模式",r.modeLabel()));
                 itemHint(r,id,fields,platform.now,Wire.enhanced(p));
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
-                else fields.add(f("out","已淘汰","跌出场地"));
+                else fields.add(f("out","已淘汰","自由旁观 · /sg leave 退出"));
             }
             case "result"->{
                 var report=s.report;

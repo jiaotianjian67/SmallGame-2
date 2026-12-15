@@ -79,12 +79,33 @@ final class Timers {
             return text;
         }
     }
+    // Vanilla lerps to each target for 100 ms. Send the end of that
+    // interpolation window, leaving the authoritative deadline untouched.
+    static final class Progress {
+        private long lastTick=Long.MIN_VALUE;
+        private float lastValue=-1;
+        float sample(long now,long end,long span,boolean reset){
+            long left=end-now;
+            boolean smooth=left<=120;
+            if(left<=0 || !reset && (lastTick==now || !smooth && left%5!=0))return -1;
+            lastTick=now;
+            float value=progress(!reset && smooth?now+2:now,end,span);
+            if(!reset && value==lastValue)return -1;
+            return lastValue=value;
+        }
+    }
     private static final class Bar {
         final ServerBossEvent event=new ServerBossEvent(UUID.randomUUID(),Component.empty(),
             BossBarColor.BLUE,BossBarOverlay.PROGRESS);
+        final Progress samples=new Progress();
         UUID match;
         long end,span,seconds=-1;
         boolean preparing;
+        void refresh(ServerPlayer p,long now,boolean reset){
+            float target=samples.sample(now,end,span,reset);
+            if(target>=0)event.setProgress(target);
+            if(reset)event.addPlayer(p);
+        }
     }
 
     static long seconds(long now,long start,long end){
@@ -119,8 +140,8 @@ final class Timers {
             grant.event.setColor(BossBarColor.PURPLE);
             grant.event.setName(Component.literal(GrantClock.remaining(next,now)));
         }
-        if(reset||(next-now)%5==0)grant.event.setProgress(progress(now,next,r.selectedMode().intervalTicks()));
-        if(reset)grant.event.addPlayer(p);
+        if(reset)grant.span=r.selectedMode().intervalTicks();
+        grant.refresh(p,now,reset);
     }
     private void countdown(ServerPlayer p,Room r,long now,boolean preparing,long end){
         UUID id=p.getUUID();
@@ -137,9 +158,7 @@ final class Timers {
             bar.event.setName(Component.literal(title));
             bar.event.setColor(seconds<=3?BossBarColor.RED:preparing?BossBarColor.GREEN:BossBarColor.BLUE);
         }
-        // Vanilla interpolates changes. Send at most four progress samples per second.
-        if(changed||(end-now)%5==0)bar.event.setProgress(progress(now,end,bar.span));
-        if(changed)bar.event.addPlayer(p);
+        bar.refresh(p,now,changed);
     }
     private void clearOverlay(ServerPlayer p){
         if(overlays.remove(p.getUUID())!=null)p.sendOverlayMessage(Component.empty());

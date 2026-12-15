@@ -101,6 +101,10 @@ public final class Game {
         return deadline==0?limit:Math.min(deadline,limit);
     }
     public long score(UUID id) {return Math.max(0,eliminated.getOrDefault(id,now)-start);}
+    int rank(UUID id){
+        long time=score(id);
+        return 1+(int)roster.stream().filter(other->alive(other)!=alive(id)?alive(other):score(other)>time).count();
+    }
     public String title() {return str(views,"title");}
     public List<Button> buttons() {return buttons;}
     public void quit(UUID id,long tick) {

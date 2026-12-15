@@ -32,8 +32,8 @@ final class Room {
     final Set<UUID> ready=new HashSet<>();
     final Map<UUID,Long> offline=new HashMap<>();
     final Map<UUID,Foot> suspended=new HashMap<>();
-    final Set<UUID> benched=new HashSet<>();
-    long countdown,start;
+    final Map<UUID,SpectatorView> spectators=new HashMap<>();
+    long countdown,start,returnAt;
     Game game;
     boolean finished,building;
     final UUID match=UUID.randomUUID();
@@ -150,6 +150,7 @@ final class Room {
         return true;
     }
     String unavailable(Pack current){
+        if(returnAt!=0)return "结算中";
         if(current==null)return "已停用";
         if(!current.hash().equals(pack.hash()))return "旧版房间";
         if(building)return "建场中";
