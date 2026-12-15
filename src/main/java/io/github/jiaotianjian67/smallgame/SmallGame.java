@@ -27,6 +27,7 @@ public final class SmallGame implements ModInitializer {
     @Override public void onInitialize(){
         Wire.register();
         InventoryLock.register();
+        net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register(Hotbar::startTracking);
         net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((p,from,to)->{
             if(live!=null){
                 var session=live.sessions.get(p.getUUID());

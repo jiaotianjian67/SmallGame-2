@@ -1,7 +1,7 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.16.3'
 }
-version = '0.1.0-rc.9'
+version = '0.1.0-rc.10'
 group = 'io.github.jiaotianjian67'
 loom {
     splitEnvironmentSourceSets()
@@ -26,7 +26,7 @@ processResources {
     }
     assemble.dependsOn zipTask
 }
-def checks=['LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
+def checks=['HandsCheck','LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
             'ArenaGeometryCheck','TimedItemsCheck','GrantDisplayCheck','TimedArenaCheck','RoundOptionsCheck','LobbyCheck','ReportCheck','FootCheck','OverlayCheck','ShapeCheck']
 checks.each { name ->
     def runCheck=tasks.register("verify${name}",JavaExec) {
@@ -34,6 +34,7 @@ checks.each { name ->
         classpath=sourceSets.test.runtimeClasspath
         mainClass="io.github.jiaotianjian67.smallgame.${name}"
         enableAssertions=true
+        if(name=='HandsCheck') workingDir=layout.buildDirectory.get().asFile
     }
     check.dependsOn runCheck
 }

@@ -1,6 +1,9 @@
 package io.github.jiaotianjian67.smallgame;
 
 import java.util.*;
+import com.mojang.datafixers.util.Pair;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.advancements.criterion.BlockPredicate;
 import net.minecraft.world.item.component.TooltipDisplay;
@@ -24,6 +27,43 @@ public final class Hotbar {
     private Loadout.Belt belt;
     private int revision;
     int opening=-1;
+    private final Hands hands=new Hands();
+
+    // Null means vanilla owns the slot. Overlay stacks are replaced, never mutated.
+    static final class Hands {
+        private ItemStack main,other;
+        private static boolean same(ItemStack a,ItemStack b){
+            return a==b || (a!=null && b!=null && ItemStack.matches(a,b));
+        }
+        int changes(ItemStack selected,ItemStack secondary){
+            int mask=(same(main,selected)?0:1)|(same(other,secondary)?0:2);
+            main=selected;
+            other=secondary;
+            return mask;
+        }
+    }
+
+    static void startTracking(net.minecraft.world.entity.Entity entity,ServerPlayer viewer){
+        if(!(entity instanceof ServerPlayer p) || SmallGame.live==null || p==viewer)return;
+        var session=SmallGame.live.sessions.get(p.getUUID());
+        if(session==null || session.bar.owner!=p || !session.bar.locked)return;
+        var bar=session.bar;
+        int mask=(bar.selected()==null?0:1)|(bar.offhand==null?0:2);
+        if(mask!=0)viewer.connection.send(bar.equipment(mask));
+    }
+
+    private ItemStack selected(){
+        int slot=owner.getInventory().getSelectedSlot();
+        return slot>=0 && slot<overlay.length?overlay[slot]:null;
+    }
+    private ClientboundSetEquipmentPacket equipment(int mask){
+        var slots=new ArrayList<Pair<EquipmentSlot,ItemStack>>(2);
+        if((mask&1)!=0)slots.add(Pair.of(EquipmentSlot.MAINHAND,
+            (selected()==null?owner.getMainHandItem():selected()).copy()));
+        if((mask&2)!=0)slots.add(Pair.of(EquipmentSlot.OFFHAND,
+            (offhand==null?owner.getOffhandItem():offhand).copy()));
+        return new ClientboundSetEquipmentPacket(owner.getId(),slots);
+    }
 
     private static ItemStack tool(){
         var stack=new ItemStack(Items.WOODEN_SHOVEL);
@@ -46,6 +86,16 @@ public final class Hotbar {
     }
 
     void update(ServerPlayer p,boolean active,Room room){
+        if(owner!=p)hands.changes(null,null);
+        updateOverlay(p,active,room);
+        // Selection can change without a new belt revision or target.
+        int mask=hands.changes(selected(),offhand);
+        if(mask==0)return;
+        var packet=equipment(mask);
+        for(var viewer:PlayerLookup.tracking(p))viewer.connection.send(packet);
+    }
+
+    private void updateOverlay(ServerPlayer p,boolean active,Room room){
         boolean match=room!=null && room.game!=null && !room.building;
         String next=match?room.game.hotbarTarget():"";
         boolean fresh=owner!=p;
@@ -83,6 +133,28 @@ public final class Hotbar {
 
     // Vanilla resends all slots after menu interaction, teleport and rejected inventory actions.
     public static Packet<?> project(ServerPlayer p,Packet<?> packet){
+        // Vanilla can also announce real equipment while a virtual hand is active.
+        if(packet instanceof ClientboundSetEquipmentPacket gear){
+            var platform=SmallGame.live;
+            if(platform==null || !p.level().getServer().isSameThread() ||
+                !(p.level().getEntity(gear.getEntity()) instanceof ServerPlayer subject) || subject==p)return packet;
+            var session=platform.sessions.get(subject.getUUID());
+            if(session==null || session.bar.owner!=subject || !session.bar.locked)return packet;
+            var slots=gear.getSlots();
+            List<Pair<EquipmentSlot,ItemStack>> corrected=null;
+            for(int i=0;i<slots.size();i++){
+                var entry=slots.get(i);
+                ItemStack shown=switch(entry.getFirst()){
+                    case MAINHAND -> session.bar.selected();
+                    case OFFHAND -> session.bar.offhand;
+                    default -> null;
+                };
+                if(shown==null || ItemStack.matches(shown,entry.getSecond()))continue;
+                if(corrected==null)corrected=new ArrayList<>(slots);
+                corrected.set(i,Pair.of(entry.getFirst(),shown.copy()));
+            }
+            return corrected==null?packet:new ClientboundSetEquipmentPacket(gear.getEntity(),corrected);
+        }
         if(!(packet instanceof ClientboundContainerSetContentPacket || packet instanceof ClientboundContainerSetSlotPacket
                 || packet instanceof ClientboundSetPlayerInventoryPacket))return packet;
         Platform platform=SmallGame.live;
