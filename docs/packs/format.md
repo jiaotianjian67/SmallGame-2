@@ -238,3 +238,41 @@ rules.json 示例
 - arena:cover 支持方形和圆形。材质、调色板键、支撑按示例，1 ≤ min ≤ max ≤ 8，cooldownTicks 为 1–40。覆盖层和每个模式的 loadout 必须一起出现。禁止 step、choose、removeOthers、restore、grant、sparseStages 及 views.hotbar。每局起伏相邻差至多 2 层，厚度 1 靠实心支撑站立。左键沿视线 4.5 格内一次减一层，允许挖其他玩家脚下。最后一层连支撑一起移除，整局不回填。建场、恢复与采集共享每 tick 1024 写预算，采集预留两次写。写入冲突中止并隔离。
 - items:loadout 当前白名单为示例中的工具和投掷物。槽号均按 1–8，firstSlot 至 lastSlot 包含两端且不可包含 toolSlot，第 9 格保留指南针。每组 16，initial 为 0 至容量，yield 为 1–16。仅成功采集后从左到右补齐，满仓可继续挖，溢出丢弃。工具和弹药只投影给本人，不进存档或副手。断线清空弹药，恢复席位不重新发放。
 - 右键只消耗选中的非空弹药格。间隔 6 tick，个人最多 2 枚、房间最多 32 枚在途。副手模式 max 超过 8 时个人 1 枚、房间 16 枚，其余旧副手模式仍为全房 8 枚。虚拟投掷只击退同房其他存活者，按覆盖层轮廓裁剪，粒子轮转最多 8 条轨迹。离开、淘汰或结束后清理。
+
+## rc.11 分段采集与距离阶段
+
+格式仍为 L1、format 1、协议 1.0。下面是两个独立的可选扩展，均须把能力放进 manifest.requires。旧核心拒绝无法实现的新要求，加载失败保留已生效修订。公共虚拟雪球的击退调整不需要新增字段。
+
+### arena:segmented_cover
+
+沿用 [rc.9 的 arena:cover 和 items:loadout](#rc9-人数半径表与分层采集)，额外声明 arena:segmented_cover，替换 arena.cover 对象。underlay 仍为 minecraft:snow_block。
+
+```json
+{"material":"minecraft:snow","min":1,"max":8,"lowerLayers":8,"holdTicks":8}
+```
+
+- lowerLayers 和 holdTicks 必须同时出现，分别为整数 8 和 1–40。上层 min、max 仍为 1–8，min ≤ max。两个新键与 cooldownTicks 互斥。只使用 cooldownTicks 的旧包保留点击即挖、最后一片同时清支撑的行为。
+- 各模式继续配置 loadout，JSON 键 yield 表示每次成功的数量。上层、下层均按每片计算，托底不奖励。满栏仍可挖，超过上限的部分丢弃。
+- 第一片也必须按满 holdTicks。持有虚拟工具沿视线挖掘，距离不超过 4.5 格。松开、换目标、失去资格或切走工具会取消未完成的进度。上层挖尽才露出下层。下层最后一片挖完连同托底移除。碰撞和事务见[运行时](../game/runtime.md)。
+
+### room:target_distance
+
+先声明 room:sparse_stages，再声明 room:target_distance。在每个模式的 sparseStages 数组内按阶段增加可选整数 minDistanceTenths，范围 0–28，单位 0.1 格。省略或 0 沿用原布局。示例为 17×17、6 色。
+
+```json
+[
+  {"from":1,"safeCells":48},
+  {"from":5,"safeCells":44,"minDistanceTenths":10},
+  {"from":9,"safeCells":40,"minDistanceTenths":12},
+  {"from":13,"safeCells":36,"minDistanceTenths":14},
+  {"from":17,"safeCells":32,"minDistanceTenths":16},
+  {"from":21,"safeCells":28,"minDistanceTenths":18},
+  {"from":25,"safeCells":24,"minDistanceTenths":20},
+  {"from":29,"safeCells":20,"minDistanceTenths":22},
+  {"from":33,"safeCells":16,"minDistanceTenths":24}
+]
+```
+
+仅在 choose 取本房在线存活者的脚中心快照，计算到最近目标格中心的水平欧氏距离。首轮若没有足位快照则按普通布局。精确格数、可达覆盖和避免永久站位优先，在候选中尽量提高所有人中最小的距离，达到阶段目标即视作满足。此值是期望下限，无法保证每人每轮实际距离单调增加。沿用原有轮速和发放配置。
+
+日志 TargetDistance 包含 round、safeCells、requestedTenths、actualMilli（开赛顺序过滤后各人的距离向下取整至千分格，空数组表示没有快照）、degraded（正目标下无快照或有人未达标）。不附身份、坐标，不发给客户端。

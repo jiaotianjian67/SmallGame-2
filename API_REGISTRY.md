@@ -1,10 +1,14 @@
 # 当前接口和能力清单
 
-核对目标 0.1.0-rc.9。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+核对目标 0.1.0-rc.11。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+
+## 0.1.0-rc.11 公共接口 #19–#21
+
+新增 arena:segmented_cover、room:target_distance。[字段契约](docs/packs/format.md#rc11-分段采集与距离阶段)与[公共雪球击退及运行规则](docs/game/runtime.md)。沿用原 format 1 和协议 1.0。核心 435f851b66cede4e3b2ba5e6725fd9186d4418f0。
 
 ## 0.1.0-rc.9 公共接口 #14–#16
 
-新增 room:large、arena:radius_steps、arena:cover、items:loadout。[契约及组合示例](docs/packs/format.md#rc9-人数半径表与分层采集)。代码 96d8f2056036de6b6e07b17624956e471e91c8d9，离线通过，尚未部署。
+新增 room:large、arena:radius_steps、arena:cover、items:loadout。[契约及组合示例](docs/packs/format.md#rc9-人数半径表与分层采集)。代码 96d8f2056036de6b6e07b17624956e471e91c8d9，已完成固定服基础双端验收。
 
 ## 0.1.0-rc.7 公共框架 #9–#12
 
