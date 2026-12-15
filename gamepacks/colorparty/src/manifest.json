@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "colorparty",
+  "name": "色盲派对",
+  "version": "1.0.2",
+  "mode": "淘汰",
+  "description": "站上目标羊毛，最后存活者获胜。经典无道具，派对从第11轮起补给击退雪球。选第1至8格右键投掷，第9格打开控制中心。",
+  "icon": "minecraft:blue_wool",
+  "alias": "colorparty",
+  "min": 2,
+  "max": 8,
+  "countdown": 5,
+  "grace": 0,
+  "level": "L1",
+  "requires": [
+    "core:1",
+    "views:hotbar",
+    "arena:patterns",
+    "rules:exclude_previous",
+    "room:modes",
+    "items:knockback_snowball"
+  ],
+  "optional": [],
+  "depends": []
+}

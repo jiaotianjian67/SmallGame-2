@@ -1,0 +1,105 @@
+{
+  "variables": {
+    "round": 0,
+    "duration": 120
+  },
+  "events": [
+    {
+      "on": "start",
+      "actions": [
+        {
+          "op": "increment",
+          "key": "round",
+          "amount": 1
+        },
+        {
+          "op": "choose",
+          "patterns": [
+            "stripes",
+            "checker",
+            "rings"
+          ],
+          "excludePrevious": true,
+          "sparseFrom": 21
+        },
+        {
+          "op": "timer",
+          "after": "duration",
+          "event": "expire",
+          "show": true
+        }
+      ]
+    },
+    {
+      "on": "expire",
+      "actions": [
+        {
+          "op": "removeOthers"
+        },
+        {
+          "op": "timer",
+          "after": 40,
+          "event": "next",
+          "show": false
+        }
+      ]
+    },
+    {
+      "on": "next",
+      "actions": [
+        {
+          "op": "increment",
+          "key": "duration",
+          "amount": -10,
+          "min": 40
+        },
+        {
+          "op": "increment",
+          "key": "round",
+          "amount": 1
+        },
+        {
+          "op": "choose",
+          "patterns": [
+            "stripes",
+            "checker",
+            "rings"
+          ],
+          "excludePrevious": true,
+          "sparseFrom": 21
+        },
+        {
+          "op": "timer",
+          "after": "duration",
+          "event": "expire",
+          "show": true
+        }
+      ]
+    },
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": "lastAlive",
+  "tie": "none",
+  "modes": [
+    {
+      "id": "classic",
+      "label": "经典"
+    },
+    {
+      "id": "party",
+      "label": "派对",
+      "grant": {
+        "item": "knockback_snowball",
+        "from": 11,
+        "every": 3
+      }
+    }
+  ]
+}
