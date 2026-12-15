@@ -201,6 +201,29 @@ public final class Game {
         }
     }
 
+    // All supported floor blocks are full cubes. A scheduled tile still supports
+    // the player until erased, so do not advance to another tile while waiting.
+    private Pos support(Foot f) {
+        double top=Math.rint(f.y());
+        if(Math.abs(top-f.y())>1e-7)return null;
+        int y=(int)top-1,half=board.size()/2;
+        int x0=Math.max(-half,(int)Math.floor(f.minX())),x1=Math.min(half+1,(int)Math.ceil(f.maxX()));
+        int z0=Math.max(-half,(int)Math.floor(f.minZ())),z1=Math.min(half+1,(int)Math.ceil(f.maxZ()));
+        Pos best=null;
+        double area=0;
+        for(int x=x0;x<x1;x++)for(int z=z0;z<z1;z++){
+            double dx=Math.min(f.maxX(),x+1)-Math.max(f.minX(),x);
+            double dz=Math.min(f.maxZ(),z+1)-Math.max(f.minZ(),z);
+            if(dx<=0||dz<=0)continue;
+            Pos cell=new Pos(x,y,z);
+            if(!board.cells().containsKey(cell)||missing.contains(cell))continue;
+            if(x==Math.floor(f.x())&&z==Math.floor(f.z()))return cell;
+            // Strict comparison preserves x,z order on equal contact areas.
+            if(dx*dz>area){best=cell;area=dx*dz;}
+        }
+        return best;
+    }
+
     public void tick(long tick,Map<UUID,Foot> feet,Effects effects) {
         if(done || tick<=now) return;
         now=tick;
@@ -210,9 +233,9 @@ public final class Game {
             if(!alive(id)||f==null) continue;
             if(f.y()<-(board.layers()-1)*board.spacing()-2) {
                 emit("fall",id,null,effects);
-            } else if(f.grounded()) {
-                Pos p=new Pos((int)Math.floor(f.x()),(int)Math.floor(f.y()-0.05),(int)Math.floor(f.z()));
-                if(board.cells().containsKey(p) && !missing.contains(p)) emit("step",id,p,effects);
+            } else if(f.grounded()&&events.containsKey("step")) {
+                Pos p=support(f);
+                if(p!=null)emit("step",id,p,effects);
             }
         }
         scheduled.entrySet().removeIf(e -> {

@@ -21,7 +21,12 @@ public final class Api {
         void particle(Pos pos);
         default void sound(Pos pos,String sound){}
     }
-    public record Foot(double x,double y,double z,boolean grounded) {}
+    /** Position and horizontal collision bounds relative to the same arena origin. */
+    public record Foot(double x,double y,double z,boolean grounded,double minX,double maxX,double minZ,double maxZ) {
+        public Foot(double x,double y,double z,boolean grounded){
+            this(x,y,z,grounded,x-.3,x+.3,z-.3,z+.3);
+        }
+    }
     public record Field(String id,String label,String value,String icon,String region) {
         public Field(String id,String label,String value,String icon){this(id,label,value,icon,"right");}
     }

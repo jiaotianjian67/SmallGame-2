@@ -90,7 +90,9 @@ final class Platform {
             lastUse=sequence;
             return true;
         }
-        String page="",detail="",pending="",result="",again="",score="",key="";
+        String page="",detail="",pending="",key="";
+        MatchReport report;
+        long announceAt;
         int offset,occupiedOffset;
         final Lobby.Results results=new Lobby.Results();
         long last=-100,expires;
@@ -161,6 +163,11 @@ final class Platform {
             case "id"->catalog.keySet();
             case "alias"->catalog.values().stream().map(Pack::alias).toList();
             case "room"->catalog.keySet().stream().flatMap(id->java.util.stream.IntStream.rangeClosed(1,4).mapToObj(i->id+":"+i)).toList();
+            case "size"->List.of("9","13","17","21","25");
+            case "radius"->List.of("4","8","12","16");
+            case "margin"->List.of("0","3","6");
+            case "cap"->List.of("8","16","20");
+            case "choice"->List.of("again","detail","lobby");
             case "path"->List.of("manifest.countdown","arena.layers","arena.spacing","arena.size","arena.radius","arena.outerMargin","arena.maxLayers",
                 "rules.modes.0.grant.intervalTicks","rules.modes.1.grant.intervalTicks","rules.modes.2.grant.intervalTicks",
                 "rules.modes.3.grant.intervalTicks","views.title","views.fields","views.buttons","rules.events","rules.variables");
@@ -186,6 +193,18 @@ final class Platform {
         }
         var p=src.getPlayer();
         if(p==null)throw new IllegalArgumentException("需要玩家身份");
+        if(a[0].equals("report")){
+            Session s=session(p);
+            String token=a.length==1&&s.report!=null?s.report.ticket():a.length>1?a[1]:"";
+            if(s.report==null||!s.report.valid(now,token)||seats.containsKey(p.getUUID()))
+                throw new IllegalStateException("战报已失效");
+            switch(a.length==1?"detail":a.length==3?a[2]:""){
+                case "detail"->open(p,"result");
+                case "again","lobby"->act(p,a[2]);
+                default->throw new IllegalArgumentException("无效的战报操作");
+            }
+            return;
+        }
         String action=switch(a[0]){
             case "game"->"detail "+catalog.values().stream().filter(pack->pack.alias().equals(a[1])).findFirst().orElseThrow(()->new IllegalArgumentException("未知玩法")).id();
             case ""->"open";
@@ -244,11 +263,11 @@ final class Platform {
         Session s=session(p);UUID id=p.getUUID();Room r=seats.get(id);
         String[] a=action.split(" ",2);
         switch(a[0]){
-            case "open"->open(p,r!=null?(r.game==null||r.building?"room":"hud"):!s.result.isEmpty()?"result":catalog.containsKey(s.detail)?"detail":"lobby");
+            case "open"->open(p,r!=null?(r.game==null||r.building?"room":"hud"):catalog.containsKey(s.detail)?"detail":"lobby");
             case "profile","points","history","server"->open(p,action);
             case "occupied"->{s.occupiedOffset=a.length==1?0:Integer.parseInt(a[1]);open(p,"occupied");}
             case "page"->{s.offset=Integer.parseInt(a[1]);open(p,"lobby");}
-            case "lobby"->{s.detail="";s.result="";open(p,"lobby");}
+            case "lobby"->{s.detail="";open(p,"lobby");}
             case "detail"->{if(!catalog.containsKey(a[1]))throw new IllegalArgumentException("玩法已停用");s.detail=a[1];open(p,"detail");}
             case "room","cancel"->{
                 s.pending="";
@@ -265,7 +284,10 @@ final class Platform {
                 r.ready(id,action.equals("ready"),now);open(p,"room");update(r);
             }
             case "again","join"->{
-                String target=action.equals("again")?s.again:a[1];
+                boolean replay=action.equals("again");
+                if(replay&&(r!=null||s.report==null||now>=s.report.expires()))
+                    throw new IllegalStateException("没有可重玩的比赛");
+                String target=replay?s.report.room():a[1];
                 if(target.isEmpty())throw new IllegalArgumentException("没有可重玩的比赛");
                 if(r!=null){
                     if(r.key.equals(target)){act(p,"room");return;}
@@ -276,7 +298,7 @@ final class Platform {
             case "exit","leave"->{
                 if(r!=null&&r.game!=null){confirm(p,action);return;}
                 if(r!=null)remove(r,id,p);
-                s.result="";s.again="";s.detail="";
+                s.report=null;s.announceAt=0;s.detail="";
                 if(action.equals("exit"))close(p);else open(p,"lobby");
             }
             case "confirm"->{
@@ -312,7 +334,7 @@ final class Platform {
         r.add(id,p.getName().getString(),pack);
         rooms.put(target,r);seats.put(id,r);
         display(p);
-        Session s=session(p);s.result="";s.again="";s.pending="";s.detail="";
+        Session s=session(p);s.report=null;s.announceAt=0;s.pending="";s.detail="";
         tell(p,"已加入 "+target+" · "+pack.description());
         open(p,"room");update(r);
     }
@@ -391,9 +413,18 @@ final class Platform {
         terrainStep();
         for(var p:server.getPlayerList().getPlayers()){
             display(p);
-            if(now%20!=0)continue;
             Session s=sessions.get(p.getUUID());
             if(s==null)continue;
+            if(s.report!=null){
+                if(now>=s.report.expires()){
+                    s.report=null;
+                    if(s.page.equals("result"))close(p);
+                }else if(s.announceAt>0&&now>=s.announceAt){
+                    s.announceAt=0;
+                    s.report.show(p);
+                }
+            }
+            if(now%20!=0)continue;
             if(Lobby.directory(s.page)||s.page.equals("detail")||s.page.equals("server"))render(p);
             if(s.page.equals("confirm")&&now>s.expires&&seats.containsKey(p.getUUID()))act(p,"cancel");
         }
@@ -458,7 +489,6 @@ final class Platform {
     private void finish(Room r,boolean success){
         if(!r.finish())return;
         rooms.remove(r.key);
-        String result=!success?"本局中止":r.game.winner()==null?"本局无人获胜":"冠军 · "+r.members.get(r.game.winner());
         SmallGame.LOG.info("Finish {} {} {}",r.key,r.match,!success?"中止":r.game.winner()==null?"无人获胜":"有冠军");
         for(UUID id:r.members.keySet()){
             seats.remove(id);
@@ -467,13 +497,10 @@ final class Platform {
             try{
                 close(p);arenas.restore(p);display(p);Session s=session(p);s.pending="";
                 if(success){
-                    s.result=result;s.again=r.key;
-                    long time=r.game.score(id);
-                    long rank=1+r.members.keySet().stream().filter(other->r.game.score(other)>time||(!r.game.alive(id)&&r.game.alive(other))).count();
-                    s.score=(r.game.winner()==null?"无冠军":"第 "+rank+" 名")+" · 生存 "+time/20.0+" 秒";
-                    s.results.record(r.pack,r.modeLabel(),s.score,id.equals(r.game.winner()));
-                    tell(p,result+" · "+s.score);
-                    open(p,"result");
+                    s.report=MatchReport.create(r,id,now);
+                    s.results.record(r.pack,r.modeLabel(),s.report.summary(),s.report.result()==MatchReport.Result.WIN);
+                    // Let the dimension change finish before playing personal effects.
+                    s.announceAt=now+12;
                 }else tell(p,"本局中止，已退出房间");
             }catch(Exception e){blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,e);}
         }

@@ -138,6 +138,7 @@ final class Vanilla {
         }
         List<String> lines=new ArrayList<>();
         for(Field f:v.fields()){
+            if(f.id().equals("time"))continue;
             if(lines.size()>=14)break;
             lines.add("§7"+f.label()+" §f"+f.value());
         }
@@ -146,16 +147,10 @@ final class Vanilla {
             p.connection.send(new ClientboundSetScorePacket("sg"+i,side.getName(),15-i,Optional.of(Component.literal(lines.get(i))),Optional.empty()));
         }
         for(int i=lines.size();i<previous.size();i++)p.connection.send(new ClientboundResetScorePacket("sg"+i,side.getName()));
-        for(Field field:v.fields())if(field.id().equals("target")&&!field.equals(target)){
-            target=field;
-            p.sendOverlayMessage(Component.literal(field.label()+" · "+field.value()));
-        }
         previous=lines;
     }
-    private Field target;
     void clearSide(ServerPlayer p){
         if(side==null)return;
-        target=null;
         p.connection.send(new ClientboundSetObjectivePacket(side,1));
         p.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR,p.level().getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR)));
         side=null; previous=List.of();

@@ -1,0 +1,35 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.nio.file.Path;
+import java.util.*;
+import static io.github.jiaotianjian67.smallgame.MatchReport.Result.*;
+
+public final class ReportCheck {
+    public static void main(String[] args)throws Exception{
+        var loader=new Packs(Path.of("build"));loader.reload();
+        UUID a=UUID.randomUUID(),b=UUID.randomUUID();
+        for(var pack:loader.all().values())for(boolean tie:List.of(false,true)){
+            Room r=new Room(pack,1);
+            r.add(a,"A",pack);r.add(b,"B",pack);
+            r.game=new Game(pack,List.of(a,b),1,123);
+            r.game.quit(a,2);
+            if(tie)r.game.quit(b,2);
+            r.game.tick(2,Map.of(),null);
+            assert r.game.done()&&r.finish()&&!r.finish();
+            var one=MatchReport.create(r,a,3);
+            var two=MatchReport.create(r,b,3);
+            assert one.result()==(tie?DRAW:LOSS)&&two.result()==(tie?DRAW:WIN);
+            assert one.place().equals(tie?"不排名":"第 2 名");
+            assert two.place().equals(tie?"不排名":"第 1 名");
+            assert !tie||!one.outcome().contains("冠军");
+            assert one.valid(6002,one.ticket())&&!one.valid(6003,one.ticket());
+            assert !one.valid(3,two.ticket())&&!one.valid(3,"bad");
+            for(String key:List.of("again","detail","lobby"))
+                assert one.command(key).equals("/sg report "+one.ticket()+" "+key);
+        }
+        String md=Routes.markdown(loader.all().values());
+        assert md.contains("shape circle")&&md.contains("shape square")&&md.contains("/sg report");
+        assert Routes.list(loader.all().values(),false).stream().noneMatch(r->r.path().contains("shape"));
+        System.out.println("ReportCheck PASS");
+    }
+}

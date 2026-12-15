@@ -199,6 +199,30 @@ public final class Packs {
         }
     }
 
+    private static String shape(JsonObject data,String args) {
+        check(args.length()<=96,"场地参数过长");
+        String[] parts=args.trim().split("\\s+");
+        JsonObject arena=data.getAsJsonObject("arena");
+        for(int i=1;i<parts.length;i++)check(parts[i].matches("[0-9]{1,2}"),"场地参数须为一至两位整数");
+        if(parts[0].equals("square")){
+            check(parts.length==2,"用法 shape square 边长");
+            boolean circle=arena.has("shape");
+            for(String key:List.of("shape","radius","outerMargin","maxLayers"))arena.remove(key);
+            arena.addProperty("size",Integer.parseInt(parts[1]));
+            return "方形 边长 "+arena.get("size")+(circle?"，移除圆形参数，保留能力声明":"");
+        }
+        check(parts[0].equals("circle")&&parts.length>=2&&parts.length<=4,
+            "用法 shape circle 半径 [外扩] [层数上限]");
+        arena.remove("size");
+        arena.addProperty("shape","circle");
+        arena.addProperty("radius",Integer.parseInt(parts[1]));
+        arena.addProperty("outerMargin",parts.length>=3?Integer.parseInt(parts[2]):3);
+        arena.addProperty("maxLayers",parts.length==4?Integer.parseInt(parts[3]):20);
+        var requires=data.getAsJsonObject("manifest").getAsJsonArray("requires");
+        if(!requires.contains(new JsonPrimitive("arena:circle")))requires.add("arena:circle");
+        return "圆形 半径 "+arena.get("radius")+" 外扩 "+arena.get("outerMargin")+" 上限 "+arena.get("maxLayers");
+    }
+
     public synchronized String edit(String id,String op,String args) {
         try {
             if(op.equals("discard")) {drafts.remove(id);return "已放弃草稿";}
@@ -208,14 +232,17 @@ public final class Packs {
             Draft draft=drafts.getOrDefault(id,new Draft(p.hash(),p.data()));
             check(draft.base.equals(p.hash()),"草稿已过期，先 discard");
             JsonObject data=draft.content.deepCopy();
-            if(op.equals("set")) {
+            boolean reshape=op.equals("shape");
+            if(op.equals("set")||reshape)
                 check(drafts.size()<64||drafts.containsKey(id),"草稿已满");
+            if(op.equals("set")) {
                 set(data,args);
                 check(data.toString().length()<=MAX_BYTES,"草稿超限");
                 drafts.put(id,new Draft(p.hash(),data));
                 return "已修改草稿，使用 validate 校验，save 生效";
             }
-            check(op.equals("validate")||op.equals("save"),"未知编辑操作");
+            check(reshape||op.equals("validate")||op.equals("save"),"未知编辑操作");
+            String preview=reshape?shape(data,args):"";
             byte[] output=encode(data);
             Pack updated=decode(output);
             check(updated.id().equals(id),"编辑不能更改 ID");
@@ -224,6 +251,18 @@ public final class Packs {
             changed.put(path,updated);
             verify(changed.values());
             check(hash(bytes(path)).equals(p.hash()),"磁盘内容变化，请 reload");
+            if(reshape){
+                var layers=new StringJoiner(" ");
+                for(int n=updated.min();n<=updated.max();n++){
+                    String before;
+                    try{before=Integer.toString(effectiveLayers(draft.content.getAsJsonObject("arena"),n));}
+                    catch(IllegalArgumentException e){before="未通过";}
+                    int after=effectiveLayers(data.getAsJsonObject("arena"),n);
+                    layers.add(n+"人:"+before+"→"+after);
+                }
+                drafts.put(id,new Draft(p.hash(),data));
+                return "已修改草稿，"+preview+"，层数 "+layers+"，save 生效";
+            }
             if(op.equals("validate")) return "校验通过";
             Path temp=Files.createTempFile(dir,"draft-",".tmp");
             try {

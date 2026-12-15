@@ -158,9 +158,14 @@ final class Pages {
                 else fields.add(f("out","已淘汰","跌出场地"));
             }
             case "result"->{
-                title="比赛结算";
-                fields.add(new Field("result","本局结果",s.result,"minecraft:gold_ingot"));
-                fields.add(f("score","个人成绩",s.score));
+                var report=s.report;
+                if(report==null||platform.now>=report.expires())return null;
+                title="详细战报 · "+report.result().label;
+                fields.add(new Field("game","比赛",report.title(),"minecraft:written_book"));
+                fields.add(new Field("result","本局结果",report.outcome(),"minecraft:gold_ingot"));
+                fields.add(f("rank","排名",report.place()));
+                fields.add(new Field("time","生存时间",report.survival(),"minecraft:clock"));
+                fields.add(f("score","个人成绩",report.personal()));
                 buttons.add(b("再来一局","again","slime_ball"));buttons.add(home);buttons.add(exit);
             }
             case "confirm"->{

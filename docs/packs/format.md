@@ -179,3 +179,23 @@ rules.modes 示例。第 11 轮首发，之后为 16、19、22、25、28、31…
 阶段 from 是包含起始轮的整数 1–1000000，严格递增。safeCells 为该轮目标色的准确总格数，严格递减。边长 S、色数 N 时范围为 ceil(S/5)² 至 floor(S²/N)。17×17 六色可配 16–48。首阶段前保证正常布局的安全格多于阶段上限，最后阶段持续到结束。保留全色和可达性。无效修订拒绝且不覆盖有效目录。
 
 已有字段支持草稿编辑，例如 `/sg edit <id> set rules.modes.1.grant.repeatFrom 16` 和 `/sg edit <id> set rules.modes.1.sparseStages.0.safeCells 36`。数组下标从 0 开始。选择动作的概率须逐处修改。校验并保存后新房生效，旧房仍锁定原修订。
+
+## rc.7 方形与圆形场地转换
+
+管理员可在现有编辑草稿上整体转换场地。以下两条 shape 任选一条，每步等待服务器返回。只有 save 才会替换当前 ZIP。
+
+```text
+/sg edit <id> shape square 17
+/sg edit <id> shape circle 16 3 20
+/sg edit <id> validate
+/sg edit <id> save
+```
+
+|参数|转换到 format 1 的规则|
+|---|---|
+|square 边长|奇数 9–25，写入 size，删除 shape、radius、outerMargin、maxLayers。各人数的层数必须在 1–16。保留已有能力声明，因此最低平台不会因改回方形而自动降低。|
+|circle 半径 [外扩] [层数上限]|半径 4–16，外扩 0–6，层数上限 1–20。省略时分别写入默认值 3、20。删除 size，写入 shape=circle、radius、outerMargin、maxLayers，按需补充 requires 中的 arena:circle。|
+
+参数为一至两位十进制整数。显式指定尺寸，保留层数表达式、间距、调色板、底层、规则和模式。建议使用不限定形状的描述。shape 在副本上执行完整校验，成功时显示每种允许人数转换前后的有效层数，特别注意方形不再受圆形上限裁剪。图案要求方形、层数或写入预算超限、依赖冲突、磁盘修订变化等导致校验失败时，保留转换前的草稿与有效目录。直接 set 不能增删字段，方形不写 shape=square。
+
+保存前可用 /sg edit <id> discard 丢弃整个草稿。保存后已占座房间仍锁定原修订。要恢复上次保存前的包，核对同目录 .zip.bak 摘要，留存当前文件后用备份同名替换 ZIP，再执行 /sg reload 并在空房验证。备份只保留最近一次保存前的版本。

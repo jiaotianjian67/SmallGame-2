@@ -422,7 +422,9 @@ public final class Arenas {
                     Set.of(net.minecraft.world.entity.Relative.DELTA_Y),p.getYRot(),p.getXRot(),false))
                 throw new IllegalStateException("场地限位失败");
         }
-        return new Foot(p.getX()-c.getX(),p.getY()-c.getY(),p.getZ()-c.getZ(),p.onGround());
+        var box=p.getBoundingBox();
+        return new Foot(p.getX()-c.getX(),box.minY-c.getY(),p.getZ()-c.getZ(),p.onGround(),
+                box.minX-c.getX(),box.maxX-c.getX(),box.minZ-c.getZ(),box.maxZ-c.getZ());
     }
 
     public void resume(ServerPlayer p,String game,int slot,Foot f) {
