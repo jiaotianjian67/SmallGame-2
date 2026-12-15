@@ -1,0 +1,8 @@
+{
+  "size": 17,
+  "layers": "players * 2",
+  "spacing": 5,
+  "palette": {
+    "sandstone": "砂岩"
+  }
+}

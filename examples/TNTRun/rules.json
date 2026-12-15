@@ -1,0 +1,28 @@
+{
+  "variables": {},
+  "events": [
+    {
+      "on": "step",
+      "when": "unscheduled",
+      "actions": [
+        {
+          "op": "erase",
+          "delay": 8
+        },
+        {
+          "op": "particle"
+        }
+      ]
+    },
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": "lastAlive",
+  "tie": "none"
+}

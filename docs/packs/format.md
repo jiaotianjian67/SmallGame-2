@@ -1,7 +1,43 @@
-# ZIP
+# ZIP 格式与兼容
 
-[01 游戏包与扩展管理](INDEX.md) · 设计稿，实施状态见 [交接](../../HANDOFF.md)
+[模块索引](INDEX.md) · [源码示例](../../examples/TNTRun) · [执行语义](../game/rules.md)
 
-根清单 manifest.json 拟包含 format、id、version、name、mode、description、icon、minPlayers、maxPlayers、level、requires、optional、commands。arena.json、rules.json、views.json 分别定义相对几何、规则和视图。文件名与 id 独立，原 ZIP 的 SHA-256 为修订键。所有文本 UTF-8。拒绝未知必需字段类型、重复 ID、非法资源名、越界坐标及悬空引用。
+格式 1 使用无注释 ZIP，根目录只放四个小写文件，UTF-8 无 BOM，标准 JSON。拒绝重复键、额外目录和未知字段。修改文件内容即更换 SHA-256 修订，与作者指定的 version 分开判断。
 
-L1 为在线内容，L2 需启动期注册，L3 需服务端扩展，L4 新增双端效果且保留原版操作，L5 仅限制对应玩法。首版只执行 L1。依赖按能力名和支持版本判断，缺可选项走降级，必需项不满足时提供诊断并禁止准入。格式不兼容保留旧定义。
+|文件|字段与约束|
+|---|---|
+|manifest.json|format 固定 1，id 和 alias 以小写字母开头，后续为小写字母、数字或下划线，共 1–24 字符。version 为 x.y.z。name、mode、icon 最长 48 字符，description 最长 160。icon 为 minecraft: 物品标识，加载器仅做语法校验。min、max 为 2–8，countdown 为 1–60 秒，grace 为 0–60 秒。|
+|arena.json|size 为 9–25 的奇数边长，spacing 为 4–6 格，layers 为整数或表达式。palette 将原版方块短名映射到最长 20 字符的目标提示。仅支持全色羊毛、sandstone、stone、glass、quartz_block、smooth_stone、gold_block。|
+|rules.json|variables、events、end 和 tie，使用[事件和动作](../game/rules.md)定义比赛。|
+|views.json|title 和目标文字 goal，按数组顺序排列 fields 与 buttons。每个字段包含 id 和 label，必须提供 target、alive 和 time，额外字段绑定局变量，合计最多 8 个。按钮含 label、action、icon，动作限 room、leave，各至多一次，调用同一服务端入口。|
+
+清单还需提供 level、requires、optional、depends。首版仅执行 L1，必需能力暂为 core:1。optional 可列出额外能力，当前忽略不支持项。depends 填同目录所依赖的包 ID，不支持版本范围或自依赖。框架不从 ZIP 加载 Java 类、脚本、资源包或命令。
+
+L2 需要启动期注册，L3 需要服务端扩展，L4 有额外双端效果并保留原版操作，L5 仅允许安装所需扩展的客户端参与对应玩法。当前遇到高等级或未知格式会拒绝更新并提示。
+
+## 个性化 HUD
+
+每个 fields 元素还可声明以下三个可选字段。
+
+|字段|默认值|含义|
+|---|---|---|
+|icon|空|原版物品标识，如 minecraft:clock。target 当前有随机目标时使用对应方块，避免静态图标误导玩家。|
+|visible|always|always 始终展示，alive 仅向存活者展示，eliminated 仅向已淘汰者展示。服务端按玩家筛选后再发送。|
+|region|right|增强端支持 left、right 两侧区域。原版采用统一侧栏，按声明顺序显示同一批可见文本。|
+
+以下示例将时间放在左侧，仅将轮次展示给存活者。轮次需要 rules.variables 中的 round 变量。建议关键目标和成绩保持默认可见性。
+
+```json
+[
+  {"id":"target","label":"目标"},
+  {"id":"alive","label":"存活"},
+  {"id":"round","label":"轮次","visible":"alive"},
+  {"id":"time","label":"生存","region":"left","icon":"minecraft:clock"}
+]
+```
+
+## 限时生存模式
+
+rules.end 默认为示例中的字符串 lastAlive，也支持对象 `{"type":"survival","timeout":1200}`。timeout 为从开赛起计算的 1–72000 个服务端 tick。两种模式均须指定 tie 为 none。限时模式优先显示当前阶段截止时间和整局时限两者中较早者。仅余一名玩家即获胜，全员淘汰或超时时仍有多人存活均无人获胜。截止 tick 的跌落先计入本轮判定。
+
+可用 `/sg edit tntrun set rules.end {"type":"survival","timeout":1200}` 试验，接着执行 validate 和 save。要恢复原规则，设置 `rules.end "lastAlive"` 并保存。

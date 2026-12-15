@@ -1,0 +1,174 @@
+package io.github.jiaotianjian67.smallgame;
+
+import com.google.gson.*;
+import java.util.*;
+import static io.github.jiaotianjian67.smallgame.Api.*;
+import static io.github.jiaotianjian67.smallgame.Schema.*;
+
+/** Single-match interpreter. All mutable state belongs to this instance. */
+public final class Game {
+    private final Map<UUID,Long> eliminated = new HashMap<>();
+    private final Set<UUID> roster;
+    private final Map<String,Integer> variables = new HashMap<>();
+    private final Map<String,JsonObject> events = new HashMap<>();
+    private final Map<Pos,Long> scheduled = new HashMap<>();
+    private final Set<Pos> missing = new HashSet<>();
+    private final Random random;
+    private final Board board;
+    private final JsonObject views;
+    private final List<Button> buttons;
+    private final Map<String,String> names = new LinkedHashMap<>();
+    private final long start,limit;
+    private long now, due, deadline;
+    private String timer, target;
+    private boolean done;
+    private UUID winner;
+    private int writes;
+
+    public Game(Pack pack,List<UUID> players,long start,long seed) {
+        roster=Set.copyOf(players);
+        check(roster.size()==players.size() && players.size()>=pack.min() && players.size()<=pack.max(),"房间人数不符合规则");
+        now=this.start=start;
+        random=new Random(seed);
+        var data=pack.data();
+        views=data.getAsJsonObject("views");
+        buttons=views.getAsJsonArray("buttons").asList().stream().map(JsonElement::getAsJsonObject)
+            .map(o -> new Button(str(o,"label"),str(o,"action"),str(o,"icon"))).toList();
+        var rules=data.getAsJsonObject("rules");
+        limit=rules.get("end").isJsonObject()?Math.addExact(start,rules.getAsJsonObject("end").get("timeout").getAsLong()):0;
+        rules.getAsJsonObject("variables").entrySet().forEach(e -> variables.put(e.getKey(),e.getValue().getAsInt()));
+        for(var e:rules.getAsJsonArray("events")) events.put(str(e.getAsJsonObject(),"on"),e.getAsJsonObject());
+        var arena=data.getAsJsonObject("arena");
+        int size=arena.get("size").getAsInt(), spacing=arena.get("spacing").getAsInt();
+        int depth=layers(arena.get("layers"),players.size()), radius=size/2;
+        arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
+        var floor=new LinkedHashMap<Pos,String>();
+        var colors=new ArrayList<>(names.keySet());
+        for (int l=0;l<depth;l++) {
+            List<String> layer=new ArrayList<>();
+            for(int i=0;i<size*size;i++) layer.add(colors.get(i%colors.size()));
+            Collections.shuffle(layer,random);
+            for(int i=0;i<size*size;i++) floor.put(new Pos(i%size-radius,-spacing*l,i/size-radius),layer.get(i));
+        }
+        board=new Board(size,depth,spacing,Map.copyOf(floor));
+        emit("start",null,null,null);
+    }
+
+    public Board board() {return board;}
+    public boolean alive(UUID id) {return roster.contains(id) && !eliminated.containsKey(id);}
+    public boolean done() {return done;}
+    public UUID winner() {return winner;}
+    public long deadline() {
+        if(done || limit==0) return deadline;
+        return deadline==0?limit:Math.min(deadline,limit);
+    }
+    public long score(UUID id) {return Math.max(0,eliminated.getOrDefault(id,now)-start);}
+    public String title() {return str(views,"title");}
+    public List<Button> buttons() {return buttons;}
+    public void quit(UUID id,long tick) {
+        if (!done && alive(id)) eliminated.put(id,tick);
+    }
+
+    private void change(Pos pos,boolean erase,Effects effects) {
+        check(effects!=null && ++writes<=1024,"批量变更超过每 tick 1024 个方块或时机无效");
+        if(erase) missing.add(pos); else missing.remove(pos);
+        effects.block(pos,erase ? "minecraft:air" : board.cells().get(pos));
+    }
+
+    private void emit(String event,UUID id,Pos pos,Effects effects) {
+        JsonObject entry=events.get(event);
+        if(entry==null || (entry.has("when") && scheduled.containsKey(pos))) return;
+        for(var item:entry.getAsJsonArray("actions")) {
+            var a=item.getAsJsonObject();
+            switch(str(a,"op")) {
+                case "erase" -> {
+                    check(scheduled.size()<2048,"延时队列超限");
+                    scheduled.putIfAbsent(pos,now+a.get("delay").getAsInt());
+                }
+                case "particle" -> effects.particle(pos);
+                case "eliminate" -> quit(id,now);
+                case "choose" -> target=new ArrayList<>(names.keySet()).get(random.nextInt(names.size()));
+                case "timer" -> {
+                    JsonPrimitive after=a.getAsJsonPrimitive("after");
+                    int ticks=after.isString()?variables.get(after.getAsString()):after.getAsInt();
+                    check(ticks>0 && ticks<=72000,"定时器时长越界");
+                    due=now+ticks;
+                    deadline=a.get("show").getAsBoolean()?due:0;
+                    timer=str(a,"event");
+                }
+                case "increment" -> {
+                    String key=str(a,"key");
+                    int value=Math.addExact(variables.get(key),a.get("amount").getAsInt());
+                    if(a.has("min")) value=Math.max(value,a.get("min").getAsInt());
+                    variables.put(key,value);
+                }
+                case "removeOthers" -> {
+                    check(target!=null,"缺少选择目标");
+                    board.cells().forEach((p,color)->{
+                        if(!target.equals(color) && !missing.contains(p)) change(p,true,effects);
+                    });
+                }
+                case "restore" -> {
+                    for(Pos p:List.copyOf(missing)) change(p,false,effects);
+                }
+                default -> throw new IllegalStateException("未知动作");
+            }
+        }
+    }
+
+    public void tick(long tick,Map<UUID,Foot> feet,Effects effects) {
+        if(done || tick<=now) return;
+        now=tick;
+        writes=0;
+        for(UUID id:roster) {
+            Foot f=feet.get(id);
+            if(!alive(id)||f==null) continue;
+            if(f.y()<-(board.layers()-1)*board.spacing()-2) {
+                emit("fall",id,null,effects);
+            } else if(f.grounded()) {
+                Pos p=new Pos((int)Math.floor(f.x()),(int)Math.floor(f.y()-0.05),(int)Math.floor(f.z()));
+                if(board.cells().containsKey(p) && !missing.contains(p)) emit("step",id,p,effects);
+            }
+        }
+        scheduled.entrySet().removeIf(e -> {
+            if(e.getValue()>now) return false;
+            if(!missing.contains(e.getKey())) change(e.getKey(),true,effects);
+            return true;
+        });
+        if(timer!=null && now>=due) {
+            String event=timer;
+            timer=null;
+            deadline=0;
+            emit(event,null,null,effects);
+        }
+        int survivors=roster.size()-eliminated.size();
+        if(survivors<=1 || (limit!=0 && now>=limit)) {
+            done=true;
+            winner=survivors==1?roster.stream().filter(this::alive).findFirst().orElseThrow():null;
+            timer=null;
+            deadline=0;
+            scheduled.clear();
+        }
+    }
+
+    public List<Field> fields(UUID player) {
+        var out=new ArrayList<Field>();
+        for(var item:views.getAsJsonArray("fields")) {
+            var f=item.getAsJsonObject();
+            String visible=f.has("visible")?str(f,"visible"):"always";
+            if(visible.equals("alive") && !alive(player)) continue;
+            if(visible.equals("eliminated") && !eliminated.containsKey(player)) continue;
+            String id=str(f,"id");
+            String value=switch(id) {
+                case "target" -> target==null?str(views,"goal"):names.get(target);
+                case "alive" -> (roster.size()-eliminated.size())+" / "+roster.size();
+                case "time" -> String.format(Locale.ROOT,"%02d:%02d",score(player)/1200,score(player)/20%60);
+                default -> Integer.toString(variables.get(id));
+            };
+            String icon=f.has("icon")?str(f,"icon"):"";
+            if(id.equals("target") && target!=null) icon=target;
+            out.add(new Field(id,str(f,"label"),value,icon,f.has("region")?str(f,"region"):"right"));
+        }
+        return out;
+    }
+}

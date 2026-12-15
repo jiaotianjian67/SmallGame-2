@@ -1,0 +1,79 @@
+{
+  "variables": {
+    "round": 0,
+    "duration": 120
+  },
+  "events": [
+    {
+      "on": "start",
+      "actions": [
+        {
+          "op": "increment",
+          "key": "round",
+          "amount": 1
+        },
+        {
+          "op": "choose"
+        },
+        {
+          "op": "timer",
+          "after": "duration",
+          "event": "expire",
+          "show": true
+        }
+      ]
+    },
+    {
+      "on": "expire",
+      "actions": [
+        {
+          "op": "removeOthers"
+        },
+        {
+          "op": "timer",
+          "after": 40,
+          "event": "next",
+          "show": false
+        }
+      ]
+    },
+    {
+      "on": "next",
+      "actions": [
+        {
+          "op": "restore"
+        },
+        {
+          "op": "increment",
+          "key": "duration",
+          "amount": -10,
+          "min": 40
+        },
+        {
+          "op": "increment",
+          "key": "round",
+          "amount": 1
+        },
+        {
+          "op": "choose"
+        },
+        {
+          "op": "timer",
+          "after": "duration",
+          "event": "expire",
+          "show": true
+        }
+      ]
+    },
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": "lastAlive",
+  "tie": "none"
+}
