@@ -52,3 +52,42 @@ rules.end 默认为示例中的字符串 lastAlive，也支持对象 `{"type":"s
 |views:hotbar|views.json 中 `"hotbar": "target"`|规则用 choose 产生目标后，两端前八格投影目标物品。第九格由平台保留。|
 
 兼容验收应直接加载上一版原始 ZIP，并验证省略附加字段时的行为和缺少必需能力时的拒绝路径。若必须破坏旧格式，先提出迁移、回退方案并征得确认。
+
+## rc.3 回合与房间能力
+
+[公共接口申请 #3](https://github.com/jiaotianjian67/SmallGame-2/issues/3) 由 0.1.0-rc.3 首次支持。仍用 format 1、L1。每个新字段均按下表在 manifest.requires 声明能力，保留原有项。旧核心会明确拒绝未知必需能力。仅列入 optional 不会启用新字段。
+
+|能力|使用位置|含义|
+|---|---|---|
+|arena:patterns|choose.patterns 与可选 sparseFrom|按回合换图，自动补齐缺格|
+|rules:exclude_previous|choose.excludePrevious|排除上次目标，值为布尔型|
+|room:modes|rules.modes|按房间选择预设，第一项默认|
+|items:knockback_snowball|rules.modes[].grant|需要同时声明 room:modes。白名单只接受 knockback_snowball|
+
+以下为三个独立片段。先把需要的能力追加到 manifest.json 的数组。
+
+```json
+["core:1","views:hotbar","arena:patterns","rules:exclude_previous","room:modes","items:knockback_snowball"]
+```
+
+在 rules.json 的 start 和每轮开始事件中使用同一形式的动作。换图自动补齐地板，须移除同一事件里的 restore。保留计时结束事件中的 removeOthers。sparseFrom 为可选的稀疏阶段起点，省略则不启用。
+
+```json
+{"op":"choose","patterns":["stripes","checker","rings"],"excludePrevious":true,"sparseFrom":11}
+```
+
+在 rules.json 根对象增加 modes。以下示例在完成第十轮后首次发放，以后每轮补至一枚。只发放一次可将 every 设为大于预期对局轮数的整数。未使用的道具不累积。
+
+```json
+{
+  "modes": [
+    {"id":"classic","label":"经典"},
+    {"id":"challenge","label":"挑战","grant":{"item":"knockback_snowball","from":11,"every":1}}
+  ]
+}
+```
+
+- patterns 含 1–3 个不重复名称。图案只支持单层、无 underlay、无 erase。调色板上限为 8 与 (size+1)/2 中较小者。须在 start 选择图案，所有 choose 都要声明图案。禁止与 restore 或 removeOthers 放入同一事件。
+- modes 含 1–4 个对象。id 遵循包 ID 规则，label 为 1–12 个字符，各自唯一。每个模式可省略 grant。当前预设控制道具策略，图案与稀疏起点属于 choose，所有模式共享。
+- from 必填，every 默认 1。from、every、sparseFrom 均为 1–1000000 的整数。发放要求存在可达的 choose。开启图案、去重或道具发放时，每个事件最多执行一次 choose。第 1 次 choose 记为第 1 轮，不读取作者自定义变量。
+- 缺少声明、越界、重复模式或图案、未知道具和错误时序在加载时拒绝。热加载失败保留上次有效修订。具体语义见[回合](../game/rules.md)和[房间](../game/runtime.md)。

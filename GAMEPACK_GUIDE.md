@@ -1,6 +1,6 @@
 # 在旁路对话开发和迭代小游戏 ZIP
 
-当前目标 0.1.0-rc.2。下文以 timed_floor 为示范 ID，不代表已有游戏或已分配任务。
+当前目标 0.1.0-rc.3。下文以 timed_floor 为示范 ID，不代表已有游戏或已分配任务。
 
 ## 在哪里开对话
 
@@ -16,7 +16,7 @@
 下面以限时生存游戏为例。
 
 ```text
-在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容 0.1.0-rc.2。
+在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容 0.1.0-rc.3。
 读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md、API_REGISTRY.md、
 docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 游戏名「限时地板」，id 和 alias 为 timed_floor，玩法版本 1.0.0。
@@ -48,7 +48,7 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 ```text
 继续维护 SmallGame 游戏 timed_floor。仅允许写 gamepacks/timed_floor/。
 先读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md 和 API_REGISTRY.md。
-当前平台 0.1.0-rc.2，当前实际运行包为
+当前平台 0.1.0-rc.3，当前实际运行包为
 gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 先核对旧包哈希、源文件和现有验收记录。保留旧包，不覆盖任何历史交付。
 目标玩法版本 1.0.1。只将踩踏消失延迟从 12 tick 改成 10 tick，

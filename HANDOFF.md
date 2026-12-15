@@ -1,3 +1,13 @@
+# 0.1.0-rc.3 · 公共接口 #3 交接 · 2026-12-15
+
+已审查并实现 [#3](https://github.com/jiaotianjian67/SmallGame-2/issues/3)。本地分支 api/3-rounds-modes，代码提交 d2e2b5c，基线 778e98b。未推送、未关闭 Issue、未开始 0.2.0。游戏包由旁路接续，未修改 examples。首个支持版本为 0.1.0-rc.3，格式及双端帧版本不变。[接口片段](docs/packs/format.md#rc3-回合与房间能力)及[规则语义](docs/game/rules.md)。
+
+- 固定服沿用原 world 和 127.0.0.1:25585，当前控制文件 .local/playrc3.cmds，日志 .local/playrc3.log。升级前备份 .local/backups/before-api3-20261215-175846。测试专用 tiles_sample 已撤下，arena_3 恢复备份，两个原有绑定及 1.0.1 ZIP 不变。新控制文件替代下文历史文件，启动前先核对进程。服务器 JAR SHA-256 为 1D32C8FFDB5A26954EE8406C07AB39B21A142E924C82135BAAC0DBA8F09FEF70。
+- dist/0.1.0-rc.3 下有《旁路交接.txt》《功能图解.md》《验证记录.md》和运行文件。七组检查、原 ZIP 回归、双端投掷及两房隔离有分层证据。交叉审查发现跨维度预测序号沿用，已修正，最终构建在原服验证进退房重置与重放拒绝。未再跑完整双端局，未做真实跨房攻击或高并发压测。
+- 旁路只读本分支的 API_REGISTRY.md 和格式规范，在自己的独立分支改包，不夹带核心提交。先核对当前包和 rc.2 的哈希。合入顺序为平台后游戏包。旁路开发完成前不能把测试夹具当作新版玩法。回退时先撤下依赖新能力的包，恢复配套旧核心和 ZIP。保持测试服回环绑定和正常保存停服。
+
+---
+
 # 0.1.0-rc.2 交接 · 2026-12-15
 
 本次为本地修复，暂停 0.2.0。分支 fix/rc2-playtest，基线 ebee7aa，含文档 PR #2 的模板内容，未合入 main。成果在 dist/0.1.0-rc.2，查看《功能图解.md》《验证记录.md》和 SHA256SUMS.txt。JAR SHA-256 为 9F12609BE949DB8065ACFA01B3E6B19ED914766D5AFFC4BD02A00B13B1A82A5E。

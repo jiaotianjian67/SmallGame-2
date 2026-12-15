@@ -39,3 +39,7 @@
 
 在本机固定服 127.0.0.1:25585 原 world 验证原版和增强客户端。两局均为双人，色盲派对显示相同目标、局内第 9 格打开控制中心，TNT Run 生成四层，结算后抽查表面和底层均恢复为空气。原版详情悬停、计时、准备区晴昼、背包按键差异见 dist/0.1.0-rc.2/功能图解.md。协议探针的点击、丢弃及副手交换与客户端截图分开记录。未重新完成全部 A1–A7。
 用 Java 25 在 paths 和 build 后执行 `java -cp (Get-Content -Raw .local/server.cp) scripts/VerifyPreviousPacks.java dist/0.1.0-rc.1`，两个旧包从最小到最大人数均成功构造游戏及视图。后续每版保留回归原包。使用新能力的包需支持相应能力的核心。
+
+## #3 接口回归
+
+`clean build paths` 同时运行 RoundLayoutsCheck、ModesCheck、MatchItemsCheck、CapabilitiesCheck。最后一项只在 build/api3/packs 下生成独立测试夹具。原始示例不应发生差异。旧包回归分别使用 rc.1、rc.2 目录。检查旧核心拒绝夹具、两端首次发放与击退、基础模式无道具、模式权限、切换清准备、断线重连和热加载隔离。实测与模拟范围见 dist/0.1.0-rc.3/验证记录.md。

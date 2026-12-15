@@ -1,6 +1,10 @@
 # 当前接口和能力清单
 
-核对目标 0.1.0-rc.2。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+核对目标 0.1.0-rc.3。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+
+## 0.1.0-rc.3 公共接口 #3
+
+已实现 [#3](https://github.com/jiaotianjian67/SmallGame-2/issues/3)。按需声明 `arena:patterns`、`rules:exclude_previous`、`room:modes`、`items:knockback_snowball`。参阅[完整 JSON 片段与校验条件](docs/packs/format.md#rc3-回合与房间能力)、[选色规则](docs/game/rules.md)与[房间生命周期](docs/game/runtime.md)。无需更换 format 或自定义网络协议。独立示例仍为 1.0.1。
 
 ## ZIP 作者可用的接口
 
