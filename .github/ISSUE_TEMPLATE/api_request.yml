@@ -1,0 +1,38 @@
+name: 公共接口申请
+description: 提出已有能力无法表达的通用需求
+title: "[API] "
+labels: ["api", "status:triage"]
+body:
+  - type: markdown
+    attributes:
+      value: 请先查重。只提供脱敏信息，勿上传世界、令牌或原始玩家日志。
+  - type: textarea
+    id: baseline
+    attributes:
+      label: 平台版本、提交或运行环境
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 来源玩法、已尝试的组合与能力缺口
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 事件时机、输入输出、参数单位、权限、预算和失败处理
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 如何验收，包括正常和失败场景
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: 依赖任务、原版回退、测试证据和未决事项
+    validations:
+      required: false

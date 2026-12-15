@@ -1,0 +1,38 @@
+name: 独立游戏包
+description: 新建或迭代一款小游戏 ZIP
+title: "[GamePack] "
+labels: ["gamepack", "status:triage"]
+body:
+  - type: markdown
+    attributes:
+      value: 请先查重。只提供脱敏信息，勿上传世界、令牌或原始玩家日志。
+  - type: textarea
+    id: baseline
+    attributes:
+      label: 平台版本、提交或运行环境
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 新建或迭代、游戏 ID、别名、版本、目录和旧包摘要
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 规则、人数、场地、终局、界面与依赖能力
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 如何验收，包括正常和失败场景
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: 依赖任务、原版回退、测试证据和未决事项
+    validations:
+      required: false
