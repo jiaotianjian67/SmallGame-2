@@ -27,5 +27,7 @@ jobs:
           cache: gradle
       - name: Build, test and validate bundled ZIPs
         run: ./gradlew --no-daemon --max-workers=2 clean build paths
-      - name: Validate independent game pack sources
+      - name: Validate bundled catalog and combined catalog with same-ID replacements
         run: java -cp "$(cat .local/server.cp)" scripts/VerifyGamepacks.java
+      - name: Exercise replacement, provenance and dependency failures
+        run: node scripts/CheckGamepackCI.mjs
