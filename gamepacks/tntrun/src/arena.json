@@ -1,6 +1,9 @@
 {
-  "size": 17,
+  "shape": "circle",
+  "radius": 16,
+  "outerMargin": 3,
   "layers": "players * 2",
+  "maxLayers": 20,
   "spacing": 6,
   "underlay": "tnt",
   "palette": {

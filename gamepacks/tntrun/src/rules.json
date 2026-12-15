@@ -11,6 +11,10 @@
         },
         {
           "op": "particle"
+        },
+        {
+          "op": "sound",
+          "sound": "minecraft:entity.tnt.primed"
         }
       ]
     },
@@ -24,5 +28,22 @@
     }
   ],
   "end": "lastAlive",
-  "tie": "none"
+  "tie": "none",
+  "modes": [
+    {
+      "id": "classic",
+      "label": "经典"
+    },
+    {
+      "id": "party",
+      "label": "派对",
+      "grant": {
+        "intervalTicks": 400,
+        "pool": [
+          "knockback_snowball",
+          "double_jump_feather"
+        ]
+      }
+    }
+  ]
 }

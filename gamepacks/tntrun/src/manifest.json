@@ -4,7 +4,7 @@
   "name": "TNT Run",
   "version": "1.0.2",
   "mode": "生存",
-  "description": "跑过的地板将延时消失，跌出最底层淘汰，最后存活者获胜。",
+  "description": "在圆形沙砾地板上奔跑，踩过的方块会消失。经典无道具，派对定时发放击退雪球或二段跳羽毛。最后存活者获胜。",
   "icon": "minecraft:tnt",
   "alias": "tntrun",
   "min": 2,
@@ -14,7 +14,13 @@
   "level": "L1",
   "requires": [
     "core:1",
-    "arena:underlay"
+    "arena:underlay",
+    "arena:circle",
+    "effects:step_sound",
+    "room:modes",
+    "items:timed",
+    "items:knockback_snowball",
+    "items:double_jump_feather"
   ],
   "optional": [],
   "depends": []
