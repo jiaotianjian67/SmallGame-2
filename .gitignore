@@ -1,0 +1,15 @@
+.gradle/
+build/
+run/
+.local/
+.idea/
+*.iml
+*.log
+*.hprof
+.env
+dist/
+out/
+world/
+*.key
+*.pem
+local.properties
