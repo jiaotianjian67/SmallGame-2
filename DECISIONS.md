@@ -22,3 +22,7 @@
 ## 第一轮确认（设计，未实测）
 
 Q1–2 见 [预设场地](docs/server/world.md)。Q3 见 [玩家恢复](docs/player/recovery.md)。Q4–5 见 [示例](docs/packs/examples.md)。Q6 见 [加载与回退](docs/packs/loader.md)。Q7 见 [增强界面](docs/client/rendering.md)。Q8 用户同意 Minecraft EULA，允许本机回环专服与独立原版、增强客户端实测，仅使用隔离目录，不修改现有游戏配置与正式存档。
+
+## 第二轮
+
+Q9、Q10 见 [规则](docs/game/rules.md) 和 [展示](docs/server/presentation.md)。Q11 优先一款游戏独占一个维度，同款多房共享该维度，每房独立准备大厅和游玩场景。待确认首版预注册容量及指令编辑边界。已查本机 26.1.2 MinecraftServer.createLevels 从冻结的 LEVEL_STEM 注册表取定义，普通资源重载不能作为在线创建世界的保证。预注册空闲维度方案尚未实测。
