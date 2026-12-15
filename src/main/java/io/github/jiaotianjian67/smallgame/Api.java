@@ -1,0 +1,27 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import com.google.gson.JsonObject;
+
+public final class Api {
+    public record Pack(String id, String version, String hash, String name, String mode,
+        String description, String icon, String alias, int min, int max, int countdown,
+        int grace, JsonObject data) {
+        public Pack { data=data.deepCopy(); }
+        @Override public JsonObject data(){return data.deepCopy();}
+    }
+    public record Pos(int x,int y,int z) {}
+    public record Board(int size, int layers, int spacing, Map<Pos,String> cells) {}
+    public interface Effects {
+        void block(Pos pos,String id);
+        void particle(Pos pos);
+    }
+    public record Foot(double x,double y,double z,boolean grounded) {}
+    public record Field(String id,String label,String value,String icon,String region) {
+        public Field(String id,String label,String value,String icon){this(id,label,value,icon,"right");}
+    }
+    public record Button(String label,String action,String icon) {}
+    public record View(String key,String page,String title,List<Field> fields,List<Button> buttons,
+        long now,long deadline,long started) {}
+    private Api(){}
+}

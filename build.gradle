@@ -1,0 +1,50 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.16.3'
+}
+version = '0.1.0-dev.1'
+group = 'io.github.jiaotianjian67'
+loom {
+    splitEnvironmentSourceSets()
+    mods { smallgame { sourceSet sourceSets.main; sourceSet sourceSets.client } }
+}
+dependencies {
+    minecraft 'com.mojang:minecraft:26.1.2'
+    implementation 'net.fabricmc:fabric-loader:0.19.3'
+    implementation 'net.fabricmc.fabric-api:fabric-api:0.154.0+26.1.2'
+}
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+processResources {
+    inputs.property 'version',project.version
+    filesMatching('fabric.mod.json') { expand(version:project.version) }
+}
+['TNTRun','ColorParty'].each { game ->
+    def zipTask = tasks.register("pack${game}",Zip) {
+        archiveFileName = game+'.zip'
+        from "examples/${game}"
+        destinationDirectory = layout.buildDirectory.dir('packs')
+    }
+    assemble.dependsOn zipTask
+}
+['PacksCheck','WireCheck','PlatformCheck'].each { name ->
+    def runCheck=tasks.register("verify${name}",JavaExec) {
+        dependsOn testClasses
+        classpath=sourceSets.test.runtimeClasspath
+        mainClass="io.github.jiaotianjian67.smallgame.${name}"
+        enableAssertions=true
+    }
+    check.dependsOn runCheck
+}
+tasks.register('paths') {
+    doLast {
+        file('.local').mkdirs()
+        file('.local/server.cp').text=sourceSets.main.runtimeClasspath.asPath
+        file('.local/client.cp').text=sourceSets.client.runtimeClasspath.asPath
+    }
+}
+tasks.named('verifyPlatformCheck') { dependsOn 'packTNTRun','packColorParty' }
+// The suites are assertion-enabled standalone mains, also run by the standard test entry point.
+test {
+    dependsOn verifyPacksCheck, verifyWireCheck, verifyPlatformCheck
+    failOnNoDiscoveredTests = false
+}

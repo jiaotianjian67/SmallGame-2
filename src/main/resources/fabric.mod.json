@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "smallgame",
+  "version": "${version}",
+  "name": "SmallGame",
+  "authors": ["jiaotianjian67"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["io.github.jiaotianjian67.smallgame.SmallGame"],
+    "client": ["io.github.jiaotianjian67.smallgame.ClientMod"]
+  },
+  "depends": { "fabricloader": ">=0.19.3", "minecraft": "26.1.2", "java": ">=25", "fabric-api": ">=0.154.0" }
+}
