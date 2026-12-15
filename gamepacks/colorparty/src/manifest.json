@@ -16,9 +16,12 @@
     "core:1",
     "views:hotbar",
     "arena:patterns",
-    "rules:exclude_previous",
     "room:modes",
-    "items:knockback_snowball"
+    "items:knockback_snowball",
+    "arena:scatter",
+    "rules:repeat_chance",
+    "items:repeat_from",
+    "room:sparse_stages"
   ],
   "optional": [],
   "depends": []

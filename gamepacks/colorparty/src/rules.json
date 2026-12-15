@@ -15,12 +15,12 @@
         {
           "op": "choose",
           "patterns": [
+            "scatter",
             "stripes",
             "checker",
             "rings"
           ],
-          "excludePrevious": true,
-          "sparseFrom": 21
+          "repeatChance": 5
         },
         {
           "op": "timer",
@@ -61,12 +61,12 @@
         {
           "op": "choose",
           "patterns": [
+            "scatter",
             "stripes",
             "checker",
             "rings"
           ],
-          "excludePrevious": true,
-          "sparseFrom": 21
+          "repeatChance": 5
         },
         {
           "op": "timer",
@@ -98,8 +98,23 @@
       "grant": {
         "item": "knockback_snowball",
         "from": 11,
+        "repeatFrom": 16,
         "every": 3
-      }
+      },
+      "sparseStages": [
+        {
+          "from": 21,
+          "safeCells": 36
+        },
+        {
+          "from": 26,
+          "safeCells": 24
+        },
+        {
+          "from": 31,
+          "safeCells": 16
+        }
+      ]
     }
   ]
 }
