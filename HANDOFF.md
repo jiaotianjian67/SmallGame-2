@@ -1,6 +1,6 @@
 # 0.1.0-rc.1 交接 · 2026-12-15
 
-分支 codex/0.1-foundation，需求原文 5889922，运行代码 9650b49，测试脚本 556bf0b。用户已确认 Q1–13，后续文档提交以 git log 为准。根目录 [开发入口](START_HERE.md) 和 [模块索引](docs/INDEX.md)。未推送、合并、打标签或进入 0.2.0。
+分支 codex/0.1-foundation，需求原文 5889922，运行代码 9650b49，测试脚本 556bf0b。用户已确认 Q1–13，后续文档提交以 git log 为准。根目录 [开发入口](START_HERE.md) 和 [模块索引](docs/INDEX.md)。开发阶段未发布。用户随后授权首次推送至 [私有仓库](https://github.com/jiaotianjian67/SmallGame-2)，保留开发分支并将完整基线导入 main。未打标签或进入 0.2.0。
 
 ## 构建与结果
 

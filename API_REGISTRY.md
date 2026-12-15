@@ -1,0 +1,32 @@
+# 当前接口和能力清单
+
+核对目标 0.1.0-rc.1。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+
+## ZIP 作者可用的接口
+
+|要做的事|当前可用|主要限制与原始定义|
+|---|---|---|
+|声明兼容性|format 1、L1、requires 中可识别 core:1|optional 不会启用新功能。depends 按包 ID 检查，尚无版本范围。[格式](docs/packs/format.md)|
+|分配场地|预注册维度，单游戏 4 房，独立准备区|地板为奇数边长正方形，可用人数算层数。不能在 ZIP 指定任意世界或建筑。[场地](docs/server/world.md)|
+|监听事件|start、step、fall、定时器可达的自定义事件名|step 可用 unscheduled 去重。自定义名称不会自动监听 Minecraft 事件。[规则](docs/game/rules.md)|
+|触发动作|step 用 erase、particle，fall 用 eliminate。其余按规则使用 choose、timer、increment、removeOthers、restore|每次事件最多安排一个后续计时器，禁止任意脚本和命令。[运行时](docs/game/runtime.md)|
+|计算与终局|全局局内整数变量、受限层数公式、lastAlive 或限时 survival、tie 为 none|不能写通用算式、任意判胜函数或自定义排行榜。[示例](docs/packs/examples.md)|
+|配置 HUD|target、alive、time、已声明变量，图标、顺序、左右分区、可见条件|增强按钮仅 room、leave，原版按顺序降级。无任意前端脚本或自由画布。[表现](docs/server/presentation.md)|
+|在线操作|动态别名、选房、帮助、管理员草稿编辑和重载|编辑已有包字段和数组，无法从空白生成整包。[指令树](指令树.md) 与 [编辑说明](docs/packs/api.md)|
+
+**判定示例**　把踩踏延迟改为 12 tick 可直接改 ZIP。希望玩家进入自定义检查点就保存位置时，现有 step 只提供地板事件，且没有按玩家保存位置及传送动作，需要提出接口需求。
+
+## 核心维护者的接入点
+
+以下为内部 Java 集成接口。ZIP 不能导入 Java 类。签名见 [契约](CONTRACTS.md)，目录为 [公共源码](src/main/java/io/github/jiaotianjian67/smallgame) 和 [客户端源码](src/client/java/io/github/jiaotianjian67/smallgame)。
+
+|归属|入口与消费者|建议最低验证|
+|---|---|---|
+|包加载|Packs.reload、edit → Schema.validate → Api.Pack → Room|verifyPacksCheck，坏包与依赖组回退、旧局固定修订|
+|规则与世界|Game.tick → Api.Effects → Arenas，玩家快照由 Arenas 管理|verifyPacksCheck，实服边界、掉线、归还、隔离|
+|平台与命令|Routes → SmallGame / Platform → Room、Pages → Vanilla 或 Wire|verifyPlatformCheck，帮助、权限、最后一席及重放|
+|增强展示|Wire、Frames ↔ ClientMod，协议 1.0|verifyWireCheck、双端同局、快照缺失、原版回退，[协议](docs/network/protocol.md)|
+
+## 变更记录要求
+
+集成时注明首个支持版本、字段和默认值、失败行为、旧包和旧客户端兼容性、原版替代、测试证据与回退办法。分别判断核心 JAR、协议、格式、玩法版本是否变化。同步修改所属功能文档、示例和受影响的契约。新能力可用前，依赖它的 ZIP 不得标为已兼容当前版本。

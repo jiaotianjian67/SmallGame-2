@@ -4,6 +4,10 @@ Minecraft Java 26.1.2 的 Fabric 小游戏平台。服主通过一个核心 JAR 
 
 **仅用于独立测试服和测试角色。** 进入房间时会暂存并清空背包，快照位于内存。进程崩溃、强杀、断电可能造成物品或世界数据丢失。不要在正式生存世界使用。
 
+## 项目协作
+
+[开发入口](START_HERE.md) · [旁路对话](CONTRIBUTING.md) · [游戏包开发](GAMEPACK_GUIDE.md) · [Issue 规范](ISSUE_POLICY.md) · [PR 规范](PR_POLICY.md) · [发布规范](RELEASE_POLICY.md)
+
 ## 快速安装
 
 1. 准备新测试世界或可完整还原的副本，停服备份整个世界及 mods。使用 Java 25、Fabric Loader 0.19.3、Fabric API 0.154.0+26.1.2。将 Fabric API 与 smallgame-0.1.0-rc.1.jar 放进服务端 mods，勿保留多份核心。启动服务器。
