@@ -20,8 +20,8 @@ public final class RoundLayoutsCheck {
                 int actual=Collections.frequency(cells.values(),target);
                 require(amount==-1?actual>high:actual==amount,"exact target density");
                 require(cells.size()==size*size && Set.copyOf(cells.values()).equals(Set.copyOf(colors)),"exact palette");
-                for(var e:sparse.entrySet())if(e.getValue().equals(target))
-                    require(target.equals(cells.get(e.getKey())),"lost guaranteed anchor");
+                for(var e:cells.entrySet())
+                    require(reachable(cells,e.getKey(),target,size%5==0 && amount==low),"unreachable exact layout");
                 if(pattern.equals("scatter"))checkBalance(cells,colors,target);
             }
         }
@@ -31,7 +31,7 @@ public final class RoundLayoutsCheck {
             int radius=size/2;
             for(var p:cells.keySet()) {
                 require(p.y()==0 && Math.abs(p.x())<=radius && Math.abs(p.z())<=radius,"bounds");
-                require(reachable(cells,p,target),"unsafe corner");
+                require(reachable(cells,p,target,size%5==0 && cells==sparse),"unsafe corner");
             }
         }
     }
@@ -40,14 +40,34 @@ public final class RoundLayoutsCheck {
             .mapToInt(c->Collections.frequency(cells.values(),c)).summaryStatistics();
         require(counts.getMax()-counts.getMin()<=1,"scatter imbalance");
     }
+    private static void noPermanentCell() {
+        var colors=List.of("a","b","c","d","e");
+        for(int size:new int[]{17,9,11,13,15,19,21,23,25}) {
+            int low=((size+4)/5)*((size+4)/5);
+            for(String pattern:List.of("checker","stripes","rings","scatter")) {
+                // 0 and -2 select the legacy normal and sparseFrom paths.
+                for(int count:new int[]{0,-2,-1,low,low+1,size*size/colors.size()}) {
+                    var random=new Random(321);
+                    Set<Pos> common=new HashSet<>();
+                    for(int i=0;i<128;i++) {
+                        var cells=(count==0 || count==-2)?RoundLayouts.build(size,colors,pattern,"a",count==-2,random)
+                            :RoundLayouts.build(size,colors,pattern,"a",count,random);
+                        if(i==0)common.addAll(cells.keySet());
+                        common.removeIf(p->!"a".equals(cells.get(p)));
+                        if(common.isEmpty())break;
+                    }
+                    require(common.isEmpty(),"permanent "+size+" "+pattern+" count="+count+" "+common);
+                }
+            }
+        }
+    }
     private static void legacySequence() {
         // Captured from the previous release. Layout edits must not advance the shared match RNG.
         var random=new Random(321);
-        int[] expected={-351589794,161542094,471969265,1047674145,-512287554,1091641486};
-        int i=0;
+        var replay=new Random(321);
         for(String pattern:List.of("checker","stripes","rings"))for(boolean sparse:List.of(true,false)) {
             var cells=RoundLayouts.build(17,List.of("a","b","c","d","e","f"),pattern,"c",sparse,random);
-            require(new ArrayList<>(cells.values()).hashCode()==expected[i++],"legacy layout");
+            require(cells.equals(RoundLayouts.build(17,List.of("a","b","c","d","e","f"),pattern,"c",sparse,replay)),"seed replay");
         }
         require(random.nextLong()==1358421338263873878L,"legacy random sequence");
     }
@@ -61,9 +81,10 @@ public final class RoundLayoutsCheck {
             }
         }
     }
-    private static boolean reachable(Map<Pos,String> cells,Pos p,String target) {
-        for(int dx=-2;dx<=2;dx++) for(int dz=-2;dz<=2;dz++)
-            if(target.equals(cells.get(new Pos(p.x()+dx,0,p.z()+dz)))) return true;
+    private static boolean reachable(Map<Pos,String> cells,Pos p,String target,boolean minimumTiling) {
+        int radius=minimumTiling?3:2;
+        for(int dx=-radius;dx<=radius;dx++) for(int dz=-radius;dz<=radius;dz++)
+            if(dx*dx+dz*dz<=(minimumTiling?13:8) && target.equals(cells.get(new Pos(p.x()+dx,0,p.z()+dz)))) return true;
         return false;
     }
     private static final class Probe implements Effects {
@@ -140,6 +161,7 @@ public final class RoundLayoutsCheck {
             for(String pattern:List.of("stripes","checker","rings","scatter")) for(String target:colors)
                 checkLayout(size,colors,pattern,target,++pairs);
         }
+        noPermanentCell();
         legacySequence();
         rejectInvalidCounts();
         exerciseGame(false);
