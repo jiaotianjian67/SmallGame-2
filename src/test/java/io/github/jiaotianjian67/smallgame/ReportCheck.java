@@ -15,6 +15,18 @@ public final class ReportCheck {
             var view=new SpectatorView(10,SpectatorView.overview(r,161));
             assert view.held(69)&&!view.held(70);
             var board=r.game.board();
+            var first=OpeningCamera.orbit(board,1,0);
+            assert first.eye().distanceTo(OpeningCamera.orbit(board,1,1).eye())<1e-6;
+            for(int step=0;step<=60;step++){
+                var shot=OpeningCamera.orbit(board,1,step/60.0);
+                double angle=Math.toRadians(shot.yaw());
+                double dx=shot.eye().x-512.5,dz=shot.eye().z-.5;
+                assert shot.eye().y>166&&Math.hypot(dx,dz)>=board.size()*.8;
+                assert Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<1e-4;
+                assert dx*Math.sin(angle)-dz*Math.cos(angle)>0;
+            }
+            assert OpeningCamera.LIFT>=8&&OpeningCamera.LIFT<=9;
+            assert OpeningCamera.HOLD==60&&OpeningCamera.ORBIT==120;
             var here=new net.minecraft.world.phys.Vec3(512.5,161,.5);
             assert SpectatorView.constrain(board,1,here)==here;
             var fixed=SpectatorView.constrain(board,1,here.add(512,300,512));

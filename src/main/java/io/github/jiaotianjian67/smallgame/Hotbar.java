@@ -98,7 +98,7 @@ public final class Hotbar {
     }
 
     private void updateOverlay(ServerPlayer p,boolean active,Room room){
-        boolean watching=room!=null && room.spectators.containsKey(p.getUUID());
+        boolean watching=room!=null && (room.opening!=null||room.spectators.containsKey(p.getUUID()));
         boolean match=!watching && room!=null && room.game!=null && !room.building;
         String next=match?room.game.hotbarTarget():"";
         boolean fresh=owner!=p;

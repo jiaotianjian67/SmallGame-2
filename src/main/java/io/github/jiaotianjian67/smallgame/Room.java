@@ -33,6 +33,7 @@ final class Room {
     final Map<UUID,Long> offline=new HashMap<>();
     final Map<UUID,Foot> suspended=new HashMap<>();
     final Map<UUID,SpectatorView> spectators=new HashMap<>();
+    OpeningCamera opening;
     long countdown,start,returnAt;
     Game game;
     boolean finished,building;
@@ -153,6 +154,7 @@ final class Room {
         if(returnAt!=0)return "结算中";
         if(current==null)return "已停用";
         if(!current.hash().equals(pack.hash()))return "旧版房间";
+        if(opening!=null)return opening.hovering()?"等待释放":"地图预览中";
         if(building)return "建场中";
         if(game!=null)return "比赛中";
         if(members.size()>=pack.max())return "已满";

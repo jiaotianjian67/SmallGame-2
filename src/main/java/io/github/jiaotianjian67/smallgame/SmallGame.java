@@ -76,6 +76,7 @@ public final class SmallGame implements ModInitializer {
         if(live==null)return false;
         Room r=live.seats.get(p.getUUID());
         if(r==null)return false;
+        if(r.opening!=null)return true;
         var view=r.spectators.get(p.getUUID());
         return view!=null&&(!lockedOnly||view.locked());
     }
@@ -489,6 +490,7 @@ final class Platform {
         }
     }
     private void remove(Room r,UUID id,ServerPlayer p){
+        if(r.opening!=null)r.opening.detach(p);
         var view=r.spectators.remove(id);
         if(view!=null)view.detach(p);
         cancelDig(id);seats.remove(id);r.items.remove(id);r.remove(id,now);
@@ -575,6 +577,19 @@ final class Platform {
                 r.building=true;r.countdown=0;
                 terrain.addLast(r);update(r);
             }else if(now%10==0)update(r);
+            return;
+        }
+        if(r.opening!=null){
+            if(r.opening.complete(r,now)){
+                var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
+                r.opening.release();
+                r.opening=null;
+                r.countdown=0;
+                r.game.rebase(now);r.start=now;r.building=false;
+                r.grantItems(now);
+                SmallGame.LOG.info("Started {} {} revision {} layers {} tick={}",r.key,r.match,r.pack.hash(),r.game.board().layers(),now);
+                for(var p:players){session(p).pending="";open(p,"hud");}
+            }
             return;
         }
         if(r.building)return;
@@ -668,10 +683,10 @@ final class Platform {
             for(var p:players)close(p);
             arenas.start(r.pack.id(),r.slot,r.game.board(),players);
             r.matchLevel=players.getFirst().level();
-            r.game.rebase(now);r.start=now;r.building=false;
-            r.grantItems(now);
-            SmallGame.LOG.info("Started {} {} revision {} layers {}",r.key,r.match,r.pack.hash(),r.game.board().layers());
-            for(var p:players){session(p).pending="";open(p,"hud");}
+            r.countdown=now+OpeningCamera.ORBIT+OpeningCamera.HOLD;
+            r.opening=new OpeningCamera(r,players,now);
+            r.opening.attach();
+            SmallGame.LOG.info("Preview {} {} tick={} startAt={}",r.key,r.match,now,r.countdown);
         }catch(Exception e){
             if(r.finished){blocked.add(r.key);SmallGame.LOG.error("Quarantine "+r.key,e);}
             else{SmallGame.LOG.error("Build aborted "+r.key,e);finish(r,false);}
@@ -688,6 +703,7 @@ final class Platform {
             ServerPlayer p=player(id);
             if(p==null||r.offline.containsKey(id))continue;
             try{
+                if(r.opening!=null)r.opening.detach(p);
                 var view=r.spectators.remove(id);
                 if(view!=null)view.detach(p);
                 close(p);arenas.restore(p);display(p);Session s=session(p);s.pending="";

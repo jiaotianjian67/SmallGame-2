@@ -117,6 +117,12 @@ final class Timers {
 
     void update(ServerPlayer p,Room r,long now){
         UUID id=p.getUUID();
+        if(r!=null&&r.opening!=null&&r.opening.hovering()){
+            clearOverlay(p);
+            remove(grants,id);
+            countdown(p,r,now,true,r.countdown);
+            return;
+        }
         if(r==null||r.building||r.finished||r.offline.containsKey(id)||Wire.enhanced(p)
                 ||(r.game==null?r.countdown<=now:r.game.done()||!r.game.alive(id))){
             clear(p);return;
@@ -149,7 +155,7 @@ final class Timers {
         boolean changed=!r.match.equals(bar.match)||end!=bar.end||preparing!=bar.preparing;
         if(changed){
             bar.match=r.match;bar.end=end;bar.preparing=preparing;
-            bar.span=preparing?r.pack.countdown()*20L:end-now;
+            bar.span=preparing&&r.opening==null?r.pack.countdown()*20L:end-now;
         }
         long seconds=seconds(now,r.start,end);
         if(changed||seconds!=bar.seconds){
