@@ -76,9 +76,11 @@ public final class PacksCheck {
         ok(fx.erased.equals(Set.of(new Pos(0,0,0))),"delay");
         var fallen=new Foot(0,-100,0,false);
         old.tick(20,Map.of(u,fallen),fx);
-        ok(old.done()&&v.equals(old.winner())&&old.score(u)==10,"winner");
-        old.quit(v,21);
-        ok(old.alive(v),"immutable result");
+        ok(!old.done()&&v.equals(old.winner())&&old.score(u)==10,"duel winner locked");
+        old.tick(45,Map.of(v,fallen),fx);
+        ok(old.done()&&v.equals(old.winner())&&old.score(v)==35&&old.score(u)==10,"challenge final fall");
+        old.quit(v,46);
+        ok(v.equals(old.winner())&&old.score(v)==35,"immutable result");
         pack(dir,"ColorParty","!","!");
         System.out.println(p.reload());
         ok(p.all().size()==2,"hot load");
@@ -129,6 +131,11 @@ public final class PacksCheck {
         ok(!timed.done()&&timed.deadline()==70,"before timeout");
         timed.tick(70,Map.of(),fx);
         ok(timed.done()&&timed.winner()==null&&timed.deadline()==0&&timed.score(v)==60,"tied survivors");
+        Game duel=new Game(p.all().get("tntrun"),two,10,0);
+        duel.tick(11,Map.of(v,fallen),fx);
+        ok(!duel.done()&&u.equals(duel.winner()),"locked before timeout");
+        duel.tick(70,Map.of(),fx);
+        ok(duel.done()&&u.equals(duel.winner())&&duel.score(u)==60,"challenge timeout");
         Game sameTick=new Game(p.all().get("tntrun"),two,10,0);
         sameTick.tick(70,Map.of(v,fallen),fx);
         ok(sameTick.done()&&u.equals(sameTick.winner()),"fall on final tick");

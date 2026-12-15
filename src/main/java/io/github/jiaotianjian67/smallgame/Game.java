@@ -281,9 +281,11 @@ public final class Game {
             emit(event,null,null,effects,feet);
         }
         int survivors=roster.size()-eliminated.size();
-        if(survivors<=1 || (limit!=0 && now>=limit)) {
+        // Resolve only after all eliminations for this tick. A duel can have a winner
+        // before it ends; later falls never revoke the result.
+        if(survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
+        if(survivors==0 || (survivors==1 && roster.size()!=2) || (limit!=0 && now>=limit)) {
             done=true;
-            winner=survivors==1?roster.stream().filter(this::alive).findFirst().orElseThrow():null;
             timer=null;
             deadline=0;
             scheduled.clear();

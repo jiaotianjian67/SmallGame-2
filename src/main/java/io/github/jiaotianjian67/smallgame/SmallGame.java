@@ -636,6 +636,15 @@ final class Platform {
             for(UUID id:r.members.keySet())if(!r.offline.containsKey(id))watch(r,id,shot,true);
             return;
         }
+        if(r.game.winner()!=null&&r.lockedWinnerName==null){
+            UUID winner=r.game.winner();
+            r.lockedWinnerName=r.members.get(winner);
+            SmallGame.LOG.info("Solo challenge {} tick={}",r.key,now);
+            for(UUID id:r.members.keySet()){
+                var p=player(id);
+                if(p!=null)tell(p,id.equals(winner)?"胜局已锁定 · 继续挑战生存时间":"对手已锁定胜局 · 挑战结束后统一结算");
+            }
+        }
         boolean granted=r.grantItems(now);
         r.items.tick(r,server,now);
         for(UUID id:r.members.keySet())if(!r.game.alive(id)&&!r.offline.containsKey(id)&&!r.spectators.containsKey(id))

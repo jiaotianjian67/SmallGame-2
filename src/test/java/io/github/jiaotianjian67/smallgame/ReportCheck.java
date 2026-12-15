@@ -41,6 +41,11 @@ public final class ReportCheck {
             r.game.quit(a,2);
             if(tie)r.game.quit(b,2);
             r.game.tick(2,Map.of(),null);
+            if(!tie){
+                assert !r.game.done()&&b.equals(r.game.winner());
+                r.game.quit(b,3);
+                r.game.tick(3,Map.of(),null);
+            }
             assert r.game.done()&&r.finish()&&!r.finish();
             var one=MatchReport.create(r,a,3);
             var two=MatchReport.create(r,b,3);

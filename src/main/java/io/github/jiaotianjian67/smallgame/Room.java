@@ -36,6 +36,7 @@ final class Room {
     OpeningCamera opening;
     long countdown,start,returnAt;
     Game game;
+    String lockedWinnerName;
     boolean finished,building;
     final UUID match=UUID.randomUUID();
     Room(Pack pack,int slot){

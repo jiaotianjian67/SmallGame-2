@@ -23,9 +23,9 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
         Result result=winner==null?Result.DRAW:winner.equals(id)?Result.WIN:Result.LOSS;
         long time=game.score(id);
         String place=winner==null?"不排名":"第 "+game.rank(id)+" 名";
-        String personal=game.alive(id)?"存活至结束":"已淘汰";
+        String personal=game.alive(id)?"存活至结束":result==Result.WIN?"胜局已锁定 · 挑战结束":"已淘汰";
         return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
-            winner==null?"无人获胜":"冠军 · "+r.members.get(winner),place,time/20.0+" 秒",personal,result);
+            winner==null?"无人获胜":"冠军 · "+r.members.getOrDefault(winner,r.lockedWinnerName),place,time/20.0+" 秒",personal,result);
     }
     boolean valid(long now,String token){return now<expires&&ticket.equals(token);}
     String summary(){return place+" · 生存 "+survival;}
