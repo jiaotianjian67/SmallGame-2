@@ -11,6 +11,21 @@ assert.equal(manifest.id, 'hotpotato')
 assert.equal(manifest.alias, manifest.id)
 assert.equal(manifest.version, '1.0.0')
 const modes = ['classic', 'mystery', 'multiple', 'speed']
+const rules=read('rules')
+assert.deepEqual(rules.modes.map(m=>m.id),modes)
+assert.deepEqual(rules.modes.map(m=>m.label),['经典','神秘','多重危机','极速'])
+assert.deepEqual(rules.variables,{})
+assert.deepEqual(rules.events,[{on:'fall',actions:[{op:'eliminate'}]}])
+assert.equal(rules.end,'lastAlive')
+assert.equal(rules.tie,'none')
+assert.equal(arena.innerMargin,1)
+assert.equal(arena.outerMargin,0)
+assert.deepEqual(arena.radiusSteps, Array.from({length:7},(_,i)=>({from:2+i*2,radius:6+i})))
+assert.deepEqual(read('views').fields.map(f=>f.id),['target','alive','time'])
+assert.deepEqual([...manifest.requires].sort(),[
+ 'core:1','room:large','arena:circle','arena:radius_steps','room:modes',
+ 'arena:inner_margin','rules:ownership','items:holder_speed'
+].sort())
 const count = (mode, alive) => alive <= 1 ? 0 : mode !== 'multiple' ? 1 : alive >= 11 ? 3 : alive >= 6 ? 2 : 1
 function limits(mode, r) {
   if (mode === 'speed') {
@@ -29,11 +44,23 @@ assert.deepEqual(limits('mystery',1),[300,400])
 assert.deepEqual(limits('mystery',8),[120,120])
 assert.deepEqual(limits('speed',8),[100,100])
 for (const mode of modes) {
+  const spec=rules.modes.find(m=>m.id===mode).ownership
+  assert.deepEqual(spec,{
+    startTicks:mode==='speed'?240:400, decreaseTicks:mode==='speed'?20:40,
+    minTicks:mode==='speed'?100:120, randomMinPercent:mode==='mystery'?75:100,
+    hidden:mode==='mystery', counts:mode==='multiple'?[{from:2,count:1},{from:6,count:2},{from:11,count:3}]:[{from:2,count:1}],
+    rangeTenths:25, cooldownTicks:10, immunityTicks:30, duelImmunityTicks:15,
+    speedPercent:10, item:'minecraft:baked_potato', warningTicks:[100,40]
+  })
   for (let n=2; n<=16; n++) {
     let r=1, alive=n, total=0
     while (alive > 1) {
       const [lo,hi]=limits(mode,r++)
       assert.ok(lo>0 && lo<=hi && Number.isInteger(lo))
+      const duration=Math.max(spec.minTicks,spec.startTicks-(r-2)*spec.decreaseTicks)
+      assert.equal(duration,hi)
+      assert.equal(Math.max(spec.minTicks,Math.ceil(duration*spec.randomMinPercent/100)),lo)
+      assert.equal(spec.counts.findLast(row=>row.from<=alive).count,count(mode,alive))
       total+=hi
       const k=count(mode,alive)
       assert.ok(k>0 && k<alive)

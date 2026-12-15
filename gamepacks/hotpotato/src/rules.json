@@ -1,0 +1,103 @@
+{
+  "variables": {},
+  "events": [
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": "lastAlive",
+  "tie": "none",
+  "modes": [
+    {
+      "id": "classic",
+      "label": "经典",
+      "ownership": {
+        "startTicks": 400,
+        "decreaseTicks": 40,
+        "minTicks": 120,
+        "randomMinPercent": 100,
+        "hidden": false,
+        "counts": [
+          {"from": 2, "count": 1}
+        ],
+        "rangeTenths": 25,
+        "cooldownTicks": 10,
+        "immunityTicks": 30,
+        "duelImmunityTicks": 15,
+        "speedPercent": 10,
+        "item": "minecraft:baked_potato",
+        "warningTicks": [100, 40]
+      }
+    },
+    {
+      "id": "mystery",
+      "label": "神秘",
+      "ownership": {
+        "startTicks": 400,
+        "decreaseTicks": 40,
+        "minTicks": 120,
+        "randomMinPercent": 75,
+        "hidden": true,
+        "counts": [
+          {"from": 2, "count": 1}
+        ],
+        "rangeTenths": 25,
+        "cooldownTicks": 10,
+        "immunityTicks": 30,
+        "duelImmunityTicks": 15,
+        "speedPercent": 10,
+        "item": "minecraft:baked_potato",
+        "warningTicks": [100, 40]
+      }
+    },
+    {
+      "id": "multiple",
+      "label": "多重危机",
+      "ownership": {
+        "startTicks": 400,
+        "decreaseTicks": 40,
+        "minTicks": 120,
+        "randomMinPercent": 100,
+        "hidden": false,
+        "counts": [
+          {"from": 2, "count": 1},
+          {"from": 6, "count": 2},
+          {"from": 11, "count": 3}
+        ],
+        "rangeTenths": 25,
+        "cooldownTicks": 10,
+        "immunityTicks": 30,
+        "duelImmunityTicks": 15,
+        "speedPercent": 10,
+        "item": "minecraft:baked_potato",
+        "warningTicks": [100, 40]
+      }
+    },
+    {
+      "id": "speed",
+      "label": "极速",
+      "ownership": {
+        "startTicks": 240,
+        "decreaseTicks": 20,
+        "minTicks": 100,
+        "randomMinPercent": 100,
+        "hidden": false,
+        "counts": [
+          {"from": 2, "count": 1}
+        ],
+        "rangeTenths": 25,
+        "cooldownTicks": 10,
+        "immunityTicks": 30,
+        "duelImmunityTicks": 15,
+        "speedPercent": 10,
+        "item": "minecraft:baked_potato",
+        "warningTicks": [100, 40]
+      }
+    }
+  ]
+}

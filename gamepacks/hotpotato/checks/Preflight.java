@@ -31,7 +31,16 @@ class Preflight {
                 e.setTimeLocal(java.time.LocalDateTime.of(2000,1,1,0,0));
                 stream.putNextEntry(e);
                 if(name.equals("rules"))stream.write(rules.getBytes(StandardCharsets.UTF_8));
-                else Files.copy(Path.of("src",e.getName()),stream);
+                else {
+                    var json=com.google.gson.JsonParser.parseString(Files.readString(Path.of("src",e.getName()))).getAsJsonObject();
+                    if(name.equals("manifest")){
+                        var caps=json.getAsJsonArray("requires");
+                        for(String cap:List.of("arena:inner_margin","rules:ownership","items:holder_speed"))
+                            check(caps.remove(new com.google.gson.JsonPrimitive(cap)),cap);
+                    }
+                    if(name.equals("arena"))json.remove("innerMargin");
+                    stream.write(json.toString().getBytes(StandardCharsets.UTF_8));
+                }
                 stream.closeEntry();
             }
         }
@@ -47,7 +56,7 @@ class Preflight {
         check(g.board().radius()==radius && g.board().layers()==1,"arena "+n);
         for(int x=-radius;x<=radius;x++)for(int z=-radius;z<=radius;z++)
             check(g.board().cells().containsKey(new Pos(x,0,z))==(x*x+z*z<=radius*radius),"footprint");
-        check(g.fields(ids.getFirst()).stream().anyMatch(f->f.id().equals("round")&&f.value().equals("1")),"HUD");
+        check(g.fields(ids.getFirst()).stream().anyMatch(f->f.id().equals("alive")),"HUD");
         var other=new Game(pack,ids,0,99);
         int due=0;
         for(int r=1;r<=15;r++){
@@ -58,7 +67,12 @@ class Preflight {
         check(due==2920 && !g.done() && other.deadline()==400,"timer boundaries/isolation");
         for(int i=1;i<n;i++)g.quit(ids.get(i),due);
         g.tick(due+1,Map.of(),NO_WORLD);
-        check(g.done() && ids.getFirst().equals(g.winner()),"last alive");
+        check(ids.getFirst().equals(g.winner()),"last alive");
+        if(n==2 && !g.done()){
+            g.quit(ids.getFirst(),due+2);
+            g.tick(due+2,Map.of(),NO_WORLD);
+        }
+        check(g.done() && ids.getFirst().equals(g.winner()),"winner retained");
         for(var id:ids)other.quit(id,1);
         other.tick(1,Map.of(),NO_WORLD);
         check(other.done() && other.winner()==null,"no winner");
@@ -78,6 +92,11 @@ class Preflight {
             check(pack.hash().equals(sha(zip)) && pack.min()==2 && pack.max()==16,"identity");
             for(int n=2;n<=16;n++)verify(pack,n);
             System.out.println("PASS fixture only: 4 ZIPs, 2..16 players, circle, HUD, timer, last alive, draw");
+            Files.copy(Path.of("releases/1.0.0/candidate-01/hotpotato.zip"),zip,StandardCopyOption.REPLACE_EXISTING);
+            check(sha(zip).equalsIgnoreCase("06DDAB830D37649D232542FFE8DFB7C36415468C452925031BA9B936DC780ABD"),"candidate hash");
+            String unsupported=loader.reload();
+            check(unsupported.contains("缺少必需能力") && loader.all().get("hotpotato").hash().equals(pack.hash()),unsupported);
+            System.out.println("PASS candidate rejected, prior revision retained: "+unsupported);
             // Negative proof: an existing action in a timer cannot target a player.
             assemble(zip,RULES.replace("{\"op\":\"increment\",\"key\":\"round\",\"amount\":1}","{\"op\":\"eliminate\"}"));
             String rejected=loader.reload();

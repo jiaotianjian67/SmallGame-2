@@ -1,0 +1,2 @@
+src/*.json text eol=lf
+releases/**/SHA256SUMS.txt text eol=lf
