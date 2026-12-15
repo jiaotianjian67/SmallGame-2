@@ -14,13 +14,50 @@ public final class RoundLayoutsCheck {
         if(colors.size()>1) {
             require(Collections.frequency(normal.values(),target)>tiles*tiles,"normal density");
             require(Collections.frequency(sparse.values(),target)==tiles*tiles,"sparse density");
+            int low=tiles*tiles,high=size*size/colors.size();
+            for(int amount:new int[]{-1,low,(low+high)/2,high}) {
+                var cells=RoundLayouts.build(size,colors,pattern,target,amount,new Random(seed));
+                int actual=Collections.frequency(cells.values(),target);
+                require(amount==-1?actual>high:actual==amount,"exact target density");
+                require(cells.size()==size*size && Set.copyOf(cells.values()).equals(Set.copyOf(colors)),"exact palette");
+                for(var e:sparse.entrySet())if(e.getValue().equals(target))
+                    require(target.equals(cells.get(e.getKey())),"lost guaranteed anchor");
+                if(pattern.equals("scatter"))checkBalance(cells,colors,target);
+            }
         }
+        if(pattern.equals("scatter"))checkBalance(normal,colors,null);
         for(var cells:List.of(normal,sparse)) {
             require(cells.size()==size*size && Set.copyOf(cells.values()).equals(Set.copyOf(colors)),"palette");
             int radius=size/2;
             for(var p:cells.keySet()) {
                 require(p.y()==0 && Math.abs(p.x())<=radius && Math.abs(p.z())<=radius,"bounds");
                 require(reachable(cells,p,target),"unsafe corner");
+            }
+        }
+    }
+    private static void checkBalance(Map<Pos,String> cells,List<String> colors,String skip) {
+        var counts=colors.stream().filter(c->!c.equals(skip))
+            .mapToInt(c->Collections.frequency(cells.values(),c)).summaryStatistics();
+        require(counts.getMax()-counts.getMin()<=1,"scatter imbalance");
+    }
+    private static void legacySequence() {
+        // Captured from the previous release. Layout edits must not advance the shared match RNG.
+        var random=new Random(321);
+        int[] expected={-351589794,161542094,471969265,1047674145,-512287554,1091641486};
+        int i=0;
+        for(String pattern:List.of("checker","stripes","rings"))for(boolean sparse:List.of(true,false)) {
+            var cells=RoundLayouts.build(17,List.of("a","b","c","d","e","f"),pattern,"c",sparse,random);
+            require(new ArrayList<>(cells.values()).hashCode()==expected[i++],"legacy layout");
+        }
+        require(random.nextLong()==1358421338263873878L,"legacy random sequence");
+    }
+    private static void rejectInvalidCounts() {
+        for(int amount:new int[]{-2,0,15,97}) {
+            try {
+                RoundLayouts.build(17,List.of("a","b","c"),"scatter","a",amount,new Random(1));
+                throw new AssertionError("invalid safeCells "+amount);
+            } catch(IllegalArgumentException expected) {
+                require(expected.getMessage().contains("安全格"),"wrong rejection");
             }
         }
     }
@@ -100,11 +137,13 @@ public final class RoundLayoutsCheck {
         for(int size=9;size<=25;size+=2) for(int n=1;n<=Math.min(8,size/2+1);n++) {
             List<String> colors=new ArrayList<>();
             for(int i=0;i<n;i++) colors.add("color"+i);
-            for(String pattern:List.of("stripes","checker","rings")) for(String target:colors)
+            for(String pattern:List.of("stripes","checker","rings","scatter")) for(String target:colors)
                 checkLayout(size,colors,pattern,target,++pairs);
         }
+        legacySequence();
+        rejectInvalidCounts();
         exerciseGame(false);
         exerciseGame(true);
-        System.out.println("RoundLayoutsCheck PASS "+pairs+" layout pairs, mono, exclusion, full refill, failed publication");
+        System.out.println("RoundLayoutsCheck PASS "+pairs+" layout pairs, legacy sequence, scatter, exact counts, mono, exclusion, full refill, failed publication");
     }
 }

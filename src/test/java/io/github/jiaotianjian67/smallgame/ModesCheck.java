@@ -15,7 +15,8 @@ public final class ModesCheck {
               "rules":{"variables":{},"end":"lastAlive",
                 "modes":[{"id":"plain","label":"经典"},
                          {"id":"duel","label":"对战","grant":{"item":"knockback_snowball","from":11}},
-                         {"id":"slow","label":"间隔","grant":{"item":"knockback_snowball","from":1,"every":2}}],
+                         {"id":"slow","label":"间隔","grant":{"item":"knockback_snowball","from":1,"every":2}},
+                         {"id":"late","label":"延迟补给","grant":{"item":"knockback_snowball","from":11,"repeatFrom":21,"every":3}}],
                 "events":[
                   {"on":"start","actions":[{"op":"choose"},{"op":"timer","event":"next","after":20,"show":true}]},
                   {"on":"next","actions":[{"op":"choose"},{"op":"timer","event":"next","after":20,"show":true}]}
@@ -44,11 +45,45 @@ public final class ModesCheck {
         try{r.selectMode(id,mode);throw new AssertionError("unexpected mode selection");}
         catch(IllegalStateException|IllegalArgumentException expected){}
     }
+    private static void delayedGrants(Pack pack){
+        var delayed=room(pack,3);
+        delayed.selectMode(A,"late");
+        start(delayed);
+        var due=Set.of(11,21,24,27);
+        for(int round=1;round<=28;round++){
+            if(round>1)next(delayed);
+            assert delayed.hasItem(A)==due.contains(round):"unexpected grant at "+round;
+            if(due.contains(round)){
+                assert delayed.consumeItem(A,delayed.start+20L*(round-1));
+                delayed.grantItems();
+                assert !delayed.hasItem(A);
+            }
+        }
+        assert delayed.finish();
+        var data=pack.data();
+        var stages=JsonParser.parseString("""
+            [{"from":21,"safeCells":36},{"from":31,"safeCells":25},{"from":41,"safeCells":16}]
+            """);
+        data.getAsJsonObject("rules").getAsJsonArray("modes").get(3).getAsJsonObject().add("sparseStages",stages);
+        var custom=new Pack("stages","1.0.0","hash","测试","普通","","minecraft:paper","stages",2,3,5,30,data);
+        var preview=room(custom,4);
+        assert preview.selectedMode().sparseStages().isEmpty();
+        preview.selectMode(A,"late");
+        assert preview.selectedMode().sparseStages().equals(List.of(
+            new Room.Stage(21,36),new Room.Stage(31,25),new Room.Stage(41,16)));
+        var hints=new ArrayList<Field>();
+        Pages.modeHints(hints,preview.selectedMode());
+        assert hints.size()==4;
+        assert hints.get(1).value().contains("11")&&hints.get(2).value().contains("21");
+        assert hints.getLast().value().equals("21轮起 · 3阶段 · 最少16格");
+        assert delayed.selectedMode().sparseStages().isEmpty();
+    }
     public static void main(String[] args){
         var legacy=room(pack(false),1);
         assert legacy.modeLabel().equals("普通");
         reject(legacy,A,"duel");start(legacy);assert !legacy.hasItem(A);
         var pack=pack(true);
+        delayedGrants(pack);
         var r=room(pack,1);
         var other=room(pack,2);
         assert r.modeLabel().equals("经典");

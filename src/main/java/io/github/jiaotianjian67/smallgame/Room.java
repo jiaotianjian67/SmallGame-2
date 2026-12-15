@@ -4,8 +4,14 @@ import java.util.*;
 import static io.github.jiaotianjian67.smallgame.Api.*;
 
 final class Room {
-    record Mode(String id,String label,int from,int every,int intervalTicks,List<String> pool) {
-        boolean grants(int round){return from>0&&round>=from&&(round-from)%every==0;}
+    record Stage(int from,int safeCells) {}
+    record Mode(String id,String label,int from,int every,int intervalTicks,List<String> pool,
+                int repeatFrom,List<Stage> sparseStages) {
+        boolean grants(int round){
+            if(from==0||round<from)return false;
+            int base=repeatFrom==0?from:repeatFrom;
+            return round==from||round>=base&&(round-base)%every==0;
+        }
     }
     final List<Mode> modes;
     private Mode selected;
@@ -41,10 +47,17 @@ final class Room {
             var mode=entry.getAsJsonObject();
             var grant=mode.getAsJsonObject("grant");
             int interval=grant!=null&&grant.has("intervalTicks")?grant.get("intervalTicks").getAsInt():0;
+            var stages=new ArrayList<Stage>();
+            if(mode.has("sparseStages"))for(var raw:mode.getAsJsonArray("sparseStages")){
+                var stage=raw.getAsJsonObject();
+                stages.add(new Stage(stage.get("from").getAsInt(),stage.get("safeCells").getAsInt()));
+            }
             result.add(new Mode(mode.get("id").getAsString(),mode.get("label").getAsString(),
                 grant==null||interval>0?0:grant.get("from").getAsInt(),
                 grant!=null&&grant.has("every")?grant.get("every").getAsInt():1,interval,
-                interval==0?List.of():grant.getAsJsonArray("pool").asList().stream().map(v->v.getAsString()).toList()));
+                interval==0?List.of():grant.getAsJsonArray("pool").asList().stream().map(v->v.getAsString()).toList(),
+                grant!=null&&grant.has("repeatFrom")?grant.get("repeatFrom").getAsInt():0,
+                List.copyOf(stages)));
         }
         return List.copyOf(result);
     }
@@ -147,7 +160,7 @@ final class Room {
     void begin(long now){
         evaluate(now);
         if(countdown==0||countdown>now||game!=null)throw new IllegalStateException("开局条件变化");
-        start=now;game=new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits());
+        start=now;game=new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected);
     }
     boolean finish(){
         if(finished)return false;

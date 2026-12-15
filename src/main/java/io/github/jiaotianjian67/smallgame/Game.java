@@ -25,8 +25,16 @@ public final class Game {
     private UUID winner;
     private int writes;
     private int rounds;
+    private final List<Room.Stage> stages;
+    private String currentPattern;
+    String pattern(){return currentPattern;}
 
     public Game(Pack pack,List<UUID> players,long start,long seed) {
+        this(pack,players,start,seed,Room.modes(pack).stream().findFirst().orElse(null));
+    }
+
+    Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode) {
+        stages=mode==null?List.of():mode.sparseStages();
         roster=Set.copyOf(players);
         check(roster.size()==players.size() && players.size()>=pack.min() && players.size()<=pack.max(),"房间人数不符合规则");
         now=this.start=start;
@@ -97,29 +105,53 @@ public final class Game {
         effects.block(pos,erase ? "minecraft:air" : board.cells().get(pos));
     }
 
+    private String pattern(JsonArray pool,int round){
+        var options=new ArrayList<String>(pool.size());
+        for(var entry:pool)options.add(entry.getAsString());
+        if(options.remove("scatter") && (options.isEmpty() || round%2==1))return "scatter";
+        return options.get(random.nextInt(options.size()));
+    }
+
+    private int safeCells(int round){
+        int count=-1;
+        for(var stage:stages){
+            if(round<stage.from())break;
+            count=stage.safeCells();
+        }
+        return count;
+    }
+
     private void choose(JsonObject action,Effects effects) {
         var choices=new ArrayList<>(names.keySet());
-        if(action.has("excludePrevious") && action.get("excludePrevious").getAsBoolean()){
+        boolean weighted=action.has("repeatChance");
+        if(weighted || action.has("excludePrevious") && action.get("excludePrevious").getAsBoolean()){
             if(!action.has("patterns") && !missing.isEmpty()){
                 Set<String> present=new HashSet<>();
                 board.cells().forEach((p,color)->{if(!missing.contains(p))present.add(color);});
                 choices.retainAll(present);
                 check(!choices.isEmpty(),"现有地板没有可选目标");
             }
-            if(choices.size()>1)choices.remove(target);
+            if(choices.size()>1 && choices.contains(target)){
+                if(weighted && random.nextInt(100)<action.get("repeatChance").getAsInt()){
+                    choices.clear();choices.add(target);
+                }else choices.remove(target);
+            }
         }
         String next=choices.get(random.nextInt(choices.size()));
         int round=Math.incrementExact(rounds);
         if(action.has("patterns")) {
             var patterns=action.getAsJsonArray("patterns");
-            String pattern=patterns.get(random.nextInt(patterns.size())).getAsString();
+            String pattern=pattern(patterns,round);
             boolean sparse=action.has("sparseFrom") && round>=action.get("sparseFrom").getAsInt();
-            var cells=RoundLayouts.build(board.size(),List.copyOf(names.keySet()),pattern,next,sparse,random);
+            var palette=List.copyOf(names.keySet());
+            var cells=stages.isEmpty()?RoundLayouts.build(board.size(),palette,pattern,next,sparse,random)
+                :RoundLayouts.build(board.size(),palette,pattern,next,safeCells(round),random);
             if(effects!=null) {
                 writes+=cells.size();
                 check(writes<=1024,"换图超出写入预算");
                 effects.replace(cells);
             }
+            currentPattern=pattern;
             board=new Board(board.size(),1,board.spacing(),cells);
             missing.clear();
         }

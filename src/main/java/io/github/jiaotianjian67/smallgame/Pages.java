@@ -75,13 +75,10 @@ final class Pages {
                 }
                 fields.add(f("rules","规则",r.pack.description()));
                 fields.add(f("ready","准备 "+r.ready.size()+"/"+r.members.size(),"至少 "+r.pack.min()+" 人，全员准备"));
-                r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
                 buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
                 if(!r.modes.isEmpty()){
-                    fields.add(f("mode","当前模式",r.modeLabel()));
                     var mode=r.selectedMode();
-                    if(mode.intervalTicks()>0)fields.add(f("grant","定时道具",GrantClock.period(mode.intervalTicks())+"，上限 1 件"));
-                    if(mode.from()>0)fields.add(f("grant","击退雪球","第 "+mode.from()+" 轮起每 "+mode.every()+" 轮发 1 枚，上限 1 枚"));
+                    modeHints(fields,mode);
                     if(r.modes.size()>1){
                         UUID leader=r.leader();
                         fields.add(f("leader","切换后重新准备",r.members.getOrDefault(leader,"暂无")+" 可选择模式"));
@@ -89,6 +86,7 @@ final class Pages {
                             buttons.add(b("切换至 "+m.label(),"mode "+m.id(),"repeater"));
                     }
                 }
+                r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
                 buttons.add(home);buttons.add(b("离开房间","leave","barrier"));deadline=r.countdown;
             }
             case "controls"->{
@@ -124,6 +122,22 @@ final class Pages {
             default->{return null;}
         }
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
+    }
+    static void modeHints(List<Field> fields,Room.Mode mode){
+        fields.add(f("mode","当前模式",mode.label()));
+        if(mode.intervalTicks()>0)
+            fields.add(f("grant","定时道具",GrantClock.period(mode.intervalTicks())+"，仅留 1 件"));
+        if(mode.from()>0){
+            fields.add(new Field("grant","击退雪球","第 "+mode.from()+" 轮首发，上限 1 枚","minecraft:snowball"));
+            int next=mode.repeatFrom()>0?mode.repeatFrom():mode.from()+mode.every();
+            String cadence=mode.every()==1?"每轮":"每 "+mode.every()+" 轮";
+            fields.add(f("repeat","后续发放","第 "+next+" 轮起"+cadence+" 1 枚"));
+        }
+        var stages=mode.sparseStages();
+        if(!stages.isEmpty()){
+            int least=stages.stream().mapToInt(Room.Stage::safeCells).min().orElseThrow();
+            fields.add(f("stages","安全格",stages.getFirst().from()+"轮起 · "+stages.size()+"阶段 · 最少"+least+"格"));
+        }
     }
     private static void itemHint(Room r,UUID id,List<Field> fields,long now,boolean showClock){
         if(r.building||r.finished||r.offline.containsKey(id)||r.game.done()||!r.game.alive(id))return;

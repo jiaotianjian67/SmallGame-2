@@ -122,6 +122,7 @@ final class Schema {
             String capability=text(v,48,"requires");
             check(Set.of("core:1","arena:underlay","views:hotbar","arena:patterns","rules:exclude_previous",
                 "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
+                "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:modes","items:knockback_snowball").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
@@ -196,7 +197,27 @@ final class Schema {
         return pack;
     }
 
-    private static boolean modes(JsonObject rules,Set<String> required){
+    private static void stages(JsonObject mode,Set<String> required,JsonObject arena){
+        check(required.contains("room:sparse_stages"),"缺少 room:sparse_stages");
+        check(arena.has("size"),"阶段稀疏仅允许方形图案");
+        int size=arena.get("size").getAsInt(), colors=arena.getAsJsonObject("palette").size();
+        check(colors>=2,"阶段稀疏需要至少两种颜色");
+        check(mode.get("sparseStages").isJsonArray(),"sparseStages 须为数组");
+        var stages=mode.getAsJsonArray("sparseStages");
+        check(!stages.isEmpty()&&stages.size()<=16,"稀疏阶段数量须为 1–16");
+        int tiles=(size+4)/5, lastRound=0, lastCount=size*size/colors+1;
+        for(var raw:stages){
+            check(raw.isJsonObject(),"阶段须为对象");
+            var stage=raw.getAsJsonObject();
+            keys(stage,"from safeCells");
+            int from=number(stage,"from",1,1000000);
+            int count=number(stage,"safeCells",tiles*tiles,size*size/colors);
+            check(from>lastRound&&count<lastCount,"阶段轮次须递增，安全格数须递减");
+            lastRound=from;lastCount=count;
+        }
+    }
+
+    private static boolean modes(JsonObject rules,Set<String> required,JsonObject arena){
         if(!rules.has("modes"))return false;
         check(required.contains("room:modes"),"缺少 room:modes");
         var modes=rules.getAsJsonArray("modes");
@@ -205,7 +226,8 @@ final class Schema {
         boolean grants=false;
         for(var raw:modes){
             var mode=raw.getAsJsonObject();
-            keys(mode,"id label grant");
+            keys(mode,"id label grant sparseStages");
+            if(mode.has("sparseStages"))stages(mode,required,arena);
             check(ids.add(id(str(mode,"id")))&&labels.add(text(mode.get("label"),12,"label")),"重复模式或名称");
             if(!mode.has("grant"))continue;
             var grant=mode.getAsJsonObject("grant");
@@ -225,17 +247,26 @@ final class Schema {
                 continue;
             }
             grants=true;
-            keys(grant,"item from every");
+            keys(grant,"item from every repeatFrom");
             check(required.contains("items:knockback_snowball")&&str(grant,"item").equals("knockback_snowball"),
                 "未声明或未知道具，需 items:knockback_snowball");
-            number(grant,"from",1,1000000);
+            int first=number(grant,"from",1,1000000);
+            if(grant.has("repeatFrom")){
+                check(required.contains("items:repeat_from"),"缺少 items:repeat_from");
+                check(number(grant,"repeatFrom",1,1000000)>first,"repeatFrom 必须晚于 from");
+            }
             if(grant.has("every"))number(grant,"every",1,1000000);
         }
         return grants;
     }
 
     private static boolean selection(JsonObject action,Set<String> required,JsonObject arena,int cells){
-        keys(action,"op patterns excludePrevious sparseFrom");
+        keys(action,"op patterns excludePrevious sparseFrom repeatChance");
+        if(action.has("repeatChance")){
+            check(required.contains("rules:repeat_chance"),"缺少 rules:repeat_chance");
+            check(!action.has("excludePrevious"),"repeatChance 与 excludePrevious 互斥");
+            number(action,"repeatChance",0,100);
+        }
         if(action.has("excludePrevious")){
             check(required.contains("rules:exclude_previous"),"缺少 rules:exclude_previous");
             check(action.getAsJsonPrimitive("excludePrevious").isBoolean(),"excludePrevious 须为布尔");
@@ -251,18 +282,21 @@ final class Schema {
         check(!arena.has("underlay") && cells==size*size,"图案仅允许单层且无底层");
         check(arena.getAsJsonObject("palette").size()<=Math.min(8,size/2+1),"图案调色板过大");
         JsonArray pool=action.getAsJsonArray("patterns");
-        check(pool.size()>=1 && pool.size()<=3,"图案数量须为 1–3");
+        check(pool.size()>=1 && pool.size()<=4,"图案数量须为 1–4");
         Set<String> names=new HashSet<>();
         for(var raw:pool){
             String name=text(raw,16,"patterns");
-            check(Set.of("stripes","checker","rings").contains(name)&&names.add(name),"图案未知或重复 "+name);
+            if(name.equals("scatter"))check(required.contains("arena:scatter"),"缺少 arena:scatter");
+            check(Set.of("stripes","checker","rings","scatter").contains(name)&&names.add(name),"图案未知或重复 "+name);
         }
         return true;
     }
 
     private static Set<String> rules(JsonObject r,int cells,Set<String> required,JsonObject arena) {
         keys(r,"variables events end tie modes");
-        boolean grants=modes(r,required);
+        boolean grants=modes(r,required,arena);
+        boolean staged=r.has("modes")&&r.getAsJsonArray("modes").asList().stream()
+            .anyMatch(m->m.getAsJsonObject().has("sparseStages"));
         check(str(r,"tie").equals("none"),"平局策略不受支持");
         if(r.has("end") && r.get("end").isJsonObject()) {
             JsonObject end=r.getAsJsonObject("end");
@@ -330,6 +364,7 @@ final class Schema {
                         if(action.has("min")) number(action,"min",-1000000,1000000);
                     }
                     case "choose" -> {
+                        check(!staged||!action.has("sparseFrom"),"sparseStages 与全局 sparseFrom 互斥");
                         multiple|=++choices>1;
                         if(selection(action,required,arena,cells)){
                             layout=true;
@@ -351,9 +386,10 @@ final class Schema {
             check(!layout||bulk==0,"换图自动恢复，不能在同一事件再执行批量动作");
             bulkWrites=Math.max(bulkWrites,layout?cells:bulk);
         }
+        check(!staged||patterned,"sparseStages 需要图案 choose");
         check(!patterned||(!plain&&!hasErase&&selects.contains("start")),"图案须开局选择，所有 choose 均声明图案，禁止 erase");
         check(!grants||!selects.isEmpty(),"按轮发放需要 choose");
-        check(!(patterned||grants||required.contains("rules:exclude_previous"))||!multiple,"每个事件最多选择一次目标");
+        check(!(patterned||grants||required.contains("rules:exclude_previous")||required.contains("rules:repeat_chance"))||!multiple,"每个事件最多选择一次目标");
         check(bulkWrites+(hasErase?Math.min(1600,cells):0)<=1024 || bulkWrites==0,"批量地板操作超出预算");
         check(refs.stream().allMatch(names::contains),"未定义定时器目标");
         boolean selected=false;

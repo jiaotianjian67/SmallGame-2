@@ -9,7 +9,7 @@ import java.util.zip.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class CapabilitiesCheck {
-    private static JsonObject fixture() throws Exception {
+    static JsonObject fixture() throws Exception {
         return Schema.parse("""
           {"manifest":{"format":1,"id":"tiles_sample","alias":"tiles_sample","name":"图案测试","version":"1.0.0",
             "mode":"测试","description":"公共接口验证","icon":"minecraft:stone","min":2,"max":4,
@@ -39,7 +39,7 @@ public final class CapabilitiesCheck {
         try{Schema.validate(d,"bad");throw new AssertionError("accepted invalid declaration "+d);}
         catch(IllegalArgumentException expected){}
     }
-    private static void write(Path path,JsonObject data) throws IOException{
+    static void write(Path path,JsonObject data) throws IOException{
         try(var z=new ZipOutputStream(Files.newOutputStream(path))){
             for(String key:List.of("manifest","rules","arena","views")){
                 z.putNextEntry(new ZipEntry(key+".json"));z.write(data.get(key).toString().getBytes(UTF_8));z.closeEntry();
