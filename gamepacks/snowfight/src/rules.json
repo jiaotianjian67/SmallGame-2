@@ -1,0 +1,8 @@
+{
+  "variables": {},
+  "events": [
+    {"on": "fall", "actions": [{"op": "eliminate"}]}
+  ],
+  "end": {"type": "survival", "timeout": 2400},
+  "tie": "none"
+}
