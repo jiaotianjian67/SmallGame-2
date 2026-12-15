@@ -1,3 +1,10 @@
+# 0.1.0-rc.8 · 2026-12-15 · #4 / #8、#6 / #7
+
+本地 fix/4-rc8-layout-coverage，核心 b162fcab54d15cd52174f228c37298de0eab70e9。固定服 127.0.0.1:25585 在原世界运行最终 JAR，SHA-256 为 326775AEBBFF07CA2DD73DED5A2AD83B1E29A21DB028E4BEC56E1EB5C7714A5F。控制文件 .local/playrc8final.cmds，日志 .local/playrc8final.log。rc.7 备份在 .local/backups/before-rc8。20:15 复核两个 1.0.1 原包和零席位。
+
+- dist/0.1.0-rc.8/ 含验证记录、28 张 F2 图解、逐轮证据和校验表。17 组检查、16 个 ZIP 输入。公共布局规则见 [rules](docs/game/rules.md)。双端实机 ColorParty candidate-02 经典和派对各 32 轮均无固定点，TNT Run 1.0.2 原包跨格与定时道具复验。未改游戏包。
+- 15×15 最少 9 格与 25×25 最少 25 格的 √13 距离仅做离线校验。远程 CI、压力测试未运行。后续集成须复核实际合并 SHA、旁路 PR 与 main 协作文档，避免提交本地线程信息。当前未推送、合并或发布，停留在 0.1.0。
+
 # 0.1.0-rc.7 · 2026-12-15 · #9 #10 #11 #12
 
 本地 fix/9-rc7-match-framework，代码 0eddf8ae2b41155d5378b1171f212144d8d4ced6。固定服 127.0.0.1:25585，原 .local/server/world，控制文件 .local/playrc7.cmds，日志 .local/playrc7.log。停服备份 .local/backups/before-rc7-1918。运行 JAR SHA-256 为 C782957F61E69BBD0268D436C0F78B070C2317707D9D568FB20514D441E4F7E9。已恢复两个 1.0.1 包，测试角色全部退出，无房间或隔离。
