@@ -1,0 +1,10 @@
+{
+  "size": 17,
+  "layers": "players * 2",
+  "spacing": 6,
+  "underlay": "tnt",
+  "palette": {
+    "sand": "沙子",
+    "gravel": "沙砾"
+  }
+}
