@@ -16,7 +16,7 @@ public final class SnowFightCheck {
     static int lowerLayers(Pack p) {
         return switch(p.version()) {
             case "1.0.0" -> 0;
-            case "1.1.0" -> 8;
+            case "1.1.0", "1.1.1" -> 8;
             default -> throw new IllegalArgumentException(p.version());
         };
     }
@@ -116,7 +116,7 @@ public final class SnowFightCheck {
     }
     public static void main(String[] args) throws Exception {
         String version=System.getProperty("snowfight.version","1.0.0");
-        check(Set.of("1.0.0","1.1.0").contains(version),"unknown release");
+        check(Set.of("1.0.0","1.1.0","1.1.1").contains(version),"unknown release");
         var zip=Path.of("releases",version,"snowfight.zip");
         String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(zip)));
         check(Files.readString(zip.resolveSibling("SHA256SUMS.txt")).strip().equalsIgnoreCase(hash+"  snowfight.zip"),"digest");

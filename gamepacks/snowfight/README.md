@@ -1,6 +1,6 @@
-# 雪球大战 · SnowFight 1.1.0
+# 雪球大战 · SnowFight 1.1.1
 
-[玩法 #13](https://github.com/jiaotianjian67/SmallGame-2/issues/13) · [1.1.0 验证记录](releases/1.1.0/NOTES.md) · [1.0.0 原件](releases/1.0.0/snowfight.zip)。ID、别名均为 `snowfight`。1.1.0 对应 0.1.0-rc.11 的分段采集接口。
+[玩法 #13](https://github.com/jiaotianjian67/SmallGame-2/issues/13) · [1.1.1 四倍速与验证记录](releases/1.1.1/NOTES.md) · [1.1.0 回退包](releases/1.1.0/snowfight.zip)。ID、别名均为 `snowfight`。沿用 0.1.0-rc.11 的分段采集接口。
 
 ## 经典模式
 
@@ -10,7 +10,7 @@
 
 ## 操作图解
 
-下图演示表层有 3 片雪时的采集过程。下方附原版和增强端在固定服同局的 F2 截图。
+下图演示表层有 3 片雪时的采集过程。1.1.1 按住左键每 2 tick 完成一片，比 1.1.0 快四倍。下方实测表与 F2 截图为 1.1.0 原服基线，新版取证单列在[交付记录](releases/1.1.1/NOTES.md)。
 
 ```text
 快捷栏   [1 木铲] [2 雪球×8] [3 空] [4 空] [5 空] [6 空] [7 空] [8 空] [9 指南针]
@@ -45,13 +45,13 @@
 ## 接口与参数
 
 - [#14](https://github.com/jiaotianjian67/SmallGame-2/issues/14) 2–16 人，准备倒计时 5 秒，断线宽限 0 秒。按开赛人数锁定半径，2–8 人为 12，9–16 人依次为 13、13、14、15、15、16、16、17。外扩 3 格仅作为下落空间。小局可能相持，需统计超时比例。
-- [#20](https://github.com/jiaotianjian67/SmallGame-2/issues/20) 瞄准 4.5 格内的雪面，表层 1–8 片，挖完后下层还有 8 片。每片需 8 tick，按每秒 20 tick 计算，挖穿一格至少需 3.6–6.4 秒。最后一片挖完才撤掉支撑。满仓仍可挖，超量作废。
+- [#20](https://github.com/jiaotianjian67/SmallGame-2/issues/20) 瞄准 4.5 格内的雪面，表层 1–8 片，挖完后下层还有 8 片。每片需 2 tick，按每秒 20 tick 计算，连续有效采集 0.9–1.6 秒即可挖穿一格，另计重新瞄准时间。最后一片挖完才撤掉支撑。满仓仍可挖，超量作废。
 - [#19](https://github.com/jiaotianjian67/SmallGame-2/issues/19) 水平击退由核心统一调整，平坦雪面实测从 1.785 格增至 5.368 格，约 3.007 倍。更换 ZIP 不会单独改变击退。
 - [#16](https://github.com/jiaotianjian67/SmallGame-2/issues/16) 开局赠送 8 枚，此后只靠铲雪。投掷间隔 6 tick，个人最多 2 枚在途，全房最多 32 枚。只消耗所选格的雪球，空格请切换到有球的一格。
 
 ## 安装、更新与回退
 
-先核对 rc.11 核心和 [ZIP 摘要](releases/1.1.0/SHA256SUMS.txt)。从 rc.10 更换核心需正常保存、停服备份及重启。只有服务端安装 L1 包。首次使用由管理员核对预设维度与绑定，按平台说明初始化。由主对话协调固定服备份，在世界 smallgame/packs 下放入唯一的 [snowfight.zip](releases/1.1.0/snowfight.zip)，执行 /sg reload，核对 /sg status、入口、开局修订与剩余空房。
+先核对核心支持 arena:segmented_cover 和 [ZIP 摘要](releases/1.1.1/SHA256SUMS.txt)。已用 rc.11 的服务器无需为四倍速重启。只有服务端安装 L1 包。首次使用由管理员核对预设维度与绑定，按平台说明初始化。由主对话协调固定服备份，在世界 smallgame/packs 下放入唯一的 [snowfight.zip](releases/1.1.1/snowfight.zip)，执行 /sg reload，核对 /sg status、入口、开局修订与剩余空房。
 
 升级前检查服内编辑，保存原 ZIP 到加载目录外。新版本同名替换，旧房保持原修订。回退时恢复旧件并重载，首次安装的回退为移出新包并重载。等待旧房退出，勿删除世界或自行改绑维度。
 

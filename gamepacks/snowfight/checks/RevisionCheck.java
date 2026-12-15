@@ -42,10 +42,6 @@ public final class RevisionCheck {
             var next=new ZipFile(candidate.toFile())) {
             check(next.size()==4,"ZIP root");
             for(String name:List.of("manifest.json","arena.json","rules.json","views.json")) {
-                try(var in=next.getInputStream(next.getEntry(name))) {
-                    check(Arrays.equals(in.readAllBytes(),Files.readString(Path.of("src",name))
-                        .replace("\r\n","\n").getBytes(UTF_8)),name+" source mismatch");
-                }
                 var expected=read(old,name);
                 var actual=read(next,name);
                 if(name.equals("manifest.json")) {
@@ -79,6 +75,7 @@ public final class RevisionCheck {
         String next=digest(candidate);
         check(digest(original).equals(ORIGINAL) && !next.equals(ORIGINAL),"wrong revision");
         compare(Path.of(args[1]),next);
+        check(next.equals("810a5bc53aad9c29908180a0d610fb0ea3aa14fb922a278e21885a8b600c687c"),"1.1.0 archive changed");
         Path root=Files.createTempDirectory(Path.of("checks"),"replace-");
         Path dir=Files.createDirectory(root.resolve("packs"));
         Path file=dir.resolve("snowfight.zip");
