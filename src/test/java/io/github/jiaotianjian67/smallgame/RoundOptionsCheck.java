@@ -83,6 +83,13 @@ public final class RoundOptionsCheck {
         reject(d,x->stages(x).get(1).getAsJsonObject().addProperty("from",21));
         for(int count:new int[]{15,36,49})reject(d,x->stages(x).get(1).getAsJsonObject().addProperty("safeCells",count));
         reject(d,x->mode(x).add("sparseStages",new JsonArray()));
+        var distance=d.deepCopy();
+        stages(distance).get(0).getAsJsonObject().addProperty("minDistanceTenths",20);
+        reject(distance,x->{});
+        distance.getAsJsonObject("manifest").getAsJsonArray("requires").add("room:target_distance");
+        Schema.validate(distance,"distance");
+        for(int n:new int[]{-1,29})
+            reject(distance,x->stages(x).get(0).getAsJsonObject().addProperty("minDistanceTenths",n));
         reject(d,x->{for(int i=0;i<2;i++)choose(x,i).remove("patterns");});
         reject(d,x->x.getAsJsonObject("arena").add("palette",JsonParser.parseString("{\"stone\":\"s\"}")));
         assert repeats(d,0,1000,false)==0 && repeats(d,100,1000,false)==1000 && repeats(d,0,100,true)==100;

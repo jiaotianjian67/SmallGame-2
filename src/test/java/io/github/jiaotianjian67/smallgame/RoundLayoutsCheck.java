@@ -71,6 +71,98 @@ public final class RoundLayoutsCheck {
         }
         require(random.nextLong()==1358421338263873878L,"legacy random sequence");
     }
+    private static void targetDistance() {
+        var colors=List.of("a","b","c","d","e","f");
+        var rnd=new Random(881);
+        var points=List.of(new Foot(6.5,1,6.5,true),new Foot(-7.5,1,-7.5,true),new Foot(0,1,0,true),
+            new Foot(3.5,1,-4.5,true),new Foot(-1.5,1,5.5,true),new Foot(-4.5,1,1.5,true),
+            new Foot(8.5,1,-7.5,true),new Foot(-5.5,1,-3.5,true));
+        for(int n=1;n<=8;n++)for(boolean cluster:List.of(true,false)){
+            List<Foot> players=cluster?Collections.nCopies(n,points.getFirst()):points.subList(0,n);
+            BitSet common=new BitSet();
+            Set<Pos> fixed=new HashSet<>();
+            for(int round=1;round<=64;round++){
+                int step=Math.min((round-1)/4,8);
+                int count=48-step*4,requested=step==0?0:8+2*step;
+                var pattern=List.of("scatter","rings","stripes","checker").get(round%4);
+                var base=RoundLayouts.build(17,colors,pattern,"a",count,rnd);
+                if(requested==0)continue;
+                var result=TargetDistance.apply(17,base,"a",players,requested,common,rnd);
+                var cells=result.cells();
+                common=result.common();
+                for(String color:colors)require(Collections.frequency(cells.values(),color)==
+                    Collections.frequency(base.values(),color),"histogram");
+                for(var p:cells.keySet())require(reachable(cells,p,"a",false),"distance coverage");
+                var distances=TargetDistance.distances(cells,"a",players);
+                require(distances.size()==n,"missing player");
+                for(int actual:distances){
+                    require(actual>800 && actual<=3536,"unreachable or stationary: "+actual);
+                    // With (+6,+6) occupied, leaving the outer 2x2 unsupported
+                    // can force the covering row two blocks from the player.
+                    if(cluster)require(actual>=Math.min(2000,100*requested),"unnecessary fallback "+actual+" / "+requested);
+                }
+                if(round==33)fixed.addAll(cells.keySet());
+                if(round>=33)fixed.removeIf(p->!"a".equals(cells.get(p)));
+            }
+            require(fixed.isEmpty(),"static distance anchors "+fixed);
+        }
+        for(Foot f:List.of(points.getFirst(),new Foot(8.5,1,-7.5,true),new Foot(6,1,6,true))){
+            var players=List.of(f);
+            BitSet common=new BitSet();
+            for(int i=0;i<=256;i++){
+                var base=RoundLayouts.build(17,colors,"scatter","a",16,rnd);
+                var layout=TargetDistance.apply(17,base,"a",players,24,common,rnd);
+                if(!common.isEmpty())require(layout.common().cardinality()<common.cardinality(),"stationary intersection");
+                common=layout.common();
+                if(common.isEmpty())break;
+            }
+            require(common.isEmpty(),"permanent two by two support");
+        }
+        for(int size=9;size<=25;size+=2){
+            int tiles=(size+4)/5;
+            for(int count:new int[]{tiles*tiles,tiles*tiles+1,size*size/5}){
+                var base=RoundLayouts.build(size,colors.subList(0,5),"scatter","a",count,rnd);
+                var cells=TargetDistance.apply(size,base,"a",points,28,new BitSet(),rnd).cells();
+                require(Collections.frequency(cells.values(),"a")==count,"distance density");
+                for(var p:cells.keySet())
+                    require(reachable(cells,p,"a",size%5==0 && count==tiles*tiles),"edge coverage");
+            }
+        }
+    }
+
+    private static void distanceGame() throws Exception {
+        var data=CapabilitiesCheck.fixture();
+        var rules=data.getAsJsonObject("rules");
+        var caps=data.getAsJsonObject("manifest").getAsJsonArray("requires");
+        caps.add("room:sparse_stages");
+        caps.add("room:target_distance");
+        rules.getAsJsonArray("events").get(1).getAsJsonObject().getAsJsonArray("actions")
+            .get(0).getAsJsonObject().remove("sparseFrom");
+        for(var mode:rules.getAsJsonArray("modes"))mode.getAsJsonObject().add("sparseStages",Schema.parse("""
+            [{"from":1,"safeCells":48},{"from":5,"safeCells":44,"minDistanceTenths":20}]
+            """));
+        var pack=Schema.validate(data,"distances");
+        for(int value:new int[]{-1,29,10}){
+            var invalid=data.deepCopy();
+            if(value==10)invalid.getAsJsonObject("manifest").getAsJsonArray("requires").remove(caps.size()-1);
+            invalid.getAsJsonObject("rules").getAsJsonArray("modes").get(0).getAsJsonObject()
+                .getAsJsonArray("sparseStages").get(1).getAsJsonObject().addProperty("minDistanceTenths",value);
+            try{Schema.validate(invalid,"invalid");throw new AssertionError("bad distance "+value);}
+            catch(IllegalArgumentException expected){}
+        }
+        var a=new UUID(0,1);var b=new UUID(0,2);
+        for(var mode:Room.modes(pack)){
+            var game=new Game(pack,List.of(a,b),0,14,mode);
+            var standing=new Foot(6.5,1,6.5,true);
+            for(int round=2;round<=6;round++){
+                game.tick((round-1)*100,Map.of(a,standing,b,standing),new Probe());
+                var cells=game.board().cells();
+                var target="minecraft:"+game.hotbarTarget();
+                require(Collections.frequency(cells.values(),target)==(round<5?48:44),"stage count");
+                if(round>=5)require(TargetDistance.distances(cells,target,List.of(standing)).getFirst()>=2000,"stage distance");
+            }
+        }
+    }
     private static void rejectInvalidCounts() {
         for(int amount:new int[]{-2,0,15,97}) {
             try {
@@ -162,10 +254,12 @@ public final class RoundLayoutsCheck {
                 checkLayout(size,colors,pattern,target,++pairs);
         }
         noPermanentCell();
+        targetDistance();
+        distanceGame();
         legacySequence();
         rejectInvalidCounts();
         exerciseGame(false);
         exerciseGame(true);
-        System.out.println("RoundLayoutsCheck PASS "+pairs+" layout pairs, legacy sequence, scatter, exact counts, mono, exclusion, full refill, failed publication");
+        System.out.println("RoundLayoutsCheck PASS "+pairs+" layout pairs, legacy sequence, scatter, exact counts, distance stages, mono, exclusion, full refill, failed publication");
     }
 }

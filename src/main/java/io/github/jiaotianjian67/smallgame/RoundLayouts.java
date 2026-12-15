@@ -119,7 +119,7 @@ final class RoundLayouts {
 
     // Shift a covering lattice within the spare width. All rows share a Z offset,
     // while each row may choose its own X offset. Clamping only shortens edge gaps.
-    private static BitSet coverage(int size,boolean minimum,Random random) {
+    static BitSet coverage(int size,boolean minimum,Random random) {
         int tiles=(size+4)/5, slack=5*tiles-size;
         // Keep the match RNG budget of two draws per tile, independent of geometry.
         long seed=0;

@@ -65,15 +65,17 @@ public final class Hotbar {
         return new ClientboundSetEquipmentPacket(owner.getId(),slots);
     }
 
-    private static ItemStack tool(){
+    private static ItemStack tool(boolean sustained){
         var stack=new ItemStack(Items.WOODEN_SHOVEL);
+        // Keep the vanilla client in its mining state until release or target change.
+        if(sustained)stack.set(DataComponents.TOOL,new net.minecraft.world.item.component.Tool(List.of(),.001f,0,false));
         var snow=BlockPredicate.Builder.block().of(BuiltInRegistries.BLOCK,Blocks.SNOW).build();
         stack.set(DataComponents.CAN_BREAK,new AdventureModePredicate(List.of(snow)));
         stack.set(DataComponents.UNBREAKABLE,net.minecraft.util.Unit.INSTANCE);
         stack.set(DataComponents.TOOLTIP_DISPLAY,TooltipDisplay.DEFAULT
             .withHidden(DataComponents.CAN_BREAK,true).withHidden(DataComponents.UNBREAKABLE,true)
             .withHidden(DataComponents.ATTRIBUTE_MODIFIERS,true));
-        stack.set(DataComponents.CUSTOM_NAME,Component.literal("§b木铲 · 左键采集一层"));
+        stack.set(DataComponents.CUSTOM_NAME,Component.literal(sustained?"§b木铲 · 按住左键逐层采集":"§b木铲 · 左键采集一层"));
         return stack;
     }
 
@@ -122,7 +124,7 @@ public final class Hotbar {
             ItemStack after=!active?null:slot==(match?8:0)?compass:preview;
             if(belt!=null&&slot<8){
                 int count=belt.count(slot);
-                after=slot==belt.spec.toolSlot()-1?tool():count>0?new ItemStack(Items.SNOWBALL,count):null;
+                after=slot==belt.spec.toolSlot()-1?tool(room.game.cover().segmented()):count>0?new ItemStack(Items.SNOWBALL,count):null;
             }
             overlay[slot]=after;
             if(before==null && after==null)continue;

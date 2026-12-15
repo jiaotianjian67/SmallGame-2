@@ -6,6 +6,8 @@ import net.minecraft.world.phys.*;
 
 public final class MatchItemsCheck {
     public static void main(String[] args){
+        Vec3 impulse=MatchItems.impulse(new Vec3(3,-1,4));
+        assert Math.abs(impulse.horizontalDistance()-1.44)<1e-9 && impulse.y==.22;
         UUID a=new UUID(1,1),b=new UUID(1,2);
         var config=JsonParser.parseString("""
             {"arena":{"size":9,"spacing":5,"layers":1,"palette":{"stone":"石头"}},

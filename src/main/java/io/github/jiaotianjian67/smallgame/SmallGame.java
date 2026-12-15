@@ -95,7 +95,8 @@ final class Platform {
         final Hotbar bar=new Hotbar();
         long lastCompass=-10;
         int lastUse=-1;
-        long nextDig,lastCorrection=-1;
+        DigProgress dig;
+        long nextDig,lastCorrection=-1,lastCrack=-1;
         // Vanilla prediction sequences belong to the client level, not the connection.
         void resetUse(){lastUse=-1;lastCompass=-10;nextDig=0;lastCorrection=-1;}
         boolean acceptUse(int sequence){
@@ -121,46 +122,91 @@ final class Platform {
         return !stopped && ((serverLobby&&!catalog.isEmpty()) || seats.containsKey(p.getUUID()));
     }
     private int harvestWrites;
+    private void cancelDig(UUID id){
+        Session s=sessions.get(id);
+        if(s!=null && s.dig!=null){
+            s.dig.feedback(-1,false);
+            s.dig=null;
+        }
+    }
+    private boolean canDig(ServerPlayer p,Room r,Session s,BlockPos pos,Pos cell){
+        var id=p.getUUID();
+        if(!MatchItems.present(r,id)||r.matchLevel!=p.level()||!p.isAlive()||p.isSpectator()||p.hasDisconnected()
+            ||p.containerMenu!=p.inventoryMenu||(!s.page.isEmpty()&&!s.page.equals("hud"))
+            ||!r.isTool(id,p.getInventory().getSelectedSlot())
+            ||!MatchItems.inside(r,MatchItems.bounds(r.slot,r.game.board()),p.position()))return false;
+        var cover=r.game.cover();
+        if(cover==null||cover.layers(cell)==0||pos.getY()!=160+cover.targetY(cell))return false;
+        var eye=p.getEyePosition();
+        var ray=p.level().clip(new ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),
+            ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
+        return ray.getType()==HitResult.Type.BLOCK && pos.equals(ray.getBlockPos());
+    }
     void dig(ServerPlayer p,BlockPos pos,int sequence,boolean start){
         UUID id=p.getUUID();
         Room r=seats.get(id);
-        if(r==null || r.building || r.finished || r.game==null || r.game.cover()==null ||
-                p.level()!=r.matchLevel || !r.game.alive(id) || r.offline.containsKey(id) ||
-                !p.isAlive() || p.isSpectator() || p.hasDisconnected())return;
-        Session s=session(p);
-        var eye=p.getEyePosition();
-        if(!pos.closerToCenterThan(eye,5.5))return;
-        if(start && s.acceptUse(sequence) && p.containerMenu==p.inventoryMenu &&
-                (s.page.isEmpty()||s.page.equals("hud")) && now>=s.nextDig && harvestWrites<=1022 &&
-                r.isTool(id,p.getInventory().getSelectedSlot()) &&
-                MatchItems.inside(r,MatchItems.bounds(r.slot,r.game.board()),p.position())){
-            var ray=p.level().clip(new ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),
-                ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
-            Pos cell=new Pos(pos.getX()-512*r.slot,pos.getY()-160,pos.getZ());
-            if(ray.getType()==HitResult.Type.BLOCK && pos.equals(ray.getBlockPos()) &&
-                    cell.y()==0 && r.game.cover().layers(cell)>0){
-                try{
-                    harvestWrites+=2;
-                    if(arenas.harvest(r,cell)){
-                        s.nextDig=now+r.game.cover().cooldownTicks();
-                        r.harvested(id);
-                        display(p);
-                        return;
+        Session s=sessions.get(id);
+        if(s==null||r==null||r.game==null||r.game.cover()==null||p.level()!=r.matchLevel)return;
+        if(!start && s.dig!=null && s.dig.pos.equals(pos))cancelDig(id);
+        if(start && s.acceptUse(sequence)){
+            cancelDig(id);
+            Pos cell=new Pos(pos.getX()-512*r.slot,0,pos.getZ());
+            if(now>=s.nextDig && canDig(p,r,s,pos,cell)){
+                if(r.game.cover().segmented()){
+                    s.dig=new DigProgress(r,p,pos,cell,now);
+                    if(s.lastCrack!=now){
+                        s.lastCrack=now;
+                        s.dig.feedback(0,false);
                     }
-                }catch(RuntimeException failure){
-                    blocked.add(r.key);
-                    SmallGame.LOG.error("Harvest aborted "+r.key,failure);
-                    finish(r,false);
                     return;
                 }
+                if(harvest(p,r,s,cell))return;
             }
         }
-        // Repair client prediction without echoing every repeated action.
-        if(s.lastCorrection!=now){
+        if(s.lastCorrection!=now && pos.closerToCenterThan(p.getEyePosition(),5.5)){
             s.lastCorrection=now;
             p.connection.send(new ClientboundBlockUpdatePacket(p.level(),pos));
             s.bar.resendSelected(p);
         }
+    }
+    private boolean harvest(ServerPlayer p,Room r,Session s,Pos cell){
+        int cost=r.game.cover().segmented()?3:2;
+        if(harvestWrites+cost>1024)return false;
+        harvestWrites+=cost;
+        try{
+            if(!arenas.harvest(r,cell))return false;
+            s.nextDig=now+r.game.cover().cooldownTicks();
+            r.harvested(p.getUUID());
+            display(p);
+            return true;
+        }catch(RuntimeException failure){
+            blocked.add(r.key);
+            SmallGame.LOG.error("Harvest aborted "+r.key,failure);
+            finish(r,false);
+            return false;
+        }
+    }
+    private void tickDig(ServerPlayer p,Session s){
+        var d=s.dig;
+        if(d==null)return;
+        var id=p.getUUID();
+        var r=d.room;
+        if(p!=d.owner||seats.get(id)!=r||!canDig(p,r,s,d.pos,d.cell)){
+            cancelDig(id);return;
+        }
+        var cover=r.game.cover();
+        int layers=cover.layers(d.cell);
+        if(d.remaining!=layers){
+            // Another miner won this layer. Start a new interval, never award twice.
+            d.feedback(-1,false);
+            d.restart(now,layers);
+        }
+        int stage=d.stage(now);
+        if(stage<10){d.feedback(stage,false);return;}
+        if(!harvest(p,r,s,d.cell)){cancelDig(id);return;}
+        d.feedback(-1,true);
+        if(cover.layers(d.cell)==0||160+cover.targetY(d.cell)!=d.pos.getY())s.dig=null;
+        else d.restart(now,cover.layers(d.cell));
     }
     void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         Session s=session(p);
@@ -424,7 +470,7 @@ final class Platform {
         }
     }
     private void remove(Room r,UUID id,ServerPlayer p){
-        seats.remove(id);r.items.remove(id);r.remove(id,now);
+        cancelDig(id);seats.remove(id);r.items.remove(id);r.remove(id,now);
         try{
             if(p!=null){close(p);arenas.restore(p);display(p);}
         }catch(RuntimeException failure){
@@ -453,6 +499,7 @@ final class Platform {
         }
     }
     void disconnect(ServerPlayer p){
+        cancelDig(p.getUUID());
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
             if(r!=null){r.items.remove(id);r.offlineItems(id);}
@@ -514,6 +561,15 @@ final class Platform {
             if(p!=null)feet.put(id,arenas.foot(p,r.pack.id(),r.slot));
         }
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
+        if(!r.game.done() && r.game.cover()!=null && r.game.cover().segmented()){
+            for(UUID id:r.members.keySet()){
+                Session s=sessions.get(id);
+                if(s==null || s.dig==null)continue;
+                var miner=player(id);
+                if(miner==null)cancelDig(id);else tickDig(miner,s);
+                if(r.finished)return;
+            }
+        }
         boolean granted=r.grantItems(now);
         if(!r.game.done())r.items.tick(r,server,now);
         for(UUID id:feet.keySet())if(!r.game.alive(id)&&r.benched.add(id)){
@@ -555,6 +611,8 @@ final class Platform {
         }
     }
     private void finish(Room r,boolean success){
+        if(r.finished)return;
+        for(UUID id:r.members.keySet())cancelDig(id);
         if(!r.finish())return;
         rooms.remove(r.key);
         SmallGame.LOG.info("Finish {} {} {}",r.key,r.match,!success?"中止":r.game.winner()==null?"无人获胜":"有冠军");

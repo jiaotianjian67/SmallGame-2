@@ -28,6 +28,9 @@ public final class Game {
     private int writes;
     private int rounds;
     private final List<Room.Stage> stages;
+    private final List<UUID> distanceOrder;
+    private final Random distanceRandom;
+    private BitSet commonTargets;
     private String currentPattern;
     String pattern(){return currentPattern;}
 
@@ -37,6 +40,9 @@ public final class Game {
 
     Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode) {
         stages=mode==null?List.of():mode.sparseStages();
+        distanceOrder=stages.stream().anyMatch(s->s.minDistanceTenths()>0)?List.copyOf(players):List.of();
+        distanceRandom=distanceOrder.isEmpty()?null:new Random(~seed);
+        commonTargets=distanceOrder.isEmpty()?null:new BitSet();
         roster=Set.copyOf(players);
         check(roster.size()==players.size() && players.size()>=pack.min() && players.size()<=pack.max(),"房间人数不符合规则");
         now=this.start=start;
@@ -71,7 +77,7 @@ public final class Game {
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin);
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
-        emit("start",null,null,null);
+        emit("start",null,null,null,Map.of());
     }
 
     public Board board() {return board;}
@@ -115,16 +121,16 @@ public final class Game {
         return options.get(random.nextInt(options.size()));
     }
 
-    private int safeCells(int round){
-        int count=-1;
+    private Room.Stage stageAt(int round){
+        Room.Stage result=null;
         for(var stage:stages){
             if(round<stage.from())break;
-            count=stage.safeCells();
+            result=stage;
         }
-        return count;
+        return result;
     }
 
-    private void choose(JsonObject action,Effects effects) {
+    private void choose(JsonObject action,Effects effects,Map<UUID,Foot> feet) {
         var choices=new ArrayList<>(names.keySet());
         boolean weighted=action.has("repeatChance");
         if(weighted || action.has("excludePrevious") && action.get("excludePrevious").getAsBoolean()){
@@ -147,12 +153,30 @@ public final class Game {
             String pattern=pattern(patterns,round);
             boolean sparse=action.has("sparseFrom") && round>=action.get("sparseFrom").getAsInt();
             var palette=List.copyOf(names.keySet());
+            var stage=stageAt(round);
             var cells=stages.isEmpty()?RoundLayouts.build(board.size(),palette,pattern,next,sparse,random)
-                :RoundLayouts.build(board.size(),palette,pattern,next,safeCells(round),random);
+                :RoundLayouts.build(board.size(),palette,pattern,next,stage==null?-1:stage.safeCells(),random);
+            int requested=stage==null?0:stage.minDistanceTenths();
+            var players=distanceOrder.isEmpty()?List.<Foot>of():distanceOrder.stream().filter(this::alive)
+                .map(feet::get).filter(Objects::nonNull).toList();
+            BitSet overlap=commonTargets;
+            if(requested>0 && !players.isEmpty()){
+                var layout=TargetDistance.apply(board.size(),cells,next,players,requested,commonTargets,distanceRandom);
+                cells=layout.cells();
+                overlap=layout.common();
+            }
             if(effects!=null) {
                 writes+=cells.size();
                 check(writes<=1024,"换图超出写入预算");
                 effects.replace(cells);
+            }
+            if(!distanceOrder.isEmpty()){
+                commonTargets=overlap;
+                var actual=TargetDistance.distances(cells,next,players);
+                boolean degraded=requested>0&&(actual.isEmpty()||Collections.min(actual)<100*requested);
+                org.slf4j.LoggerFactory.getLogger(Game.class).info(
+                    "TargetDistance round={} safeCells={} requestedTenths={} actualMilli={} degraded={}",
+                    round,Collections.frequency(cells.values(),next),requested,actual,degraded);
             }
             currentPattern=pattern;
             board=new Board(board.size(),1,board.spacing(),cells);
@@ -162,7 +186,7 @@ public final class Game {
         rounds=round;
     }
 
-    private void emit(String event,UUID id,Pos pos,Effects effects) {
+    private void emit(String event,UUID id,Pos pos,Effects effects,Map<UUID,Foot> feet) {
         JsonObject entry=events.get(event);
         if(entry==null || (entry.has("when") && scheduled.containsKey(pos))) return;
         for(var item:entry.getAsJsonArray("actions")) {
@@ -175,7 +199,7 @@ public final class Game {
                 case "particle" -> effects.particle(pos);
                 case "sound" -> effects.sound(pos,str(a,"sound"));
                 case "eliminate" -> quit(id,now);
-                case "choose" -> choose(a,effects);
+                case "choose" -> choose(a,effects,feet);
                 case "timer" -> {
                     JsonPrimitive after=a.getAsJsonPrimitive("after");
                     int ticks=after.isString()?variables.get(after.getAsString()):after.getAsInt();
@@ -235,10 +259,10 @@ public final class Game {
             Foot f=feet.get(id);
             if(!alive(id)||f==null) continue;
             if(f.y()<-(board.layers()-1)*board.spacing()-2) {
-                emit("fall",id,null,effects);
+                emit("fall",id,null,effects,feet);
             } else if(f.grounded()&&events.containsKey("step")) {
                 Pos p=support(f);
-                if(p!=null)emit("step",id,p,effects);
+                if(p!=null)emit("step",id,p,effects,feet);
             }
         }
         scheduled.entrySet().removeIf(e -> {
@@ -250,7 +274,7 @@ public final class Game {
             String event=timer;
             timer=null;
             deadline=0;
-            emit(event,null,null,effects);
+            emit(event,null,null,effects,feet);
         }
         int survivors=roster.size()-eliminated.size();
         if(survivors<=1 || (limit!=0 && now>=limit)) {

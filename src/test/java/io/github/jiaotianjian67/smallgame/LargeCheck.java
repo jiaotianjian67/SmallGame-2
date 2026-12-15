@@ -87,6 +87,24 @@ public final class LargeCheck {
             reject(d,x->x.getAsJsonObject("manifest").getAsJsonArray("requires").remove(at));
         }
         reject(d,x->x.getAsJsonObject("manifest").addProperty("max",17));
+        var segmented=d.deepCopy();
+        var cover=segmented.getAsJsonObject("arena").getAsJsonObject("cover");
+        cover.remove("cooldownTicks");
+        cover.addProperty("lowerLayers",8);
+        cover.addProperty("holdTicks",8);
+        reject(segmented,x->{});
+        segmented.getAsJsonObject("manifest").getAsJsonArray("requires").add("arena:segmented_cover");
+        Schema.validate(segmented,"segmented");
+        for(int ticks:new int[]{0,41})
+            reject(segmented,x->x.getAsJsonObject("arena").getAsJsonObject("cover").addProperty("holdTicks",ticks));
+        for(String key:List.of("lowerLayers","holdTicks"))
+            reject(segmented,x->x.getAsJsonObject("arena").getAsJsonObject("cover").remove(key));
+        reject(segmented,x->x.getAsJsonObject("arena").getAsJsonObject("cover").addProperty("lowerLayers",7));
+        reject(segmented,x->x.getAsJsonObject("arena").getAsJsonObject("cover").addProperty("cooldownTicks",1));
+        for(int ticks=1;ticks<=40;ticks++){
+            assert DigProgress.progress(ticks-1,ticks)<10;
+            assert DigProgress.progress(ticks,ticks)==10;
+        }
         reject(d,x->x.getAsJsonObject("arena").addProperty("layers",2));
         reject(d,x->x.getAsJsonObject("arena").addProperty("radius",12));
         reject(d,x->x.getAsJsonObject("arena").addProperty("maxLayers",1));

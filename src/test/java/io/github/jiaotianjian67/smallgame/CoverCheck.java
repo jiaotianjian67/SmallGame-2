@@ -21,9 +21,11 @@ public final class CoverCheck {
         assert cells.size()==901;
         Pos center=new Pos(0,0,0);
         for(int start:new int[]{1,2,8}){
+            checkSegmented(board,center,start);
             var cover=create(board,start,start,7);
             var other=create(board,start,start,7);
             assert cover.cooldownTicks()==8;
+            assert !cover.segmented() && cover.holdTicks()==0 && cover.targetY(center)==0;
             try {
                 cover.harvest(center,n->{throw new IllegalStateException("injected");});
                 throw new AssertionError("missing failure");
@@ -56,6 +58,33 @@ public final class CoverCheck {
             }
             assert heights.size()==8;
         }
-        System.out.println("CoverCheck PASS 901 cells, 32 seeds, adjacency, 1/2/8 digs, exhaustion, failed write, isolation");
+        System.out.println("CoverCheck PASS 901 cells, 32 seeds, adjacency, 1/2/8 and 9/10/16 digs, exhaustion, failed writes, isolation");
+    }
+
+    private static void checkSegmented(Board board,Pos cell,int start){
+        var config=new JsonObject();
+        config.addProperty("min",start);
+        config.addProperty("max",start);
+        config.addProperty("lowerLayers",8);
+        config.addProperty("holdTicks",8);
+        var cover=new Cover(board,config,7);
+        assert cover.segmented() && cover.holdTicks()==8 && cover.cooldownTicks()==0;
+        Pos adjacent=new Pos(1,0,0);
+        for(int i=0;i<start+8;i++)assert cover.harvest(adjacent,n->{});
+        var writes=new ArrayList<Integer>();
+        for(int n=start+8;n>0;n--){
+            assert cover.layers(cell)==n && cover.layers(adjacent)==0;
+            assert cover.targetY(cell)==(n>8?0:-1);
+            assert cover.upper(n)==Math.max(0,n-8);
+            assert cover.lower(n)==(n>8?0:n);
+            assert !cover.harvest(new Pos(0,-1,0),writes::add);
+            try {
+                cover.harvest(cell,next->{throw new IllegalStateException("conflict");});
+                throw new AssertionError("accepted failed write");
+            }catch(IllegalStateException expected){assert expected.getMessage().equals("conflict");}
+            assert cover.layers(cell)==n;
+            assert cover.harvest(cell,writes::add) && writes.getLast()==n-1;
+        }
+        assert !cover.harvest(cell,writes::add) && writes.size()==start+8;
     }
 }

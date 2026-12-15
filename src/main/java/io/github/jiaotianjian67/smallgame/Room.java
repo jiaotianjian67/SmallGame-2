@@ -4,7 +4,9 @@ import java.util.*;
 import static io.github.jiaotianjian67.smallgame.Api.*;
 
 final class Room {
-    record Stage(int from,int safeCells) {}
+    record Stage(int from,int safeCells,int minDistanceTenths) {
+        Stage(int from,int safeCells){this(from,safeCells,0);}
+    }
     record Mode(String id,String label,int from,int every,int intervalTicks,List<String> pool,
                 int repeatFrom,List<Stage> sparseStages,Loadout loadout) {
         boolean grants(int round){
@@ -51,7 +53,8 @@ final class Room {
             var stages=new ArrayList<Stage>();
             if(mode.has("sparseStages"))for(var raw:mode.getAsJsonArray("sparseStages")){
                 var stage=raw.getAsJsonObject();
-                stages.add(new Stage(stage.get("from").getAsInt(),stage.get("safeCells").getAsInt()));
+                stages.add(new Stage(stage.get("from").getAsInt(),stage.get("safeCells").getAsInt(),
+                    stage.has("minDistanceTenths")?stage.get("minDistanceTenths").getAsInt():0));
             }
             result.add(new Mode(mode.get("id").getAsString(),mode.get("label").getAsString(),
                 grant==null||interval>0?0:grant.get("from").getAsInt(),

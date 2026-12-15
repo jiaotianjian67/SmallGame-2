@@ -101,6 +101,10 @@ final class MatchItems {
         return box.contains(from)?Optional.of(from):box.clip(from,end);
     }
 
+    static Vec3 impulse(Vec3 velocity){
+        return velocity.horizontal().normalize().scale(1.44).add(0,.22,0);
+    }
+
     void tick(Room r,MinecraftServer server,long now){
         if(active.isEmpty()&&jumped.isEmpty())return;
         if(r.finished||r.game==null||r.game.done()||r.matchLevel==null){clear();return;}
@@ -143,8 +147,7 @@ final class MatchItems {
                 }
             }
             if(hit!=null){
-                Vec3 push=f.velocity.horizontal().normalize().scale(.48).add(0,.22,0);
-                hit.push(push);
+                hit.push(impulse(f.velocity));
                 hit.hurtMarked=true;
                 end=f.pos.add(f.velocity.normalize().scale(Math.sqrt(nearest)));
                 stopped=true;

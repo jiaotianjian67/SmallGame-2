@@ -123,7 +123,7 @@ final class Schema {
             check(Set.of("core:1","arena:underlay","views:hotbar","arena:patterns","rules:exclude_previous",
                 "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
-                "room:large","arena:radius_steps","arena:cover","items:loadout",
+                "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
@@ -164,10 +164,15 @@ final class Schema {
             check(required.contains("arena:cover")&&backed,"覆盖层需声明 arena:cover 并设置支撑");
             check(a.get("cover").isJsonObject(),"cover 须为对象");
             var cover=a.getAsJsonObject("cover");
-            keys(cover,"material min max cooldownTicks");
+            keys(cover,"material min max cooldownTicks lowerLayers holdTicks");
             check(str(cover,"material").equals("minecraft:snow"),"覆盖材质仅支持 minecraft:snow");
             number(cover,"max",number(cover,"min",1,8),8);
-            number(cover,"cooldownTicks",1,40);
+            if(cover.has("lowerLayers")||cover.has("holdTicks")){
+                check(required.contains("arena:segmented_cover"),"缺少 arena:segmented_cover");
+                check(!cover.has("cooldownTicks"),"持续采集不能叠加 cooldownTicks");
+                number(cover,"lowerLayers",8,8);
+                number(cover,"holdTicks",1,40);
+            }else number(cover,"cooldownTicks",1,40);
         }
         if(backed) {
             check(required.contains("arena:underlay"),"底层需声明 arena:underlay");
@@ -239,7 +244,11 @@ final class Schema {
         for(var raw:stages){
             check(raw.isJsonObject(),"阶段须为对象");
             var stage=raw.getAsJsonObject();
-            keys(stage,"from safeCells");
+            keys(stage,"from safeCells minDistanceTenths");
+            if(stage.has("minDistanceTenths")){
+                check(required.contains("room:target_distance"),"缺少 room:target_distance");
+                number(stage,"minDistanceTenths",0,28);
+            }
             int from=number(stage,"from",1,1000000);
             int count=number(stage,"safeCells",tiles*tiles,size*size/colors);
             check(from>lastRound&&count<lastCount,"阶段轮次须递增，安全格数须递减");
