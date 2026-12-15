@@ -164,10 +164,15 @@ final class Schema {
             check(required.contains("arena:cover")&&backed,"覆盖层需声明 arena:cover 并设置支撑");
             check(a.get("cover").isJsonObject(),"cover 须为对象");
             var cover=a.getAsJsonObject("cover");
-            keys(cover,"material min max cooldownTicks lowerLayers holdTicks");
+            keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest");
             check(str(cover,"material").equals("minecraft:snow"),"覆盖材质仅支持 minecraft:snow");
             number(cover,"max",number(cover,"min",1,8),8);
-            if(cover.has("lowerLayers")||cover.has("holdTicks")){
+            if(cover.has("lowerLayers")||cover.has("holdTicks")||cover.has("layersPerHarvest")){
+                if(cover.has("layersPerHarvest")){
+                    int layers=number(cover,"layersPerHarvest",1,2);
+                    check(cover.get("layersPerHarvest").getAsBigDecimal().compareTo(java.math.BigDecimal.valueOf(layers))==0,
+                        "layersPerHarvest 须为整数 1 或 2");
+                }
                 check(required.contains("arena:segmented_cover"),"缺少 arena:segmented_cover");
                 check(!cover.has("cooldownTicks"),"持续采集不能叠加 cooldownTicks");
                 number(cover,"lowerLayers",8,8);

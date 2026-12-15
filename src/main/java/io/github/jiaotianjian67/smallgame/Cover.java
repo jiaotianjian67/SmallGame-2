@@ -7,11 +7,12 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 
 /** Single match, server thread. The board footprint stays immutable even after excavation. */
 final class Cover {
-    private final int cooldown,hold,lowerLayers;
+    private final int cooldown,hold,lowerLayers,batch;
     private final Map<Pos,Integer> thickness=new HashMap<>();
 
     Cover(Board board,JsonObject config,long seed) {
         lowerLayers=config.has("lowerLayers")?config.get("lowerLayers").getAsInt():0;
+        batch=config.has("layersPerHarvest")?config.get("layersPerHarvest").getAsInt():1;
         hold=segmented()?config.get("holdTicks").getAsInt():0;
         cooldown=segmented()?0:config.get("cooldownTicks").getAsInt();
         int min=config.get("min").getAsInt(),max=config.get("max").getAsInt();
@@ -36,8 +37,9 @@ final class Cover {
     boolean harvest(Pos p,IntConsumer write) {
         int before=layers(p);
         if(before==0)return false;
-        write.accept(before-1);
-        thickness.put(p,before-1);
+        int after=Math.max(0,before-batch);
+        write.accept(after);
+        thickness.put(p,after);
         return true;
     }
 }

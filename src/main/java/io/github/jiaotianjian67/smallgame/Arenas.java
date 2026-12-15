@@ -382,11 +382,12 @@ public final class Arenas {
             return support;
         }
         boolean harvest(Pos p) {
+            int before=cover.layers(p);
             return cover.harvest(p,n->{
                 BlockPos b=at(p);
                 int cost=columnCost();
                 for(int d=0;d<cost;d++)
-                    if(world.getBlockState(b.below(d))!=column(p,n+1,d))
+                    if(world.getBlockState(b.below(d))!=column(p,before,d))
                         throw new IllegalStateException("采集位置遭修改 "+b.below(d));
                 int attempted=0;
                 try {
@@ -396,8 +397,8 @@ public final class Arenas {
                     for(int d=attempted;d>=0;d--)try {
                         BlockPos pos=b.below(d);
                         var actual=world.getBlockState(pos);
-                        if(actual==column(p,n,d))put(world,pos,column(p,n+1,d));
-                        else if(actual!=column(p,n+1,d))throw new IllegalStateException("采集回退冲突 "+pos);
+                        if(actual==column(p,n,d))put(world,pos,column(p,before,d));
+                        else if(actual!=column(p,before,d))throw new IllegalStateException("采集回退冲突 "+pos);
                     } catch(RuntimeException rollback){failure.addSuppressed(rollback);}
                     throw failure;
                 }

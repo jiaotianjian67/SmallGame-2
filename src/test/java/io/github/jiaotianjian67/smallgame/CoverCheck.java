@@ -86,5 +86,25 @@ public final class CoverCheck {
             assert cover.harvest(cell,writes::add) && writes.getLast()==n-1;
         }
         assert !cover.harvest(cell,writes::add) && writes.size()==start+8;
+        config.addProperty("layersPerHarvest",2);
+        config.addProperty("holdTicks",1);
+        var batch=new Cover(board,config,7);
+        var belt=new Loadout.Belt(new Loadout(1,2,8,8,2));
+        int count=0;
+        while(batch.layers(cell)>0){
+            int before=batch.layers(cell);
+            try{
+                batch.harvest(cell,next->{throw new IllegalStateException("rollback");});
+                throw new AssertionError();
+            }catch(IllegalStateException expected){assert batch.layers(cell)==before;}
+            assert batch.harvest(cell,writes::add);
+            int n=batch.layers(cell);
+            assert n==Math.max(0,before-2)&&n==writes.getLast();
+            if(before==9)assert batch.targetY(cell)==-1&&batch.lower(n)==7;
+            for(int i=n;i<before;i++)belt.harvest();
+            count++;
+        }
+        assert count==(start+9)/2&&belt.total()==8+2*(start+8);
+        assert batch.layers(adjacent)==start+8&&!batch.harvest(cell,writes::add);
     }
 }

@@ -95,6 +95,12 @@ public final class LargeCheck {
         reject(segmented,x->{});
         segmented.getAsJsonObject("manifest").getAsJsonArray("requires").add("arena:segmented_cover");
         Schema.validate(segmented,"segmented");
+        reject(d,x->x.getAsJsonObject("arena").getAsJsonObject("cover").addProperty("layersPerHarvest",2));
+        for(double n:new double[]{0,1.5,3})
+            reject(segmented,x->x.getAsJsonObject("arena").getAsJsonObject("cover").addProperty("layersPerHarvest",n));
+        cover.addProperty("layersPerHarvest",2);
+        cover.addProperty("holdTicks",1);
+        Schema.validate(segmented,"batch");
         for(int ticks:new int[]{0,41})
             reject(segmented,x->x.getAsJsonObject("arena").getAsJsonObject("cover").addProperty("holdTicks",ticks));
         for(String key:List.of("lowerLayers","holdTicks"))

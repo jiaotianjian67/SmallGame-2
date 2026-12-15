@@ -17,6 +17,12 @@ final class DigProgress {
     private long since;
     private int last=-1;
     int remaining;
+    // A START may precede the rotation packet. No progress before a verified hit.
+    private boolean pending;
+    void awaitAim(){pending=true;}
+    boolean waiting(){return pending;}
+    boolean expired(long now){return pending&&now-since>2;}
+    void confirm(long now,int layers){pending=false;restart(now,layers);}
 
     DigProgress(Room room,ServerPlayer owner,BlockPos pos,Api.Pos cell,long now){
         this.room=room;this.owner=owner;this.pos=pos.immutable();this.cell=cell;

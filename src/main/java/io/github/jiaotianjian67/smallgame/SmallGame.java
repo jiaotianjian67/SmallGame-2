@@ -154,6 +154,9 @@ final class Platform {
             ||!MatchItems.inside(r,MatchItems.bounds(r.slot,r.game.board()),p.position()))return false;
         var cover=r.game.cover();
         if(cover==null||cover.layers(cell)==0||pos.getY()!=160+cover.targetY(cell))return false;
+        return pos.closerToCenterThan(p.getEyePosition(),5.5);
+    }
+    private boolean aimed(ServerPlayer p,BlockPos pos){
         var eye=p.getEyePosition();
         var ray=p.level().clip(new ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),
             ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
@@ -164,20 +167,24 @@ final class Platform {
         Room r=seats.get(id);
         Session s=sessions.get(id);
         if(s==null||r==null||r.game==null||r.game.cover()==null||p.level()!=r.matchLevel)return;
-        if(!start && s.dig!=null && s.dig.pos.equals(pos))cancelDig(id);
+        if(!start&&s.dig!=null){
+            if(!s.dig.pos.equals(pos))return;
+            cancelDig(id);
+        }
         if(start && s.acceptUse(sequence)){
             cancelDig(id);
             Pos cell=new Pos(pos.getX()-512*r.slot,0,pos.getZ());
             if(now>=s.nextDig && canDig(p,r,s,pos,cell)){
                 if(r.game.cover().segmented()){
                     s.dig=new DigProgress(r,p,pos,cell,now);
-                    if(s.lastCrack!=now){
+                    if(!aimed(p,pos))s.dig.awaitAim();
+                    else if(s.lastCrack!=now){
                         s.lastCrack=now;
                         s.dig.feedback(0,false);
                     }
                     return;
                 }
-                if(harvest(p,r,s,cell))return;
+                if(aimed(p,pos)&&harvest(p,r,s,cell))return;
             }
         }
         if(s.lastCorrection!=now && pos.closerToCenterThan(p.getEyePosition(),5.5)){
@@ -191,9 +198,11 @@ final class Platform {
         if(harvestWrites+cost>1024)return false;
         harvestWrites+=cost;
         try{
+            int before=r.game.cover().layers(cell);
             if(!arenas.harvest(r,cell))return false;
             s.nextDig=now+r.game.cover().cooldownTicks();
-            r.harvested(p.getUUID());
+            int removed=before-r.game.cover().layers(cell);
+            for(int i=0;i<removed;i++)r.harvested(p.getUUID());
             display(p);
             return true;
         }catch(RuntimeException failure){
@@ -213,6 +222,16 @@ final class Platform {
         }
         var cover=r.game.cover();
         int layers=cover.layers(d.cell);
+        if(d.expired(now)){cancelDig(id);return;}
+        if(!aimed(p,d.pos)){
+            if(!d.waiting())cancelDig(id);
+            return;
+        }
+        if(d.waiting()){
+            d.confirm(now,layers);
+            d.feedback(0,false);
+            return;
+        }
         if(d.remaining!=layers){
             // Another miner won this layer. Start a new interval, never award twice.
             d.feedback(-1,false);
