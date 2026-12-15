@@ -1,22 +1,22 @@
 # 在旁路对话开发和迭代小游戏 ZIP
 
-当前目标 0.1.0-rc.5。下文以 timed_floor 为示范 ID，不代表已有游戏或已分配任务。
+先从目标工作区 HANDOFF.md 和实际交付物核对平台版本。下文以 timed_floor 为示范 ID，不代表已有游戏或已分配任务。
 
 ## 在哪里开对话
 
-1. 在 Codex 的 SmallGame-2 项目中新建一个对话，或从当前对话分叉。确认工作目录为 `D:\AI Agent\FILES\Program\SmallGame-2`。本地试做可共用目录。正式提交先关联 [Issue](ISSUE_POLICY.md)，按 [分支规范](BRANCH_POLICY.md) 分开工作树，交付时遵守 [PR 规范](PR_POLICY.md)。若选择独立工作树，先看 [分支说明](BRANCH_POLICY.md)，新工作树不会自动带上未提交文件。
+1. 在 Codex 的 SmallGame-2 项目中新建一个对话，或从当前对话分叉。确认工作目录属于 SmallGame-2 仓库。本地试做可共用目录。正式提交先关联 [Issue](ISSUE_POLICY.md)，按 [分支规范](BRANCH_POLICY.md) 分开工作树，交付时遵守 [PR 规范](PR_POLICY.md)。若选择独立工作树，先看 [分支说明](BRANCH_POLICY.md)，新工作树不会自动带上未提交文件。
 2. 每款游戏用一个固定 ID 和一个专属目录。建议先在主对话报备游戏名、ID、目录和目标，检查 [任务表](PARALLEL_TASKS.md)。不同游戏可以并行，同一款游戏的不同改版由同一个对话依次处理最简单。
 3. 新建时复制下方第一段。已有包优先回原旁路对话继续，也可以开新对话贴第二段和文件路径。用自己的需求替换示范内容。
-4. 结束时把旁路输出的交接摘要贴回主对话。共享目录里的文件可直接核查，独立工作树还要提供目录与提交。聊天记录、已部署包与任务状态不会自动同步。
+4. 由旁路按[直接交接流程](CONTRIBUTING.md#旁路直接同步主对话)先查重建单，再主动通知主对话，结束时补发交付摘要。共享目录里的文件可直接核查，独立工作树还要提供目录与提交。聊天记录、已部署包与任务状态不会自动同步。
 
-两段开发提示词都可独立使用。发送前替换游戏 ID、分支描述、版本和玩法。只有你在对话中发出授权才可执行对应的 GitHub 操作。仅本地试做时，把授权及交接段替换为“仅本地试做，不创建 Issue、分支或 PR，不提交、不推送、不部署、不发布，交回本地路径和测试结果”。
+两段开发提示词都可独立使用。发送前替换游戏 ID、分支描述、版本和玩法。额外的 GitHub 操作按你发出的授权执行。仅本地试做时，把授权及交接段替换为“仅本地试做，不创建 Issue、分支或 PR，不提交、不推送、不部署、不发布，交回本地路径和测试结果”。
 
 ## 新建游戏
 
 下面以限时生存游戏为例。
 
 ```text
-在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容 0.1.0-rc.5。
+在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容主对话指定的目标平台版本。
 读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md、API_REGISTRY.md、
 docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 游戏名「限时地板」，id 和 alias 为 timed_floor，玩法版本 1.0.0。
@@ -35,6 +35,10 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 未获测试时段或未能取图就标未测并列出复测步骤。
 
 我明确授权你在 jiaotianjian67/SmallGame-2 查重并创建本任务的 GitHub Issue，已有同一任务则复用。
+我明确授权 SmallGame 项目主对话与各旁路对话双向同步，接口开发完成后直接通知对应旁路继续开发，旁路完成后直接通知主对话验收，以后不用我手动转发或逐次确认。
+请把本任务的建议、接口缺口和阻塞先查重建单，再按 CONTRIBUTING.md 直接发送给主对话。
+上报时附本对话地址和待续做事项，仅用于本地回传。收到接口就绪通知后核对版本，继续原任务和原 PR。
+交付时也直接发送以下摘要，并向我回报发送结果，不要让我复制转发。
 按 BRANCH_POLICY.md 从确认过的 origin/main 创建独立工作树和 gamepack/<Issue编号>-timed-floor 分支。
 仅提交本游戏目录的变更，推送该独立分支到 origin，并按 PR_POLICY.md 创建指向 main 的 PR，
 正文用 Refs #编号 关联 Issue。不得推送 main、强推、合并、打标签、发布或操作正式服。
@@ -48,7 +52,7 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 ```text
 继续维护 SmallGame 游戏 timed_floor。仅允许写 gamepacks/timed_floor/。
 先读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md 和 API_REGISTRY.md。
-当前平台 0.1.0-rc.5，当前实际运行包为
+平台版本以主对话指定的交付物为准，当前实际运行包为
 gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 先核对旧包哈希、源文件和现有验收记录。保留旧包，不覆盖任何历史交付。
 目标玩法版本 1.0.1。只将踩踏消失延迟从 12 tick 改成 10 tick，
@@ -64,6 +68,10 @@ gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 未获测试时段或未能取图就标未测并列出复测步骤。
 
 我明确授权你在 jiaotianjian67/SmallGame-2 查重并创建本任务的 GitHub Issue，已有同一任务则复用。
+我明确授权 SmallGame 项目主对话与各旁路对话双向同步，接口开发完成后直接通知对应旁路继续开发，旁路完成后直接通知主对话验收，以后不用我手动转发或逐次确认。
+请把本任务的建议、接口缺口和阻塞先查重建单，再按 CONTRIBUTING.md 直接发送给主对话。
+上报时附本对话地址和待续做事项，仅用于本地回传。收到接口就绪通知后核对版本，继续原任务和原 PR。
+交付时也直接发送以下摘要，并向我回报发送结果，不要让我复制转发。
 按 BRANCH_POLICY.md 从确认过的 origin/main 创建独立工作树和 gamepack/<Issue编号>-timed-floor-delay 分支。
 仅提交本游戏目录的变更，推送该独立分支到 origin，并按 PR_POLICY.md 创建指向 main 的 PR，
 正文用 Refs #编号 关联 Issue。不得推送 main、强推、合并、打标签、发布或操作正式服。
@@ -129,6 +137,8 @@ Get-Item -LiteralPath $zip
 5. 回退时用已核验的旧 ZIP 覆盖同名文件，重载并在新房确认。已占座的房间仍锁原修订。坏包回退只保证当前进程保留上次成功加载的内容，重启前修复磁盘文件。
 
 ## 交回主对话
+
+以下为旁路直接发送的审查请求模板。仅在无法直发时交给用户代转。
 
 ```text
 请只读审查旁路交付。游戏 ID、版本、目录、基线提交为 <填写>。
