@@ -1,0 +1,382 @@
+package io.github.jiaotianjian67.smallgame;
+
+import io.github.jiaotianjian67.smallgame.Api.*;
+import java.nio.file.*;
+import java.io.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.*;
+import net.minecraft.resources.*;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
+
+/** Owned by the server thread. Never permit a pack to choose a world or absolute coordinates. */
+public final class Arenas {
+    private final MinecraftServer server;
+    private final Path file;
+    private final Map<String,Integer> ids = new TreeMap<>();
+    private final Set<String> prepared = new HashSet<>();
+    private Set<String> requested = Set.of();
+    private final Map<Room,FieldState> games = new HashMap<>();
+    private final Map<UUID,Snapshot> saved = new HashMap<>();
+    private final Map<UUID,Room> waiting = new HashMap<>();
+    private int capacity = 8;
+    private boolean enabled;
+    private String problem;
+
+    private record Room(String game,int slot) {
+        Room {
+            if (slot < 1 || slot > 4) throw new IllegalArgumentException("房号越界");
+        }
+        BlockPos center() { return new BlockPos(512 * slot, 160, 0); }
+        BlockPos lobby() { return center().offset(0, 6, -40); }
+    }
+
+    public Arenas(MinecraftServer server, Path root) {
+        this.server = server;
+        file = server.getWorldPath(LevelResource.ROOT).resolve("smallgame-arenas.properties");
+        try {
+            Path config = root.resolve("dimensions.properties");
+            Files.createDirectories(root);
+            if (!Files.exists(config)) Files.writeString(config, "capacity=8\n", StandardOpenOption.CREATE_NEW);
+            Properties limits = read(config);
+            capacity = Integer.parseInt(limits.getProperty("capacity"));
+            if (capacity < 1 || capacity > 64) throw new IllegalArgumentException("capacity 须在 1 到 64");
+            if (Files.exists(file)) {
+                Properties p = read(file);
+                for (String k : p.stringPropertyNames()) {
+                    if (!k.startsWith("game.")) continue;
+                    int n = Integer.parseInt(p.getProperty(k));
+                    if (n < 1 || n > 64 || ids.containsValue(n)) throw new IllegalArgumentException("重复或越界的维度映射");
+                    ids.put(k.substring(5), n);
+                }
+                enabled = Boolean.parseBoolean(p.getProperty("enabled"));
+            }
+        } catch (Exception ex) { problem = "场地配置错误：" + ex.getMessage(); }
+    }
+
+    private static Properties read(Path path) throws IOException {
+        Properties p = new Properties();
+        try (var in = Files.newInputStream(path)) { p.load(in); }
+        return p;
+    }
+
+    private void save() throws IOException {
+        Properties p = new Properties();
+        ids.forEach((id,n) -> p.setProperty("game." + id, n.toString()));
+        p.setProperty("enabled", Boolean.toString(enabled));
+        Path tmp = Files.createTempFile(file.getParent(), "smallgame-", ".tmp");
+        try (var out = Files.newOutputStream(tmp)) { p.store(out, "SmallGame dimension bindings"); }
+        Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    private ServerLevel dimension(int n) {
+        return server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse("smallgame:arena_" + n)));
+    }
+
+    private ServerLevel level(String id) {
+        return Objects.requireNonNull(dimension(ids.get(id)), "维度未加载");
+    }
+
+    public String init() {
+        if (problem != null) return problem;
+        if (dimension(1) == null) return "未找到预注册维度，请检查数据包并重启";
+        enabled = true;
+        return bind(requested);
+    }
+
+    public boolean available(String game) { return problem == null && enabled && prepared.contains(game); }
+
+    public String bind(Set<String> active) {
+        requested = Set.copyOf(active);
+        if (problem != null) return problem;
+        if (!enabled) return "尚未启用场地，请由管理员初始化";
+        List<String> errors = new ArrayList<>();
+        for (String id : new TreeSet<>(active)) {
+            if (ids.containsKey(id)) continue;
+            for (int n=1;n<=capacity;n++) {
+                if (!ids.containsValue(n) && dimension(n) != null) { ids.put(id,n); break; }
+            }
+        }
+        try { save(); }
+        catch (IOException ex) { return problem = "无法保存维度映射：" + ex.getMessage(); }
+        for (String id : active) {
+            if (prepared.contains(id)) continue;
+            Integer n = ids.get(id);
+            if (n == null || n > capacity || dimension(n) == null) {
+                errors.add(id + " 缺少维度，请扩容并重启");
+                continue;
+            }
+            try {
+                prepare(id);
+                prepared.add(id);
+            } catch (RuntimeException ex) { errors.add(id + " " + ex.getMessage()); }
+        }
+        return "已启用 " + prepared.size() + " 个游戏维度，每个 4 间房。" + String.join("；", errors);
+    }
+
+    private static void check(ServerLevel level, BlockPos b) {
+        if (!level.isInWorldBounds(b) || !level.getWorldBorder().isWithinBounds(b))
+            throw new IllegalStateException("越过世界边界 " + b);
+    }
+
+    private static void put(ServerLevel level, BlockPos b, BlockState state) {
+        if (level.getBlockState(b) == state) return;
+        if (!level.setBlock(b, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)
+                || level.getBlockState(b) != state) throw new IllegalStateException("写入失败 " + b);
+    }
+
+    // Preflight all four waiting platforms before modifying any. Never replace foreign blocks.
+    private void prepare(String game) {
+        ServerLevel world = level(game);
+        Map<BlockPos,BlockState> plan = new LinkedHashMap<>();
+        for (int slot=1;slot<=4;slot++) {
+            Room room = new Room(game,slot);
+            check(world,room.center().offset(-12,-96,-12));
+            check(world,room.center().offset(12,4,12));
+            for (int x=-5;x<=5;x++) for (int z=-5;z<=5;z++) {
+                boolean edge = Math.max(Math.abs(x),Math.abs(z)) == 5;
+                BlockPos floor = room.lobby().offset(x,0,z);
+                Block tile = edge ? Blocks.SEA_LANTERN : (x==0 || z==0 ? Blocks.CYAN_CONCRETE : Blocks.QUARTZ_BLOCK);
+                plan.put(floor, tile.defaultBlockState());
+                for (int h=1;h<=4;h++) plan.put(floor.above(h),
+                        (edge && h<=2 ? Blocks.GLASS : Blocks.AIR).defaultBlockState());
+            }
+        }
+        plan.forEach((p,s) -> {
+            check(world,p);
+            var existing = world.getBlockState(p);
+            if (!existing.isAir() && existing != s) throw new IllegalStateException("准备区被占用 " + p);
+        });
+        plan.forEach((p,s) -> put(world,p,s));
+    }
+
+    private static final class FieldState implements Effects {
+        final ServerLevel world;
+        final BlockPos center;
+        final Map<Pos,BlockState> originals = new LinkedHashMap<>();
+        final Map<String,BlockState> palette = new HashMap<>();
+        boolean live = true;
+
+        FieldState(ServerLevel world, BlockPos center, Board board) {
+            this.world = world;
+            this.center = center;
+            if (board.size()<9 || board.size()>25 || board.size()%2==0 || board.layers()<1
+                    || board.layers()>16 || board.spacing()<4 || board.spacing()>6
+                    || board.cells().size()!=board.size()*board.size()*board.layers())
+                throw new IllegalArgumentException("场地规模越界");
+            palette.put("minecraft:air", Blocks.AIR.defaultBlockState());
+            for (var cell : board.cells().entrySet()) {
+                Pos p = cell.getKey();
+                if (p.x()< -board.size()/2 || p.x()>board.size()/2 || p.z()< -board.size()/2
+                        || p.z()>board.size()/2 || p.y()>0 || p.y() < -(board.layers()-1)*board.spacing()
+                        || p.y()%board.spacing()!=0) throw new IllegalArgumentException("相对坐标越界");
+                BlockPos b = at(p);
+                check(world,b);
+                BlockState old = world.getBlockState(b);
+                if (!old.isAir()) throw new IllegalStateException("场地非空 " + b);
+                originals.put(p,old);
+                palette.computeIfAbsent(cell.getValue(), name -> {
+                    var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(name));
+                    if (block == null || block == Blocks.AIR || block.defaultBlockState().hasBlockEntity()
+                            || !block.defaultBlockState().isCollisionShapeFullBlock(world, b))
+                        throw new IllegalArgumentException("非法地板 " + name);
+                    return block.defaultBlockState();
+                });
+                for (int i=1;i<=(p.y()==0 ? 4 : board.spacing()-1);i++)
+                    if (!world.getBlockState(b.above(i)).isAir()) throw new IllegalStateException("场地净空不足 " + b);
+            }
+        }
+        BlockPos at(Pos p) { return center.offset(p.x(),p.y(),p.z()); }
+        void require(Pos p) {
+            if (!live || !originals.containsKey(p)) throw new IllegalStateException("无效场地写入");
+        }
+        @Override public void block(Pos p, String id) {
+            require(p);
+            put(world, at(p), Objects.requireNonNull(palette.get(id),"未声明方块 " + id));
+        }
+        @Override public void particle(Pos p) {
+            require(p);
+            BlockPos b = at(p);
+            world.sendParticles(ParticleTypes.CRIT,b.getX()+.5,b.getY()+1.1,b.getZ()+.5,5,.2,.05,.2,.04);
+        }
+    }
+
+    public void start(String game,int slot,Board board,List<ServerPlayer> players) {
+        Room room = new Room(game,slot);
+        if (!available(game) || games.containsKey(room)) throw new IllegalStateException("场地未就绪");
+        FieldState field = new FieldState(level(game), room.center(), board);
+        games.put(room,field);
+        board.cells().forEach(field::block);
+        int i=0;
+        for (ServerPlayer p : players) {
+            if (!room.equals(waiting.get(p.getUUID()))) throw new IllegalStateException("玩家不在本准备区");
+            double angle = 2 * Math.PI * i++ / players.size();
+            int radius = board.size()/3;
+            BlockPos floor = room.center().offset((int)Math.round(radius*Math.cos(angle)),0,(int)Math.round(radius*Math.sin(angle)));
+            move(p,field.world,floor);
+            waiting.remove(p.getUUID());
+        }
+    }
+
+    public Effects effects(String game,int slot) {
+        return Objects.requireNonNull(games.get(new Room(game,slot)), "比赛场地不存在");
+    }
+
+    public Foot foot(ServerPlayer p,String game,int slot) {
+        BlockPos c = new Room(game,slot).center();
+        if (p.level()!=level(game)) return new Foot(0,-200,0,false);
+        return new Foot(p.getX()-c.getX(),p.getY()-c.getY(),p.getZ()-c.getZ(),p.onGround());
+    }
+
+    public void resume(ServerPlayer p,String game,int slot,Foot f) {
+        Room room = new Room(game,slot);
+        if (!room.equals(waiting.get(p.getUUID())) || !games.containsKey(room))
+            throw new IllegalStateException("重连席位已失效");
+        BlockPos c = room.center();
+        if (!(Math.abs(f.x()) < 64 && Math.abs(f.z()) < 64 && f.y() > -128 && f.y() < 12))
+            throw new IllegalArgumentException("重连位置越界");
+        teleport(p,level(game),c.getX()+f.x(),c.getY()+f.y(),c.getZ()+f.z(),p.getYRot(),p.getXRot());
+        waiting.remove(p.getUUID());
+    }
+
+    public void clear(String game,int slot) {
+        Room room = new Room(game,slot);
+        FieldState field = games.get(room);
+        if (field == null) return;
+        field.live = false;
+        field.originals.forEach((p,s) -> {
+            BlockPos b = field.at(p);
+            var current = field.world.getBlockState(b);
+            if (!current.isAir() && !field.palette.containsValue(current)) throw new IllegalStateException("场地遭修改，隔离 " + b);
+            put(field.world,b,s);
+        });
+        games.remove(room);
+    }
+
+    private record Snapshot(ServerLevel world,double x,double y,double z,float yaw,float pitch,
+            GameType mode,Abilities.Packed abilities,float hp,int food,float saturation,
+            int selected,List<ItemStack> items,Room room) {
+        Snapshot(ServerPlayer p,Room room) {
+            this(p.level(),p.getX(),p.getY(),p.getZ(),p.getYRot(),p.getXRot(),p.gameMode(),
+                    p.getAbilities().pack(),p.getHealth(),p.getFoodData().getFoodLevel(),p.getFoodData().getSaturationLevel(),
+                    p.getInventory().getSelectedSlot(),copy(p),room);
+        }
+
+        private static List<ItemStack> copy(ServerPlayer p) {
+            List<ItemStack> out = new ArrayList<>();
+            for (int i=0;i<p.getInventory().getContainerSize();i++) out.add(p.getInventory().getItem(i).copy());
+            return out;
+        }
+
+        void apply(ServerPlayer p) {
+            p.setGameMode(mode);
+            p.getAbilities().apply(abilities);
+            p.onUpdateAbilities();
+            for (int i=0;i<items.size();i++) p.getInventory().setItem(i,items.get(i).copy());
+            p.getInventory().setSelectedSlot(selected);
+            p.getInventory().setChanged();
+            p.inventoryMenu.broadcastFullState();
+            p.setHealth(hp);
+            p.getFoodData().setFoodLevel(food);
+            p.getFoodData().setSaturation(saturation);
+        }
+    }
+
+    private static boolean safe(ServerLevel world,BlockPos floor) {
+        return world.getWorldBorder().isWithinBounds(floor) && world.isInWorldBounds(floor.above(2))
+                && world.getBlockState(floor).isCollisionShapeFullBlock(world,floor)
+                && world.getBlockState(floor.above()).isAir() && world.getBlockState(floor.above(2)).isAir();
+    }
+
+    private static void teleport(ServerPlayer p,ServerLevel world,double x,double y,double z,float yaw,float pitch) {
+        if (!p.teleportTo(world,x,y,z,Set.of(),yaw,pitch,false)) throw new IllegalStateException("传送失败");
+        p.setDeltaMovement(0,0,0);
+        p.resetFallDistance();
+    }
+
+    private static void move(ServerPlayer p, ServerLevel world,BlockPos floor) {
+        if (!safe(world,floor)) throw new IllegalStateException("落点不安全");
+        teleport(p,world,floor.getX()+.5,floor.getY()+1,floor.getZ()+.5,0,0);
+    }
+
+    public String enter(ServerPlayer p,String game,int slot) {
+        if (!available(game)) return "场地未启用或维度不足";
+        if (saved.containsKey(p.getUUID())) return "仍有待恢复的玩家状态";
+        if (!p.isAlive() || p.isPassenger() || p.isVehicle() || p.isSleeping() || p.isFallFlying() || p.isOnFire()
+                || p.isUsingItem() || !p.getActiveEffects().isEmpty() || !p.containerMenu.getCarried().isEmpty()
+                || !p.inventoryMenu.getCraftSlots().isEmpty()) return "请先结束骑乘、使用物品、药效或合成操作";
+        Room room = new Room(game,slot);
+        if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+        saved.put(p.getUUID(),new Snapshot(p,room));
+        try {
+            p.getInventory().clearContent();
+            p.inventoryMenu.broadcastFullState();
+            p.setGameMode(GameType.ADVENTURE);
+            p.getAbilities().invulnerable=true;
+            p.getAbilities().mayfly=false;
+            p.getAbilities().flying=false;
+            p.onUpdateAbilities();
+            bench(p,game,slot);
+            return "";
+        } catch (RuntimeException ex) {
+            restore(p);
+            return "无法进入准备区：" + ex.getMessage();
+        }
+    }
+
+    public void bench(ServerPlayer p,String game,int slot) {
+        Room room = new Room(game,slot);
+        if (!saved.containsKey(p.getUUID())) throw new IllegalStateException("缺少玩家快照");
+        move(p,level(game),room.lobby());
+        waiting.put(p.getUUID(),room);
+    }
+
+    public void tick() {
+        for (var e : saved.entrySet()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p == null) continue;
+            p.resetFallDistance();
+            p.getFoodData().setFoodLevel(20);
+            p.getFoodData().setSaturation(5);
+            Room room = waiting.get(e.getKey());
+            if (room == null) continue;
+            BlockPos b = room.lobby();
+            if (p.level()!=level(room.game) || p.getY()<b.getY() || p.getY()>b.getY()+6
+                    || Math.abs(p.getX()-b.getX()-.5)>5 || Math.abs(p.getZ()-b.getZ()-.5)>5) {
+                if (safe(level(room.game),b)) move(p,level(room.game),b);
+            }
+        }
+    }
+
+    public void restore(ServerPlayer p) {
+        Snapshot s = saved.get(p.getUUID());
+        if (s == null) return;
+        waiting.remove(p.getUUID());
+        s.apply(p);
+        BlockPos b = BlockPos.containing(s.x,s.y,s.z).below();
+        var box = p.getBoundingBox().move(s.x-p.getX(),s.y-p.getY(),s.z-p.getZ());
+        if ((safe(s.world,b) || s.abilities.flying() && s.world.isInWorldBounds(b))
+                && s.world.getWorldBorder().isWithinBounds(box) && s.world.noCollision(box))
+            teleport(p,s.world,s.x,s.y,s.z,s.yaw,s.pitch);
+        else {
+            var spawn = server.getRespawnData();
+            var spawnWorld = server.findRespawnDimension();
+            BlockPos safeSpawn = spawn.pos().below();
+            if (safe(spawnWorld,safeSpawn)) move(p,spawnWorld,safeSpawn);
+            else move(p,level(s.room.game),s.room.lobby());
+            p.sendSystemMessage(Component.literal("原落点失效，已转移至安全点"));
+        }
+        saved.remove(p.getUUID());
+    }
+
+    public void disconnect(ServerPlayer p) { restore(p); }
+}
