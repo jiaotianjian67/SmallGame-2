@@ -9,9 +9,11 @@
 3. 新建时复制下方第一段。已有包优先回原旁路对话继续，也可以开新对话贴第二段和文件路径。用自己的需求替换示范内容。
 4. 结束时把旁路输出的交接摘要贴回主对话。共享目录里的文件可直接核查，独立工作树还要提供目录与提交。聊天记录、已部署包与任务状态不会自动同步。
 
+两段开发提示词都可独立使用。发送前替换游戏 ID、分支描述、版本和玩法。只有你在对话中发出授权才可执行对应的 GitHub 操作。仅本地试做时，把授权及交接段替换为“仅本地试做，不创建 Issue、分支或 PR，不提交、不推送、不部署、不发布，交回本地路径和测试结果”。
+
 ## 新建游戏
 
-可直接复制下段试做一款限时生存游戏。
+下面以限时生存游戏为例。
 
 ```text
 在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容 0.1.0-rc.1。
@@ -25,7 +27,13 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 交付 timed_floor.zip、SHA-256、玩法说明、安装回退步骤、实测与未测清单。
 按指南验证 ZIP 根目录并使用现有加载器复核。若缺少能力，按 API_REQUESTS.md
 给出申请，不发明字段，不自行改核心、示例或共享文档，不覆盖已部署文件。
-不推送、不发布、不升级平台。结束时给我可贴回主对话的交接摘要。
+不升级平台。
+
+我明确授权你在 jiaotianjian67/SmallGame-2 查重并创建本任务的 GitHub Issue，已有同一任务则复用。
+按 BRANCH_POLICY.md 从确认过的 origin/main 创建独立工作树和 gamepack/<Issue编号>-timed-floor 分支。
+仅提交本游戏目录的变更，推送该独立分支到 origin，并按 PR_POLICY.md 创建指向 main 的 PR，
+正文用 Refs #编号 关联 Issue。不得推送 main、强推、合并、打标签、发布或操作正式服。
+交回 Issue 和 PR 链接、工作树路径、基线与提交 SHA、验证结果和阻塞项。
 ```
 
 ## 迭代已有游戏
@@ -34,6 +42,7 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 
 ```text
 继续维护 SmallGame 游戏 timed_floor。仅允许写 gamepacks/timed_floor/。
+先读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md 和 API_REGISTRY.md。
 当前平台 0.1.0-rc.1，当前实际运行包为
 gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 先核对旧包哈希、源文件和现有验收记录。保留旧包，不覆盖任何历史交付。
@@ -42,8 +51,13 @@ gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 若基线不符，先列出差异。若当前能力不够，按 API_REQUESTS.md 提出需求。
 更新 src/，新产物写入 releases/1.0.1/timed_floor.zip。
 列出四个 JSON 的实际差异、新旧 SHA-256、验证证据和同名回退步骤。
-检查新旧房修订隔离。没做的测试标明未测。不要改核心或其他游戏，
-不要操作正式服务器、推送或发布。给我可贴回主对话的摘要。
+检查新旧房修订隔离。没做的测试标明未测。不要改核心或其他游戏，不升级平台。
+
+我明确授权你在 jiaotianjian67/SmallGame-2 查重并创建本任务的 GitHub Issue，已有同一任务则复用。
+按 BRANCH_POLICY.md 从确认过的 origin/main 创建独立工作树和 gamepack/<Issue编号>-timed-floor-delay 分支。
+仅提交本游戏目录的变更，推送该独立分支到 origin，并按 PR_POLICY.md 创建指向 main 的 PR，
+正文用 Refs #编号 关联 Issue。不得推送 main、强推、合并、打标签、发布或操作正式服。
+交回 Issue 和 PR 链接、工作树路径、基线与提交 SHA、验证结果和阻塞项。
 ```
 
 **只有一个现成 ZIP 时**，把它的绝对路径发给旁路对话，并补充“先只读核对四个 JSON，保留原 ZIP 和哈希，在新目录建立源文件，再做本次修改”。改内置示例时同样先复制到专属目录。要和原版示例共存，必须另取 id、alias 和文件名。
@@ -108,6 +122,7 @@ Get-Item -LiteralPath $zip
 
 ```text
 请只读审查旁路交付。游戏 ID、版本、目录、基线提交为 <填写>。
+Issue 和 PR 链接、工作树路径、分支及提交 SHA 为 <填写>。
 本次改动为 <填写>，新旧 ZIP 路径和哈希为 <填写>。
 已通过 <填写>，未验证 <填写>，需要公共接口 <无或需求编号>。
 请核查兼容性、回退路径和遗漏，先不要合并、推送或发布。
