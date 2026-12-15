@@ -6,7 +6,7 @@
 
 |文件|字段与约束|
 |---|---|
-|manifest.json|format 固定 1，id 和 alias 以小写字母开头，后续为小写字母、数字或下划线，共 1–24 字符。version 为 x.y.z。name、mode、icon 最长 48 字符，description 最长 160。icon 为 minecraft: 物品标识，加载器仅做语法校验。min、max 为 2–8，countdown 为 1–60 秒，grace 为 0–60 秒。|
+|manifest.json|format 固定 1，id 和 alias 以小写字母开头，后续为小写字母、数字或下划线，共 1–24 字符。version 为 x.y.z。name、mode、icon 最长 48 字符，description 最长 160。icon 为 minecraft: 物品标识，加载器仅做语法校验。min、max 默认 2–8，rc.9 显式 room:large 可至 16，countdown 为 1–60 秒，grace 为 0–60 秒。|
 |arena.json|默认方形的 size 为 9–25 的奇数边长，spacing 为 4–6 格，layers 为整数或表达式。palette 将原版方块短名映射到最长 20 字符的目标提示。基础材质支持全色羊毛、sandstone、stone、glass、quartz_block、smooth_stone、gold_block。|
 |rules.json|variables、events、end 和 tie，使用[事件和动作](../game/rules.md)定义比赛。|
 |views.json|title 和目标文字 goal，按数组顺序排列 fields 与 buttons。每个字段包含 id 和 label，必须提供 target、alive 和 time，额外字段绑定局变量，合计最多 8 个。按钮含 label、action、icon，动作限 room、leave，各至多一次，调用同一服务端入口。|
@@ -199,3 +199,42 @@ rules.modes 示例。第 11 轮首发，之后为 16、19、22、25、28、31…
 参数为一至两位十进制整数。显式指定尺寸，保留层数表达式、间距、调色板、底层、规则和模式。建议使用不限定形状的描述。shape 在副本上执行完整校验，成功时显示每种允许人数转换前后的有效层数，特别注意方形不再受圆形上限裁剪。图案要求方形、层数或写入预算超限、依赖冲突、磁盘修订变化等导致校验失败时，保留转换前的草稿与有效目录。直接 set 不能增删字段，方形不写 shape=square。
 
 保存前可用 /sg edit <id> discard 丢弃整个草稿。保存后已占座房间仍锁定原修订。要恢复上次保存前的包，核对同目录 .zip.bak 摘要，留存当前文件后用备份同名替换 ZIP，再执行 /sg reload 并在空房验证。备份只保留最近一次保存前的版本。
+
+## rc.9 人数半径表与分层采集
+
+#14、#15、#16 沿用 L1、format 1、协议 1.0。以下为组合示例。manifest.requires 采用下列数组，min 为 2、max 为 16。字段均严格校验，旧核心遇到未知必需能力会拒载。
+
+```json
+["core:1","room:large","arena:circle","arena:radius_steps","arena:underlay","arena:cover","room:modes","items:loadout","items:knockback_snowball"]
+```
+
+arena.json 示例
+
+```json
+{
+  "shape":"circle","layers":1,"spacing":4,"outerMargin":3,
+  "radiusSteps":[{"from":2,"radius":12},{"from":9,"radius":13},{"from":11,"radius":14},
+                 {"from":12,"radius":15},{"from":14,"radius":16},{"from":16,"radius":17}],
+  "palette":{"snow":"雪层"},"underlay":"minecraft:snow_block",
+  "cover":{"material":"minecraft:snow","min":1,"max":8,"cooldownTicks":8}
+}
+```
+
+rules.json 示例
+
+```json
+{
+  "variables":{},"events":[{"on":"fall","actions":[{"op":"eliminate"}]}],
+  "end":{"type":"survival","timeout":2400},"tie":"none",
+  "modes":[{"id":"classic","label":"经典","loadout":{
+    "tool":"wooden_shovel","toolSlot":1,"item":"knockback_snowball",
+    "firstSlot":2,"lastSlot":8,"initial":8,"yield":2
+  }}]
+}
+```
+
+- room:large 将人数上限由 8 提至 16，仍须满足服务器连接上限。max 超过 8、使用 radiusSteps 或 cover 时都要求单层。人数和档位参数均为整数。每个合法人数的出生点必须在场内且不重复。
+- arena:radius_steps 要求圆形。非空表第一项 from 等于 min，其后严格递增且不超过 max。radius 为 4–17 非递减整数。取不大于开局人数的最后一档，本局锁定。与固定 radius 和 maxLayers 互斥。外扩 0–6，默认 3。管理员 shape 转换会移除动态表。未使用表的圆形半径仍为 4–16。
+- arena:cover 支持方形和圆形。材质、调色板键、支撑按示例，1 ≤ min ≤ max ≤ 8，cooldownTicks 为 1–40。覆盖层和每个模式的 loadout 必须一起出现。禁止 step、choose、removeOthers、restore、grant、sparseStages 及 views.hotbar。每局起伏相邻差至多 2 层，厚度 1 靠实心支撑站立。左键沿视线 4.5 格内一次减一层，允许挖其他玩家脚下。最后一层连支撑一起移除，整局不回填。建场、恢复与采集共享每 tick 1024 写预算，采集预留两次写。写入冲突中止并隔离。
+- items:loadout 当前白名单为示例中的工具和投掷物。槽号均按 1–8，firstSlot 至 lastSlot 包含两端且不可包含 toolSlot，第 9 格保留指南针。每组 16，initial 为 0 至容量，yield 为 1–16。仅成功采集后从左到右补齐，满仓可继续挖，溢出丢弃。工具和弹药只投影给本人，不进存档或副手。断线清空弹药，恢复席位不重新发放。
+- 右键只消耗选中的非空弹药格。间隔 6 tick，个人最多 2 枚、房间最多 32 枚在途。副手模式 max 超过 8 时个人 1 枚、房间 16 枚，其余旧副手模式仍为全房 8 枚。虚拟投掷只击退同房其他存活者，按覆盖层轮廓裁剪，粒子轮转最多 8 条轨迹。离开、淘汰或结束后清理。

@@ -1,3 +1,9 @@
+# 0.1.0-rc.9 · 2026-12-15 · #14 #15 #16
+
+本地 fix/14-rc9-layout-tools，核心 96d8f2056036de6b6e07b17624956e471e91c8d9，JAR SHA-256 C396EE7A00715B07B4DAC1D695A049382A757FF27E96837743D72A91682A1C47。dist/0.1.0-rc.9/验证记录.md 含只读验证命令和未测项。[字段契约](docs/packs/format.md#rc9-人数半径表与分层采集)。20 组离线检查通过，未部署、未合并或发布。
+
+固定服仍为 rc.8，控制文件 .local/playrc8final.cmds，两个 1.0.2 包已保留供试玩，替代下文 rc.8 早期状态。不要用示例包覆盖。原服 max-players=12。等待 #13 / Draft PR #17 交回 ZIP，获得部署授权后安排双端验收与截图。16 人实机须另行协调连接上限。
+
 # 0.1.0-rc.8 · 2026-12-15 · #4 / #8、#6 / #7
 
 本地 fix/4-rc8-layout-coverage，核心 b162fcab54d15cd52174f228c37298de0eab70e9。固定服 127.0.0.1:25585 在原世界运行最终 JAR，SHA-256 为 326775AEBBFF07CA2DD73DED5A2AD83B1E29A21DB028E4BEC56E1EB5C7714A5F。控制文件 .local/playrc8final.cmds，日志 .local/playrc8final.log。rc.7 备份在 .local/backups/before-rc8。20:15 复核两个 1.0.1 原包和零席位。
