@@ -7,7 +7,7 @@
 |文件|字段与约束|
 |---|---|
 |manifest.json|format 固定 1，id 和 alias 以小写字母开头，后续为小写字母、数字或下划线，共 1–24 字符。version 为 x.y.z。name、mode、icon 最长 48 字符，description 最长 160。icon 为 minecraft: 物品标识，加载器仅做语法校验。min、max 为 2–8，countdown 为 1–60 秒，grace 为 0–60 秒。|
-|arena.json|size 为 9–25 的奇数边长，spacing 为 4–6 格，layers 为整数或表达式。palette 将原版方块短名映射到最长 20 字符的目标提示。基础材质支持全色羊毛、sandstone、stone、glass、quartz_block、smooth_stone、gold_block。|
+|arena.json|默认方形的 size 为 9–25 的奇数边长，spacing 为 4–6 格，layers 为整数或表达式。palette 将原版方块短名映射到最长 20 字符的目标提示。基础材质支持全色羊毛、sandstone、stone、glass、quartz_block、smooth_stone、gold_block。|
 |rules.json|variables、events、end 和 tie，使用[事件和动作](../game/rules.md)定义比赛。|
 |views.json|title 和目标文字 goal，按数组顺序排列 fields 与 buttons。每个字段包含 id 和 label，必须提供 target、alive 和 time，额外字段绑定局变量，合计最多 8 个。按钮含 label、action、icon，动作限 room、leave，各至多一次，调用同一服务端入口。|
 
@@ -62,7 +62,7 @@ rules.end 默认为示例中的字符串 lastAlive，也支持对象 `{"type":"s
 |arena:patterns|choose.patterns 与可选 sparseFrom|按回合换图，自动补齐缺格|
 |rules:exclude_previous|choose.excludePrevious|排除上次目标，值为布尔型|
 |room:modes|rules.modes|按房间选择预设，第一项默认|
-|items:knockback_snowball|rules.modes[].grant|需要同时声明 room:modes。白名单只接受 knockback_snowball|
+|items:knockback_snowball|rules.modes[].grant|需要同时声明 room:modes。按轮只接受 knockback_snowball|
 
 以下为三个独立片段。先把需要的能力追加到 manifest.json 的数组。
 
@@ -89,5 +89,52 @@ rules.end 默认为示例中的字符串 lastAlive，也支持对象 `{"type":"s
 
 - patterns 含 1–3 个不重复名称。图案只支持单层、无 underlay、无 erase。调色板上限为 8 与 (size+1)/2 中较小者。须在 start 选择图案，所有 choose 都要声明图案。禁止与 restore 或 removeOthers 放入同一事件。
 - modes 含 1–4 个对象。id 遵循包 ID 规则，label 为 1–12 个字符，各自唯一。每个模式可省略 grant。当前预设控制道具策略，图案与稀疏起点属于 choose，所有模式共享。
-- from 必填，every 默认 1。from、every、sparseFrom 均为 1–1000000 的整数。发放要求存在可达的 choose。开启图案、去重或道具发放时，每个事件最多执行一次 choose。第 1 次 choose 记为第 1 轮，不读取作者自定义变量。
+- from 必填，every 默认 1。from、every、sparseFrom 均为 1–1000000 的整数。按轮发放要求存在可达的 choose。开启图案、去重或按轮发放时，每个事件最多执行一次 choose。第 1 次 choose 记为第 1 轮，不读取作者自定义变量。
 - 缺少声明、越界、重复模式或图案、未知道具和错误时序在加载时拒绝。热加载失败保留上次有效修订。具体语义见[回合](../game/rules.md)和[房间](../game/runtime.md)。
+
+## rc.4 圆形场地与定时道具
+
+[申请 #5](https://github.com/jiaotianjian67/SmallGame-2/issues/5) 从 0.1.0-rc.4 起支持，沿用 format 1、L1、协议 1.0。以下是可组合片段，完整四文件仍须通过原校验。[#6](https://github.com/jiaotianjian67/SmallGame-2/issues/6) 的玩法参数由 ZIP 作者声明。平台不按游戏 ID 自动启用。
+
+**manifest.json** 保留原有必需能力，按使用情况合并去重。这里使用了双层地板、圆形、音效、房间模式、定时器及两件道具。
+
+```json
+{"requires":["core:1","arena:underlay","arena:circle","effects:step_sound","room:modes","items:timed","items:knockback_snowball","items:double_jump_feather"]}
+```
+
+**arena.json** 圆形用 shape 和 radius 取代 size。半径 4–16 必填，outerMargin 为 0–6，省略取 3。maxLayers 为 1–20，省略取 20。固定层数为 1–20，按人数表达式须对所有人数为正，实际层数取计算值与 maxLayers 的较小者。spacing 为层顶间距 4–6。圆形不支持 patterns。方形仍沿用原限制。
+
+```json
+{"shape":"circle","radius":16,"outerMargin":3,"layers":"players * 2","maxLayers":20,"spacing":6,"underlay":"tnt","palette":{"sand":"沙子","gravel":"沙砾"}}
+```
+
+**rules.json** 在根对象设置 modes，第一项默认。经典省略 grant。以下为无回合示例，step 对同格仅首次排程时播放一次，sound 必须与 erase 同事件且有 unscheduled，至多一个，白名单仅下例资源。保留原 fall。无需 choose 或伪造轮次。
+
+```json
+{
+  "modes":[
+    {"id":"classic","label":"经典"},
+    {"id":"party","label":"派对","grant":{"intervalTicks":400,"pool":["knockback_snowball","double_jump_feather"]}}
+  ],
+  "events":[
+    {"on":"step","when":"unscheduled","actions":[{"op":"erase","delay":8},{"op":"particle"},{"op":"sound","sound":"minecraft:entity.tnt.primed"}]},
+    {"on":"fall","actions":[{"op":"eliminate"}]}
+  ],
+  "variables":{},"end":"lastAlive","tie":"none"
+}
+```
+
+定时 grant 只接收 intervalTicks 和 pool，二者必填。间隔为 20–72000 的整数，池内取上述 1–2 项，不可重复，必须声明每项对应的 items 能力。禁止与按轮的 item、from、every 混写。每名在线存活者各自等概率抽一件，新道具替换旧道具。参阅[局内时序](../game/runtime.md)。views 保留原必需字段。计时和提示自动生成，勿自建同名变量。
+
+**管理员草稿** 只编辑已存在的字段。建议显式写出可选默认值以便服内调整。第二个模式的数组下标为 1。逐条执行，等待每条回复，最后校验、保存。新修订只对新房生效。
+
+```text
+/sg edit <id> set arena.radius 16
+/sg edit <id> set arena.outerMargin 3
+/sg edit <id> set arena.layers "players * 2"
+/sg edit <id> set arena.maxLayers 20
+/sg edit <id> set arena.spacing 6
+/sg edit <id> set rules.modes.1.grant.intervalTicks 400
+/sg edit <id> validate
+/sg edit <id> save
+```

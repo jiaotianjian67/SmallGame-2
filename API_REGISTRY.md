@@ -1,6 +1,10 @@
 # 当前接口和能力清单
 
-核对目标 0.1.0-rc.3。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+核对目标 0.1.0-rc.4。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+
+## 0.1.0-rc.4 公共接口 #5
+
+沿用 #3 的模式和雪球。新增 arena:circle、effects:step_sound、items:timed、items:double_jump_feather。见[字段、可复制片段与指令](docs/packs/format.md#rc4-圆形场地与定时道具)。不依赖轮次，首个支持提交 c03cc1805be7e04c76ef221b1037e6a007b7441f。
 
 ## 0.1.0-rc.3 公共接口 #3
 
@@ -11,9 +15,9 @@
 |要做的事|当前可用|主要限制与原始定义|
 |---|---|---|
 |声明兼容性|format 1、L1、requires 中可识别 core:1、arena:underlay 和 views:hotbar|optional 不会启用新功能。depends 按包 ID 检查，尚无版本范围。[格式](docs/packs/format.md)|
-|分配场地|预注册维度，单游戏 4 房，独立准备区|地板为奇数边长正方形，可用人数算层数。不能在 ZIP 指定任意世界或建筑。[场地](docs/server/world.md)|
+|分配场地|预注册维度，单游戏 4 房，独立准备区|地板为奇数边长正方形或显式声明的圆形，可用人数算层数。不能在 ZIP 指定任意世界或建筑。[场地](docs/server/world.md)|
 |监听事件|start、step、fall、定时器可达的自定义事件名|step 可用 unscheduled 去重。自定义名称不会自动监听 Minecraft 事件。[规则](docs/game/rules.md)|
-|触发动作|step 用 erase、particle，fall 用 eliminate。其余按规则使用 choose、timer、increment、removeOthers、restore|每次事件最多安排一个后续计时器，禁止任意脚本和命令。[运行时](docs/game/runtime.md)|
+|触发动作|step 用 erase、particle、sound，fall 用 eliminate。其余按规则使用 choose、timer、increment、removeOthers、restore|每次事件最多安排一个后续计时器，禁止任意脚本和命令。[运行时](docs/game/runtime.md)|
 |计算与终局|全局局内整数变量、受限层数公式、lastAlive 或限时 survival、tie 为 none|不能写通用算式、任意判胜函数或自定义排行榜。[示例](docs/packs/examples.md)|
 |配置 HUD|target、alive、time、已声明变量，图标、顺序、左右分区、可见条件|增强按钮仅 room、leave，原版按顺序降级。无任意前端脚本或自由画布。[表现](docs/server/presentation.md)|
 |在线操作|动态别名、选房、帮助、管理员草稿编辑和重载|编辑已有包字段和数组，无法从空白生成整包。[指令树](指令树.md) 与 [编辑说明](docs/packs/api.md)|

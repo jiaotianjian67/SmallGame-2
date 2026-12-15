@@ -43,3 +43,7 @@
 ## #3 接口回归
 
 `clean build paths` 同时运行 RoundLayoutsCheck、ModesCheck、MatchItemsCheck、CapabilitiesCheck。最后一项只在 build/api3/packs 下生成独立测试夹具。原始示例不应发生差异。旧包回归分别使用 rc.1、rc.2 目录。检查旧核心拒绝夹具、两端首次发放与击退、基础模式无道具、模式权限、切换清准备、断线重连和热加载隔离。实测与模拟范围见 dist/0.1.0-rc.3/验证记录.md。
+
+## rc.4 接口增量
+
+clean build paths 加跑 ArenaGeometryCheck、TimedItemsCheck、GrantDisplayCheck、TimedArenaCheck。使用 build/api5/course_sample.zip 检查双端计时和最大场地，勿将测试包交给玩家。检查 399/400/800、同 tick 去重、退出清除、掉线不补发、限位仍可跌落、经典模式无提示、同格音效及清场后重租。再用 rc.1 至 rc.3 原 ZIP 回归。实际证据见 dist/0.1.0-rc.4/验证记录.md。

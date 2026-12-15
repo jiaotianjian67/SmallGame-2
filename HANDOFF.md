@@ -1,3 +1,13 @@
+# 0.1.0-rc.4 · 公共接口 #5 交接 · 2026-12-15
+
+[申请 #5](https://github.com/jiaotianjian67/SmallGame-2/issues/5) 已在本地 api/5-timed-grants 实现，基线 c531fad，核心 c03cc1805be7e04c76ef221b1037e6a007b7441f，包含 #3。未推送、未合并或关闭任何 Issue。未进入 0.2.0。首个支持版本 0.1.0-rc.4，格式 1、L1 和协议 1.0 保持。详见[规范与命令](docs/packs/format.md#rc4-圆形场地与定时道具)。
+
+- 原服 127.0.0.1:25585 使用 .local/server/world。当前控制文件 .local/playrc4.cmds，日志 .local/playrc4.log，替代下文旧文件。升级前正常停服备份 .local/backups/before-api5-1814。临时 course_sample 及其 .bak 已撤下，专用 arena_3 从备份恢复，原两项绑定、启动参数、配置值与两份 ZIP 一致。JAR SHA-256 为 5B99F68FDBD42D2F54519B333C6A34EBC1FCD4D0449E0AB4504E32E7594DED33。
+- dist/0.1.0-rc.4 内含旁路交接、16 张双端实拍、验证记录、摘要和回退说明。干净构建 11 组检查、三版原包回归、最大场地双端实服、音效探针与同房重租已验证。发放按开局 tick 而非轮次。未用道具替换，定时模式掉线不补。旧增强端完整倒计时需更新。未实测旧增强端、音频听感、高并发或故障注入。
+- 原旁路在 #6 / Draft PR #7 的 gamepack/6-timed-floor-delay 继续制作 tntrun 1.0.2，仅改 gamepacks/tntrun/。平台先集成。主对话收到包后对照原件，协调固定服同名更新、旧房锁定、新房双端、退出恢复和同名回退，验收前不标记玩法完成。ColorParty 旁路沿用 #3。不要推送核心或覆盖共享主线。
+
+---
+
 # 0.1.0-rc.3 · 公共接口 #3 交接 · 2026-12-15
 
 已审查并实现 [#3](https://github.com/jiaotianjian67/SmallGame-2/issues/3)。本地分支 api/3-rounds-modes，代码提交 d2e2b5c，基线 778e98b。未推送、未关闭 Issue、未开始 0.2.0。游戏包由旁路接续，未修改 examples。首个支持版本为 0.1.0-rc.3，格式及双端帧版本不变。[接口片段](docs/packs/format.md#rc3-回合与房间能力)及[规则语义](docs/game/rules.md)。
