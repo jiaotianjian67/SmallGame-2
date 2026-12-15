@@ -6,7 +6,7 @@ Minecraft Java 26.1.2 的 Fabric 小游戏平台。服主通过一个核心 JAR 
 
 ## 本版试玩
 
-rc.9 提供[大房间、动态半径、采集与多槽道具](docs/packs/format.md#rc9-人数半径表与分层采集)，仅本地构建。原服仍运行 rc.8。
+rc.9 提供[大房间、动态半径、采集与多槽道具](docs/packs/format.md#rc9-人数半径表与分层采集)。原服已部署 rc.9，保留两款 1.0.2 和雪球大战 1.0.0。双端试玩范围见 [HANDOFF](HANDOFF.md)。
 
 rc.8 调整公共回合地板的保留格分布，消除 17×17 的固定安全点。沿用原有 ZIP 和网络协议。查看[生成规则](docs/game/rules.md)及本版实测范围。
 
