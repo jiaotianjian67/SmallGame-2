@@ -1,0 +1,374 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.Supplier;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.*;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.LevelResource;
+import org.slf4j.*;
+import static io.github.jiaotianjian67.smallgame.Api.*;
+
+public final class SmallGame implements ModInitializer {
+    static final Logger LOG=LoggerFactory.getLogger("smallgame");
+    static Platform live;
+    @Override public void onInitialize(){
+        Wire.register();
+        CommandRegistrationCallback.EVENT.register((d,c,e)->Routes.register(d));
+        ServerLifecycleEvents.SERVER_STARTED.register(s->{live=new Platform(s);live.start();});
+        ServerLifecycleEvents.SERVER_STOPPING.register(s->{if(live!=null)live.stop();live=null;});
+        ServerTickEvents.END_SERVER_TICK.register(s->{if(live!=null)live.tick();});
+        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.LEAVE.register(p->{
+            if(live!=null)live.disconnect(p);
+            Wire.disconnect(p);
+        });
+        ServerPlayConnectionEvents.JOIN.register((h,sender,s)->{if(live!=null)live.connect(h.getPlayer());});
+    }
+    static void command(CommandSourceStack src,String input){
+        if(live==null)throw new IllegalStateException("平台尚未就绪");
+        live.command(src,input);
+    }
+    static Collection<String> suggestions(String key){return live==null?List.of():live.suggestions(key);}
+    public static void intent(ServerPlayer p,String key,String action){
+        if(live!=null)live.intent(p,key,action);
+    }
+    public static void refresh(ServerPlayer p){
+        if(live!=null)live.refresh(p);
+    }
+    public static void closed(ServerPlayer p,String key){
+        if(live!=null)live.closed(p,key);
+    }
+}
+
+final class Platform {
+    private final MinecraftServer server;
+    private final Path root;
+    private final Packs packs;
+    final Arenas arenas;
+    private final ExecutorService loader=Executors.newSingleThreadExecutor();
+    private boolean busy,stopped;
+    private String directoryStatus="";
+    private long maxNanos, samples,totalNanos;
+    long now;
+    Map<String,Pack> catalog=Map.of();
+    final Map<String,Room> rooms=new HashMap<>();
+    final Set<String> blocked=new HashSet<>();
+    final Map<UUID,Session> sessions=new HashMap<>();
+    final Map<UUID,Room> seats=new HashMap<>();
+    static final class Session {
+        final Vanilla vanilla=new Vanilla();
+        String page="",detail="",pending="",result="",again="",score="",key="";
+        int offset;
+        long last=-100,expires;
+        View sent;
+        void invalidate(){key="";sent=null;}
+    }
+    Platform(MinecraftServer s){
+        server=s;root=s.getWorldPath(LevelResource.ROOT).resolve("smallgame");
+        packs=new Packs(root);arenas=new Arenas(s,root);
+    }
+    void start(){SmallGame.LOG.info("SmallGame {} | {}",root,packs.reload());publish();}
+    private void publish(){
+        catalog=packs.all();
+        String info=arenas.bind(catalog.keySet());
+        directoryStatus=info;
+        SmallGame.LOG.info("SmallGame catalog {} · {}",catalog.keySet(),info);
+        try{Routes.write(root,catalog.values());}
+        catch(Exception e){directoryStatus+=" · 指令树.md 写入失败，请检查世界目录权限";SmallGame.LOG.error("指令树.md 更新失败",e);}
+        for(var p:server.getPlayerList().getPlayers()){
+            server.getCommands().sendCommands(p);
+            Session s=session(p);
+            if(s.page.equals("detail")&&!catalog.containsKey(s.detail))s.page="lobby";
+            if(s.page.equals("detail")||s.page.equals("lobby")){s.invalidate();render(p);}
+        }
+    }
+    private void load(CommandSourceStack src,Supplier<String> op){
+        if(busy)throw new IllegalStateException("正在处理另一条编辑或重载指令");
+        busy=true;
+        CompletableFuture.supplyAsync(op,loader).whenComplete((result,error)->server.execute(()->{
+            busy=false;
+            if(stopped)return;
+            if(error!=null){src.sendFailure(Component.literal("加载失败 "+error.getMessage()));return;}
+            try{if(catalog!=packs.all())publish();else if(!Files.isRegularFile(root.resolve("指令树.md")))Routes.write(root,catalog.values());}
+            catch(Exception ex){src.sendFailure(Component.literal("更新失败 "+ex.getMessage()));}
+            answer(src,result+" · "+directoryStatus);
+        }));
+    }
+    private static void answer(CommandSourceStack src,String text){src.sendSuccess(()->Component.literal(text),false);}
+    Collection<String> suggestions(String key){
+        return switch(key){
+            case "id"->catalog.keySet();
+            case "alias"->catalog.values().stream().map(Pack::alias).toList();
+            case "room"->catalog.keySet().stream().flatMap(id->java.util.stream.IntStream.rangeClosed(1,4).mapToObj(i->id+":"+i)).toList();
+            case "path"->List.of("manifest.countdown","arena.layers","arena.size","views.title","views.fields","views.buttons","rules.events","rules.variables");
+            default->List.of();
+        };
+    }
+    void command(CommandSourceStack src,String input){
+        String[] a=input.split("\\s+",4);
+        if(a[0].equals("help")){
+            for(String l:Routes.help(catalog.values(),Routes.admin(src),a.length==1?1:Integer.parseInt(a[1])))answer(src,l);
+            return;
+        }
+        if(Routes.admin(src)){
+            switch(a[0]){
+                case "reload"->{load(src,packs::reload);return;}
+                case "init"->{answer(src,arenas.init());publish();return;}
+                case "edit"->{load(src,()->packs.edit(a[1],a[2],a.length==4?a[3]:""));return;}
+                case "status"->{
+                    answer(src,"已加载 "+catalog.keySet()+" 房间 "+rooms.keySet()+" 席位 "+seats.size()+" 隔离 "+blocked
+                        +" 平均/峰值 μs "+totalNanos/Math.max(1,samples)/1000+"/"+maxNanos/1000+" "+Wire.stats());return;
+                }
+            }
+        }
+        var p=src.getPlayer();
+        if(p==null)throw new IllegalArgumentException("需要玩家身份");
+        String action=switch(a[0]){
+            case "game"->"detail "+catalog.values().stream().filter(pack->pack.alias().equals(a[1])).findFirst().orElseThrow(()->new IllegalArgumentException("未知玩法")).id();
+            case ""->"open";
+            default->input;
+        };
+        act(p,action);
+    }
+    private Session session(ServerPlayer p){return sessions.computeIfAbsent(p.getUUID(),id->new Session());}
+    private ServerPlayer player(UUID id){return server.getPlayerList().getPlayer(id);}
+    static void tell(ServerPlayer p,String text){p.sendSystemMessage(Component.literal("§b[SG] §f"+text));}
+    void closed(ServerPlayer p,String key){
+        Session s=sessions.get(p.getUUID());
+        if(s!=null&&s.key.equals(key)&&!s.page.equals("hud")){
+            Room r=seats.get(p.getUUID());
+            s.page=r!=null&&r.game!=null?"hud":"";
+            s.invalidate();
+        }
+    }
+    void refresh(ServerPlayer p){
+        Session s=session(p);
+        if(Wire.enhanced(p)){
+            s.invalidate();s.vanilla.clear(p);
+        }
+        render(p);
+    }
+    void intent(ServerPlayer p,String key,String action){
+        Session s=session(p);
+        if(!s.key.equals(key)||s.sent==null||s.sent.buttons().stream().noneMatch(b->b.action().equals(action))){
+            tell(p,"操作已失效，已刷新");render(p);return;
+        }
+        if(now==s.last)return;
+        s.last=now;
+        try{act(p,action);}
+        catch(RuntimeException e){tell(p,e.getMessage());render(p);}
+    }
+    private void open(ServerPlayer p,String page){
+        Session s=session(p);
+        if(!s.page.equals(page))s.invalidate();
+        s.page=page;
+        render(p);
+    }
+    private void close(ServerPlayer p){
+        Session s=session(p);s.page="";s.invalidate();
+        s.vanilla.clear(p);Wire.clear(p);
+    }
+    private void act(ServerPlayer p,String action){
+        Session s=session(p);UUID id=p.getUUID();Room r=seats.get(id);
+        String[] a=action.split(" ",2);
+        switch(a[0]){
+            case "open"->open(p,r!=null?(r.game==null?"room":"hud"):!s.result.isEmpty()?"result":catalog.containsKey(s.detail)?"detail":"lobby");
+            case "page"->{s.offset=Integer.parseInt(a[1]);open(p,"lobby");}
+            case "lobby"->{s.detail="";s.result="";open(p,"lobby");}
+            case "detail"->{if(!catalog.containsKey(a[1]))throw new IllegalArgumentException("玩法已停用");s.detail=a[1];open(p,"detail");}
+            case "room","cancel"->{
+                s.pending="";
+                if(r==null)throw new IllegalStateException("尚未加入");
+                open(p,r.game==null?"room":"hud");
+            }
+            case "ready","unready"->{
+                if(r==null)throw new IllegalStateException("尚未加入");
+                r.ready(id,action.equals("ready"),now);open(p,"room");update(r);
+            }
+            case "again","join"->{
+                String target=action.equals("again")?s.again:a[1];
+                if(target.isEmpty())throw new IllegalArgumentException("没有可重玩的比赛");
+                if(r!=null){
+                    if(r.key.equals(target)){act(p,"room");return;}
+                    confirm(p,"join "+target);return;
+                }
+                try{join(p,target);}catch(RuntimeException ex){if(action.equals("again"))open(p,"lobby");throw ex;}
+            }
+            case "exit","leave"->{
+                if(r!=null&&r.game!=null){confirm(p,action);return;}
+                if(r!=null)remove(r,id,p);
+                s.result="";s.again="";s.detail="";
+                if(action.equals("exit"))close(p);else open(p,"lobby");
+            }
+            case "confirm"->{
+                if(r==null||s.pending.isEmpty()||now>s.expires)throw new IllegalStateException("确认已过期");
+                String pending=s.pending;s.pending="";remove(r,id,p);
+                act(p,pending);
+            }
+            default->throw new IllegalArgumentException("未知操作");
+        }
+    }
+    private void confirm(ServerPlayer p,String action){
+        Session s=session(p);s.pending=action;s.expires=now+200;
+        open(p,"confirm");
+    }
+    String reason(Pack pack,int slot){
+        String key=pack.id()+":"+slot;
+        if(!arenas.available(pack.id()))return "未初始化或维度不足";
+        if(blocked.contains(key))return "场地隔离";
+        Room r=rooms.get(key);
+        return r==null?"":r.unavailable(pack);
+    }
+    private void join(ServerPlayer p,String target){
+        String[] args=target.split(":");
+        if(args.length!=2||!args[1].matches("[1-4]"))throw new IllegalArgumentException("房号应为 游戏ID:1–4");
+        Pack pack=catalog.get(args[0]);if(pack==null)throw new IllegalStateException("玩法已停用");
+        int slot=Integer.parseInt(args[1]);String msg=reason(pack,slot);
+        if(!msg.isEmpty())throw new IllegalStateException(msg);
+        UUID id=p.getUUID();Room r=rooms.get(target);
+        if(r==null)r=new Room(pack,slot);
+        String error=arenas.enter(p,pack.id(),slot);
+        if(!error.isEmpty())throw new IllegalStateException(error);
+        r.add(id,p.getName().getString(),pack);
+        rooms.put(target,r);seats.put(id,r);
+        Session s=session(p);s.result="";s.again="";s.pending="";s.detail="";
+        tell(p,"已加入 "+target+" · "+pack.description());
+        open(p,"room");update(r);
+    }
+
+    void render(ServerPlayer p){
+        Session s=session(p);if(s.page.isEmpty())return;
+        View v=Pages.build(this,p,s);
+        if(v==null){close(p);return;}
+        if(s.sent==null||!s.sent.buttons().equals(v.buttons())||!s.sent.title().equals(v.title())||!s.sent.page().equals(v.page()))
+            s.key=Long.toString(++serial,36);
+        View sent=new View(s.key,v.page(),v.title(),v.fields(),v.buttons(),now,v.deadline(),v.started());
+        if(s.sent==null||!sent.page().equals(s.sent.page()))
+            SmallGame.LOG.info("View {} {} {} fields={} actions={}",Wire.enhanced(p)?"enhanced":"vanilla",sent.page(),sent.title(),sent.fields().stream().map(Field::id).toList(),sent.buttons().size());
+        s.sent=sent;
+        if(Wire.enhanced(p))Wire.show(p,sent);else s.vanilla.show(p,sent);
+    }
+    private long serial;
+    private void update(Room r){
+        for(UUID id:r.members.keySet()){
+            var p=player(id);
+            if(p!=null&&!r.offline.containsKey(id))render(p);
+        }
+    }
+    private void remove(Room r,UUID id,ServerPlayer p){
+        seats.remove(id);r.remove(id,now);
+        if(p!=null){close(p);arenas.restore(p);}
+        if(r.members.isEmpty()&&r.game==null)rooms.remove(r.key);
+        else if(r.game==null)update(r);
+    }
+    void connect(ServerPlayer p){
+        UUID id=p.getUUID();Room r=seats.get(id);
+        try{
+            arenas.restore(p);
+            if(r==null||!r.offline.containsKey(id))return;
+            if(r.offline.get(id)<=now){remove(r,id,null);return;}
+            String reason=arenas.enter(p,r.pack.id(),r.slot);
+            if(!reason.isEmpty())throw new IllegalStateException(reason);
+            if(r.game!=null&&r.game.alive(id))arenas.resume(p,r.pack.id(),r.slot,r.suspended.get(id));
+            r.suspended.remove(id);r.offline.remove(id);
+            open(p,r.game==null?"room":"hud");
+        }catch(Exception ex){
+            if(r!=null)remove(r,id,p);
+            tell(p,"重连恢复失败 "+ex.getMessage());SmallGame.LOG.error("Reconnect",ex);
+        }
+    }
+    void disconnect(ServerPlayer p){
+        UUID id=p.getUUID();Room r=seats.get(id);
+        try{
+            if(r!=null&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
+                if(r.game!=null)r.suspended.put(id,arenas.foot(p,r.pack.id(),r.slot));
+                r.offline.put(id,now+20L*r.pack.grace());r.ready.remove(id);r.countdown=0;
+            }else if(r!=null)remove(r,id,null);
+            arenas.disconnect(p);
+        }catch(Exception e){SmallGame.LOG.error("Disconnect recovery",e);}
+        finally{sessions.remove(id);}
+    }
+    void tick(){
+        now++;
+        long t=System.nanoTime();
+        try{arenas.tick();}catch(Exception e){SmallGame.LOG.error("Arena tick",e);}
+        for(var r:List.copyOf(rooms.values())){
+            try{advance(r);}
+            catch(Exception ex){
+                SmallGame.LOG.error("Abort {} {} {}",r.key,r.match,r.pack.hash(),ex);
+                finish(r,false);
+            }
+        }
+        if(now%20==0)for(var p:server.getPlayerList().getPlayers()){
+            Session s=sessions.get(p.getUUID());
+            if(s==null)continue;
+            if(s.page.equals("lobby")||s.page.equals("detail"))render(p);
+            if(s.page.equals("confirm")&&now>s.expires&&seats.containsKey(p.getUUID()))act(p,"cancel");
+        }
+        long took=System.nanoTime()-t;maxNanos=Math.max(maxNanos,took);totalNanos+=took;samples++;
+    }
+    private void advance(Room r){
+        for(var e:Map.copyOf(r.offline).entrySet())if(now>=e.getValue())remove(r,e.getKey(),null);
+        if(r.members.isEmpty()){finish(r,false);return;}
+        if(r.game==null){
+            if(r.countdown!=0&&r.countdown<=now){
+                r.begin(now);
+                var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
+                for(var p:players)close(p);
+                arenas.start(r.pack.id(),r.slot,r.game.board(),players);
+                SmallGame.LOG.info("Started {} {} revision {} layers {}",r.key,r.match,r.pack.hash(),r.game.board().layers());
+                for(var p:players){session(p).pending="";open(p,"hud");}
+            }else if(now%10==0)update(r);
+            return;
+        }
+        Map<UUID,Foot> feet=new HashMap<>();
+        for(UUID id:r.members.keySet()){
+            if(!r.game.alive(id)||r.offline.containsKey(id))continue;
+            var p=player(id);
+            if(p!=null)feet.put(id,arenas.foot(p,r.pack.id(),r.slot));
+        }
+        r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
+        for(UUID id:feet.keySet())if(!r.game.alive(id)&&r.benched.add(id)){
+            var p=player(id);arenas.bench(p,r.pack.id(),r.slot);
+            tell(p,"跌出场地，已淘汰 · 生存 "+r.game.score(id)/20.0+" 秒");
+        }
+        if(r.game.done())finish(r,true);
+        else if(now%5==0)update(r);
+    }
+    private void finish(Room r,boolean success){
+        if(!r.finish())return;
+        rooms.remove(r.key);
+        String result=!success?"本局中止":r.game.winner()==null?"本局无人获胜":"冠军 · "+r.members.get(r.game.winner());
+        SmallGame.LOG.info("Finish {} {} {}",r.key,r.match,!success?"中止":r.game.winner()==null?"无人获胜":"有冠军");
+        for(UUID id:r.members.keySet()){
+            seats.remove(id);
+            ServerPlayer p=player(id);
+            if(p==null||r.offline.containsKey(id))continue;
+            try{
+                close(p);arenas.restore(p);Session s=session(p);s.pending="";
+                if(success){
+                    s.result=result;s.again=r.key;
+                    long time=r.game.score(id);
+                    long rank=1+r.members.keySet().stream().filter(other->r.game.score(other)>time||(!r.game.alive(id)&&r.game.alive(other))).count();
+                    s.score=(r.game.winner()==null?"无冠军":"第 "+rank+" 名")+" · 生存 "+time/20.0+" 秒";
+                    tell(p,result+" · "+s.score);
+                    open(p,"result");
+                }else tell(p,"本局中止，已退出房间");
+            }catch(Exception e){blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,e);}
+        }
+        try{if(r.game!=null)arenas.clear(r.pack.id(),r.slot);}
+        catch(Exception e){blocked.add(r.key);SmallGame.LOG.error("Quarantine "+r.key,e);}
+    }
+    void stop(){
+        stopped=true;loader.shutdownNow();
+        for(var r:List.copyOf(rooms.values()))finish(r,false);
+        for(var p:server.getPlayerList().getPlayers()){close(p);Wire.disconnect(p);}
+    }
+}

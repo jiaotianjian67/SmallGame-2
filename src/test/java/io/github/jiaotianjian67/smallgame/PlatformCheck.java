@@ -1,0 +1,48 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.nio.file.*;
+import java.util.*;
+
+public final class PlatformCheck {
+    public static void main(String[] args) throws Exception {
+        var packs=new Packs(Path.of("build"));
+        System.out.println(packs.reload());
+        var pack=Objects.requireNonNull(packs.all().get("tntrun"));
+        var room=new Room(pack,1);
+        for(int i=0;i<pack.max()-1;i++)room.add(new UUID(0,i),"P"+i,pack);
+        int accepted=0;
+        for(int i=10;i<12;i++)try{
+            room.add(new UUID(0,i),"P"+i,pack);accepted++;
+        }catch(IllegalStateException expected){assert expected.getMessage().equals("已满");}
+        assert accepted==1&&room.members.size()==pack.max();
+        for(var id:room.members.keySet())room.ready(id,true,100);
+        long first=room.countdown;
+        room.ready(new UUID(0,0),true,120);
+        assert first==room.countdown;
+        room.ready(new UUID(0,0),false,130);
+        assert room.countdown==0;
+        room.ready(new UUID(0,0),true,140);
+        room.begin(room.countdown);
+        assert room.game.board().layers()==16;
+        assert room.finish()&&!room.finish();
+        var other=new Room(pack,2);
+        assert other.members.isEmpty()&&other.game==null;
+        var md=Routes.markdown(packs.all().values());
+        var rows=Routes.list(packs.all().values(),true);
+        assert rows.size()==Routes.BASE.size()+10;
+        for(boolean admin:List.of(true,false)){
+            var commands=Routes.list(packs.all().values(),admin);
+            for(int i=0;i<commands.size();i++){
+                var route=commands.get(i);
+                assert md.contains(route.usage());
+                assert Routes.help(packs.all().values(),admin,i/7+1).get(i%7+1).contains(route.usage());
+                assert admin||!route.admin();
+            }
+        }
+        var out=Path.of("build","指令树.md");
+        Files.writeString(out,md);
+        var root=Path.of("指令树.md");
+        if(Files.exists(root))assert Files.readString(root).replace("\r\n","\n").equals(md):"指令树.md 与生成内容不同";
+        System.out.println("PlatformCheck PASS: last seat, idempotence, isolation, countdown, 16 layers, "+rows.size()+" help routes");
+    }
+}

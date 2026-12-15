@@ -1,0 +1,86 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
+import static io.github.jiaotianjian67.smallgame.Api.*;
+
+final class Pages {
+    private static Button b(String name,String action,String icon){return new Button(name,action,"minecraft:"+icon);}
+    private static Field f(String id,String label,String value){return new Field(id,label,value,"minecraft:paper");}
+    static View build(Platform platform,ServerPlayer p,Platform.Session s){
+        UUID id=p.getUUID();Room r=platform.seats.get(id);
+        String title;
+        long deadline=0,started=0;
+        List<Field> fields=new ArrayList<>();
+        List<Button> buttons=new ArrayList<>();
+        var home=b("返回大厅","lobby","compass");
+        var exit=b("离开平台","exit","oak_door");
+        switch(s.page){
+            case "lobby"->{
+                var packs=List.copyOf(platform.catalog.values());
+                int pages=Math.max(1,(packs.size()+3)/4);
+                s.offset=Math.clamp(s.offset,0,pages-1);
+                title="SmallGame · 游戏大厅 "+(s.offset+1)+"/"+pages;
+                if(packs.isEmpty())fields.add(f("empty","暂无可用游戏",p.permissions().hasPermission(Permissions.COMMANDS_ADMIN)?"放入 ZIP 后 /sg reload":"稍后刷新"));
+                for(Pack pack:packs.subList(s.offset*4,Math.min(s.offset*4+4,packs.size()))){
+                    int available=0,used=0;
+                    for(int i=1;i<=4;i++){
+                        Room existing=platform.rooms.get(pack.id()+":"+i);
+                        if(existing!=null)used+=existing.members.size();
+                        if(platform.reason(pack,i).isEmpty())available++;
+                    }
+                    fields.add(new Field("game_"+pack.id(),pack.name(),pack.mode()+" · "+used+"/"+(pack.max()*4)+" · "+available+" 间可加入",pack.icon()));
+                    buttons.add(new Button("查看 "+pack.name(),"detail "+pack.id(),pack.icon()));
+                }
+                if(s.offset>0)buttons.add(b("上一页","page "+(s.offset-1),"arrow"));
+                if(s.offset+1<pages)buttons.add(b("下一页","page "+(s.offset+1),"arrow"));
+                if(r!=null)buttons.add(b("返回房间","room","ender_pearl"));
+                buttons.add(b("刷新","lobby","clock"));buttons.add(exit);
+            }
+            case "detail"->{
+                Pack pack=platform.catalog.get(s.detail);if(pack==null)return null;
+                title=pack.name()+" · "+pack.mode();
+                fields.add(new Field("rules","玩法",pack.description(),pack.icon()));
+                fields.add(f("players","开局条件",pack.min()+"–"+pack.max()+" 人，全员准备"));
+                for(int i=1;i<=4;i++){
+                    String key=pack.id()+":"+i;
+                    Room other=platform.rooms.get(key);
+                    String reason=platform.reason(pack,i);
+                    fields.add(f("slot"+i,"房间 "+i,(other==null?0:other.members.size())+"/"+pack.max()+" · "+(reason.isEmpty()?"可加入":reason)));
+                    if(r!=null&&r==other)buttons.add(b("返回房间","room","ender_pearl"));
+                    else if(reason.isEmpty())buttons.add(b((r==null?"加入 ":"切换至 ")+i+" 号房","join "+key,"lime_dye"));
+                }
+                buttons.add(home);buttons.add(exit);
+            }
+            case "room"->{
+                if(r==null)return null;
+                title=r.pack.name()+" · "+r.slot+" 号房";
+                fields.add(f("rules","规则",r.pack.description()));
+                fields.add(f("ready","准备 "+r.ready.size()+"/"+r.members.size(),"至少 "+r.pack.min()+" 人，全员准备"));
+                r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
+                buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
+                buttons.add(home);buttons.add(b("离开房间","leave","barrier"));deadline=r.countdown;
+            }
+            case "hud"->{
+                if(r==null||r.game==null)return null;
+                title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
+                deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
+                else fields.add(f("out","已淘汰","跌出场地"));
+            }
+            case "result"->{
+                title="比赛结算";
+                fields.add(new Field("result","本局结果",s.result,"minecraft:gold_ingot"));
+                fields.add(f("score","个人成绩",s.score));
+                buttons.add(b("再来一局","again","slime_ball"));buttons.add(home);buttons.add(exit);
+            }
+            case "confirm"->{
+                title="确认离开房间";
+                fields.add(f("warning","离开影响",r!=null&&r.game!=null?"本局将按弃权处理":"将释放当前席位"));
+                buttons.add(b("确认离开","confirm","red_dye"));buttons.add(b("取消","cancel","lime_dye"));deadline=s.expires;
+            }
+            default->{return null;}
+        }
+        return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
+    }
+}

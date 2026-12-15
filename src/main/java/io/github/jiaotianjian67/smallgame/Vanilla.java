@@ -1,0 +1,133 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.numbers.BlankFormat;
+import net.minecraft.network.protocol.game.*;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.scores.*;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+import static io.github.jiaotianjian67.smallgame.Api.*;
+
+final class Vanilla {
+    private Objective side;
+    private List<String> previous=List.of();
+    private String title="";
+    private static ItemStack item(String id,String name,String lore){
+        Identifier key=id==null?null:Identifier.tryParse(id);
+        Item type=key==null?null:BuiltInRegistries.ITEM.getValue(key);
+        var stack=new ItemStack(type==null||type==Items.AIR?Items.PAPER:type);
+        stack.set(DataComponents.CUSTOM_NAME,Component.literal(name));
+        List<Component> lines=new ArrayList<>();
+        for(int i=0;i<lore.length();i+=28) lines.add(Component.literal("§7"+lore.substring(i,Math.min(i+28,lore.length()))));
+        if(!lines.isEmpty())stack.set(DataComponents.LORE,new ItemLore(lines));
+        return stack;
+    }
+    static final class Menu extends ChestMenu {
+        final SimpleContainer box;
+        final ServerPlayer viewer;
+        View view;
+        final Map<Integer,String> actions=new HashMap<>();
+        Menu(int id,ServerPlayer p,SimpleContainer box,View v){
+            super(MenuType.GENERIC_9x6,id,p.getInventory(),box,6);
+            this.box=box; viewer=p; update(v);
+        }
+        void update(View v){
+            if(view!=null&&view.fields().equals(v.fields())&&view.buttons().equals(v.buttons())
+                    &&seconds(view)==seconds(v)&&view.deadline()==v.deadline())return;
+            view=v; actions.clear();box.clearContent();
+            int i=0;
+            for(Field f:v.fields()){
+                if(i==27)break;
+                String text=f.value();
+                box.setItem(i++,item(f.icon(),"§b"+f.label()+" §f"+(text.length()>22?text.substring(0,21)+"…":text),text));
+            }
+            if(v.deadline()>0)box.setItem(26,item("clock","§e剩余 "+seconds(v)+" 秒",""));
+            i=0;
+            for(Button b:v.buttons()){
+                int slot=switch(b.action()){
+                    case "lobby","cancel"->45;
+                    case "exit","leave"->53;
+                    default->28+(i/7)*9+i++%7;
+                };
+                if(slot>=54)break;
+                box.setItem(slot,item(b.icon(),"§a"+b.label(),"点击执行"));
+                actions.put(slot,b.action());
+            }
+            broadcastChanges();
+        }
+        @Override public void clicked(int index,int button,ContainerInput type,Player player){
+            String action=actions.get(index);
+            sendAllDataToRemote();
+            if(player==viewer&&action!=null&&type==ContainerInput.PICKUP&&button==0)
+                SmallGame.intent(viewer,view.key(),action);
+        }
+        @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
+        @Override public void removed(Player p){
+            super.removed(p);
+            SmallGame.closed(viewer,view.key());
+        }
+    }
+    static long seconds(View v){return Math.max(0,(v.deadline()-v.now()+19)/20);}
+    void show(ServerPlayer p,View v){
+        if(v.page().equals("hud")){
+            if(p.containerMenu instanceof Menu)p.closeContainer();
+            sidebar(p,v);return;
+        }
+        clearSide(p);
+        if(p.containerMenu instanceof Menu menu && menu.view.key().equals(v.key())){
+            menu.update(v);return;
+        }
+        var provider=new SimpleMenuProvider((id,inv,player)->new Menu(id,p,new SimpleContainer(54),v),Component.literal("§3"+v.title()));
+        p.openMenu(provider);
+    }
+    private void sidebar(ServerPlayer p,View v){
+        if(side==null||!title.equals(v.title())){
+            clearSide(p);
+            title=v.title();
+            side=new Objective(new Scoreboard(),"sg_"+UUID.randomUUID().toString().substring(0,8),ObjectiveCriteria.DUMMY,
+                Component.literal("§b"+title),ObjectiveCriteria.RenderType.INTEGER,false,BlankFormat.INSTANCE);
+            p.connection.send(new ClientboundSetObjectivePacket(side,0));
+            p.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR,side));
+        }
+        List<String> lines=new ArrayList<>();
+        for(Field f:v.fields()){
+            if(lines.size()>=14)break;
+            lines.add("§7"+f.label()+" §f"+f.value());
+        }
+        if(v.deadline()>0)lines.add("§e剩余 "+seconds(v)+" 秒");
+        for(int i=0;i<lines.size();i++){
+            if(i<previous.size()&&previous.get(i).equals(lines.get(i)))continue;
+            p.connection.send(new ClientboundSetScorePacket("sg"+i,side.getName(),15-i,Optional.of(Component.literal(lines.get(i))),Optional.empty()));
+        }
+        for(int i=lines.size();i<previous.size();i++)p.connection.send(new ClientboundResetScorePacket("sg"+i,side.getName()));
+        for(Field field:v.fields())if(field.id().equals("target")&&!field.equals(target)){
+            target=field;
+            p.sendOverlayMessage(Component.literal(field.label()+" · "+field.value()));
+            if(!field.icon().isEmpty())p.connection.send(new ClientboundSetPlayerInventoryPacket(8,item(field.icon(),field.value(),"目标预览")));
+        }
+        previous=lines;
+    }
+    private Field target;
+    void clearSide(ServerPlayer p){
+        if(side==null)return;
+        if(target!=null&&!target.icon().isEmpty())
+            p.connection.send(new ClientboundSetPlayerInventoryPacket(8,p.getInventory().getItem(8)));
+        target=null;
+        p.connection.send(new ClientboundSetObjectivePacket(side,1));
+        p.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR,p.level().getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR)));
+        side=null; previous=List.of();
+    }
+    void clear(ServerPlayer p){
+        clearSide(p);
+        if(p.containerMenu instanceof Menu)p.closeContainer();
+    }
+}

@@ -1,0 +1,106 @@
+package io.github.jiaotianjian67.smallgame;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.*;
+import net.minecraft.commands.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.Permissions;
+import java.nio.file.*;
+import java.util.*;
+import static net.minecraft.commands.Commands.*;
+import static io.github.jiaotianjian67.smallgame.Api.*;
+
+final class Routes {
+    record Route(String path,String help,boolean admin) {
+        String usage(){return "/sg"+(path.isEmpty()?"":" "+path);}
+    }
+    static final List<Route> BASE=List.of(
+        new Route("","打开大厅或恢复当前页面",false),
+        new Route("help","查看全部可用指令",false),
+        new Route("help <page>","查看指定页，页码从 1 开始",false),
+        new Route("lobby","浏览游戏，不会自动退房",false),
+        new Route("game <alias>","打开指定玩法详情",false),
+        new Route("join <room>","加入房间，格式为 游戏ID:房号（1–4）",false),
+        new Route("room","查看当前房间或局内操作",false),
+        new Route("ready","准备",false),
+        new Route("unready","取消准备",false),
+        new Route("leave","离开房间，比赛中需确认弃权",false),
+        new Route("confirm","确认刚刚请求的退出",false),
+        new Route("cancel","取消退出，返回房间",false),
+        new Route("again","结算后申请再玩原房间",false),
+        new Route("exit","离开平台并返回，局内需确认",false),
+        new Route("init","仅隔离服，检查并初始化预设场地",true),
+        new Route("reload","重新读取游戏包并更新目录、帮助和补全",true),
+        new Route("status","查看房间、玩家、耗时及网络统计",true),
+        new Route("edit <id> set <path> <json...>","修改草稿，路径示例 arena.layers，字符串须带 JSON 双引号",true),
+        new Route("edit <id> validate","校验草稿",true),
+        new Route("edit <id> save","保存草稿并重载",true),
+        new Route("edit <id> reload","从磁盘重读",true),
+        new Route("edit <id> discard","丢弃未保存的草稿",true)
+    );
+    static boolean admin(CommandSourceStack src){return src.permissions().hasPermission(Permissions.COMMANDS_ADMIN);}
+    static void register(CommandDispatcher<CommandSourceStack> d){
+        for(Route r:BASE){
+            var root=literal("sg");
+            ArgumentBuilder<CommandSourceStack,?> node=null;
+            String[] words=r.path().isEmpty()?new String[0]:r.path().split(" ");
+            for(int i=words.length-1;i>=0;i--){
+                String w=words[i];
+                ArgumentBuilder<CommandSourceStack,?> next;
+                if(w.startsWith("<")){
+                    String key=w.substring(1,w.length()-1);
+                    var arg=argument(key,key.endsWith("...")?StringArgumentType.greedyString():StringArgumentType.word());
+                    if(key.equals("room")) arg=argument(key,StringArgumentType.greedyString());
+                    next=arg.suggests((ctx,b)->SharedSuggestionProvider.suggest(SmallGame.suggestions(key),b));
+                }else next=literal(w);
+                if(i==0 && r.admin())next.requires(Routes::admin);
+                if(node==null)next.executes(ctx->run(ctx.getSource(),r,ctx.getInput().substring(ctx.getNodes().getFirst().getRange().getEnd()).trim()));
+                else next.then(node);
+                node=next;
+            }
+            if(node==null)root.executes(ctx->run(ctx.getSource(),r,""));
+            else root.then(node);
+            d.register(root);
+        }
+    }
+    private static int run(CommandSourceStack src,Route r,String input){
+        if(r.admin()&&!admin(src))return 0;
+        try{
+            SmallGame.command(src,input);
+            return 1;
+        }catch(Exception ex){
+            src.sendFailure(Component.literal("SmallGame · "+ex.getMessage()));
+            return 0;
+        }
+    }
+    static List<Route> list(Collection<Pack> packs,boolean admin){
+        var rows=new ArrayList<>(BASE.stream().filter(r->admin||!r.admin()).toList());
+        packs.stream().sorted(Comparator.comparing(Pack::id)).forEach(p->{
+            rows.add(new Route("game "+p.alias(),p.name()+" · 查看详情",false));
+            for(int i=1;i<=4;i++)rows.add(new Route("join "+p.id()+":"+i,p.name()+" · 房间 "+i,false));
+        });
+        return rows;
+    }
+    static List<String> help(Collection<Pack> packs,boolean admin,int page){
+        var rows=list(packs,admin);
+        int total=(rows.size()+6)/7;
+        if(page<1||page>total)throw new IllegalArgumentException("页码范围 1–"+total);
+        var lines=new ArrayList<String>();
+        lines.add("§bSmallGame §f· 指令 "+page+"/"+total+"  §7/sg help <页码>");
+        rows.stream().skip((page-1)*7L).limit(7).forEach(r->lines.add((r.admin?"§6":"§a")+r.usage()+" §7"+r.help()));
+        return lines;
+    }
+    static String markdown(Collection<Pack> packs){
+        var b=new StringBuilder("# SmallGame 指令树\n\n由 Routes 生成。服务器重载后在世界目录 smallgame/指令树.md 更新当前副本。游戏内使用 /sg help 逐页查看有权执行的命令。房间能否加入以实时状态为准。\n\n|指令|权限|用途|\n|---|---|---|\n");
+        for(var r:list(packs,true))b.append("| `").append(r.usage()).append("` | ").append(r.admin?"管理员":"玩家").append(" | ").append(r.help().replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("[","&#91;").replace("|","\\|").replace("\n"," ")).append(" |\n");
+        return b.toString();
+    }
+    static void write(Path root,Collection<Pack> packs) throws java.io.IOException{
+        Path tmp=Files.createTempFile(root,"help",".tmp");
+        try{
+            Files.writeString(tmp,markdown(packs));
+            Files.move(tmp,root.resolve("指令树.md"),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+        }finally{Files.deleteIfExists(tmp);}
+    }
+}
