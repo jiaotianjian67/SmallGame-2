@@ -12,6 +12,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -28,11 +30,27 @@ public final class ClientMod implements ClientModInitializer {
     private static int serial, retries;
     private static boolean ready,visible,deferred;
     private static KeyMapping actions;
+    private static boolean inventoryLocked;
+
+    public static boolean blockInventory(Screen screen) {
+        if(!inventoryLocked)return false;
+        if(screen instanceof CreativeModeInventoryScreen){
+            // The creative screen installs its menu during construction, before setScreen.
+            var player=Minecraft.getInstance().player;
+            if(player!=null)player.containerMenu=player.inventoryMenu;
+            return true;
+        }
+        return screen instanceof InventoryScreen;
+    }
 
     @Override public void onInitializeClient() {
         actions=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.smallgame.actions",71,
             KeyMapping.Category.register(Identifier.parse("smallgame:game"))));
         ClientPlayNetworking.registerGlobalReceiver(Wire.Down.TYPE,(data,ctx)->receive(ctx.client(),data.data()));
+        ClientPlayNetworking.registerGlobalReceiver(InventoryLock.State.TYPE,(state,ctx)->{
+            inventoryLocked=state.locked();
+            if(blockInventory(ctx.client().screen))ctx.client().setScreen(null);
+        });
         ClientPlayConnectionEvents.JOIN.register((handler,sender,mc)->{
             reset(mc); retries=100;
         });
@@ -58,6 +76,7 @@ public final class ClientMod implements ClientModInitializer {
     }
 
     private static void reset(Minecraft mc) {
+        inventoryLocked=false;
         ready=false; serial=retries=0;
         clear(mc);
     }

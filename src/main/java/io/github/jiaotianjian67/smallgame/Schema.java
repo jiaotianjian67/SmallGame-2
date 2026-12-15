@@ -109,8 +109,12 @@ final class Schema {
         keys(m,"format id name version mode description icon alias min max countdown grace level requires optional depends");
         number(m,"format",1,1);
         check(str(m,"level").equals("L1"), "当前仅支持 L1");
-        for (var v:m.getAsJsonArray("requires"))
-            check(text(v,48,"requires").equals("core:1"), "缺少必需能力 "+v);
+        Set<String> required = new HashSet<>();
+        for (var v:m.getAsJsonArray("requires")) {
+            String capability=text(v,48,"requires");
+            check(Set.of("core:1","arena:underlay","views:hotbar").contains(capability), "缺少必需能力 "+v);
+            required.add(capability);
+        }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
         for (var v:m.getAsJsonArray("depends")) check(!id(text(v,24,"depends")).equals(str(m,"id")), "自依赖");
         check(str(m,"version").matches("\\d+\\.\\d+\\.\\d+"),"version 需要 x.y.z");
@@ -119,7 +123,12 @@ final class Schema {
             text(m.get("description"),160,"description"),icon(m),id(str(m,"alias")),min,max,
             number(m,"countdown",1,60),number(m,"grace",0,60),data);
         JsonObject a = data.getAsJsonObject("arena");
-        keys(a,"size layers spacing palette");
+        keys(a,"size layers spacing palette underlay");
+        boolean backed=a.has("underlay");
+        if(backed) {
+            check(required.contains("arena:underlay"),"底层需声明 arena:underlay");
+            check(str(a,"underlay").equals("tnt"),"底层仅支持 tnt");
+        }
         check(number(a,"size",9,25)%2==1,"arena.size 需要奇数");
         number(a,"spacing",4,6);
         int cells=0;
@@ -127,12 +136,16 @@ final class Schema {
         JsonObject palette = a.getAsJsonObject("palette");
         check(!palette.isEmpty(),"arena.palette 为空");
         for(String key:palette.keySet()) {
-            check(BLOCKS.contains(key), "不支持的地板 "+key);
+            check(BLOCKS.contains(key) || backed && Set.of("sand","gravel").contains(key), "不支持的地板 "+key);
             text(palette.get(key),20,key);
         }
-        var variables = rules(data.getAsJsonObject("rules"),cells);
+        var variables = rules(data.getAsJsonObject("rules"),backed ? cells*2 : cells);
         JsonObject views = data.getAsJsonObject("views");
-        keys(views,"goal title fields buttons");
+        keys(views,"goal title fields buttons hotbar");
+        if(views.has("hotbar")){
+            check(required.contains("views:hotbar"),"快捷栏需声明 views:hotbar");
+            check(str(views,"hotbar").equals("target"),"快捷栏仅支持 target");
+        }
         str(views,"title");
         str(views,"goal");
         Set<String> fields = new HashSet<>();

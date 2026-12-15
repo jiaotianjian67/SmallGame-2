@@ -50,11 +50,14 @@ public final class Game {
             Collections.shuffle(layer,random);
             for(int i=0;i<size*size;i++) floor.put(new Pos(i%size-radius,-spacing*l,i/size-radius),layer.get(i));
         }
-        board=new Board(size,depth,spacing,Map.copyOf(floor));
+        board=new Board(size,depth,spacing,Map.copyOf(floor),arena.has("underlay")?str(arena,"underlay"):"");
         emit("start",null,null,null);
     }
 
     public Board board() {return board;}
+    public String hotbarTarget() {
+        return !done && target!=null && views.has("hotbar") ? target.substring("minecraft:".length()) : "";
+    }
     public boolean alive(UUID id) {return roster.contains(id) && !eliminated.containsKey(id);}
     public boolean done() {return done;}
     public UUID winner() {return winner;}
@@ -70,7 +73,8 @@ public final class Game {
     }
 
     private void change(Pos pos,boolean erase,Effects effects) {
-        check(effects!=null && ++writes<=1024,"批量变更超过每 tick 1024 个方块或时机无效");
+        writes+=board.underlay().isEmpty()?1:2;
+        check(effects!=null && writes<=1024,"批量变更超过每 tick 1024 个方块或时机无效");
         if(erase) missing.add(pos); else missing.remove(pos);
         effects.block(pos,erase ? "minecraft:air" : board.cells().get(pos));
     }

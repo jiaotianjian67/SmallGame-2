@@ -1,0 +1,72 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.*;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.*;
+
+/** Virtual items never enter inventory, saves, drops or the room snapshot. */
+public final class Hotbar {
+    private final ItemStack[] overlay=new ItemStack[9];
+    private boolean locked, playing;
+    private String target="";
+    private ServerPlayer owner;
+    int opening=-1;
+
+    void update(ServerPlayer p,boolean active,Room room){
+        boolean match=room!=null && room.game!=null;
+        String next=match?room.game.hotbarTarget():"";
+        boolean fresh=owner!=p;
+        if(!fresh && active==locked && match==playing && next.equals(target))return;
+        if(fresh || locked!=active)InventoryLock.sync(p,active);
+        owner=p;locked=active;playing=match;target=next;
+        ItemStack compass=new ItemStack(Items.COMPASS);
+        compass.set(DataComponents.CUSTOM_NAME,Component.literal("§b控制中心 §7· 右键打开"));
+        ItemStack preview=next.isEmpty()?null:new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(next)));
+        for(int slot=0;slot<9;slot++){
+            ItemStack before=overlay[slot];
+            ItemStack after=!active?null:slot==(match?8:0)?compass:preview;
+            overlay[slot]=after;
+            if(before==null && after==null)continue;
+            if(!fresh && before!=null && after!=null && ItemStack.matches(before,after))continue;
+            p.connection.send(new ClientboundSetPlayerInventoryPacket(slot,after==null?p.getInventory().getItem(slot):after));
+        }
+    }
+
+    // Vanilla resends all slots after menu interaction, teleport and rejected inventory actions.
+    public static Packet<?> project(ServerPlayer p,Packet<?> packet){
+        if(!(packet instanceof ClientboundContainerSetContentPacket || packet instanceof ClientboundContainerSetSlotPacket
+                || packet instanceof ClientboundSetPlayerInventoryPacket))return packet;
+        Platform platform=SmallGame.live;
+        if(platform==null || !p.level().getServer().isSameThread())return packet;
+        Platform.Session s=platform.sessions.get(p.getUUID());
+        if(s==null || !s.bar.locked || s.bar.owner!=p)return packet;
+        ItemStack[] slots=s.bar.overlay;
+        if(packet instanceof ClientboundSetPlayerInventoryPacket one){
+            int i=one.slot();
+            if(i>=0 && i<9 && slots[i]!=null)return new ClientboundSetPlayerInventoryPacket(i,slots[i]);
+        }else if(packet instanceof ClientboundContainerSetContentPacket all){
+            // ServerPlayer.initMenu sends the first snapshot before assigning containerMenu.
+            int base=all.containerId()==s.bar.opening?all.items().size()-9:offset(p,all.containerId());
+            if(base<0 || base+9>all.items().size())return packet;
+            var copy=new ArrayList<>(all.items());
+            for(int i=0;i<9;i++)if(slots[i]!=null)copy.set(base+i,slots[i]);
+            return new ClientboundContainerSetContentPacket(all.containerId(),all.stateId(),copy,all.carriedItem());
+        }else if(packet instanceof ClientboundContainerSetSlotPacket one){
+            int base=offset(p,one.getContainerId()), i=one.getSlot()-base;
+            if(base>=0 && i>=0 && i<9 && slots[i]!=null)
+                return new ClientboundContainerSetSlotPacket(one.getContainerId(),one.getStateId(),one.getSlot(),slots[i]);
+        }
+        return packet;
+    }
+    private static int offset(ServerPlayer p,int container){
+        if(container==0)return 36;
+        if(p.containerMenu instanceof Vanilla.Menu m && m.containerId==container)return m.slots.size()-9;
+        return -1;
+    }
+}

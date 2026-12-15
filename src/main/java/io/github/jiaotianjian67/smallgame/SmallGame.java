@@ -21,6 +21,8 @@ public final class SmallGame implements ModInitializer {
     static Platform live;
     @Override public void onInitialize(){
         Wire.register();
+        InventoryLock.register();
+        ServerEntityEvents.ALLOW_LOAD.register((entity,world,reason,loaded)->live==null||live.arenas.allowEntity(entity,world));
         CommandRegistrationCallback.EVENT.register((d,c,e)->Routes.register(d));
         ServerLifecycleEvents.SERVER_STARTED.register(s->{live=new Platform(s);live.start();});
         ServerLifecycleEvents.SERVER_STOPPING.register(s->{if(live!=null)live.stop();live=null;});
@@ -45,6 +47,12 @@ public final class SmallGame implements ModInitializer {
     public static void closed(ServerPlayer p,String key){
         if(live!=null)live.closed(p,key);
     }
+    public static boolean locked(ServerPlayer p){
+        return live!=null && live.locked(p);
+    }
+    public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand){
+        if(live!=null && hand==net.minecraft.world.InteractionHand.MAIN_HAND)live.compass(p);
+    }
 }
 
 final class Platform {
@@ -52,6 +60,8 @@ final class Platform {
     private final Path root;
     private final Packs packs;
     final Arenas arenas;
+    private final Timers timers=new Timers();
+    private final boolean serverLobby;
     private final ExecutorService loader=Executors.newSingleThreadExecutor();
     private boolean busy,stopped;
     private String directoryStatus="";
@@ -64,6 +74,8 @@ final class Platform {
     final Map<UUID,Room> seats=new HashMap<>();
     static final class Session {
         final Vanilla vanilla=new Vanilla();
+        final Hotbar bar=new Hotbar();
+        long lastCompass=-10;
         String page="",detail="",pending="",result="",again="",score="",key="";
         int offset;
         long last=-100,expires;
@@ -73,6 +85,23 @@ final class Platform {
     Platform(MinecraftServer s){
         server=s;root=s.getWorldPath(LevelResource.ROOT).resolve("smallgame");
         packs=new Packs(root);arenas=new Arenas(s,root);
+        serverLobby=Boolean.parseBoolean(System.getProperty("smallgame.serverLobby",Boolean.toString(s.isDedicatedServer())));
+    }
+    boolean locked(ServerPlayer p){
+        return !stopped && ((serverLobby&&!catalog.isEmpty()) || seats.containsKey(p.getUUID()));
+    }
+    void compass(ServerPlayer p){
+        Session s=session(p);
+        Room r=seats.get(p.getUUID());
+        boolean playing=r!=null && r.game!=null;
+        if(!locked(p)||p.getInventory().getSelectedSlot()!=(playing?8:0)||now-s.lastCompass<5)return;
+        s.lastCompass=now;
+        open(p,playing?"controls":r!=null?"room":"lobby");
+    }
+    private void display(ServerPlayer p){
+        Room r=seats.get(p.getUUID());
+        session(p).bar.update(p,locked(p),r);
+        timers.update(p,r,now);
     }
     void start(){SmallGame.LOG.info("SmallGame {} | {}",root,packs.reload());publish();}
     private void publish(){
@@ -107,7 +136,7 @@ final class Platform {
             case "id"->catalog.keySet();
             case "alias"->catalog.values().stream().map(Pack::alias).toList();
             case "room"->catalog.keySet().stream().flatMap(id->java.util.stream.IntStream.rangeClosed(1,4).mapToObj(i->id+":"+i)).toList();
-            case "path"->List.of("manifest.countdown","arena.layers","arena.size","views.title","views.fields","views.buttons","rules.events","rules.variables");
+            case "path"->List.of("manifest.countdown","arena.layers","arena.spacing","arena.size","views.title","views.fields","views.buttons","rules.events","rules.variables");
             default->List.of();
         };
     }
@@ -152,6 +181,7 @@ final class Platform {
         Session s=session(p);
         if(Wire.enhanced(p)){
             s.invalidate();s.vanilla.clear(p);
+            InventoryLock.sync(p,locked(p));
         }
         render(p);
     }
@@ -238,6 +268,7 @@ final class Platform {
         if(!error.isEmpty())throw new IllegalStateException(error);
         r.add(id,p.getName().getString(),pack);
         rooms.put(target,r);seats.put(id,r);
+        display(p);
         Session s=session(p);s.result="";s.again="";s.pending="";s.detail="";
         tell(p,"已加入 "+target+" · "+pack.description());
         open(p,"room");update(r);
@@ -264,7 +295,7 @@ final class Platform {
     }
     private void remove(Room r,UUID id,ServerPlayer p){
         seats.remove(id);r.remove(id,now);
-        if(p!=null){close(p);arenas.restore(p);}
+        if(p!=null){close(p);arenas.restore(p);display(p);}
         if(r.members.isEmpty()&&r.game==null)rooms.remove(r.key);
         else if(r.game==null)update(r);
     }
@@ -293,7 +324,7 @@ final class Platform {
             }else if(r!=null)remove(r,id,null);
             arenas.disconnect(p);
         }catch(Exception e){SmallGame.LOG.error("Disconnect recovery",e);}
-        finally{sessions.remove(id);}
+        finally{timers.clear(p);sessions.remove(id);}
     }
     void tick(){
         now++;
@@ -306,7 +337,9 @@ final class Platform {
                 finish(r,false);
             }
         }
-        if(now%20==0)for(var p:server.getPlayerList().getPlayers()){
+        for(var p:server.getPlayerList().getPlayers()){
+            display(p);
+            if(now%20!=0)continue;
             Session s=sessions.get(p.getUUID());
             if(s==null)continue;
             if(s.page.equals("lobby")||s.page.equals("detail"))render(p);
@@ -352,7 +385,7 @@ final class Platform {
             ServerPlayer p=player(id);
             if(p==null||r.offline.containsKey(id))continue;
             try{
-                close(p);arenas.restore(p);Session s=session(p);s.pending="";
+                close(p);arenas.restore(p);display(p);Session s=session(p);s.pending="";
                 if(success){
                     s.result=result;s.again=r.key;
                     long time=r.game.score(id);
@@ -369,6 +402,6 @@ final class Platform {
     void stop(){
         stopped=true;loader.shutdownNow();
         for(var r:List.copyOf(rooms.values()))finish(r,false);
-        for(var p:server.getPlayerList().getPlayers()){close(p);Wire.disconnect(p);}
+        for(var p:server.getPlayerList().getPlayers()){timers.clear(p);close(p);Wire.disconnect(p);}
     }
 }

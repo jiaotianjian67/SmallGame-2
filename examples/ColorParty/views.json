@@ -1,6 +1,7 @@
 {
   "title": "色盲派对",
   "goal": "寻找目标",
+  "hotbar": "target",
   "fields": [
     {
       "id": "target",

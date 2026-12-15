@@ -11,6 +11,7 @@ import net.minecraft.resources.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -30,6 +31,7 @@ public final class Arenas {
     private final Map<UUID,Room> waiting = new HashMap<>();
     private int capacity = 8;
     private boolean enabled;
+    private boolean overworldRain;
     private String problem;
 
     private record Room(String game,int slot) {
@@ -42,6 +44,7 @@ public final class Arenas {
 
     public Arenas(MinecraftServer server, Path root) {
         this.server = server;
+        overworldRain = server.overworld().isRaining();
         file = server.getWorldPath(LevelResource.ROOT).resolve("smallgame-arenas.properties");
         try {
             Path config = root.resolve("dimensions.properties");
@@ -157,12 +160,18 @@ public final class Arenas {
             if (!existing.isAir() && existing != s) throw new IllegalStateException("准备区被占用 " + p);
         });
         plan.forEach((p,s) -> put(world,p,s));
+        // Existing platforms may span chunks saved with incomplete sky or block lighting.
+        var lighting=world.getChunkSource().getLightEngine();
+        plan.keySet().stream().map(net.minecraft.world.level.ChunkPos::containing).distinct()
+            .forEach(lighting::propagateLightSources);
+        plan.keySet().forEach(lighting::checkBlock);
     }
 
     private static final class FieldState implements Effects {
         final ServerLevel world;
         final BlockPos center;
         final Map<Pos,BlockState> originals = new LinkedHashMap<>();
+        final Map<Pos,BlockState> supports = new HashMap<>();
         final Map<String,BlockState> palette = new HashMap<>();
         boolean live = true;
 
@@ -174,6 +183,8 @@ public final class Arenas {
                     || board.cells().size()!=board.size()*board.size()*board.layers())
                 throw new IllegalArgumentException("场地规模越界");
             palette.put("minecraft:air", Blocks.AIR.defaultBlockState());
+            if (!board.underlay().isEmpty() && !board.underlay().equals("tnt"))
+                throw new IllegalArgumentException("未知底层");
             for (var cell : board.cells().entrySet()) {
                 Pos p = cell.getKey();
                 if (p.x()< -board.size()/2 || p.x()>board.size()/2 || p.z()< -board.size()/2
@@ -184,6 +195,13 @@ public final class Arenas {
                 BlockState old = world.getBlockState(b);
                 if (!old.isAir()) throw new IllegalStateException("场地非空 " + b);
                 originals.put(p,old);
+                if (!board.underlay().isEmpty()) {
+                    check(world,b.below());
+                    var support = world.getBlockState(b.below());
+                    if (!support.isAir() || world.hasNeighborSignal(b.below()))
+                        throw new IllegalStateException("底层非空或存在红石信号 " + b.below());
+                    supports.put(p,support);
+                }
                 palette.computeIfAbsent(cell.getValue(), name -> {
                     var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(name));
                     if (block == null || block == Blocks.AIR || block.defaultBlockState().hasBlockEntity()
@@ -201,13 +219,41 @@ public final class Arenas {
         }
         @Override public void block(Pos p, String id) {
             require(p);
-            put(world, at(p), Objects.requireNonNull(palette.get(id),"未声明方块 " + id));
+            BlockPos b = at(p);
+            BlockState next = Objects.requireNonNull(palette.get(id),"未声明方块 " + id);
+            checkOwned(p,b);
+            // Gravity blocks require support before placement and must disappear first.
+            if (!next.isAir() && supports.containsKey(p)) put(world,b.below(),Blocks.TNT.defaultBlockState());
+            put(world,b,next);
+            if (next.isAir() && supports.containsKey(p)) put(world,b.below(),supports.get(p));
+        }
+        void checkOwned(Pos p,BlockPos b) {
+            var current = world.getBlockState(b);
+            if (!current.isAir() && !palette.containsValue(current))
+                throw new IllegalStateException("场地遭修改，隔离 " + b);
+            if (supports.containsKey(p)) {
+                var below = world.getBlockState(b.below());
+                if (!below.isAir() && below != Blocks.TNT.defaultBlockState())
+                    throw new IllegalStateException("底层遭修改，隔离 " + b.below());
+            }
         }
         @Override public void particle(Pos p) {
             require(p);
             BlockPos b = at(p);
             world.sendParticles(ParticleTypes.CRIT,b.getX()+.5,b.getY()+1.1,b.getZ()+.5,5,.2,.05,.2,.04);
         }
+    }
+
+    // A primed support or a falling surface must never become an explosive or a dropped item.
+    boolean allowEntity(net.minecraft.world.entity.Entity entity, ServerLevel world) {
+        boolean primed = entity instanceof net.minecraft.world.entity.item.PrimedTnt;
+        if (!primed && !(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return true;
+        for (FieldState field : games.values()) {
+            if (field.world!=world || field.supports.isEmpty()) continue;
+            BlockPos rel = entity.blockPosition().subtract(field.center);
+            if (field.supports.containsKey(new Pos(rel.getX(),rel.getY()+(primed?1:0),rel.getZ()))) return false;
+        }
+        return true;
     }
 
     public void start(String game,int slot,Board board,List<ServerPlayer> players) {
@@ -253,11 +299,11 @@ public final class Arenas {
         FieldState field = games.get(room);
         if (field == null) return;
         field.live = false;
+        field.originals.keySet().forEach(p -> field.checkOwned(p,field.at(p)));
         field.originals.forEach((p,s) -> {
             BlockPos b = field.at(p);
-            var current = field.world.getBlockState(b);
-            if (!current.isAir() && !field.palette.containsValue(current)) throw new IllegalStateException("场地遭修改，隔离 " + b);
             put(field.world,b,s);
+            if (field.supports.containsKey(p)) put(field.world,b.below(),field.supports.get(p));
         });
         games.remove(room);
     }
@@ -336,14 +382,39 @@ public final class Arenas {
     public void bench(ServerPlayer p,String game,int slot) {
         Room room = new Room(game,slot);
         if (!saved.containsKey(p.getUUID())) throw new IllegalStateException("缺少玩家快照");
-        move(p,level(game),room.lobby());
+        ServerLevel world=level(game);
+        BlockPos center=room.lobby();
+        BlockPos spawn=center;
+        for(int i=0;i<8;i++){
+            double angle=(i*3+1)*Math.PI/4;
+            BlockPos candidate=center.offset((int)Math.round(3*Math.cos(angle)),0,(int)Math.round(3*Math.sin(angle)));
+            if(safe(world,candidate)&&world.players().stream().noneMatch(other->other!=p &&
+                other.distanceToSqr(candidate.getX()+.5,candidate.getY()+1,candidate.getZ()+.5)<2.25)){
+                spawn=candidate;break;
+            }
+        }
+        if(!safe(world,spawn))throw new IllegalStateException("准备区落点不安全");
+        float yaw=(float)Math.toDegrees(Math.atan2(spawn.getX()-center.getX(),center.getZ()-spawn.getZ()));
+        teleport(p,world,spawn.getX()+.5,spawn.getY()+1,spawn.getZ()+.5,yaw,15);
+        clearSky(p);
         waiting.put(p.getUUID(),room);
     }
 
+    private static void clearSky(ServerPlayer p) {
+        p.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.STOP_RAINING,0));
+        p.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.RAIN_LEVEL_CHANGE,0));
+        p.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE,0));
+    }
+
     public void tick() {
+        // Vanilla broadcasts weather transitions across dimensions, even to fixed skies.
+        boolean rain = server.overworld().isRaining();
+        boolean changed = overworldRain!=rain;
+        overworldRain = rain;
         for (var e : saved.entrySet()) {
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null) continue;
+            if (changed && p.level()==level(e.getValue().room.game)) clearSky(p);
             p.resetFallDistance();
             p.getFoodData().setFoodLevel(20);
             p.getFoodData().setSaturation(5);

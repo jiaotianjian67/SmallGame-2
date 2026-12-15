@@ -51,6 +51,23 @@ public final class PacksCheck {
         UUID u=two.getFirst(),v=two.getLast();
         Stub fx=new Stub();
         Game old=new Game(a,two,10,0);
+        ok(old.board().underlay().equals("tnt") && old.hotbarTarget().isEmpty(),"backing and no target");
+        for(int y=0;y>-20;y-=5){
+            Set<String> materials=new HashSet<>();
+            for(var e:old.board().cells().entrySet()) if(e.getKey().y()==y) materials.add(e.getValue());
+            ok(materials.equals(Set.of("minecraft:sand","minecraft:gravel")),"mixed layer "+y);
+        }
+        var legacy=a.data();
+        legacy.getAsJsonObject("manifest").getAsJsonArray("requires").remove(1);
+        var floor=legacy.getAsJsonObject("arena");
+        floor.remove("underlay");
+        try {
+            Schema.validate(legacy,"bad");
+            throw new AssertionError("gravity without support");
+        } catch(IllegalArgumentException expected){ok(expected.getMessage().contains("地板"),"gravity check");}
+        floor.add("palette",Schema.parse("{\"sandstone\":\"砂岩\"}"));
+        var single=new Game(Schema.validate(legacy,"legacy"),two,10,0);
+        ok(single.board().underlay().isEmpty() && single.board().layers()==4,"legacy single layer material");
         var walking=Map.of(u,new Foot(0.5,1,0.5,true),v,new Foot(0.5,1,0.5,true));
         old.tick(11,walking,fx);
         old.tick(18,walking,fx);
@@ -69,13 +86,25 @@ public final class PacksCheck {
         fx=new Stub();
         ok(b.deadline()==121,"deadline");
         var color=b.fields(u).getFirst().icon();
+        ok(color.equals("minecraft:"+b.hotbarTarget()),"target follows field");
+        var legacyColor=p.all().get("colorparty").data();
+        legacyColor.getAsJsonObject("manifest").getAsJsonArray("requires").remove(1);
+        try {
+            Schema.validate(legacyColor,"bad");
+            throw new AssertionError("missing hotbar capability");
+        } catch(IllegalArgumentException expected){ok(expected.getMessage().contains("views:hotbar"),"capability check");}
+        legacyColor.getAsJsonObject("views").remove("hotbar");
+        ok(new Game(Schema.validate(legacyColor,"legacy"),two,1,0).hotbarTarget().isEmpty(),"legacy views");
         b.tick(121,Map.of(),fx);
         var missing=fx.erased;
         ok(!missing.isEmpty()&&b.board().cells().entrySet().stream().allMatch(e->e.getValue().equals(color)!=missing.contains(e.getKey())),"filter");
         b.tick(161,Map.of(),fx);
         ok(fx.erased.isEmpty()&&b.deadline()==271,"restore/faster");
+        ok(b.fields(u).getFirst().icon().equals("minecraft:"+b.hotbarTarget()),"new target follows field");
         b.tick(162,Map.of(u,fallen,v,fallen),fx);
         ok(b.done()&&b.winner()==null,"draw");
+        ok(b.hotbarTarget().isEmpty(),"clear finished target");
+        p.edit("tntrun","set","arena.spacing 6");
         p.edit("tntrun","set","arena.layers 1");
         p.edit("tntrun","set","views.title \"New\"");
         p.edit("tntrun","set","views.buttons.0.action \"room\"");
@@ -83,7 +112,8 @@ public final class PacksCheck {
         ok(p.edit("tntrun","validate","").contains("通过"),"validate");
         ok(p.edit("tntrun","save","").contains("已保存"),"save");
         Game newer=new Game(p.all().get("tntrun"),two,10,0);
-        ok(newer.board().layers()==1 && old.board().layers()==4 && !old.title().equals(newer.title()),"pinned");
+        ok(newer.board().layers()==1 && old.board().layers()==4 && !old.title().equals(newer.title())
+                && newer.board().spacing()==6 && old.board().spacing()==5,"pinned");
         ok(newer.fields(u).getFirst().id().equals("time")&&newer.buttons().getFirst().action().equals("room"),"ui changes");
         p.edit("tntrun","set","rules.end {\"type\":\"survival\",\"timeout\":60}");
         p.edit("tntrun","set","views.fields.0 {\"id\":\"time\",\"label\":\"t\",\"region\":\"left\",\"icon\":\"minecraft:clock\",\"visible\":\"alive\"}");
@@ -107,17 +137,22 @@ public final class PacksCheck {
             ok(p.edit("tntrun","validate","").contains("失败"),"invalid "+bad);
             p.edit("tntrun","discard","");
         }
+        for(String bad:List.of("arena.spacing 3","arena.spacing 7","arena.underlay \"stone\"")){
+            p.edit("tntrun","set",bad);
+            ok(p.edit("tntrun","validate","").contains("失败"),"invalid "+bad);
+            p.edit("tntrun","discard","");
+        }
         p.edit("tntrun","set","arena.layers 17");
         ok(p.edit("tntrun","save","").contains("失败"),"invalid draft");
         p.edit("tntrun","discard","");
         var hash=p.all().get("tntrun").hash();
         Files.writeString(dir.resolve("TNTRun.zip"),"not zip");
-        pack(dir,"ColorParty","1.0.0","1.0.1");
+        pack(dir,"ColorParty","1.0.1","1.0.2");
         System.out.println(p.reload());
-        ok(p.all().get("tntrun").hash().equals(hash)&&p.all().get("colorparty").version().equals("1.0.1"),"independent update");
+        ok(p.all().get("tntrun").hash().equals(hash)&&p.all().get("colorparty").version().equals("1.0.2"),"independent update");
         pack(dir,"ColorParty","\"depends\": []","\"depends\": [\"tntrun\"]");
         p.reload();
-        ok(p.all().get("colorparty").version().equals("1.0.1"),"dependency rollback");
+        ok(p.all().get("colorparty").version().equals("1.0.2"),"dependency rollback");
         pack(dir,"TNTRun","players * 2","players * 3");
         p.reload();
         ok(p.all().get("tntrun").hash().equals(hash),"expression bounds");

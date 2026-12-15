@@ -11,7 +11,9 @@ public final class Api {
         @Override public JsonObject data(){return data.deepCopy();}
     }
     public record Pos(int x,int y,int z) {}
-    public record Board(int size, int layers, int spacing, Map<Pos,String> cells) {}
+    public record Board(int size, int layers, int spacing, Map<Pos,String> cells, String underlay) {
+        public Board(int size,int layers,int spacing,Map<Pos,String> cells){this(size,layers,spacing,cells,"");}
+    }
     public interface Effects {
         void block(Pos pos,String id);
         void particle(Pos pos);

@@ -190,6 +190,8 @@ function join(name) {
             if(w===window)state=read(b,off)[0];
         }
         if(id===17)window=0;
+        if(id===9)log('boss',b[16],b.toString('utf8',17).replace(/[\x00-\x1f�]+/g,' ').trim());
+        if(id===108)log('inventory',b[0],b[1]?read(b,2)[0]:'empty',b.toString('utf8',3).includes('控制中心')?'compass':'');
         if(id===47)log('particles');
         if(labels[id]) {
             const text=b.toString('utf8').replace(/[\x00-\x1f�]+/g,' ').trim().slice(0,1024);
@@ -202,6 +204,12 @@ function join(name) {
             'frames received',down,rx,'sent',up,tx,'window',window,state);
         if(mode!=='play')return log('waiting',mode);
         if(cmd==='hello')return hello();
+        if(/^use [1-9]$/.test(cmd)){
+            send(53,Buffer.from([0,Number(cmd.slice(4))-1]));
+            return send(67,vi(0),vi(1),Buffer.alloc(8));
+        }
+        if(cmd==='drop')return send(41,vi(4),Buffer.alloc(9),vi(2));
+        if(cmd==='swap')return send(41,vi(6),Buffer.alloc(9),vi(3));
         if(cmd==='resync'&&acked)return upload(Buffer.from([8]));
         if(cmd==='repeat'&&last){
             if(last.b)return upload(last.b);

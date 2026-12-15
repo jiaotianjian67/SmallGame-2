@@ -1,0 +1,82 @@
+package io.github.jiaotianjian67.smallgame.mixin;
+
+import io.github.jiaotianjian67.smallgame.InventoryLock;
+import io.github.jiaotianjian67.smallgame.SmallGame;
+import net.minecraft.network.protocol.game.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Intercept after vanilla dispatch to the server thread, before any inventory mutation. */
+@Mixin(ServerGamePacketListenerImpl.class)
+abstract class InventoryMixin {
+    @Shadow public ServerPlayer player;
+    private static final String THREAD="Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
+
+    @Inject(method="handleContainerClick",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$click(CallbackInfo ci){
+        // SmallGame's menu overrides clicked() and never moves items.
+        if(SmallGame.locked(player)&&!InventoryLock.platformMenu(player)){
+            player.containerMenu.sendAllDataToRemote();
+            ci.cancel();
+        }
+    }
+
+    @Inject(method={"handleSetCreativeModeSlot","handlePlaceRecipe","handleContainerButtonClick",
+        "handleBundleItemSelectedPacket","handlePickItemFromBlock","handlePickItemFromEntity",
+        "handleContainerSlotStateChanged"},require=7,
+        at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$edit(CallbackInfo ci){
+        if(SmallGame.locked(player)){
+            player.containerMenu.sendAllDataToRemote();
+            ci.cancel();
+        }
+    }
+
+    @Inject(method="handlePlayerAction",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$action(ServerboundPlayerActionPacket packet,CallbackInfo ci){
+        if(!SmallGame.locked(player))return;
+        player.connection.ackBlockChangesUpTo(packet.getSequence());
+        switch(packet.getAction()){
+            case DROP_ITEM,DROP_ALL_ITEMS,SWAP_ITEM_WITH_OFFHAND -> player.containerMenu.sendAllDataToRemote();
+            default -> {}
+        }
+        ci.cancel();
+    }
+
+    @Inject(method="handleUseItem",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$use(ServerboundUseItemPacket packet,CallbackInfo ci){
+        if(!SmallGame.locked(player))return;
+        player.connection.ackBlockChangesUpTo(packet.getSequence());
+        SmallGame.use(player,packet.getHand());
+        ci.cancel();
+    }
+
+    @Inject(method="handleUseItemOn",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$useOn(ServerboundUseItemOnPacket packet,CallbackInfo ci){
+        if(!SmallGame.locked(player))return;
+        player.connection.ackBlockChangesUpTo(packet.getSequence());
+        SmallGame.use(player,packet.getHand());
+        ci.cancel();
+    }
+
+    @Inject(method="handleInteract",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$interact(ServerboundInteractPacket packet,CallbackInfo ci){
+        if(!SmallGame.locked(player))return;
+        SmallGame.use(player,packet.hand());
+        ci.cancel();
+    }
+
+    @Inject(method="handleAttack",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$attack(CallbackInfo ci){
+        if(SmallGame.locked(player))ci.cancel();
+    }
+
+    // Edit requests are filtered asynchronously. Check at commit time on the server thread.
+    @Inject(method={"updateBookContents","signBook"},require=2,at=@At("HEAD"),cancellable=true)
+    private void smallgame$book(CallbackInfo ci){
+        if(SmallGame.locked(player))ci.cancel();
+    }
+}

@@ -15,6 +15,24 @@ public final class PlatformCheck {
             room.add(new UUID(0,i),"P"+i,pack);accepted++;
         }catch(IllegalStateException expected){assert expected.getMessage().equals("已满");}
         assert accepted==1&&room.members.size()==pack.max();
+        var fields=new ArrayList<Api.Field>();
+        var buttons=new ArrayList<Api.Button>();
+        Pages.roomTile(fields,buttons,pack,1,null,room,"已满");
+        Pages.roomTile(fields,buttons,pack,2,null,null,"");
+        assert fields.getFirst().icon().equals("minecraft:gray_dye");
+        assert fields.getFirst().label().contains(pack.max()+"/"+pack.max());
+        assert fields.getFirst().value().contains(pack.mode());
+        assert buttons.size()==1&&buttons.getFirst().action().equals("join "+pack.id()+":2");
+        assert Vanilla.roomSlot(fields.getFirst().id())==28;
+        assert Vanilla.roomSlot(fields.getLast().id())==29;
+        assert Vanilla.roomSlot(buttons.getFirst().action())==29;
+        Pages.roomTile(fields,buttons,pack,1,room,room,"已满");
+        assert buttons.getLast().action().equals("join "+room.key);
+        assert fields.getLast().icon().equals("minecraft:cyan_dye");
+        assert Timers.seconds(100,0,200)==5&&Timers.seconds(199,0,200)==1;
+        assert Timers.seconds(200,0,200)==0&&Timers.seconds(240,100,0)==7;
+        assert Timers.progress(150,200,100)==.5f&&Timers.progress(201,200,100)==0f;
+        assert Timers.progress(240,0,0)==1f;
         for(var id:room.members.keySet())room.ready(id,true,100);
         long first=room.countdown;
         room.ready(new UUID(0,0),true,120);

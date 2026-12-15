@@ -33,7 +33,7 @@ final class Routes {
         new Route("init","仅隔离服，检查并初始化预设场地",true),
         new Route("reload","重新读取游戏包并更新目录、帮助和补全",true),
         new Route("status","查看房间、玩家、耗时及网络统计",true),
-        new Route("edit <id> set <path> <json...>","修改草稿，路径示例 arena.layers，字符串须带 JSON 双引号",true),
+        new Route("edit <id> set <path> <json...>","修改草稿，如 arena.layers 8 或 arena.spacing 5（层顶间距 4–6），字符串须带 JSON 双引号",true),
         new Route("edit <id> validate","校验草稿",true),
         new Route("edit <id> save","保存草稿并重载",true),
         new Route("edit <id> reload","从磁盘重读",true),
