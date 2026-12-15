@@ -6,6 +6,8 @@ import net.minecraft.server.permissions.Permissions;
 import static io.github.jiaotianjian67.smallgame.Api.*;
 
 final class Pages {
+    private static String version(){return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("smallgame")
+        .map(m->m.getMetadata().getVersion().getFriendlyString()).orElse("开发环境");}
     private static Button b(String name,String action,String icon){return new Button(name,action,"minecraft:"+icon);}
     private static Field f(String id,String label,String value){return new Field(id,label,value,"minecraft:paper");}
     static View build(Platform platform,ServerPlayer p,Platform.Session s){
@@ -18,25 +20,72 @@ final class Pages {
         var exit=b("离开平台","exit","oak_door");
         switch(s.page){
             case "lobby"->{
+                buttons.addAll(Lobby.tabs);
                 var packs=List.copyOf(platform.catalog.values());
                 int pages=Math.max(1,(packs.size()+3)/4);
                 s.offset=Math.clamp(s.offset,0,pages-1);
                 title="SmallGame · 游戏大厅 "+(s.offset+1)+"/"+pages;
                 if(packs.isEmpty())fields.add(f("empty","暂无可用游戏",p.permissions().hasPermission(Permissions.COMMANDS_ADMIN)?"放入 ZIP 后 /sg reload":"稍后刷新"));
                 for(Pack pack:packs.subList(s.offset*4,Math.min(s.offset*4+4,packs.size()))){
-                    int available=0,used=0;
+                    int available=0,used=0,capacity=0;
                     for(int i=1;i<=4;i++){
                         Room existing=platform.rooms.get(pack.id()+":"+i);
+                        capacity+=(existing==null?pack:existing.pack).max();
                         if(existing!=null)used+=existing.members.size();
                         if(platform.reason(pack,i).isEmpty())available++;
                     }
-                    fields.add(new Field("game_"+pack.id(),pack.name(),pack.mode()+" · "+used+"/"+(pack.max()*4)+" · "+available+" 间可加入",pack.icon()));
+                    fields.add(new Field("game_"+pack.id(),pack.name(),pack.mode()+" · "+used+"/"+capacity+" · "+available+" 间可加入",pack.icon()));
                     buttons.add(new Button("查看 "+pack.name(),"detail "+pack.id(),pack.icon()));
                 }
                 if(s.offset>0)buttons.add(b("上一页","page "+(s.offset-1),"arrow"));
                 if(s.offset+1<pages)buttons.add(b("下一页","page "+(s.offset+1),"arrow"));
                 if(r!=null)buttons.add(b("返回房间","room","ender_pearl"));
                 buttons.add(b("刷新","lobby","clock"));buttons.add(exit);
+            }
+            case "profile"->{
+                title="个人信息";
+                fields.add(new Field("player","玩家",p.getName().getString(),"minecraft:player_head"));
+                fields.add(f("client","界面",Wire.enhanced(p)?"增强客户端":"原版菜单"));
+                fields.add(f("seat","当前位置",r==null?"游戏大厅":r.pack.name()+" · "+r.slot+" 号房"));
+                if(r!=null)fields.add(f("mode","当前模式",r.modeLabel()));
+                fields.add(f("played","本次连接",s.results.played+" 局 · "+s.results.wins+" 胜"));
+                buttons.add(home);
+            }
+            case "points"->{
+                title="总积分";
+                fields.add(new Field("total","总积分","尚未启用","minecraft:gold_ingot"));
+                fields.add(new Field("wins","本次连接胜场",s.results.wins+" 胜 / "+s.results.played+" 局","minecraft:emerald"));
+                fields.add(f("scope","统计范围","胜场不折算积分，断线后清空"));
+                buttons.add(home);
+            }
+            case "history"->{
+                title="历史战绩";
+                fields.add(new Field("scope","本次连接","最近 10 局 · 断线后清空","minecraft:written_book"));
+                if(s.results.recent.isEmpty())fields.add(f("empty","暂无战绩","完成比赛后可在此查看"));
+                fields.addAll(s.results.recent);
+                buttons.add(home);
+            }
+            case "occupied"->{
+                var rooms=Lobby.occupied(platform.rooms.values());
+                int pages=Math.max(1,(rooms.size()+3)/4);
+                int page=s.occupiedOffset=Math.clamp(s.occupiedOffset,0,pages-1);
+                title="有人的房间 "+(page+1)+"/"+pages;
+                if(rooms.isEmpty())fields.add(f("empty","暂无在线房间","有人进入后自动更新"));
+                for(Room other:rooms.subList(page*4,Math.min(page*4+4,rooms.size()))){
+                    Pack current=platform.catalog.get(other.pack.id());
+                    Lobby.room(fields,buttons,other,r,current==null?"已停用":platform.reason(current,other.slot));
+                }
+                if(page>0)buttons.add(b("上一页","occupied "+(page-1),"arrow"));
+                if(page+1<pages)buttons.add(b("下一页","occupied "+(page+1),"arrow"));
+                buttons.add(home);
+            }
+            case "server"->{
+                title="服务器信息";
+                fields.add(new Field("online","在线玩家",platform.online()+" / "+platform.capacity(),"minecraft:player_head"));
+                fields.add(new Field("games","可用游戏",platform.catalog.size()+" 款","minecraft:chest"));
+                fields.add(new Field("occupied","有人的房间",Lobby.occupied(platform.rooms.values()).size()+" 间","minecraft:ender_eye"));
+                fields.add(new Field("version","SmallGame",version(),"minecraft:nether_star"));
+                buttons.add(home);
             }
             case "detail"->{
                 Pack pack=platform.catalog.get(s.detail);if(pack==null)return null;

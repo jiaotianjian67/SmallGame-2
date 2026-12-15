@@ -48,6 +48,15 @@ final class Vanilla {
             int i=0;
             for(Field f:v.fields()){
                 if(i==27)break;
+                if(Lobby.directory(v.page())){
+                    int slot=Lobby.rowSlot(i++);
+                    String action=Lobby.action(f);
+                    var option=v.buttons().stream().filter(b->b.action().equals(action)).findFirst();
+                    String prompt=option.map(b->"\n§a点击"+b.label()).orElse("");
+                    box.setItem(slot,item(f.icon(),"§b"+f.label(),f.value()+prompt));
+                    if(option.isPresent())actions.put(slot,action);
+                    continue;
+                }
                 if(v.page().equals("detail")&&f.id().startsWith("slot")){
                     int slot=roomSlot(f.id());
                     box.setItem(slot,item(f.icon(),"§b"+f.label(),f.value()));
@@ -59,6 +68,15 @@ final class Vanilla {
             if(v.deadline()>0)box.setItem(26,item("clock","§e剩余 "+seconds(v)+" 秒",""));
             i=0;
             for(Button b:v.buttons()){
+                if(Lobby.directory(v.page())){
+                    int tab=Lobby.slot(b.action());
+                    if(tab>=0){
+                        box.setItem(tab,item(b.icon(),"§b"+b.label(),"点击查看"));
+                        actions.put(tab,b.action());
+                        continue;
+                    }
+                    if(b.action().startsWith("detail ")||b.action().startsWith("join "))continue;
+                }
                 if(v.page().equals("detail")&&b.action().startsWith("join ")){
                     actions.put(roomSlot(b.action()),b.action());
                     continue;

@@ -1,0 +1,52 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.nio.file.Path;
+import java.util.*;
+import static io.github.jiaotianjian67.smallgame.Api.*;
+
+public final class LobbyCheck {
+    public static void main(String[] args) throws Exception {
+        assert Lobby.tabs.stream().map(b->Lobby.slot(b.action())).toList().equals(List.of(0,1,2,7,8));
+        assert Lobby.tabs.stream().map(Button::icon).distinct().count()==5;
+        assert Lobby.slot("occupied 1")==-1;
+        var loader=new Packs(Path.of("build"));
+        loader.reload();
+        var packs=List.copyOf(loader.all().values());
+        var a=new Room(packs.get(0),1);
+        var b=new Room(packs.get(1),1);
+        var empty=new Room(a.pack,2);
+        var id=UUID.randomUUID();
+        a.add(id,"A",a.pack);b.add(UUID.randomUUID(),"B",b.pack);
+        assert Lobby.occupied(List.of(a,empty,b)).size()==2;
+        a.offline.put(id,100L);
+        assert Lobby.occupied(List.of(a,empty,b)).equals(List.of(b));
+        a.offline.clear();
+        var fields=new ArrayList<Field>();
+        var buttons=new ArrayList<Button>();
+        Lobby.room(fields,buttons,a,null,"");
+        Lobby.room(fields,buttons,b,null,"比赛中");
+        assert buttons.size()==1&&buttons.getFirst().action().equals("join "+a.key);
+        assert fields.getLast().value().contains("比赛中");
+        Lobby.room(fields,buttons,b,b,"旧版房间");
+        assert buttons.getLast().action().equals("join "+b.key)&&buttons.getLast().label().startsWith("返回");
+        var results=new Lobby.Results();
+        for(int n=1;n<=12;n++)results.record(a.pack,"模式","成绩"+n,n%3==0);
+        assert results.recent.size()==10&&results.played==12&&results.wins==4;
+        assert results.recent.getFirst().value().equals("成绩12")&&results.recent.getLast().value().equals("成绩3");
+        assert new Lobby.Results().recent.isEmpty();
+        var menu=new ArrayList<>(Lobby.tabs);
+        var games=new ArrayList<Field>();
+        var slots=new HashSet<Integer>();
+        for(var pack:packs){
+            var game=new Field("game_"+pack.id(),pack.name(),pack.mode(),pack.icon());
+            games.add(game);
+            menu.add(new Button(pack.name(),"detail "+pack.id(),pack.icon()));
+        }
+        var v=new View("1","lobby","大厅",games,menu,0,0,0);
+        var wire=Frames.decode(null,Frames.encode(null,v,false));
+        assert wire.view().equals(v)&&Frames.encode(wire,v,false)==null;
+        for(int i=0;i<4;i++)assert Lobby.rowSlot(i)>=9&&Lobby.rowSlot(i)<27&&slots.add(Lobby.rowSlot(i));
+        for(Field f:games)assert menu.stream().filter(o->o.action().equals(Lobby.action(f))).count()==1;
+        System.out.println("LobbyCheck PASS");
+    }
+}

@@ -239,10 +239,83 @@ public final class ClientMod implements ClientModInitializer {
             addRenderableWidget(Button.builder(Component.literal(title),b->action.run())
                 .bounds(bx,by,bw,20).build());
         }
+        private void choose(String action){
+            if(waiting!=0||!visible)return;
+            waiting=System.nanoTime();
+            request(Frames.ACTION,action);
+        }
+        private boolean directory;
+        private static final class Tile extends Button {
+            private final int index;
+            private final Api.Button option;
+            Tile(int x,int y,int width,int height,int index,Api.Button option,String title,Runnable click){
+                super(x,y,width,height,Component.literal(title),b->click.run(),DEFAULT_NARRATION);
+                this.index=index;
+                this.option=option;
+                active=option!=null;
+            }
+            @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float delta){
+                int x=getX(),y=getY(),w=getWidth(),h=getHeight(),cy=y+h/2;
+                boolean hover=isHoveredOrFocused();
+                card(g,x,y,w,h,hover&&active?0xff30556a:0xff1a3044);
+                String tip;
+                if(index<0){
+                    icon(g,option.icon(),x+(w-16)/2,y+3);
+                    String name=switch(option.action()){
+                        case "profile"->"个人";case "points"->"积分";case "history"->"战绩";
+                        case "occupied"->"房间";default->"服务器";
+                    };
+                    var font=Minecraft.getInstance().font;
+                    if(font.width(name)>w-2)name="服务";
+                    g.text(font,name,x+(w-font.width(name))/2,y+21,hover?GOLD:TEXT,false);
+                    tip=option.label();
+                }else{
+                    Field field=view().fields().get(index);
+                    icon(g,field.icon(),x+5,cy-8);
+                    int split=w/3;
+                    label(g,field.label(),x+27,cy-4,split-29,active?MINT:TEXT);
+                    label(g,field.value(),x+split,cy-4,w-split-17,active?TEXT:MUTED);
+                    if(active)label(g,"›",x+w-12,cy-4,10,MINT);
+                    tip=field.label()+"  "+field.value()+(active?" · "+option.label():"");
+                }
+                if(hover)g.setTooltipForNextFrame(Component.literal(tip),mx,my);
+            }
+        }
+        private void directoryWidgets(){
+            var v=view();
+            int inner=w-16,top=y+32;
+            var footer=new ArrayList<Api.Button>();
+            for(var option:v.buttons()){
+                int slot=Lobby.slot(option.action());
+                if(slot>=0){
+                    int left=inner*slot/9;
+                    addRenderableWidget(new Tile(x+8+left,top,inner*(slot+1)/9-left-2,34,-1,
+                        option,option.label(),()->choose(option.action())));
+                }else if(!option.action().startsWith("detail ")&&!option.action().startsWith("join "))footer.add(option);
+            }
+            if(v.page().equals("lobby"))top+=40;
+            int bottom=y+h-28;
+            int step=Math.min(38,(bottom-top-2)/4);
+            for(int i=0;i<v.fields().size();i++){
+                var field=v.fields().get(i);
+                String action=Lobby.action(field);
+                var option=v.buttons().stream().filter(b->b.action().equals(action)).findFirst().orElse(null);
+                addRenderableWidget(new Tile(x+8,top+i*step,inner,step-2,i,option,field.label(),()->choose(action)));
+            }
+            int cell=inner/(footer.size()+1);
+            for(int i=0;i<footer.size();i++){
+                var option=footer.get(i);
+                button(option.label(),x+8+i*cell,bottom,cell-2,()->choose(option.action()));
+            }
+            button("关闭",x+8+footer.size()*cell,bottom,cell-2,this::onClose);
+        }
         @Override protected void init() {
             if(base==null) return;
             w=Math.min(396,width-16); h=Math.min(316,height-16);
             x=(width-w)/2; y=(height-h)/2;
+            directory=Lobby.directory(view().page())&&view().fields().size()<=4
+                &&(view().page().equals("occupied")||view().buttons().stream().anyMatch(b->b.action().equals("profile")));
+            if(directory){directoryWidgets();return;}
             columns=w>=285?3:2;
             int buttonCount=view().buttons().size();
             int buttonRows=Math.min(3,Math.max(1,(buttonCount+columns-1)/columns));
@@ -253,11 +326,7 @@ public final class ClientMod implements ClientModInitializer {
             buttonPage=Math.clamp(buttonPage,0,Math.max(0,(buttonCount-1)/capacity));
             for(int i=0;i<capacity && buttonPage*capacity+i<buttonCount;i++) {
                 var option=view().buttons().get(buttonPage*capacity+i);
-                button(option.label(),x+8+i%columns*bw,by+i/columns*22,bw-2,()->{
-                    if(waiting!=0 || !visible) return;
-                    waiting=System.nanoTime();
-                    request(Frames.ACTION,option.action());
-                });
+                button(option.label(),x+8+i%columns*bw,by+i/columns*22,bw-2,()->choose(option.action()));
             }
             int bottom=y+h-26;
             button(hud()?"继续":"关闭",x+w-64,bottom,56,this::onClose);
@@ -271,7 +340,7 @@ public final class ClientMod implements ClientModInitializer {
             }
         }
         @Override public boolean mouseScrolled(double mouseX,double mouseY,double dx,double dy) {
-            if(base==null) return false;
+            if(base==null||directory) return false;
             offset=Math.clamp(offset-(int)Math.signum(dy),0,Math.max(0,view().fields().size()-rows));
             return true;
         }
@@ -279,6 +348,7 @@ public final class ClientMod implements ClientModInitializer {
             if(base==null) return;
             card(g,x,y,w,h,0xf7101927);
             header(g,x+5,y+5,w-10);
+            if(directory){super.extractRenderState(g,mx,my,delta);return;}
             for(int i=0;i<rows && offset+i<view().fields().size();i++) {
                 var f=view().fields().get(offset+i);
                 int top=y+32+i*23;
