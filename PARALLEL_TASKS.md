@@ -6,6 +6,8 @@
 
 |任务号|目标及验收|负责对话|基线 SHA / 分支或目录|独占文件、ID 及别名|依赖|状态|证据 / 交接|
 |---|---|---|---|---|---|---|---|
+|#3 增量|回合、阶段、补给与替换校验|主对话|api/3-round-options / 5a2b79d|核心、CI、测试及文档|rc.4|本地已验证|[字段](docs/packs/format.md#rc5-回合扩展)|
+|#4 / Draft #8|ColorParty 1.0.2|原旁路|gamepack/4-timed-floor-delay|gamepacks/colorparty/|rc.5|候选 01 保留，待接入|主对话协调实服|
 |#5|圆形、音效、定时道具及双端展示|主对话|c03cc18 / api/5-timed-grants|核心、测试、文档|#3|本地已实现|[字段](docs/packs/format.md#rc4-圆形场地与定时道具)|
 |#6 / Draft #7|TNT Run 1.0.2|原旁路|gamepack/6-timed-floor-delay|gamepacks/tntrun/|#3、#5|可接续，未验收|平台先集成，旁路仅交付包|
 |#3|回合布局、选色、房间预设、临时道具|主对话|778e98b / api/3-rounds-modes|平台、检查、文档；不改游戏包|rc.2|本地已实现|[接口](docs/packs/format.md)，旁路接续 1.0.2|

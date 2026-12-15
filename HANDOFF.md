@@ -1,3 +1,13 @@
+# 0.1.0-rc.5 · #3 回合扩展 · 2026-12-15
+
+基线 5c883e9，本地 api/3-round-options。核心 2907f499aa0cf2b2e9d33e281f44d04630470455，含 CI 的提交 5a2b79debc8b135a46b57323dbdfa941cdf004c8。未推送、合并或发布。未修改任何游戏包，未进入 0.2.0。[字段与候选迁移](docs/packs/format.md#rc5-回合扩展)。
+
+- 固定服 .local/server/world，127.0.0.1:25585。控制文件 .local/playrc5.cmds，日志 .local/playrc5.log。备份 .local/backups/before-rc5-1830。临时夹具已撤下，恢复原 arena_3 和绑定，两个 1.0.1 ZIP 未变。运行 JAR SHA-256 为 CC3DC7E3865E6777BF02C686F3EECDE272DEEE5F996C1A78E2AFA6FCC089810F。
+- dist/0.1.0-rc.5 内含接口交接、20 张双端截图、验收记录与摘要。12 组检查、三种目录组合、五项 CI 回归、#8 原候选 32 轮旧语义、独立夹具双端 31 轮通过。未运行远程 CI，未部署 #8 或验收实际玩法。故障记录和复测见验证记录。
+- #4 原旁路在 #8 保留 candidate-01 并新建 candidate-02，按交接更新两个 choose、modes 和 requires、测试及预览。阶段 21/26/31 和 36/24/16 仅作示例。平台先合入，旁路继续独立开发。主对话收到新候选后协调原服同名更新、实机跑图、两模式隔离、联机道具、退出恢复和回退验证。
+
+---
+
 # 0.1.0-rc.4 · 公共接口 #5 交接 · 2026-12-15
 
 [申请 #5](https://github.com/jiaotianjian67/SmallGame-2/issues/5) 已在本地 api/5-timed-grants 实现，基线 c531fad，核心 c03cc1805be7e04c76ef221b1037e6a007b7441f，包含 #3。未推送、未合并或关闭任何 Issue。未进入 0.2.0。首个支持版本 0.1.0-rc.4，格式 1、L1 和协议 1.0 保持。详见[规范与命令](docs/packs/format.md#rc4-圆形场地与定时道具)。

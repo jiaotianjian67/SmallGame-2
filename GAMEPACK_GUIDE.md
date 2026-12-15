@@ -1,6 +1,6 @@
 # 在旁路对话开发和迭代小游戏 ZIP
 
-当前目标 0.1.0-rc.4。下文以 timed_floor 为示范 ID，不代表已有游戏或已分配任务。
+当前目标 0.1.0-rc.5。下文以 timed_floor 为示范 ID，不代表已有游戏或已分配任务。
 
 ## 在哪里开对话
 
@@ -16,7 +16,7 @@
 下面以限时生存游戏为例。
 
 ```text
-在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容 0.1.0-rc.4。
+在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容 0.1.0-rc.5。
 读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md、API_REGISTRY.md、
 docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 游戏名「限时地板」，id 和 alias 为 timed_floor，玩法版本 1.0.0。
@@ -48,7 +48,7 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 ```text
 继续维护 SmallGame 游戏 timed_floor。仅允许写 gamepacks/timed_floor/。
 先读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md 和 API_REGISTRY.md。
-当前平台 0.1.0-rc.4，当前实际运行包为
+当前平台 0.1.0-rc.5，当前实际运行包为
 gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 先核对旧包哈希、源文件和现有验收记录。保留旧包，不覆盖任何历史交付。
 目标玩法版本 1.0.1。只将踩踏消失延迟从 12 tick 改成 10 tick，
@@ -138,6 +138,6 @@ Issue 和 PR 链接、工作树路径、分支及提交 SHA 为 <填写>。
 请核查兼容性、回退路径和遗漏，先不要合并、推送或发布。
 ```
 
-## 同 ID 迭代与 rc.4 接口
+## 同 ID 迭代与 rc.5 接口
 
-[字段、声明和指令](docs/packs/format.md#rc4-圆形场地与定时道具)。已有底包的迭代仍放 gamepacks/<id>/src。VerifyGamepacks 在临时目录按示例清单的内部 id 跳过同 ID 示例，校验旁路源的实际摘要及整个目录。服务器目录仍禁止同 ID 两包并存，部署时保留原文件名。旁路分支若早于平台支持提交，使用主工作区的编译产物和验证脚本，从分支只读复制源到临时校验目录，勿把核心改动带入玩法 PR。
+[字段、声明和指令](docs/packs/format.md#rc4-圆形场地与定时道具)。已有底包的迭代仍放 gamepacks/<id>/src。[回合扩展](docs/packs/format.md#rc5-回合扩展)。VerifyGamepacks 首先完整加载内置包，再在全新目录按内部 ID 替换同名示例、保留未被替换的示例，并联合校验所有独立源。REPLACE 标出来源，VERIFIED 代表目录 ID 和临时 ZIP 哈希匹配。独立发布包仍须另验哈希和四文件。服务器目录仍禁止同 ID 两包并存，部署时保留原文件名。旁路分支若早于平台支持提交，使用主工作区的编译产物和验证脚本，从分支只读复制源到临时校验目录，勿把核心改动带入玩法 PR。

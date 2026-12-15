@@ -88,7 +88,7 @@ rules.end 默认为示例中的字符串 lastAlive，也支持对象 `{"type":"s
 ```
 
 - patterns 含 1–3 个不重复名称。图案只支持单层、无 underlay、无 erase。调色板上限为 8 与 (size+1)/2 中较小者。须在 start 选择图案，所有 choose 都要声明图案。禁止与 restore 或 removeOthers 放入同一事件。
-- modes 含 1–4 个对象。id 遵循包 ID 规则，label 为 1–12 个字符，各自唯一。每个模式可省略 grant。当前预设控制道具策略，图案与稀疏起点属于 choose，所有模式共享。
+- modes 含 1–4 个对象。id 遵循包 ID 规则，label 为 1–12 个字符，各自唯一。每个模式可省略 grant。rc.3 的 sparseFrom 由所有模式共享。分模式的阶段配置见下文 rc.5。
 - from 必填，every 默认 1。from、every、sparseFrom 均为 1–1000000 的整数。按轮发放要求存在可达的 choose。开启图案、去重或按轮发放时，每个事件最多执行一次 choose。第 1 次 choose 记为第 1 轮，不读取作者自定义变量。
 - 缺少声明、越界、重复模式或图案、未知道具和错误时序在加载时拒绝。热加载失败保留上次有效修订。具体语义见[回合](../game/rules.md)和[房间](../game/runtime.md)。
 
@@ -138,3 +138,44 @@ rules.end 默认为示例中的字符串 lastAlive，也支持对象 `{"type":"s
 /sg edit <id> validate
 /sg edit <id> save
 ```
+
+## rc.5 回合扩展
+
+首次支持 0.1.0-rc.5，format 1、L1、协议 1.0 不变。所有新字段显式声明到 manifest.requires。以下是 [#3](https://github.com/jiaotianjian67/SmallGame-2/issues/3) 的增量。各能力可独立启用。
+
+|能力|字段|兼容与限制|
+|---|---|---|
+|arena:scatter|choose.patterns 中的 scatter|还需 arena:patterns。1–4 项不重复，混合池奇数轮散点，偶数轮在其余模板中等概率抽取。单独 scatter 每轮重排。纯规律池仍按旧规则抽取。|
+|rules:repeat_chance|choose.repeatChance|整数百分比 0–100，与 excludePrevious 同一动作互斥。0 禁止重复，100 必重复，前提是上次目标仍合法且至少有两种选择。|
+|items:repeat_from|modes[].grant.repeatFrom|需要 room:modes 和 items:knockback_snowball。按轮 grant 的 from 为首次，repeatFrom 严格大于 from，最大 1000000，every 默认 1。省略 repeatFrom 后仍从 from 按 every 递推。与定时 grant 互斥。|
+|room:sparse_stages|modes[].sparseStages|需要 room:modes 和图案 choose。按模式设置，1–16 项，至少两色。若任意模式使用，本包所有 choose 都须移除全局 sparseFrom。未配置阶段的模式保持正常布局。|
+
+### 从候选 01 迁移
+
+以 [Draft PR #8](https://github.com/jiaotianjian67/SmallGame-2/pull/8) 为例，保留其他清单字段。移除不再使用的 rules:exclude_previous。下列是合并后所需的能力数组。
+
+```json
+["core:1","views:hotbar","arena:patterns","room:modes","items:knockback_snowball",
+ "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages"]
+```
+
+在 start 和 next 中都替换 choose，保留原有其他动作。每次成功 choose 推进一轮，首轮为 1。模板池按当次动作读取。要持续交替，在每个 choose 都写同一混合池。
+
+```json
+{"op":"choose","patterns":["scatter","stripes","checker","rings"],"repeatChance":5}
+```
+
+rules.modes 示例。第 11 轮首发，之后为 16、19、22、25、28、31……。未使用的雪球上限仍为一枚。稀疏阶段数值是示例，玩法作者可调。
+
+```json
+[
+  {"id":"classic","label":"经典"},
+  {"id":"party","label":"派对",
+   "grant":{"item":"knockback_snowball","from":11,"repeatFrom":16,"every":3},
+   "sparseStages":[{"from":21,"safeCells":36},{"from":26,"safeCells":24},{"from":31,"safeCells":16}]}
+]
+```
+
+阶段 from 是包含起始轮的整数 1–1000000，严格递增。safeCells 为该轮目标色的准确总格数，严格递减。边长 S、色数 N 时范围为 ceil(S/5)² 至 floor(S²/N)。17×17 六色可配 16–48。首阶段前保证正常布局的安全格多于阶段上限，最后阶段持续到结束。保留全色和可达性。无效修订拒绝且不覆盖有效目录。
+
+已有字段支持草稿编辑，例如 `/sg edit <id> set rules.modes.1.grant.repeatFrom 16` 和 `/sg edit <id> set rules.modes.1.sparseStages.0.safeCells 36`。数组下标从 0 开始。选择动作的概率须逐处修改。校验并保存后新房生效，旧房仍锁定原修订。

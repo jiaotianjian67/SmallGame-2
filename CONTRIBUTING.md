@@ -1,6 +1,6 @@
 # 多对话协作指南
 
-适用基线 0.1.0-rc.4。当前不启动新版本。已有 [开发约定](AGENTS.md) 和用户明确授权优先。
+适用基线 0.1.0-rc.5。当前不启动新版本。已有 [开发约定](AGENTS.md) 和用户明确授权优先。
 
 正式工作先查 [Issue](ISSUE_POLICY.md) 与 [里程碑](https://github.com/jiaotianjian67/SmallGame-2/milestones)，再按 [分支规范](BRANCH_POLICY.md) 分工，通过 [PR](PR_POLICY.md) 审查，按 [发布规范](RELEASE_POLICY.md) 验收。远程操作须在当次授权范围内。GitHub 跟踪任务状态，本地文件说明开发约束和交接方式。
 

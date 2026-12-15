@@ -47,3 +47,7 @@
 ## rc.4 接口增量
 
 clean build paths 加跑 ArenaGeometryCheck、TimedItemsCheck、GrantDisplayCheck、TimedArenaCheck。使用 build/api5/course_sample.zip 检查双端计时和最大场地，勿将测试包交给玩家。检查 399/400/800、同 tick 去重、退出清除、掉线不补发、限位仍可跌落、经典模式无提示、同格音效及清场后重租。再用 rc.1 至 rc.3 原 ZIP 回归。实际证据见 dist/0.1.0-rc.4/验证记录.md。
+
+## rc.5 回归
+
+clean build paths 执行 RoundOptionsCheck，比较两房各 40 轮，检查 0%、5%、100%、单色、非法声明及 11、16、19 时序。RoundLayoutsCheck 检查 1120 对布局、精确格数、可达性及旧随机序列。运行 VerifyGamepacks 后执行 node scripts/CheckGamepackCI.mjs，覆盖同 ID 替换、传递依赖、别名冲突、缺依赖、目录错配和损坏内置包。实服夹具仅取 build/api3plus/packs/tiles_sample.zip。勿同时安装 build/api3 的旧同 ID 夹具。详见 dist/0.1.0-rc.5/验证记录.md。

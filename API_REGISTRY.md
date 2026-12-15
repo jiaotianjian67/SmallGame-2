@@ -1,6 +1,10 @@
 # 当前接口和能力清单
 
-核对目标 0.1.0-rc.4。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+核对目标 0.1.0-rc.5。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+
+## 0.1.0-rc.5 公共接口 #3 增量
+
+[字段与候选迁移](docs/packs/format.md#rc5-回合扩展)。新增 arena:scatter、rules:repeat_chance、items:repeat_from、room:sparse_stages。核心 2907f499aa0cf2b2e9d33e281f44d04630470455。#8 候选 01 保留原语义，启用新规则须更新 ZIP。
 
 ## 0.1.0-rc.4 公共接口 #5
 
