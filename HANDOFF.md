@@ -1,3 +1,13 @@
+# 0.1.0-rc.7 · 2026-12-15 · #9 #10 #11 #12
+
+本地 fix/9-rc7-match-framework，代码 0eddf8ae2b41155d5378b1171f212144d8d4ced6。固定服 127.0.0.1:25585，原 .local/server/world，控制文件 .local/playrc7.cmds，日志 .local/playrc7.log。停服备份 .local/backups/before-rc7-1918。运行 JAR SHA-256 为 C782957F61E69BBD0268D436C0F78B070C2317707D9D568FB20514D441E4F7E9。已恢复两个 1.0.1 包，测试角色全部退出，无房间或隔离。
+
+- [验收范围](docs/testing/acceptance.md#rc7-固定服--9–12) 和 dist/0.1.0-rc.7/功能图解.md。17 组检查通过，38 张 F2 图。沿用 rc.6 大厅，未进入 0.2.0，未推送、合并、发布或关闭 Issue。
+- #6 / PR #7 原包 083ff7935758e885bf771023b91142a9c51bd7c6 的 #9 阻塞在本候选已解除。旁路可继续审查，建议下一次改包时使用形状中性文案。平台须先集成。#10 [契约](docs/packs/format.md#rc7-方形与圆形场地转换) 已实现，取代前文档池的提案状态。
+- #4 / PR #8 的 candidate-02 尚无固定服记录。此次色盲派对回归仅针对 1.0.1。未运行远程 CI 和满员压测，后续按独立包修订协调验收。
+
+---
+
 # 0.1.0-rc.6 · 大厅单入口 · 2026-12-15
 
 固定服已更新，原 world、端口、两个 1.0.1 包及指令树不变。备份 .local/backups/before-rc6-1900。运行 JAR SHA-256 为 CAD0C34558E7CEC64B27D0ED96C35EFBE9143F58B630A900926A680E82C258F2。测试角色已退出。
