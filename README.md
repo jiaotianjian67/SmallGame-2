@@ -1,10 +1,12 @@
-# SmallGame 0.1.0-rc.13
+# SmallGame 0.1.0-rc.14
 
 Minecraft Java 26.1.2 的 Fabric 小游戏平台。服主通过一个核心 JAR 在线装载玩法 ZIP。玩家可用纯原版进入，与安装相同 JAR 的增强客户端同局。
 
 **仅用于独立测试服和测试角色。** 进入房间时会暂存并清空背包，快照位于内存。进程崩溃、强杀、断电可能造成物品或世界数据丢失。不要在正式生存世界使用。
 
-## 本版试玩
+## 候选与原服试玩
+
+rc.14 的[限时归属与安全内界](docs/packs/format.md#rc14-限时归属与安全内界)已完成离线联测，尚未部署。
 
 rc.9 提供[大房间、动态半径、采集与多槽道具](docs/packs/format.md#rc9-人数半径表与分层采集)。原服已部署 rc.13，提供[开场环绕](docs/server/presentation.md#rc13-开场镜头)、[双人局继续挑战](docs/game/gameplay.md#rc13-双人局)和[批量采集](docs/packs/format.md#rc13-每次采集片数)，提供[持续采集、位置距离阶段](docs/packs/format.md#rc11-分段采集与距离阶段)和公共击退调整。试玩包为雪球大战 1.2.0、色盲派对 1.0.2 candidate-03、TNT Run 1.0.2。双端试玩范围见 [HANDOFF](HANDOFF.md)。
 
@@ -24,7 +26,7 @@ rc.5 新增[散点轮换、连色概率、按轮补给起点及分模式安全�
 
 ## 快速安装
 
-1. 准备新测试世界或可完整还原的副本，停服备份整个世界及 mods。使用 Java 25、Fabric Loader 0.19.3、Fabric API 0.154.0+26.1.2。将 Fabric API 与 smallgame-0.1.0-rc.13.jar 放进服务端 mods，勿保留多份核心。启动服务器。
+1. 准备新测试世界或可完整还原的副本，停服备份整个世界及 mods。使用 Java 25、Fabric Loader 0.19.3、Fabric API 0.154.0+26.1.2。将 Fabric API 与 smallgame-0.1.0-rc.14.jar 放进服务端 mods，勿保留多份核心。启动服务器。
 2. 无需安装游戏包即可执行 `/sg` 查看空大厅。管理员执行 `/sg init`，仅在预注册空白维度启用场地。每款玩法独占一个维度，四个房间各有准备平台和独立比赛区域。默认 8 个可分配维度，映射保存在世界目录。
 3. 将 TNTRun.zip 原样放入 `<世界目录>/smallgame/packs/`。不是模组目录，也无需解压。管理员执行 `/sg reload`，等待回复。执行 `/sg status` 查看加载情况。
 4. 一位玩家使用原版 26.1.2，另一位安装上述 Loader、Fabric API 和同一 SmallGame JAR。无需专门资源包。两人通过 `/sg` 查看玩法并选同一房间，也可执行 `/sg join tntrun:1`。在准备区点击准备或执行 `/sg ready`。
@@ -51,4 +53,4 @@ rc.5 新增[散点轮换、连色概率、按轮补给起点及分模式安全�
 - 平台回退先让玩家退出，正常停服，恢复成套世界备份和原 mods 后重启。首版没有跨进程恢复。遇到场地隔离时保留日志并恢复测试备份，避免直接将损坏区域重新开放。
 - 建场和清理同步运行，观察到单 tick 平台耗时峰值约 67 ms。当前环境未完成所有 GUI 缩放、真人鼠标操作、拒绝外部资源包和公网认证测试。
 
-开发者入口为 [START_HERE.md](START_HERE.md)，复测和限制见 [HANDOFF.md](HANDOFF.md)。本地交付位于 dist/0.1.0-rc.13，详见其中的验证记录。
+开发者入口为 [START_HERE.md](START_HERE.md)，复测和限制见 [HANDOFF.md](HANDOFF.md)。本地交付位于 dist/0.1.0-rc.14，详见其中的验证记录。

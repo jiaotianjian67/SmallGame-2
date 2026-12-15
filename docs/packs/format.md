@@ -280,3 +280,50 @@ rules.json 示例
 ## rc.13 每次采集片数
 
 格式 1、L1，沿用 arena:segmented_cover。在 arena.cover 内可写 layersPerHarvest，整数 1 或 2，默认 1，仅与 lowerLayers 和 holdTicks 同用。非法配置拒载。每满 holdTicks 同列原子移除至多指定片数，可从上层余一片接着消耗下层第一片，不跨列。剩余不足按实际片数乘以 yield 计奖。写失败不给奖。升级先换核心，降级先换旧包。
+
+## rc.14 限时归属与安全内界
+
+沿用格式 1。在 requires 中按需添加 `arena:inner_margin`、`rules:ownership`、`items:holder_speed`。旧包省略新字段保持原行为。旧核心缺少必需能力应拒绝新版包。
+
+- arena.innerMargin 为 1 或 2 格，限半径至少 6 的单层实心圆形地面。显式指定 outerMargin=0，无 underlay 或 cover。按每种人数验证出生点，玩家中心限制在半径减内缩量以内。
+- 内界或归属仅支持静态地面与 fall 淘汰。归属要求 grace=0、end=lastAlive、空 variables、无 views.hotbar 和 cover。全部模式只含 id、label、ownership。不可混用 grant、loadout、sparseStages。
+- 每个 rules.modes[].ownership 的完整示例如下。
+
+```json
+{
+  "startTicks": 400,
+  "decreaseTicks": 40,
+  "minTicks": 120,
+  "randomMinPercent": 100,
+  "hidden": false,
+  "counts": [
+    {
+      "from": 2,
+      "count": 1
+    }
+  ],
+  "rangeTenths": 25,
+  "cooldownTicks": 10,
+  "immunityTicks": 30,
+  "duelImmunityTicks": 15,
+  "speedPercent": 10,
+  "item": "minecraft:baked_potato",
+  "warningTicks": [
+    100,
+    40
+  ]
+}
+```
+
+所有时间以服务器 tick 计。除 speedPercent 可省略外，示例字段均必填，越界或未知字段拒绝加载。
+
+| 字段 | 参数及含义 |
+| --- | --- |
+| startTicks / decreaseTicks / minTicks | 首轮 1–72000，每轮扣 0–72000，最低 1 至首轮值。先扣减再应用下限得本轮上限。 |
+| randomMinPercent / hidden | 1–100。取上限乘百分比向上取整与 minTicks 的较大值作下限，在闭区间均匀抽取整数。布尔 hidden 为 true 时不向客户端提供本轮截止时刻。 |
+| counts | 1–15 档，from 从 2 严格递增至不超过包人数上限。count 为 1 至 min(4, from−1)。按轮初存活数选档，无放回抽取。 |
+| rangeTenths | 1–30，十分之一格，服务端视线首个有效目标。 |
+| cooldownTicks / immunityTicks / duelImmunityTicks | 各 0–100。交接后冷却、传出者免接、仅余两人时的免接。即使冷却为零，同一枚同 tick 也不能再次转移。 |
+| speedPercent | 0–30，省略为 0，显式配置需 items:holder_speed。 |
+| item | minecraft:baked_potato、minecraft:amethyst_shard 或 minecraft:blaze_powder，虚拟副手标记。 |
+| warningTicks | 1–4 个严格递减的整数，范围 1 至 startTicks。进入阈值提升危险等级。 |

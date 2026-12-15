@@ -1,3 +1,11 @@
+# 0.1.0-rc.14 · 2026-12-15
+
+核心 f3a5243af09874b99ceefc026b0a9f32f94b256d。运行 JAR SHA-256 为 662CD48309A07DB47FF0326B1491F3CA85A57964F77F30B771D4EFCB6B97CCD8。
+
+- 首次 clean build paths 在 verifyRelayCheck 退出 1。测试误读无变化帧，已改为断言无增量时返回 null，另触发心跳检查。重新执行 gradlew.bat --offline clean build paths 退出 0，25 个 verify 任务。目录验证 VerifyGamepacks 和 node scripts/CheckGamepackCI.mjs 均退出 0。
+- 交付 JAR 优先加载，RelayCheck 使用四包目录。三个原包与烫手山芋 candidate-01 同时加载，后者四模式逐人数 2–16 离线检查通过。覆盖即时判胜、隐藏帧、移速修饰符。场地离线采样 518400 次。未部署、未做双端 F2、真实网络抓包、多人手感或故障恢复验收。
+- 下一步由 #22 / #28 旁路在原分支复核候选，按[验收矩阵](docs/testing/acceptance.md)协调固定服。原服保留 rc.13 与三包。升级需停服备份及重连，回退移除依赖新接口的包并恢复旧核心、旧包与备份。
+
 # 0.1.0-rc.13 · 2026-12-15
 
 本地 fix/rc13-opening-camera，开场 1dae95d，采集 0adbbc2，双人局及最终核心 a8545c8ffa7b3aa6069578167edf57634581e3c6。运行 JAR SHA-256 为 B0F4D7D1A38D55FF88FC8B59D39B2594D825F04836CE05430F0349097C2D47D0。
