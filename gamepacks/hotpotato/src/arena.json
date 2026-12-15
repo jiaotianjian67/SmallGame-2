@@ -1,0 +1,16 @@
+{
+  "shape": "circle",
+  "layers": 1,
+  "spacing": 4,
+  "outerMargin": 0,
+  "radiusSteps": [
+    {"from": 2, "radius": 6},
+    {"from": 4, "radius": 7},
+    {"from": 6, "radius": 8},
+    {"from": 8, "radius": 9},
+    {"from": 10, "radius": 10},
+    {"from": 12, "radius": 11},
+    {"from": 14, "radius": 12}
+  ],
+  "palette": {"smooth_stone": "平坦石面"}
+}

@@ -1,0 +1,13 @@
+{
+  "title": "烫手山芋",
+  "goal": "左键传出，避开持有者",
+  "fields": [
+    {"id": "target", "label": "目标", "icon": "minecraft:baked_potato"},
+    {"id": "round", "label": "轮次", "icon": "minecraft:clock"},
+    {"id": "alive", "label": "存活", "icon": "minecraft:player_head"},
+    {"id": "time", "label": "生存", "region": "left", "icon": "minecraft:recovery_compass"}
+  ],
+  "buttons": [
+    {"label": "离开房间", "action": "leave", "icon": "minecraft:barrier"}
+  ]
+}
