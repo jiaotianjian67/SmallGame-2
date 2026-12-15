@@ -22,7 +22,7 @@ final class Routes {
         new Route("lobby","浏览游戏，不会自动退房",false),
         new Route("game <alias>","打开指定玩法详情",false),
         new Route("join <room>","加入房间，格式为 游戏ID:房号（1–4）",false),
-        new Route("room","查看当前房间或比赛信息。道具模式用 1–8 格右键投掷雪球或在空中使用二段跳羽毛，9 格指南针打开控制中心",false),
+        new Route("room","查看当前房间或比赛信息。工具模式左键采集、选弹药格右键投掷，副手模式选 1–8 格右键使用，9 格指南针打开控制中心",false),
         new Route("mode <preset>","首位在线成员在建场前选择模式，切换后须重新准备。定时道具的发放周期见准备页",false),
         new Route("ready","准备",false),
         new Route("unready","取消准备",false),

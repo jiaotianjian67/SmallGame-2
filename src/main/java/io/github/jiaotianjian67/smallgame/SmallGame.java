@@ -9,6 +9,11 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.*;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -59,6 +64,12 @@ public final class SmallGame implements ModInitializer {
     public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         if(live!=null)live.use(p,hand,sequence);
     }
+    public static void dig(ServerPlayer p,BlockPos pos,int sequence,boolean start){
+        if(live!=null)live.dig(p,pos,sequence,start);
+    }
+    public static boolean protectedSnow(ServerLevel level,BlockPos pos){
+        return live!=null && live.arenas.protectedSnow(level,pos);
+    }
 }
 
 final class Platform {
@@ -83,8 +94,9 @@ final class Platform {
         final Hotbar bar=new Hotbar();
         long lastCompass=-10;
         int lastUse=-1;
+        long nextDig,lastCorrection=-1;
         // Vanilla prediction sequences belong to the client level, not the connection.
-        void resetUse(){lastUse=-1;lastCompass=-10;}
+        void resetUse(){lastUse=-1;lastCompass=-10;nextDig=0;lastCorrection=-1;}
         boolean acceptUse(int sequence){
             if(sequence<=lastUse)return false;
             lastUse=sequence;
@@ -107,13 +119,65 @@ final class Platform {
     boolean locked(ServerPlayer p){
         return !stopped && ((serverLobby&&!catalog.isEmpty()) || seats.containsKey(p.getUUID()));
     }
+    private int harvestWrites;
+    void dig(ServerPlayer p,BlockPos pos,int sequence,boolean start){
+        UUID id=p.getUUID();
+        Room r=seats.get(id);
+        if(r==null || r.building || r.finished || r.game==null || r.game.cover()==null ||
+                p.level()!=r.matchLevel || !r.game.alive(id) || r.offline.containsKey(id) ||
+                !p.isAlive() || p.isSpectator() || p.hasDisconnected())return;
+        Session s=session(p);
+        var eye=p.getEyePosition();
+        if(!pos.closerToCenterThan(eye,5.5))return;
+        if(start && s.acceptUse(sequence) && p.containerMenu==p.inventoryMenu &&
+                (s.page.isEmpty()||s.page.equals("hud")) && now>=s.nextDig && harvestWrites<=1022 &&
+                r.isTool(id,p.getInventory().getSelectedSlot()) &&
+                MatchItems.inside(r,MatchItems.bounds(r.slot,r.game.board()),p.position())){
+            var ray=p.level().clip(new ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),
+                ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
+            Pos cell=new Pos(pos.getX()-512*r.slot,pos.getY()-160,pos.getZ());
+            if(ray.getType()==HitResult.Type.BLOCK && pos.equals(ray.getBlockPos()) &&
+                    cell.y()==0 && r.game.cover().layers(cell)>0){
+                try{
+                    harvestWrites+=2;
+                    if(arenas.harvest(r,cell)){
+                        s.nextDig=now+r.game.cover().cooldownTicks();
+                        r.harvested(id);
+                        display(p);
+                        return;
+                    }
+                }catch(RuntimeException failure){
+                    blocked.add(r.key);
+                    SmallGame.LOG.error("Harvest aborted "+r.key,failure);
+                    finish(r,false);
+                    return;
+                }
+            }
+        }
+        // Repair client prediction without echoing every repeated action.
+        if(s.lastCorrection!=now){
+            s.lastCorrection=now;
+            p.connection.send(new ClientboundBlockUpdatePacket(p.level(),pos));
+            s.bar.resendSelected(p);
+        }
+    }
     void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         Session s=session(p);
         Room r=seats.get(p.getUUID());
         boolean playing=r!=null && r.game!=null && !r.building;
         if(!locked(p))return;
-        if(sequence>=0 && !s.acceptUse(sequence))return;
+        if(sequence>=0 && !s.acceptUse(sequence)){
+            if(playing && r.hasLoadout())s.bar.resendSelected(p);
+            return;
+        }
         if(playing && p.getInventory().getSelectedSlot()!=8){
+            if(r.hasLoadout()){
+                if(sequence<0 || hand!=net.minecraft.world.InteractionHand.MAIN_HAND ||
+                    p.containerMenu!=p.inventoryMenu || (!s.page.isEmpty()&&!s.page.equals("hud")) ||
+                    !r.items.use(r,p,now))s.bar.resendSelected(p);
+                else display(p);
+                return;
+            }
             if(sequence>=0 && p.containerMenu==p.inventoryMenu && r.hasItem(p.getUUID())){
                 r.items.use(r,p,now);
                 display(p);
@@ -462,15 +526,18 @@ final class Platform {
     private final Deque<Room> terrain=new ArrayDeque<>();
     // One shared budget for construction and teardown, rotating across active jobs.
     private void terrainStep(){
+        int budget=1024-harvestWrites;
+        harvestWrites=0;
+        if(budget<2)return;
         Room r=terrain.pollFirst();
         if(r==null)return;
         try{
             if(r.finished){
-                if(arenas.clearStep(r.pack.id(),r.slot,1024))clearing.remove(r.key);
+                if(arenas.clearStep(r.pack.id(),r.slot,budget))clearing.remove(r.key);
                 else terrain.addLast(r);
                 return;
             }
-            if(!arenas.buildStep(r.pack.id(),r.slot,r.game.board(),1024)){
+            if(!arenas.buildStep(r.pack.id(),r.slot,r.game,budget)){
                 terrain.addLast(r);return;
             }
             var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();

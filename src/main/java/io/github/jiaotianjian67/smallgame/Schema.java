@@ -123,47 +123,77 @@ final class Schema {
             check(Set.of("core:1","arena:underlay","views:hotbar","arena:patterns","rules:exclude_previous",
                 "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
+                "room:large","arena:radius_steps","arena:cover","items:loadout",
                 "room:modes","items:knockback_snowball").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
         for (var v:m.getAsJsonArray("depends")) check(!id(text(v,24,"depends")).equals(str(m,"id")), "自依赖");
         check(str(m,"version").matches("\\d+\\.\\d+\\.\\d+"),"version 需要 x.y.z");
-        int min = number(m,"min",2,8), max = number(m,"max",min,8);
+        int capacity=required.contains("room:large")?16:8;
+        int min = number(m,"min",2,capacity), max = number(m,"max",min,capacity);
         var pack = new Pack(id(str(m,"id")),str(m,"version"),hash,str(m,"name"),str(m,"mode"),
             text(m.get("description"),160,"description"),icon(m),id(str(m,"alias")),min,max,
             number(m,"countdown",1,60),number(m,"grace",0,60),data);
         JsonObject a = data.getAsJsonObject("arena");
-        int area;
+        boolean stepped=a.has("radiusSteps"),covered=a.has("cover");
         if(a.has("shape")){
-            keys(a,"shape radius maxLayers outerMargin layers spacing palette underlay");
+            keys(a,"shape radius radiusSteps maxLayers outerMargin layers spacing palette underlay cover");
             check(required.contains("arena:circle") && str(a,"shape").equals("circle"),"圆形需声明 arena:circle");
-            area=ArenaGeometry.count(number(a,"radius",4,16));
+            if(stepped){
+                check(required.contains("arena:radius_steps"),"缺少 arena:radius_steps");
+                check(!a.has("radius")&&!a.has("maxLayers"),"半径表与固定半径、层数上限互斥");
+                check(a.get("radiusSteps").isJsonArray()&&!a.getAsJsonArray("radiusSteps").isEmpty(),"半径表不能为空");
+                int last=0,radius=4;
+                for(var raw:a.getAsJsonArray("radiusSteps")){
+                    check(raw.isJsonObject(),"半径档位须为对象");
+                    var step=raw.getAsJsonObject();
+                    keys(step,"from radius");
+                    last=number(step,"from",last==0?min:last+1,last==0?min:max);
+                    radius=number(step,"radius",radius,17);
+                }
+            }else number(a,"radius",4,16);
             if(a.has("outerMargin"))number(a,"outerMargin",0,6);
         }else{
-            keys(a,"size layers spacing palette underlay");
+            keys(a,"size layers spacing palette underlay cover");
             int size=number(a,"size",9,25);
             check(size%2==1,"arena.size 需要奇数");
-            area=size*size;
         }
         boolean backed=a.has("underlay");
+        if(covered){
+            check(required.contains("arena:cover")&&backed,"覆盖层需声明 arena:cover 并设置支撑");
+            check(a.get("cover").isJsonObject(),"cover 须为对象");
+            var cover=a.getAsJsonObject("cover");
+            keys(cover,"material min max cooldownTicks");
+            check(str(cover,"material").equals("minecraft:snow"),"覆盖材质仅支持 minecraft:snow");
+            number(cover,"max",number(cover,"min",1,8),8);
+            number(cover,"cooldownTicks",1,40);
+        }
         if(backed) {
             check(required.contains("arena:underlay"),"底层需声明 arena:underlay");
-            check(str(a,"underlay").equals("tnt"),"底层仅支持 tnt");
+            check(str(a,"underlay").equals(covered?"minecraft:snow_block":"tnt"),"支撑与地表不匹配");
         }
         number(a,"spacing",4,6);
         int cells=0;
-        for(int n=min;n<=max;n++) cells=Math.max(cells,effectiveLayers(a,n)*area);
+        for(int n=min;n<=max;n++){
+            int layers=effectiveLayers(a,n);
+            if(stepped||covered||max>8)check(layers==1,"动态半径、覆盖层及大房间仅支持单层");
+            int radius=ArenaGeometry.radius(a,n);
+            int size=radius==0?a.get("size").getAsInt():radius*2+1;
+            ArenaGeometry.validateSpawns(size,n);
+            cells=Math.max(cells,layers*(radius==0?size*size:ArenaGeometry.count(radius)));
+        }
         JsonObject palette = a.getAsJsonObject("palette");
         check(!palette.isEmpty(),"arena.palette 为空");
         for(String key:palette.keySet()) {
-            check(BLOCKS.contains(key) || backed && Set.of("sand","gravel").contains(key), "不支持的地板 "+key);
+            check(covered?key.equals("snow"):BLOCKS.contains(key) || backed && Set.of("sand","gravel").contains(key), "不支持的地板 "+key);
             text(palette.get(key),20,key);
         }
         var variables = rules(data.getAsJsonObject("rules"),backed ? cells*2 : cells,required,a);
         JsonObject views = data.getAsJsonObject("views");
         keys(views,"goal title fields buttons hotbar");
         if(views.has("hotbar")){
+            check(!covered,"工具栏与目标投影互斥");
             check(required.contains("views:hotbar"),"快捷栏需声明 views:hotbar");
             check(str(views,"hotbar").equals("target"),"快捷栏仅支持 target");
         }
@@ -218,7 +248,10 @@ final class Schema {
     }
 
     private static boolean modes(JsonObject rules,Set<String> required,JsonObject arena){
-        if(!rules.has("modes"))return false;
+        if(!rules.has("modes")){
+            check(!arena.has("cover"),"覆盖层必须配置工具模式");
+            return false;
+        }
         check(required.contains("room:modes"),"缺少 room:modes");
         var modes=rules.getAsJsonArray("modes");
         check(modes.size()>=1 && modes.size()<=4,"模式数量须为 1–4");
@@ -226,7 +259,20 @@ final class Schema {
         boolean grants=false;
         for(var raw:modes){
             var mode=raw.getAsJsonObject();
-            keys(mode,"id label grant sparseStages");
+            keys(mode,"id label grant sparseStages loadout");
+            check(mode.has("loadout")==arena.has("cover"),"每种模式的 loadout 与 cover 须成对配置");
+            if(mode.has("loadout")){
+                check(required.containsAll(Set.of("items:loadout","items:knockback_snowball")),"工具模式缺少能力声明");
+                check(!mode.has("grant")&&!mode.has("sparseStages"),"工具模式不支持自动发放或稀疏阶段");
+                check(mode.get("loadout").isJsonObject(),"loadout 须为对象");
+                var kit=mode.getAsJsonObject("loadout");
+                keys(kit,"tool toolSlot item firstSlot lastSlot initial yield");
+                check(str(kit,"tool").equals("wooden_shovel")&&str(kit,"item").equals("knockback_snowball"),"工具或道具未授权");
+                int tool=number(kit,"toolSlot",1,8),first=number(kit,"firstSlot",1,8),last=number(kit,"lastSlot",first,8);
+                check(tool<first||tool>last,"工具槽与消耗品重叠");
+                number(kit,"initial",0,(last-first+1)*16);
+                number(kit,"yield",1,16);
+            }
             if(mode.has("sparseStages"))stages(mode,required,arena);
             check(ids.add(id(str(mode,"id")))&&labels.add(text(mode.get("label"),12,"label")),"重复模式或名称");
             if(!mode.has("grant"))continue;
@@ -319,6 +365,7 @@ final class Schema {
             JsonObject event=entry.getAsJsonObject();
             keys(event,"on when actions");
             String on = id(str(event,"on"));
+            check(!arena.has("cover")||!on.equals("step"),"覆盖层禁止踩踏事件");
             check(names.add(on),"重复事件 "+on);
             if(event.has("when")) check(on.equals("step")&&str(event,"when").equals("unscheduled"), "仅 step 支持 unscheduled");
             boolean timer=false,sound=false;
@@ -328,6 +375,7 @@ final class Schema {
                 check(++cost<=64, "动作超过 64");
                 JsonObject action=item.getAsJsonObject();
                 String op=str(action,"op");
+                check(!arena.has("cover")||!Set.of("choose","removeOthers","restore").contains(op),"覆盖层禁止换图或回填");
                 if(Set.of("step","fall").contains(on)) {
                     check((on.equals("step") && Set.of("erase","particle","sound").contains(op))
                         || (on.equals("fall") && op.equals("eliminate")), "玩家事件不可执行 "+op);

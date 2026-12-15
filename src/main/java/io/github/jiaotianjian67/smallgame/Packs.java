@@ -203,6 +203,7 @@ public final class Packs {
         check(args.length()<=96,"场地参数过长");
         String[] parts=args.trim().split("\\s+");
         JsonObject arena=data.getAsJsonObject("arena");
+        arena.remove("radiusSteps");
         for(int i=1;i<parts.length;i++)check(parts[i].matches("[0-9]{1,2}"),"场地参数须为一至两位整数");
         if(parts[0].equals("square")){
             check(parts.length==2,"用法 shape square 边长");

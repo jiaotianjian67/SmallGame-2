@@ -58,27 +58,44 @@ final class MatchItems {
     }
     void landed(UUID id){jumped.remove(id);}
 
-    void use(Room r,ServerPlayer p,long now){
+    boolean use(Room r,ServerPlayer p,long now){
         UUID id=p.getUUID();
-        if(p.getInventory().getSelectedSlot()==8||!r.hasItem(id))return;
+        int slot=p.getInventory().getSelectedSlot();
+        if(slot<0||slot>=8||!r.hasItem(id))return false;
         AABB area=bounds(r.slot,r.game.board());
-        if(!eligible(r,p,area))return;
+        if(!eligible(r,p,area))return false;
         if(r.item(id).equals("double_jump_feather")){
-            if(jump(r,id,now,!p.onGround()&&!supported(p))){
-                var motion=p.getKnownMovement();
-                p.setDeltaMovement(motion.x,.42,motion.z);
-                p.hurtMarked=true;
-            }
-            return;
+            if(!jump(r,id,now,!p.onGround()&&!supported(p)))return false;
+            var motion=p.getKnownMovement();
+            p.setDeltaMovement(motion.x,.42,motion.z);
+            p.hurtMarked=true;
+            return true;
         }
-        if(active.size()>=CAP||!r.item(id).equals("knockback_snowball"))return;
         Vec3 eye=p.getEyePosition();
-        if(!inside(r,area,eye))return;
+        if(!inside(r,area,eye))return false;
         Vec3 speed=p.getLookAngle().scale(1.3);
-        if(!(speed.lengthSqr()>1&&speed.lengthSqr()<2))return;
-        if(r.consumeItem(p.getUUID(),now))active.add(new Flight(p.getUUID(),eye,speed,now));
+        return speed.lengthSqr()>1&&speed.lengthSqr()<2&&launch(r,id,slot,now,eye,speed);
     }
 
+    boolean launch(Room r,UUID id,int slot,long now,Vec3 eye,Vec3 speed){
+        if(slot<0||slot>=8||!present(r,id)||now<r.start)return false;
+        var belt=r.belt(id);
+        if(belt!=null){
+            // Per-owner shares reserve two flights for each of up to sixteen players.
+            if(active.size()>=32)return false;
+            int owned=0;
+            for(var shot:active)if(shot.owner.equals(id)&&++owned>=2)return false;
+            if(!belt.consume(slot,now))return false;
+        }else{
+            if(r.pack.max()>8){
+                if(active.size()>=16)return false;
+                for(var shot:active)if(shot.owner.equals(id))return false;
+            }else if(active.size()>=CAP)return false;
+            if(!r.item(id).equals("knockback_snowball")||!r.consumeItem(id,now))return false;
+        }
+        active.add(new Flight(id,eye,speed,now));
+        return true;
+    }
     // The segment ends at the first solid obstacle. A target behind that point is never considered.
     static Optional<Vec3> contact(AABB box,Vec3 from,Vec3 end){
         return box.contains(from)?Optional.of(from):box.clip(from,end);
@@ -99,14 +116,19 @@ final class MatchItems {
             var player=server.getPlayerList().getPlayer(id);
             if(eligible(r,player,area))players.add(player);
         }
+        // Limit trail fanout; rotate the visual budget without skipping any collision checks.
+        int skip=active.size()>8?(int)((now/2*8)%active.size()):0;
+        int index=0, total=active.size();
         for(var it=active.listIterator();it.hasNext();){
+            int ordinal=index++;
             Flight f=it.next();
             ServerPlayer source=server.getPlayerList().getPlayer(f.owner);
             if(f.expired(now)||!players.contains(source)||!inside(r,area,f.pos)){it.remove();continue;}
             Flight next=f.step();
             boolean leaving=!inside(r,area,next.pos);
             Vec3 end=leaving?clipExit(r,area,f.pos,next.pos):next.pos;
-            var block=r.matchLevel.clip(new ClipContext(f.pos,end,ClipContext.Block.COLLIDER,
+            var block=r.matchLevel.clip(new ClipContext(f.pos,end,
+                r.hasLoadout()?ClipContext.Block.OUTLINE:ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE,source));
             boolean stopped=leaving||block.getType()!=HitResult.Type.MISS;
             end=block.getLocation();
@@ -127,7 +149,7 @@ final class MatchItems {
                 end=f.pos.add(f.velocity.normalize().scale(Math.sqrt(nearest)));
                 stopped=true;
             }
-            if(stopped||(now-f.born)%2==0){
+            if((stopped||(now-f.born)%2==0) && (ordinal+total-skip)%total<8){
                 for(var p:players)r.matchLevel.sendParticles(p,ParticleTypes.ITEM_SNOWBALL,false,false,
                     end.x,end.y,end.z,stopped?8:3,.055,.055,.055,stopped?.08:.01);
             }

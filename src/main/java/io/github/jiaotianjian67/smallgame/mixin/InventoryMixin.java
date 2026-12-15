@@ -40,6 +40,9 @@ abstract class InventoryMixin {
         if(!SmallGame.locked(player))return;
         player.connection.ackBlockChangesUpTo(packet.getSequence());
         switch(packet.getAction()){
+            case START_DESTROY_BLOCK,STOP_DESTROY_BLOCK,ABORT_DESTROY_BLOCK ->
+                SmallGame.dig(player,packet.getPos(),packet.getSequence(),
+                    packet.getAction()==ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK);
             case DROP_ITEM,DROP_ALL_ITEMS,SWAP_ITEM_WITH_OFFHAND -> player.containerMenu.sendAllDataToRemote();
             default -> {}
         }

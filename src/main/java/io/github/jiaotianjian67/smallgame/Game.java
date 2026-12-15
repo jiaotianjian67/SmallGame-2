@@ -15,6 +15,8 @@ public final class Game {
     private final Set<Pos> missing = new HashSet<>();
     private final Random random;
     private Board board;
+    private final Cover cover;
+    Cover cover(){return cover;}
     private final JsonObject views;
     private final List<Button> buttons;
     private final Map<String,String> names = new LinkedHashMap<>();
@@ -48,7 +50,7 @@ public final class Game {
         rules.getAsJsonObject("variables").entrySet().forEach(e -> variables.put(e.getKey(),e.getValue().getAsInt()));
         for(var e:rules.getAsJsonArray("events")) events.put(str(e.getAsJsonObject(),"on"),e.getAsJsonObject());
         var arena=data.getAsJsonObject("arena");
-        int circle=arena.has("radius")?arena.get("radius").getAsInt():0;
+        int circle=ArenaGeometry.radius(arena,players.size());
         int margin=arena.has("outerMargin")?arena.get("outerMargin").getAsInt():(circle>0?3:0);
         int size=circle>0?circle*2+1:arena.get("size").getAsInt(), spacing=arena.get("spacing").getAsInt();
         int depth=effectiveLayers(arena,players.size()), radius=size/2;
@@ -68,6 +70,7 @@ public final class Game {
         }
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin);
+        cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
         emit("start",null,null,null);
     }
 

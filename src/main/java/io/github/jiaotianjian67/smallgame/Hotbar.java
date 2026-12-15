@@ -2,6 +2,9 @@ package io.github.jiaotianjian67.smallgame;
 
 import java.util.*;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.advancements.criterion.BlockPredicate;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -18,15 +21,40 @@ public final class Hotbar {
     private ServerPlayer owner;
     private ItemStack offhand;
     private String item="";
+    private Loadout.Belt belt;
+    private int revision;
     int opening=-1;
+
+    private static ItemStack tool(){
+        var stack=new ItemStack(Items.WOODEN_SHOVEL);
+        var snow=BlockPredicate.Builder.block().of(BuiltInRegistries.BLOCK,Blocks.SNOW).build();
+        stack.set(DataComponents.CAN_BREAK,new AdventureModePredicate(List.of(snow)));
+        stack.set(DataComponents.UNBREAKABLE,net.minecraft.util.Unit.INSTANCE);
+        stack.set(DataComponents.TOOLTIP_DISPLAY,TooltipDisplay.DEFAULT
+            .withHidden(DataComponents.CAN_BREAK,true).withHidden(DataComponents.UNBREAKABLE,true)
+            .withHidden(DataComponents.ATTRIBUTE_MODIFIERS,true));
+        stack.set(DataComponents.CUSTOM_NAME,Component.literal("§b木铲 · 左键采集一层"));
+        return stack;
+    }
+
+    void resendSelected(ServerPlayer p){
+        if(!locked||p!=owner)return;
+        int slot=p.getInventory().getSelectedSlot();
+        if(slot<0||slot>=overlay.length)return;
+        p.connection.send(new ClientboundSetPlayerInventoryPacket(slot,
+            overlay[slot]!=null?overlay[slot]:p.getInventory().getItem(slot)));
+    }
 
     void update(ServerPlayer p,boolean active,Room room){
         boolean match=room!=null && room.game!=null && !room.building;
         String next=match?room.game.hotbarTarget():"";
         boolean fresh=owner!=p;
+        var nextBelt=active&&match?room.belt(p.getUUID()):null;
+        boolean sameBelt=nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
-        if(!fresh && active==locked && match==playing && next.equals(target) && kind.equals(item))return;
+        if(!fresh && sameBelt && active==locked && match==playing && next.equals(target) && kind.equals(item))return;
         if(fresh || locked!=active)InventoryLock.sync(p,active);
+        belt=nextBelt;revision=belt==null?0:belt.revision();
         owner=p;locked=active;playing=match;target=next;
         if(!kind.equals(item)||fresh&&!kind.isEmpty()){
             item=kind;
@@ -42,6 +70,10 @@ public final class Hotbar {
         for(int slot=0;slot<9;slot++){
             ItemStack before=overlay[slot];
             ItemStack after=!active?null:slot==(match?8:0)?compass:preview;
+            if(belt!=null&&slot<8){
+                int count=belt.count(slot);
+                after=slot==belt.spec.toolSlot()-1?tool():count>0?new ItemStack(Items.SNOWBALL,count):null;
+            }
             overlay[slot]=after;
             if(before==null && after==null)continue;
             if(!fresh && before!=null && after!=null && ItemStack.matches(before,after))continue;

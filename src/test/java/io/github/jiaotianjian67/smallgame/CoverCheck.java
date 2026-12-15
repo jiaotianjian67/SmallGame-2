@@ -1,0 +1,61 @@
+package io.github.jiaotianjian67.smallgame;
+
+import com.google.gson.JsonObject;
+import java.util.*;
+import static io.github.jiaotianjian67.smallgame.Api.*;
+
+public final class CoverCheck {
+    private static Cover create(Board board,int min,int max,long seed){
+        var config=new JsonObject();
+        config.addProperty("min",min);
+        config.addProperty("max",max);
+        config.addProperty("cooldownTicks",8);
+        return new Cover(board,config,seed);
+    }
+
+    public static void main(String[] args){
+        var cells=new HashMap<Pos,String>();
+        for(int z=-17;z<=17;z++)for(int x=-17;x<=17;x++)
+            if(ArenaGeometry.tile(x,z,17))cells.put(new Pos(x,0,z),"minecraft:snow");
+        var board=new Board(35,1,4,cells,"minecraft:snow_block",17,3);
+        assert cells.size()==901;
+        Pos center=new Pos(0,0,0);
+        for(int start:new int[]{1,2,8}){
+            var cover=create(board,start,start,7);
+            var other=create(board,start,start,7);
+            assert cover.cooldownTicks()==8;
+            try {
+                cover.harvest(center,n->{throw new IllegalStateException("injected");});
+                throw new AssertionError("missing failure");
+            }catch(IllegalStateException expected){assert expected.getMessage().equals("injected");}
+            assert cover.layers(center)==start;
+            var writes=new ArrayList<Integer>();
+            for(int i=start;i>0;i--){
+                assert cover.harvest(center,writes::add);
+                assert cover.layers(center)==i-1;
+                assert writes.getLast()==i-1;
+            }
+            assert !cover.harvest(center,writes::add);
+            assert !cover.harvest(new Pos(0,-1,0),writes::add);
+            assert !cover.harvest(new Pos(17,0,17),writes::add);
+            assert writes.size()==start;
+            assert other.layers(center)==start;
+        }
+        for(int seed=0;seed<32;seed++){
+            var cover=create(board,1,8,seed);
+            var replay=create(board,1,8,seed);
+            Set<Integer> heights=new HashSet<>();
+            for(Pos p:cells.keySet()){
+                int h=cover.layers(p);
+                assert h>=1 && h<=8 && h==replay.layers(p);
+                heights.add(h);
+                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+                    int adjacent=cover.layers(new Pos(p.x()+x,0,p.z()+z));
+                    assert adjacent==0 || Math.abs(h-adjacent)<=2;
+                }
+            }
+            assert heights.size()==8;
+        }
+        System.out.println("CoverCheck PASS 901 cells, 32 seeds, adjacency, 1/2/8 digs, exhaustion, failed write, isolation");
+    }
+}

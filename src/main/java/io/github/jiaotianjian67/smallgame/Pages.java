@@ -179,6 +179,11 @@ final class Pages {
     }
     static void modeHints(List<Field> fields,Room.Mode mode){
         fields.add(f("mode","当前模式",mode.label()));
+        var kit=mode.loadout();
+        if(kit!=null){
+            fields.add(new Field("tool","第 "+kit.toolSlot()+" 格左键采集","每层 +"+kit.yieldPerLayer()+" 枚，挖穿后留洞","minecraft:wooden_shovel"));
+            fields.add(new Field("ammo","第 "+kit.firstSlot()+"–"+kit.lastSlot()+" 格右键投掷","初始 "+kit.initial()+" 枚，9 格指南针","minecraft:snowball"));
+        }
         if(mode.intervalTicks()>0)
             fields.add(f("grant","定时道具",GrantClock.period(mode.intervalTicks())+"，仅留 1 件"));
         if(mode.from()>0){

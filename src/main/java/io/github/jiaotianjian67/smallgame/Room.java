@@ -6,7 +6,7 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 final class Room {
     record Stage(int from,int safeCells) {}
     record Mode(String id,String label,int from,int every,int intervalTicks,List<String> pool,
-                int repeatFrom,List<Stage> sparseStages) {
+                int repeatFrom,List<Stage> sparseStages,Loadout loadout) {
         boolean grants(int round){
             if(from==0||round<from)return false;
             int base=repeatFrom==0?from:repeatFrom;
@@ -20,6 +20,7 @@ final class Room {
     final MatchItems items=new MatchItems();
     private final Map<UUID,String> charges=new HashMap<>();
     private final Map<UUID,String> notices=new HashMap<>();
+    private final Map<UUID,Loadout.Belt> belts=new HashMap<>();
     private long lastPeriod;
     private final Map<UUID,Long> consumed=new HashMap<>();
     final Pack pack;
@@ -57,7 +58,7 @@ final class Room {
                 grant!=null&&grant.has("every")?grant.get("every").getAsInt():1,interval,
                 interval==0?List.of():grant.getAsJsonArray("pool").asList().stream().map(v->v.getAsString()).toList(),
                 grant!=null&&grant.has("repeatFrom")?grant.get("repeatFrom").getAsInt():0,
-                List.copyOf(stages)));
+                List.copyOf(stages),Loadout.parse(mode.getAsJsonObject("loadout"))));
         }
         return List.copyOf(result);
     }
@@ -77,8 +78,9 @@ final class Room {
     }
     void grantItems(){grantItems(start);}
     boolean grantItems(long now){
-        if(game==null||finished||game.done()){charges.clear();notices.clear();return false;}
+        if(game==null||finished||game.done()){charges.clear();notices.clear();belts.clear();return false;}
         if(building||selected==null)return false;
+        if(!belts.isEmpty())belts.keySet().removeIf(id->!game.alive(id));
         if(!charges.isEmpty())charges.keySet().removeIf(id->!game.alive(id));
         if(selected.intervalTicks()>0){
             long period=(now-start)/selected.intervalTicks();
@@ -115,16 +117,31 @@ final class Room {
         if(elapsed<0||elapsed>=40)return "";
         return "获得道具 · "+("double_jump_feather".equals(kind)?"二段跳羽毛":"击退雪球");
     }
+    boolean hasLoadout(){return selected!=null&&selected.loadout()!=null;}
+    Loadout.Belt belt(UUID id){return MatchItems.present(this,id)?belts.get(id):null;}
+    boolean isTool(UUID id,int slot){
+        var belt=belt(id);
+        return belt!=null && slot==belt.spec.toolSlot()-1;
+    }
+    void harvested(UUID id){
+        var belt=belt(id);
+        if(belt!=null)belt.harvest();
+    }
     void offlineItems(UUID id){
+        var belt=belts.get(id);
+        if(belt!=null)belt.clear();
         if(selected!=null&&selected.intervalTicks()>0)charges.remove(id);
         notices.remove(id);
     }
-    boolean hasItem(UUID id){return !item(id).isEmpty();}
+    boolean hasItem(UUID id){
+        var belt=belt(id);
+        return belt!=null?belt.total()>0:!item(id).isEmpty();
+    }
     String item(UUID id){
         return MatchItems.present(this,id)?charges.getOrDefault(id,""):"";
     }
     boolean consumeItem(UUID id,long tick){
-        if(!hasItem(id)||tick<=consumed.getOrDefault(id,Long.MIN_VALUE))return false;
+        if(item(id).isEmpty()||tick<=consumed.getOrDefault(id,Long.MIN_VALUE))return false;
         if(selected.intervalTicks()>0&&tick<start+lastPeriod*selected.intervalTicks())return false;
         charges.remove(id);consumed.put(id,tick);
         return true;
@@ -153,7 +170,7 @@ final class Room {
         else if(countdown==0)countdown=now+20L*pack.countdown();
     }
     void remove(UUID id,long now){
-        charges.remove(id);consumed.remove(id);notices.remove(id);
+        belts.remove(id);charges.remove(id);consumed.remove(id);notices.remove(id);
         members.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
     }
@@ -161,10 +178,11 @@ final class Room {
         evaluate(now);
         if(countdown==0||countdown>now||game!=null)throw new IllegalStateException("开局条件变化");
         start=now;game=new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected);
+        if(hasLoadout())for(UUID id:members.keySet())belts.put(id,new Loadout.Belt(selected.loadout()));
     }
     boolean finish(){
         if(finished)return false;
-        charges.clear();consumed.clear();notices.clear();items.clear();matchLevel=null;
+        belts.clear();charges.clear();consumed.clear();notices.clear();items.clear();matchLevel=null;
         finished=true;return true;
     }
 }
