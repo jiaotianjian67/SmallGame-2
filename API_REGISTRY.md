@@ -1,12 +1,12 @@
 # 当前接口和能力清单
 
-核对目标 0.1.0-rc.1。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
+核对目标 0.1.0-rc.2。下列为已实现能力索引。新增提案见 [需求池](API_REQUESTS.md)。本文件不会注册新能力。实际可用范围由加载器和运行时代码决定。
 
 ## ZIP 作者可用的接口
 
 |要做的事|当前可用|主要限制与原始定义|
 |---|---|---|
-|声明兼容性|format 1、L1、requires 中可识别 core:1|optional 不会启用新功能。depends 按包 ID 检查，尚无版本范围。[格式](docs/packs/format.md)|
+|声明兼容性|format 1、L1、requires 中可识别 core:1、arena:underlay 和 views:hotbar|optional 不会启用新功能。depends 按包 ID 检查，尚无版本范围。[格式](docs/packs/format.md)|
 |分配场地|预注册维度，单游戏 4 房，独立准备区|地板为奇数边长正方形，可用人数算层数。不能在 ZIP 指定任意世界或建筑。[场地](docs/server/world.md)|
 |监听事件|start、step、fall、定时器可达的自定义事件名|step 可用 unscheduled 去重。自定义名称不会自动监听 Minecraft 事件。[规则](docs/game/rules.md)|
 |触发动作|step 用 erase、particle，fall 用 eliminate。其余按规则使用 choose、timer、increment、removeOthers、restore|每次事件最多安排一个后续计时器，禁止任意脚本和命令。[运行时](docs/game/runtime.md)|

@@ -1,8 +1,14 @@
-# SmallGame 0.1.0-rc.1
+# SmallGame 0.1.0-rc.2
 
 Minecraft Java 26.1.2 的 Fabric 小游戏平台。服主通过一个核心 JAR 在线装载玩法 ZIP。玩家可用纯原版进入，与安装相同 JAR 的增强客户端同局。
 
 **仅用于独立测试服和测试角色。** 进入房间时会暂存并清空背包，快照位于内存。进程崩溃、强杀、断电可能造成物品或世界数据丢失。不要在正式生存世界使用。
+
+## 本版试玩
+
+专用服加载玩法后默认进入大厅模式。非比赛时右键第 1 格指南针，比赛时右键第 9 格。物品均为客户端投影。原版仍能打开本地背包，服务器拒绝操作。增强端更新到同版后拦截背包界面。大厅模式也限制使用物品、破坏、攻击和实体交互。混合用途服务器可用 JVM 参数 `-Dsmallgame.serverLobby=false` 将限制和指南针缩到房间内。
+
+本机固定试玩服沿用 127.0.0.1:25585 和 .local/server/world，无需重新初始化。双端截图见交付目录的《功能图解.md》。从 rc.1 升级时先停服备份、替换 JAR，再同名替换两个示例 ZIP。自行编辑过的包先比对内容，旧包可保留。
 
 ## 项目协作
 
@@ -10,7 +16,7 @@ Minecraft Java 26.1.2 的 Fabric 小游戏平台。服主通过一个核心 JAR 
 
 ## 快速安装
 
-1. 准备新测试世界或可完整还原的副本，停服备份整个世界及 mods。使用 Java 25、Fabric Loader 0.19.3、Fabric API 0.154.0+26.1.2。将 Fabric API 与 smallgame-0.1.0-rc.1.jar 放进服务端 mods，勿保留多份核心。启动服务器。
+1. 准备新测试世界或可完整还原的副本，停服备份整个世界及 mods。使用 Java 25、Fabric Loader 0.19.3、Fabric API 0.154.0+26.1.2。将 Fabric API 与 smallgame-0.1.0-rc.2.jar 放进服务端 mods，勿保留多份核心。启动服务器。
 2. 无需安装游戏包即可执行 `/sg` 查看空大厅。管理员执行 `/sg init`，仅在预注册空白维度启用场地。每款玩法独占一个维度，四个房间各有准备平台和独立比赛区域。默认 8 个可分配维度，映射保存在世界目录。
 3. 将 TNTRun.zip 原样放入 `<世界目录>/smallgame/packs/`。不是模组目录，也无需解压。管理员执行 `/sg reload`，等待回复。执行 `/sg status` 查看加载情况。
 4. 一位玩家使用原版 26.1.2，另一位安装上述 Loader、Fabric API 和同一 SmallGame JAR。无需专门资源包。两人通过 `/sg` 查看玩法并选同一房间，也可执行 `/sg join tntrun:1`。在准备区点击准备或执行 `/sg ready`。
@@ -22,13 +28,14 @@ Minecraft Java 26.1.2 的 Fabric 小游戏平台。服主通过一个核心 JAR 
 游戏内 `/sg help`、`/sg help 2` 等按权限分页。管理员通常为权限等级 3 及以上的 OP 或控制台。根目录[指令树](指令树.md)按两个示例生成，世界内 `smallgame/指令树.md` 在启动和目录更新时生成，列全量指令和当前玩法房号。不要直接编辑生成文件。
 
 ```text
-/sg edit tntrun set arena.layers "players * 2"
+/sg edit tntrun set arena.layers 6
+/sg edit tntrun set arena.spacing 5
 /sg edit tntrun set views.title "疾跑挑战"
 /sg edit tntrun validate
 /sg edit tntrun save
 ```
 
-每条命令等上一条返回后再执行。修改已有的 manifest、arena、rules、views 字段或数组，数字不带引号，文本用 JSON 双引号，数组下标从 0 起。草稿按包共享，重启丢失。放弃草稿用 `/sg edit tntrun discard`。保存前检查磁盘修订，备份至同目录 .zip.bak。热更新只影响新房，旧房清空前继续使用原修订。
+层数可设 1–16，恢复默认用 `/sg edit tntrun set arena.layers "players * 2"`。层顶间距 4–6 格。每条命令等上一条返回后再执行。修改已有的 manifest、arena、rules、views 字段或数组，数字不带引号，文本用 JSON 双引号，数组下标从 0 起。草稿按包共享，重启丢失。放弃草稿用 `/sg edit tntrun discard`。保存前检查磁盘修订，备份至同目录 .zip.bak。热更新只影响新房，旧房清空前继续使用原修订。
 
 ## 回退与已知限制
 
@@ -36,4 +43,4 @@ Minecraft Java 26.1.2 的 Fabric 小游戏平台。服主通过一个核心 JAR 
 - 平台回退先让玩家退出，正常停服，恢复成套世界备份和原 mods 后重启。首版没有跨进程恢复。遇到场地隔离时保留日志并恢复测试备份，避免直接将损坏区域重新开放。
 - 建场和清理同步运行，观察到单 tick 平台耗时峰值约 67 ms。当前环境未完成所有 GUI 缩放、真人鼠标操作、拒绝外部资源包和公网认证测试。
 
-开发者入口为 [START_HERE.md](START_HERE.md)，复测和限制见 [HANDOFF.md](HANDOFF.md)。本地交付位于 dist/0.1.0-rc.1，详见其中的验证记录。
+开发者入口为 [START_HERE.md](START_HERE.md)，复测和限制见 [HANDOFF.md](HANDOFF.md)。本地交付位于 dist/0.1.0-rc.2，详见其中的验证记录。

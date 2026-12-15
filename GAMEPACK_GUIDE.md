@@ -1,6 +1,6 @@
 # 在旁路对话开发和迭代小游戏 ZIP
 
-当前目标 0.1.0-rc.1。下文以 timed_floor 为示范 ID，不代表已有游戏或已分配任务。
+当前目标 0.1.0-rc.2。下文以 timed_floor 为示范 ID，不代表已有游戏或已分配任务。
 
 ## 在哪里开对话
 
@@ -9,12 +9,14 @@
 3. 新建时复制下方第一段。已有包优先回原旁路对话继续，也可以开新对话贴第二段和文件路径。用自己的需求替换示范内容。
 4. 结束时把旁路输出的交接摘要贴回主对话。共享目录里的文件可直接核查，独立工作树还要提供目录与提交。聊天记录、已部署包与任务状态不会自动同步。
 
+两段开发提示词都可独立使用。发送前替换游戏 ID、分支描述、版本和玩法。只有你在对话中发出授权才可执行对应的 GitHub 操作。仅本地试做时，把授权及交接段替换为“仅本地试做，不创建 Issue、分支或 PR，不提交、不推送、不部署、不发布，交回本地路径和测试结果”。
+
 ## 新建游戏
 
-可直接复制下段试做一款限时生存游戏。
+下面以限时生存游戏为例。
 
 ```text
-在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容 0.1.0-rc.1。
+在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容 0.1.0-rc.2。
 读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md、API_REGISTRY.md、
 docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 游戏名「限时地板」，id 和 alias 为 timed_floor，玩法版本 1.0.0。
@@ -25,7 +27,18 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 交付 timed_floor.zip、SHA-256、玩法说明、安装回退步骤、实测与未测清单。
 按指南验证 ZIP 根目录并使用现有加载器复核。若缺少能力，按 API_REQUESTS.md
 给出申请，不发明字段，不自行改核心、示例或共享文档，不覆盖已部署文件。
-不推送、不发布、不升级平台。结束时给我可贴回主对话的交接摘要。
+不升级平台。
+
+以目标版本的 API_REGISTRY.md、docs/packs/format.md 和实际加载器为准。若 origin/main 仍为旧版，
+只在独立分支提交本包，使用本地主工程的目标版本只读校验，PR 写明依赖，禁止夹带核心提交。
+测试统一协调原服 127.0.0.1:25585，不另开服、不自行部署。交付中文功能图解和实机截图，
+未获测试时段或未能取图就标未测并列出复测步骤。
+
+我明确授权你在 jiaotianjian67/SmallGame-2 查重并创建本任务的 GitHub Issue，已有同一任务则复用。
+按 BRANCH_POLICY.md 从确认过的 origin/main 创建独立工作树和 gamepack/<Issue编号>-timed-floor 分支。
+仅提交本游戏目录的变更，推送该独立分支到 origin，并按 PR_POLICY.md 创建指向 main 的 PR，
+正文用 Refs #编号 关联 Issue。不得推送 main、强推、合并、打标签、发布或操作正式服。
+交回 Issue 和 PR 链接、工作树路径、基线与提交 SHA、验证结果和阻塞项。
 ```
 
 ## 迭代已有游戏
@@ -34,7 +47,8 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 
 ```text
 继续维护 SmallGame 游戏 timed_floor。仅允许写 gamepacks/timed_floor/。
-当前平台 0.1.0-rc.1，当前实际运行包为
+先读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md 和 API_REGISTRY.md。
+当前平台 0.1.0-rc.2，当前实际运行包为
 gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 先核对旧包哈希、源文件和现有验收记录。保留旧包，不覆盖任何历史交付。
 目标玩法版本 1.0.1。只将踩踏消失延迟从 12 tick 改成 10 tick，
@@ -42,8 +56,18 @@ gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 若基线不符，先列出差异。若当前能力不够，按 API_REQUESTS.md 提出需求。
 更新 src/，新产物写入 releases/1.0.1/timed_floor.zip。
 列出四个 JSON 的实际差异、新旧 SHA-256、验证证据和同名回退步骤。
-检查新旧房修订隔离。没做的测试标明未测。不要改核心或其他游戏，
-不要操作正式服务器、推送或发布。给我可贴回主对话的摘要。
+检查新旧房修订隔离。没做的测试标明未测。不要改核心或其他游戏，不升级平台。
+
+以目标版本的 API_REGISTRY.md、docs/packs/format.md 和实际加载器为准。若 origin/main 仍为旧版，
+只在独立分支提交本包，使用本地主工程的目标版本只读校验，PR 写明依赖，禁止夹带核心提交。
+测试统一协调原服 127.0.0.1:25585，不另开服、不自行部署。交付中文功能图解和实机截图，
+未获测试时段或未能取图就标未测并列出复测步骤。
+
+我明确授权你在 jiaotianjian67/SmallGame-2 查重并创建本任务的 GitHub Issue，已有同一任务则复用。
+按 BRANCH_POLICY.md 从确认过的 origin/main 创建独立工作树和 gamepack/<Issue编号>-timed-floor-delay 分支。
+仅提交本游戏目录的变更，推送该独立分支到 origin，并按 PR_POLICY.md 创建指向 main 的 PR，
+正文用 Refs #编号 关联 Issue。不得推送 main、强推、合并、打标签、发布或操作正式服。
+交回 Issue 和 PR 链接、工作树路径、基线与提交 SHA、验证结果和阻塞项。
 ```
 
 **只有一个现成 ZIP 时**，把它的绝对路径发给旁路对话，并补充“先只读核对四个 JSON，保留原 ZIP 和哈希，在新目录建立源文件，再做本次修改”。改内置示例时同样先复制到专属目录。要和原版示例共存，必须另取 id、alias 和文件名。
@@ -98,7 +122,7 @@ Get-Item -LiteralPath $zip
 
 ## 验收与回退
 
-1. 使用隔离世界和测试角色。记录当前核心 JAR、游戏包版本和 SHA-256，旧包移至加载目录外保存副本。已有服内编辑草稿时先与编辑者协调。
+1. 由主对话在固定测试服安排时段，使用独立测试角色。记录当前核心 JAR、游戏包版本和 SHA-256，旧包移至加载目录外保存副本。已有服内编辑草稿时先与编辑者协调。
 2. 将新 ZIP 放入测试世界 smallgame/packs/，升级时同名替换。首次启用预设场地执行 `/sg init`。执行 `/sg reload` 等回复。核对 `/sg status`、`/sg help`、世界目录 smallgame/指令树.md 及 `/sg game timed_floor`。加载成功仍需确认可用维度。
 3. 两名玩家执行 `/sg join timed_floor:1`、`/sg ready`。检查原版与增强 HUD、关键数值、退出、结算、位置和背包。示范玩法验证踩踏延迟、最后一人胜出和超时无人获胜。
 4. 迭代时先让旧房占座，再替换和重载。另开 2 号房用新规则。核对服务端日志中两个修订的 SHA-256，验证旧局不变、新局生效。单独记录未测项目。
@@ -108,6 +132,7 @@ Get-Item -LiteralPath $zip
 
 ```text
 请只读审查旁路交付。游戏 ID、版本、目录、基线提交为 <填写>。
+Issue 和 PR 链接、工作树路径、分支及提交 SHA 为 <填写>。
 本次改动为 <填写>，新旧 ZIP 路径和哈希为 <填写>。
 已通过 <填写>，未验证 <填写>，需要公共接口 <无或需求编号>。
 请核查兼容性、回退路径和遗漏，先不要合并、推送或发布。
