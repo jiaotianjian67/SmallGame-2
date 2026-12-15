@@ -50,7 +50,7 @@ abstract class InventoryMixin {
     private void smallgame$use(ServerboundUseItemPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
         player.connection.ackBlockChangesUpTo(packet.getSequence());
-        SmallGame.use(player,packet.getHand());
+        SmallGame.use(player,packet.getHand(),packet.getSequence());
         ci.cancel();
     }
 
@@ -58,14 +58,14 @@ abstract class InventoryMixin {
     private void smallgame$useOn(ServerboundUseItemOnPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
         player.connection.ackBlockChangesUpTo(packet.getSequence());
-        SmallGame.use(player,packet.getHand());
+        SmallGame.use(player,packet.getHand(),packet.getSequence());
         ci.cancel();
     }
 
     @Inject(method="handleInteract",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$interact(ServerboundInteractPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
-        SmallGame.use(player,packet.hand());
+        SmallGame.use(player,packet.hand(),-1);
         ci.cancel();
     }
 

@@ -204,9 +204,10 @@ function join(name) {
             'frames received',down,rx,'sent',up,tx,'window',window,state);
         if(mode!=='play')return log('waiting',mode);
         if(cmd==='hello')return hello();
-        if(/^use [1-9]$/.test(cmd)){
-            send(53,Buffer.from([0,Number(cmd.slice(4))-1]));
-            return send(67,vi(0),vi(1),Buffer.alloc(8));
+        if(/^use [1-9](?: [0-9]{1,6})?$/.test(cmd)){
+            const [,slot,sequence='1']=cmd.split(' ');
+            send(53,Buffer.from([0,Number(slot)-1]));
+            return send(67,vi(0),vi(Number(sequence)),Buffer.alloc(8));
         }
         if(cmd==='drop')return send(41,vi(4),Buffer.alloc(9),vi(2));
         if(cmd==='swap')return send(41,vi(6),Buffer.alloc(9),vi(3));

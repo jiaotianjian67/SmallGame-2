@@ -112,7 +112,8 @@ final class Schema {
         Set<String> required = new HashSet<>();
         for (var v:m.getAsJsonArray("requires")) {
             String capability=text(v,48,"requires");
-            check(Set.of("core:1","arena:underlay","views:hotbar").contains(capability), "缺少必需能力 "+v);
+            check(Set.of("core:1","arena:underlay","views:hotbar","arena:patterns","rules:exclude_previous",
+                "room:modes","items:knockback_snowball").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -139,7 +140,7 @@ final class Schema {
             check(BLOCKS.contains(key) || backed && Set.of("sand","gravel").contains(key), "不支持的地板 "+key);
             text(palette.get(key),20,key);
         }
-        var variables = rules(data.getAsJsonObject("rules"),backed ? cells*2 : cells);
+        var variables = rules(data.getAsJsonObject("rules"),backed ? cells*2 : cells,required,a);
         JsonObject views = data.getAsJsonObject("views");
         keys(views,"goal title fields buttons hotbar");
         if(views.has("hotbar")){
@@ -176,8 +177,57 @@ final class Schema {
         return pack;
     }
 
-    private static Set<String> rules(JsonObject r,int cells) {
-        keys(r,"variables events end tie");
+    private static boolean modes(JsonObject rules,Set<String> required){
+        if(!rules.has("modes"))return false;
+        check(required.contains("room:modes"),"缺少 room:modes");
+        var modes=rules.getAsJsonArray("modes");
+        check(modes.size()>=1 && modes.size()<=4,"模式数量须为 1–4");
+        Set<String> ids=new HashSet<>(),labels=new HashSet<>();
+        boolean grants=false;
+        for(var raw:modes){
+            var mode=raw.getAsJsonObject();
+            keys(mode,"id label grant");
+            check(ids.add(id(str(mode,"id")))&&labels.add(text(mode.get("label"),12,"label")),"重复模式或名称");
+            if(!mode.has("grant"))continue;
+            grants=true;
+            var grant=mode.getAsJsonObject("grant");
+            keys(grant,"item from every");
+            check(required.contains("items:knockback_snowball")&&str(grant,"item").equals("knockback_snowball"),
+                "未声明或未知道具，需 items:knockback_snowball");
+            number(grant,"from",1,1000000);
+            if(grant.has("every"))number(grant,"every",1,1000000);
+        }
+        return grants;
+    }
+
+    private static boolean selection(JsonObject action,Set<String> required,JsonObject arena,int cells){
+        keys(action,"op patterns excludePrevious sparseFrom");
+        if(action.has("excludePrevious")){
+            check(required.contains("rules:exclude_previous"),"缺少 rules:exclude_previous");
+            check(action.getAsJsonPrimitive("excludePrevious").isBoolean(),"excludePrevious 须为布尔");
+        }
+        if(action.has("sparseFrom")){
+            check(action.has("patterns"),"sparseFrom 需要 patterns");
+            number(action,"sparseFrom",1,1000000);
+        }
+        if(!action.has("patterns"))return false;
+        check(required.contains("arena:patterns"),"缺少 arena:patterns");
+        int size=arena.get("size").getAsInt();
+        check(!arena.has("underlay") && cells==size*size,"图案仅允许单层且无底层");
+        check(arena.getAsJsonObject("palette").size()<=Math.min(8,size/2+1),"图案调色板过大");
+        JsonArray pool=action.getAsJsonArray("patterns");
+        check(pool.size()>=1 && pool.size()<=3,"图案数量须为 1–3");
+        Set<String> names=new HashSet<>();
+        for(var raw:pool){
+            String name=text(raw,16,"patterns");
+            check(Set.of("stripes","checker","rings").contains(name)&&names.add(name),"图案未知或重复 "+name);
+        }
+        return true;
+    }
+
+    private static Set<String> rules(JsonObject r,int cells,Set<String> required,JsonObject arena) {
+        keys(r,"variables events end tie modes");
+        boolean grants=modes(r,required);
         check(str(r,"tie").equals("none"),"平局策略不受支持");
         if(r.has("end") && r.get("end").isJsonObject()) {
             JsonObject end=r.getAsJsonObject("end");
@@ -193,7 +243,7 @@ final class Schema {
         JsonArray events = r.getAsJsonArray("events");
         Set<String> names = new HashSet<>(), refs = new HashSet<>();
         int cost=0, bulkWrites=0;
-        boolean hasErase=false;
+        boolean hasErase=false, patterned=false, plain=false, multiple=false;
         Map<String,String> timers=new HashMap<>();
         Set<String> selects=new HashSet<>(),filters=new HashSet<>();
         for(var entry:events) {
@@ -203,7 +253,8 @@ final class Schema {
             check(names.add(on),"重复事件 "+on);
             if(event.has("when")) check(on.equals("step")&&str(event,"when").equals("unscheduled"), "仅 step 支持 unscheduled");
             boolean timer=false;
-            int bulk=0;
+            int bulk=0,choices=0;
+            boolean layout=false;
             for(var item:event.getAsJsonArray("actions")) {
                 check(++cost<=64, "动作超过 64");
                 JsonObject action=item.getAsJsonObject();
@@ -238,8 +289,12 @@ final class Schema {
                         if(action.has("min")) number(action,"min",-1000000,1000000);
                     }
                     case "choose" -> {
+                        multiple|=++choices>1;
+                        if(selection(action,required,arena,cells)){
+                            layout=true;
+                            patterned=true;
+                        }else plain=true;
                         selects.add(on);
-                        keys(action,"op");
                     }
                     case "removeOthers","restore" -> {
                         check(!on.equals("start"),"开局事件尚无场地写权限");
@@ -251,8 +306,12 @@ final class Schema {
                     default -> throw new IllegalArgumentException("未知动作 "+op);
                 }
             }
-            bulkWrites=Math.max(bulkWrites,bulk);
+            check(!layout||bulk==0,"换图自动恢复，不能在同一事件再执行批量动作");
+            bulkWrites=Math.max(bulkWrites,layout?cells:bulk);
         }
+        check(!patterned||(!plain&&!hasErase&&selects.contains("start")),"图案须开局选择，所有 choose 均声明图案，禁止 erase");
+        check(!grants||!selects.isEmpty(),"按轮发放需要 choose");
+        check(!(patterned||grants||required.contains("rules:exclude_previous"))||!multiple,"每个事件最多选择一次目标");
         check(bulkWrites+(hasErase?Math.min(1600,cells):0)<=1024 || bulkWrites==0,"批量地板操作超出预算");
         check(refs.stream().allMatch(names::contains),"未定义定时器目标");
         boolean selected=false;

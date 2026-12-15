@@ -14,7 +14,7 @@ public final class Game {
     private final Map<Pos,Long> scheduled = new HashMap<>();
     private final Set<Pos> missing = new HashSet<>();
     private final Random random;
-    private final Board board;
+    private Board board;
     private final JsonObject views;
     private final List<Button> buttons;
     private final Map<String,String> names = new LinkedHashMap<>();
@@ -24,6 +24,7 @@ public final class Game {
     private boolean done;
     private UUID winner;
     private int writes;
+    private int rounds;
 
     public Game(Pack pack,List<UUID> players,long start,long seed) {
         roster=Set.copyOf(players);
@@ -55,6 +56,7 @@ public final class Game {
     }
 
     public Board board() {return board;}
+    public int round() {return rounds;}
     public String hotbarTarget() {
         return !done && target!=null && views.has("hotbar") ? target.substring("minecraft:".length()) : "";
     }
@@ -79,6 +81,36 @@ public final class Game {
         effects.block(pos,erase ? "minecraft:air" : board.cells().get(pos));
     }
 
+    private void choose(JsonObject action,Effects effects) {
+        var choices=new ArrayList<>(names.keySet());
+        if(action.has("excludePrevious") && action.get("excludePrevious").getAsBoolean()){
+            if(!action.has("patterns") && !missing.isEmpty()){
+                Set<String> present=new HashSet<>();
+                board.cells().forEach((p,color)->{if(!missing.contains(p))present.add(color);});
+                choices.retainAll(present);
+                check(!choices.isEmpty(),"现有地板没有可选目标");
+            }
+            if(choices.size()>1)choices.remove(target);
+        }
+        String next=choices.get(random.nextInt(choices.size()));
+        int round=Math.incrementExact(rounds);
+        if(action.has("patterns")) {
+            var patterns=action.getAsJsonArray("patterns");
+            String pattern=patterns.get(random.nextInt(patterns.size())).getAsString();
+            boolean sparse=action.has("sparseFrom") && round>=action.get("sparseFrom").getAsInt();
+            var cells=RoundLayouts.build(board.size(),List.copyOf(names.keySet()),pattern,next,sparse,random);
+            if(effects!=null) {
+                writes+=cells.size();
+                check(writes<=1024,"换图超出写入预算");
+                effects.replace(cells);
+            }
+            board=new Board(board.size(),1,board.spacing(),cells);
+            missing.clear();
+        }
+        target=next;
+        rounds=round;
+    }
+
     private void emit(String event,UUID id,Pos pos,Effects effects) {
         JsonObject entry=events.get(event);
         if(entry==null || (entry.has("when") && scheduled.containsKey(pos))) return;
@@ -91,7 +123,7 @@ public final class Game {
                 }
                 case "particle" -> effects.particle(pos);
                 case "eliminate" -> quit(id,now);
-                case "choose" -> target=new ArrayList<>(names.keySet()).get(random.nextInt(names.size()));
+                case "choose" -> choose(a,effects);
                 case "timer" -> {
                     JsonPrimitive after=a.getAsJsonPrimitive("after");
                     int ticks=after.isString()?variables.get(after.getAsString()):after.getAsInt();

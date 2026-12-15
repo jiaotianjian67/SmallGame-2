@@ -16,15 +16,22 @@ public final class Hotbar {
     private boolean locked, playing;
     private String target="";
     private ServerPlayer owner;
+    private ItemStack offhand;
     int opening=-1;
 
     void update(ServerPlayer p,boolean active,Room room){
         boolean match=room!=null && room.game!=null;
         String next=match?room.game.hotbarTarget():"";
         boolean fresh=owner!=p;
-        if(!fresh && active==locked && match==playing && next.equals(target))return;
+        boolean charged=active && match && room.hasItem(p.getUUID());
+        if(!fresh && active==locked && match==playing && next.equals(target) && charged==(offhand!=null))return;
         if(fresh || locked!=active)InventoryLock.sync(p,active);
         owner=p;locked=active;playing=match;target=next;
+        if(charged!=(offhand!=null)||fresh && charged){
+            offhand=charged?new ItemStack(Items.SNOWBALL):null;
+            if(charged)offhand.set(DataComponents.CUSTOM_NAME,Component.literal("§b击退雪球 · 选第 1–8 格右键"));
+            p.connection.send(new ClientboundSetPlayerInventoryPacket(40,charged?offhand:p.getInventory().getItem(40)));
+        }
         ItemStack compass=new ItemStack(Items.COMPASS);
         compass.set(DataComponents.CUSTOM_NAME,Component.literal("§b控制中心 §7· 右键打开"));
         ItemStack preview=next.isEmpty()?null:new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(next)));
@@ -47,17 +54,22 @@ public final class Hotbar {
         Platform.Session s=platform.sessions.get(p.getUUID());
         if(s==null || !s.bar.locked || s.bar.owner!=p)return packet;
         ItemStack[] slots=s.bar.overlay;
+        ItemStack snow=s.bar.offhand;
         if(packet instanceof ClientboundSetPlayerInventoryPacket one){
             int i=one.slot();
+            if(i==40 && snow!=null)return new ClientboundSetPlayerInventoryPacket(i,snow);
             if(i>=0 && i<9 && slots[i]!=null)return new ClientboundSetPlayerInventoryPacket(i,slots[i]);
         }else if(packet instanceof ClientboundContainerSetContentPacket all){
             // ServerPlayer.initMenu sends the first snapshot before assigning containerMenu.
             int base=all.containerId()==s.bar.opening?all.items().size()-9:offset(p,all.containerId());
             if(base<0 || base+9>all.items().size())return packet;
             var copy=new ArrayList<>(all.items());
+            if(all.containerId()==0 && copy.size()>45 && snow!=null)copy.set(45,snow);
             for(int i=0;i<9;i++)if(slots[i]!=null)copy.set(base+i,slots[i]);
             return new ClientboundContainerSetContentPacket(all.containerId(),all.stateId(),copy,all.carriedItem());
         }else if(packet instanceof ClientboundContainerSetSlotPacket one){
+            if(one.getContainerId()==0 && one.getSlot()==45 && snow!=null)
+                return new ClientboundContainerSetSlotPacket(0,one.getStateId(),45,snow);
             int base=offset(p,one.getContainerId()), i=one.getSlot()-base;
             if(base>=0 && i>=0 && i<9 && slots[i]!=null)
                 return new ClientboundContainerSetSlotPacket(one.getContainerId(),one.getStateId(),one.getSlot(),slots[i]);

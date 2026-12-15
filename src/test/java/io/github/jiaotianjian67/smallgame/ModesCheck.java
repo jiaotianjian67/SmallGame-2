@@ -1,0 +1,83 @@
+package io.github.jiaotianjian67.smallgame;
+
+import com.google.gson.JsonParser;
+import java.util.*;
+import static io.github.jiaotianjian67.smallgame.Api.*;
+
+/** Synthetic fixed-duration rounds exercise room ownership independently of the example ZIPs. */
+public final class ModesCheck {
+    private static final UUID A=new UUID(0,1),B=new UUID(0,2),C=new UUID(0,3);
+    private static Pack pack(boolean presets){
+        var data=JsonParser.parseString("""
+            {
+              "arena":{"size":9,"layers":1,"spacing":5,"palette":{"stone":"石头","glass":"玻璃"}},
+              "views":{"buttons":[]},
+              "rules":{"variables":{},"end":"lastAlive",
+                "modes":[{"id":"plain","label":"经典"},
+                         {"id":"duel","label":"对战","grant":{"item":"knockback_snowball","from":11}},
+                         {"id":"slow","label":"间隔","grant":{"item":"knockback_snowball","from":1,"every":2}}],
+                "events":[
+                  {"on":"start","actions":[{"op":"choose"},{"op":"timer","event":"next","after":20,"show":true}]},
+                  {"on":"next","actions":[{"op":"choose"},{"op":"timer","event":"next","after":20,"show":true}]}
+                ]}
+            }
+            """).getAsJsonObject();
+        if(!presets)data.getAsJsonObject("rules").remove("modes");
+        return new Pack("fixture","1.0.0","hash","测试","普通","","minecraft:paper","fixture",2,3,5,30,data);
+    }
+    private static Room room(Pack pack,int slot){
+        var r=new Room(pack,slot);
+        for(UUID id:List.of(A,B,C))r.add(id,id.toString(),pack);
+        return r;
+    }
+    private static void start(Room r){
+        for(UUID id:r.members.keySet())r.ready(id,true,100);
+        r.begin(r.countdown);r.grantItems();
+    }
+    private static void next(Room r){
+        int previous=r.game.round();
+        r.game.tick(r.start+previous*20L,Map.of(),null);
+        r.grantItems();
+        assert r.game.round()==previous+1;
+    }
+    private static void reject(Room r,UUID id,String mode){
+        try{r.selectMode(id,mode);throw new AssertionError("unexpected mode selection");}
+        catch(IllegalStateException|IllegalArgumentException expected){}
+    }
+    public static void main(String[] args){
+        var legacy=room(pack(false),1);
+        assert legacy.modeLabel().equals("普通");
+        reject(legacy,A,"duel");start(legacy);assert !legacy.hasItem(A);
+        var pack=pack(true);
+        var r=room(pack,1);
+        var other=room(pack,2);
+        assert r.modeLabel().equals("经典");
+        reject(r,B,"duel");reject(r,A,"missing");
+        r.offline.put(A,150L);reject(r,A,"duel");
+        r.selectMode(B,"slow");r.offline.remove(A);
+        for(UUID id:r.members.keySet())r.ready(id,true,50);
+        r.selectMode(A,"slow");assert r.countdown==150;
+        r.selectMode(A,"duel");
+        assert r.countdown==0&&r.ready.isEmpty()&&other.modeLabel().equals("经典");
+        start(r);reject(r,A,"plain");
+        for(int i=1;i<=10;i++){assert !r.hasItem(A);if(i<10)next(r);}
+        r.offline.put(B,500L);next(r);
+        assert r.hasItem(A)&&r.hasItem(C);
+        r.offline.remove(B);r.grantItems();assert !r.hasItem(B);
+        r.offline.put(C,500L);assert !r.consumeItem(C,400);
+        r.offline.remove(C);assert r.hasItem(C);
+        assert r.consumeItem(A,400)&&!r.consumeItem(A,400);
+        r.grantItems();assert !r.hasItem(A);
+        next(r);
+        assert r.hasItem(A)&&r.hasItem(B)&&r.consumeItem(C,420)&&!r.consumeItem(C,421);
+        r.game.quit(B,422);r.grantItems();assert !r.hasItem(B);
+        r.remove(A,423);assert !r.hasItem(A);
+        other.selectMode(A,"slow");start(other);
+        assert other.consumeItem(A,200);
+        next(other);assert !other.hasItem(A);
+        next(other);assert other.hasItem(A);
+        other.finish();assert !other.hasItem(A);
+        assert Routes.markdown(List.of(pack)).contains("/sg mode <preset>");
+        System.out.println("ModesCheck PASS: ownership, readiness, rounds, charge cap, reconnect, cleanup, legacy");
+    }
+}

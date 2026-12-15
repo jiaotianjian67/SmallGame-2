@@ -1,0 +1,52 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import com.google.gson.JsonParser;
+import net.minecraft.world.phys.*;
+
+public final class MatchItemsCheck {
+    public static void main(String[] args){
+        UUID a=new UUID(1,1),b=new UUID(1,2);
+        var config=JsonParser.parseString("""
+            {"arena":{"size":9,"spacing":5,"layers":1,"palette":{"stone":"石头"}},
+             "views":{"buttons":[]},
+             "rules":{"variables":{},"end":"lastAlive",
+                      "events":[{"on":"start","actions":[{"op":"choose"}]}],
+                      "modes":[{"id":"test","label":"测试","grant":{"from":1,"every":1}}]}}
+            """).getAsJsonObject();
+        var pack=new Api.Pack("test","1.0.0","hash","测试","测试","","","test",2,2,1,0,config);
+        var r=new Room(pack,1);
+        r.add(a,"A",pack);r.add(b,"B",pack);
+        assert !MatchItems.present(r,a);
+        r.ready(a,true,0);r.ready(b,true,0);r.begin(20);
+        r.grantItems();
+        assert MatchItems.present(r,a)&&r.hasItem(a);
+        assert !MatchItems.present(r,new UUID(1,3));
+        assert r.consumeItem(a,21)&&!r.consumeItem(a,21);
+        r.grantItems();
+        assert !r.consumeItem(a,22);
+        r.offline.put(b,60L);
+        assert !MatchItems.present(r,b)&&!r.consumeItem(b,22);
+        r.offline.remove(b);
+        r.game.quit(b,23);
+        assert !MatchItems.present(r,b)&&!r.consumeItem(b,23);
+        r.finish();
+        assert !MatchItems.present(r,a);
+
+        var area=MatchItems.bounds(1,r.game.board());
+        var other=MatchItems.bounds(2,r.game.board());
+        assert area.contains(512.5,162,.5)&&!area.contains(512,161,-40);
+        assert !area.intersects(other)&&!area.contains(517,162,0);
+        assert !area.contains(512,157,0)&&!area.contains(512,166,0);
+        var start=new Vec3(512,162,0);
+        var shot=new MatchItems.Flight(a,start,new Vec3(1.3,0,0),10);
+        assert !shot.expired(39)&&shot.expired(40);
+        assert shot.step().velocity().y<0&&shot.step().velocity().x<shot.velocity().x;
+        var box=new AABB(512.6,161,-.3,513.2,163,.3);
+        assert MatchItems.contact(box,start,shot.step().pos()).isPresent();
+        assert MatchItems.contact(box,start,new Vec3(512.5,162,0)).isEmpty();
+        var inside=new Vec3(512.8,162,0);
+        assert MatchItems.contact(box,inside,start).orElseThrow().equals(inside);
+        System.out.println("MatchItemsCheck PASS: eligibility, charges, isolation, expiry, segment collision");
+    }
+}

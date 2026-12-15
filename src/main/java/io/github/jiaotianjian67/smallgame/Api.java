@@ -16,6 +16,7 @@ public final class Api {
     }
     public interface Effects {
         void block(Pos pos,String id);
+        default void replace(Map<Pos,String> cells){cells.forEach(this::block);}
         void particle(Pos pos);
     }
     public record Foot(double x,double y,double z,boolean grounded) {}

@@ -57,7 +57,8 @@ final class Pages {
                         roomTile(fields,buttons,pack,i,r,other,reason);
                         continue;
                     }
-                    fields.add(f("slot"+i,"房间 "+i,(other==null?0:other.members.size())+"/"+pack.max()+" · "+(reason.isEmpty()?"可加入":reason)));
+                    String preset=other==null||other.modes.isEmpty()?"":" · "+other.modeLabel();
+                    fields.add(f("slot"+i,"房间 "+i,(other==null?0:other.members.size())+"/"+(other==null?pack:other.pack).max()+preset+" · "+(reason.isEmpty()?"可加入":reason)));
                     if(r!=null&&r==other)buttons.add(b("返回房间","room","ender_pearl"));
                     else if(reason.isEmpty())buttons.add(b((r==null?"加入 ":"切换至 ")+i+" 号房","join "+key,"lime_dye"));
                 }
@@ -70,12 +71,24 @@ final class Pages {
                 fields.add(f("ready","准备 "+r.ready.size()+"/"+r.members.size(),"至少 "+r.pack.min()+" 人，全员准备"));
                 r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
                 buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
+                if(!r.modes.isEmpty()){
+                    fields.add(f("mode","当前模式",r.modeLabel()));
+                    var mode=r.selectedMode();
+                    if(mode.from()>0)fields.add(f("grant","击退雪球","第 "+mode.from()+" 轮起每 "+mode.every()+" 轮发 1 枚，上限 1 枚"));
+                    if(r.modes.size()>1){
+                        UUID leader=r.leader();
+                        fields.add(f("leader","切换后重新准备",r.members.getOrDefault(leader,"暂无")+" 可选择模式"));
+                        if(id.equals(leader))for(var m:r.modes)if(m!=mode)
+                            buttons.add(b("切换至 "+m.label(),"mode "+m.id(),"repeater"));
+                    }
+                }
                 buttons.add(home);buttons.add(b("离开房间","leave","barrier"));deadline=r.countdown;
             }
             case "controls"->{
                 if(r==null||r.game==null)return null;
                 title="控制中心 · "+r.pack.name()+" "+r.slot+" 号房";
-                fields.add(f("mode","模式",r.pack.mode()));
+                fields.add(f("mode","模式",r.modeLabel()));
+                itemHint(r,id,fields);
                 fields.addAll(r.game.fields(id));
                 buttons.add(b("继续","room","ender_pearl"));
                 buttons.add(b("离开房间","leave","barrier"));
@@ -85,6 +98,8 @@ final class Pages {
             case "hud"->{
                 if(r==null||r.game==null)return null;
                 title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
+                if(!r.modes.isEmpty())fields.add(f("sg_mode","模式",r.modeLabel()));
+                itemHint(r,id,fields);
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
                 else fields.add(f("out","已淘汰","跌出场地"));
             }
@@ -103,6 +118,9 @@ final class Pages {
         }
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
     }
+    private static void itemHint(Room r,UUID id,List<Field> fields){
+        if(r.hasItem(id))fields.add(new Field("sg_item","雪球 ×1","1–8 格右键投掷","minecraft:snowball"));
+    }
     static void roomTile(List<Field> fields,List<Button> buttons,Pack pack,int slot,Room current,Room other,String reason){
         Pack pinned=other==null?pack:other.pack;
         int count=other==null?0:other.members.size();
@@ -110,7 +128,7 @@ final class Pages {
         String icon=mine?"minecraft:cyan_dye":reason.isEmpty()?"minecraft:lime_dye":"minecraft:gray_dye";
         String status=reason.isEmpty()?other!=null&&other.countdown>0?"开局倒计时中":"可加入":reason;
         String label=slot+" 号房  "+count+"/"+pinned.max()+" 人 · "+status;
-        String lore="模式  "+pinned.mode()+"\n版本  "+pinned.version()+"\n开局  "+pinned.min()+"–"+pinned.max()+" 人";
+        String lore="模式  "+(other==null?pinned.mode():other.modeLabel())+"\n版本  "+pinned.version()+"\n开局  "+pinned.min()+"–"+pinned.max()+" 人";
         if(other==null||other.game==null)lore+="\n准备  "+(other==null?0:other.ready.size())+"/"+count;
         if(mine||reason.isEmpty()){
             String prompt=mine?"返回房间":current==null?"加入房间":"切换房间";

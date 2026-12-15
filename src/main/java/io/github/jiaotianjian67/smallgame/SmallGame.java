@@ -22,6 +22,12 @@ public final class SmallGame implements ModInitializer {
     @Override public void onInitialize(){
         Wire.register();
         InventoryLock.register();
+        net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((p,from,to)->{
+            if(live!=null){
+                var session=live.sessions.get(p.getUUID());
+                if(session!=null)session.resetUse();
+            }
+        });
         ServerEntityEvents.ALLOW_LOAD.register((entity,world,reason,loaded)->live==null||live.arenas.allowEntity(entity,world));
         CommandRegistrationCallback.EVENT.register((d,c,e)->Routes.register(d));
         ServerLifecycleEvents.SERVER_STARTED.register(s->{live=new Platform(s);live.start();});
@@ -50,8 +56,8 @@ public final class SmallGame implements ModInitializer {
     public static boolean locked(ServerPlayer p){
         return live!=null && live.locked(p);
     }
-    public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand){
-        if(live!=null && hand==net.minecraft.world.InteractionHand.MAIN_HAND)live.compass(p);
+    public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
+        if(live!=null)live.use(p,hand,sequence);
     }
 }
 
@@ -76,6 +82,14 @@ final class Platform {
         final Vanilla vanilla=new Vanilla();
         final Hotbar bar=new Hotbar();
         long lastCompass=-10;
+        int lastUse=-1;
+        // Vanilla prediction sequences belong to the client level, not the connection.
+        void resetUse(){lastUse=-1;lastCompass=-10;}
+        boolean acceptUse(int sequence){
+            if(sequence<=lastUse)return false;
+            lastUse=sequence;
+            return true;
+        }
         String page="",detail="",pending="",result="",again="",score="",key="";
         int offset;
         long last=-100,expires;
@@ -90,11 +104,21 @@ final class Platform {
     boolean locked(ServerPlayer p){
         return !stopped && ((serverLobby&&!catalog.isEmpty()) || seats.containsKey(p.getUUID()));
     }
-    void compass(ServerPlayer p){
+    void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         Session s=session(p);
         Room r=seats.get(p.getUUID());
         boolean playing=r!=null && r.game!=null;
-        if(!locked(p)||p.getInventory().getSelectedSlot()!=(playing?8:0)||now-s.lastCompass<5)return;
+        if(!locked(p))return;
+        if(sequence>=0 && !s.acceptUse(sequence))return;
+        if(playing && p.getInventory().getSelectedSlot()!=8){
+            if(sequence>=0 && p.containerMenu==p.inventoryMenu && r.hasItem(p.getUUID())){
+                r.items.use(r,p,now);
+                display(p);
+            }
+            return;
+        }
+        if(hand!=net.minecraft.world.InteractionHand.MAIN_HAND ||
+                p.getInventory().getSelectedSlot()!=(playing?8:0)||now-s.lastCompass<5)return;
         s.lastCompass=now;
         open(p,playing?"controls":r!=null?"room":"lobby");
     }
@@ -218,6 +242,11 @@ final class Platform {
                 if(r==null)throw new IllegalStateException("尚未加入");
                 open(p,r.game==null?"room":"hud");
             }
+            case "mode"->{
+                if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定模式");
+                r.selectMode(id,a[1]);
+                open(p,"room");update(r);
+            }
             case "ready","unready"->{
                 if(r==null)throw new IllegalStateException("尚未加入");
                 r.ready(id,action.equals("ready"),now);open(p,"room");update(r);
@@ -294,7 +323,7 @@ final class Platform {
         }
     }
     private void remove(Room r,UUID id,ServerPlayer p){
-        seats.remove(id);r.remove(id,now);
+        seats.remove(id);r.items.remove(id);r.remove(id,now);
         if(p!=null){close(p);arenas.restore(p);display(p);}
         if(r.members.isEmpty()&&r.game==null)rooms.remove(r.key);
         else if(r.game==null)update(r);
@@ -318,6 +347,7 @@ final class Platform {
     void disconnect(ServerPlayer p){
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
+            if(r!=null)r.items.remove(id);
             if(r!=null&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
                 if(r.game!=null)r.suspended.put(id,arenas.foot(p,r.pack.id(),r.slot));
                 r.offline.put(id,now+20L*r.pack.grace());r.ready.remove(id);r.countdown=0;
@@ -356,6 +386,8 @@ final class Platform {
                 var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
                 for(var p:players)close(p);
                 arenas.start(r.pack.id(),r.slot,r.game.board(),players);
+                r.matchLevel=players.getFirst().level();
+                r.grantItems();
                 SmallGame.LOG.info("Started {} {} revision {} layers {}",r.key,r.match,r.pack.hash(),r.game.board().layers());
                 for(var p:players){session(p).pending="";open(p,"hud");}
             }else if(now%10==0)update(r);
@@ -368,6 +400,8 @@ final class Platform {
             if(p!=null)feet.put(id,arenas.foot(p,r.pack.id(),r.slot));
         }
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
+        r.grantItems();
+        if(!r.game.done())r.items.tick(r,server,now);
         for(UUID id:feet.keySet())if(!r.game.alive(id)&&r.benched.add(id)){
             var p=player(id);arenas.bench(p,r.pack.id(),r.slot);
             tell(p,"跌出场地，已淘汰 · 生存 "+r.game.score(id)/20.0+" 秒");

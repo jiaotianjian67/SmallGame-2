@@ -1,7 +1,7 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.16.3'
 }
-version = '0.1.0-rc.2'
+version = '0.1.0-rc.3'
 group = 'io.github.jiaotianjian67'
 loom {
     splitEnvironmentSourceSets()
@@ -26,7 +26,8 @@ processResources {
     }
     assemble.dependsOn zipTask
 }
-['PacksCheck','WireCheck','PlatformCheck'].each { name ->
+def checks=['PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck']
+checks.each { name ->
     def runCheck=tasks.register("verify${name}",JavaExec) {
         dependsOn testClasses
         classpath=sourceSets.test.runtimeClasspath
@@ -42,9 +43,9 @@ tasks.register('paths') {
         file('.local/client.cp').text=sourceSets.client.runtimeClasspath.asPath
     }
 }
-tasks.named('verifyPlatformCheck') { dependsOn 'packTNTRun','packColorParty' }
+checks.each { name -> tasks.named("verify${name}") { dependsOn 'packTNTRun','packColorParty' } }
 // The suites are assertion-enabled standalone mains, also run by the standard test entry point.
 test {
-    dependsOn verifyPacksCheck, verifyWireCheck, verifyPlatformCheck
+    dependsOn checks.collect { "verify${it}" }
     failOnNoDiscoveredTests = false
 }

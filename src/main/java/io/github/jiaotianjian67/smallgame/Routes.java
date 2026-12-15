@@ -23,6 +23,7 @@ final class Routes {
         new Route("game <alias>","打开指定玩法详情",false),
         new Route("join <room>","加入房间，格式为 游戏ID:房号（1–4）",false),
         new Route("room","查看当前房间或局内操作",false),
+        new Route("mode <preset>","首位在线成员选择房间模式，切换后须重新准备",false),
         new Route("ready","准备",false),
         new Route("unready","取消准备",false),
         new Route("leave","离开房间，比赛中需确认弃权",false),
@@ -52,7 +53,8 @@ final class Routes {
                     String key=w.substring(1,w.length()-1);
                     var arg=argument(key,key.endsWith("...")?StringArgumentType.greedyString():StringArgumentType.word());
                     if(key.equals("room")) arg=argument(key,StringArgumentType.greedyString());
-                    next=arg.suggests((ctx,b)->SharedSuggestionProvider.suggest(SmallGame.suggestions(key),b));
+                    next=arg.suggests((ctx,b)->SharedSuggestionProvider.suggest(
+                        key.equals("preset")?presets(ctx.getSource()):SmallGame.suggestions(key),b));
                 }else next=literal(w);
                 if(i==0 && r.admin())next.requires(Routes::admin);
                 if(node==null)next.executes(ctx->run(ctx.getSource(),r,ctx.getInput().substring(ctx.getNodes().getFirst().getRange().getEnd()).trim()));
@@ -63,6 +65,14 @@ final class Routes {
             else root.then(node);
             d.register(root);
         }
+    }
+    private static List<String> presets(CommandSourceStack src){
+        var player=src.getPlayer();
+        var platform=SmallGame.live;
+        if(player==null||platform==null)return List.of();
+        var room=platform.seats.get(player.getUUID());
+        if(room==null||room.game!=null||room.finished||!player.getUUID().equals(room.leader()))return List.of();
+        return room.modes.stream().map(Room.Mode::id).toList();
     }
     private static int run(CommandSourceStack src,Route r,String input){
         if(r.admin()&&!admin(src))return 0;

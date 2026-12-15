@@ -172,12 +172,14 @@ public final class Arenas {
         final BlockPos center;
         final Map<Pos,BlockState> originals = new LinkedHashMap<>();
         final Map<Pos,BlockState> supports = new HashMap<>();
+        final Map<Pos,BlockState> expected;
         final Map<String,BlockState> palette = new HashMap<>();
         boolean live = true;
 
         FieldState(ServerLevel world, BlockPos center, Board board) {
             this.world = world;
             this.center = center;
+            expected = board.layers()==1 && board.underlay().isEmpty() ? new HashMap<>() : null;
             if (board.size()<9 || board.size()>25 || board.size()%2==0 || board.layers()<1
                     || board.layers()>16 || board.spacing()<4 || board.spacing()>6
                     || board.cells().size()!=board.size()*board.size()*board.layers())
@@ -225,7 +227,45 @@ public final class Arenas {
             // Gravity blocks require support before placement and must disappear first.
             if (!next.isAir() && supports.containsKey(p)) put(world,b.below(),Blocks.TNT.defaultBlockState());
             put(world,b,next);
+            if(expected!=null) expected.put(p,next);
             if (next.isAir() && supports.containsKey(p)) put(world,b.below(),supports.get(p));
+        }
+        @Override public void replace(Map<Pos,String> cells) {
+            if (!live || expected==null || !cells.keySet().equals(originals.keySet()) || cells.size()>1024)
+                throw new IllegalStateException("换图范围不符");
+            // Every generated layout contains the full palette, including the initial board.
+            // Compare with our last write, not merely membership in that palette.
+            var changes=new LinkedHashMap<Pos,BlockState>();
+            for (var entry:cells.entrySet()) {
+                Pos p=entry.getKey();
+                BlockPos b=at(p);
+                check(world,b);
+                BlockState next=palette.get(entry.getValue());
+                if (next==null || next.isAir()) throw new IllegalArgumentException("换图材质未声明");
+                BlockState old=world.getBlockState(b);
+                if (old!=expected.get(p)) throw new IllegalStateException("换图前场地遭修改 "+b);
+                if (old!=next) changes.put(p,next);
+            }
+            var attempted=new ArrayList<Pos>(changes.size());
+            try {
+                changes.forEach((p,state)->{
+                    attempted.add(p);
+                    put(world,at(p),state);
+                });
+            } catch(RuntimeException failure) {
+                for(Pos p:attempted.reversed()) {
+                    try {
+                        BlockPos b=at(p);
+                        BlockState actual=world.getBlockState(b);
+                        if(actual==changes.get(p)) put(world,b,expected.get(p));
+                        else if(actual!=expected.get(p)) throw new IllegalStateException("换图回退冲突 "+b);
+                    } catch(RuntimeException rollback) {
+                        failure.addSuppressed(rollback);
+                    }
+                }
+                throw failure;
+            }
+            expected.putAll(changes);
         }
         void checkOwned(Pos p,BlockPos b) {
             var current = world.getBlockState(b);
