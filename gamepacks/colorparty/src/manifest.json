@@ -4,7 +4,7 @@
   "name": "色盲派对",
   "version": "1.0.2",
   "mode": "淘汰",
-  "description": "站上目标羊毛，最后存活者获胜。经典无道具，派对从第11轮起补给击退雪球。选第1至8格右键投掷，第9格打开控制中心。",
+  "description": "站上目标羊毛，最后存活者获胜。两种模式每4轮减少安全格，逐步拉远目标。经典无道具，派对从第11轮起补给击退雪球。选第1至8格右键投掷，第9格打开控制中心。",
   "icon": "minecraft:blue_wool",
   "alias": "colorparty",
   "min": 2,
@@ -21,7 +21,8 @@
     "arena:scatter",
     "rules:repeat_chance",
     "items:repeat_from",
-    "room:sparse_stages"
+    "room:sparse_stages",
+    "room:target_distance"
   ],
   "optional": [],
   "depends": []
