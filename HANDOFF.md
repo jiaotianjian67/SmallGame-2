@@ -1,3 +1,9 @@
+# 0.1.0-rc.12 · 2026-12-15
+
+核心 7f57704f2ff68636e554da785a08da5b55ece2c0，分支 fix/rc12-spectator。运行 JAR SHA-256 为 9764F4D0C847E8545CE08113EA6E03236D8266D5507AC2DB44F65EEDE7B8D8A7。原服 127.0.0.1:25585 已保留雪球大战 1.1.1、色盲派对 1.0.2 candidate-03、TNT Run 1.0.2。控制文件 .local/playrc12b.cmds，rc.11 备份 .local/backups/before-rc12。
+
+原版倒计时最后 6 秒逐 tick 更新进度。两端在本房定镜结算，提前出局 60 tick 后自由飞行，终局全员重新定镜 60 tick 后恢复。旧 ZIP 无需改动。干净构建 20 项检查通过，三款游戏在原服各跑一局经典模式，最后空房、零席位、无隔离。证据在 dist/0.1.0-rc.12/功能图解.md 和 验证记录.md。尚未逐模式覆盖、做高延迟体验测试或断线压力测试。后续重点核对多人同时离场后的快照和观战边界。未推送或发布。
+
 # 0.1.0-rc.11 · 2026-12-15 · #19 #20 #21
 
 本地 fix/rc11-cover-and-items，核心 435f851b66cede4e3b2ba5e6725fd9186d4418f0，JAR 6E9BD8C42FA059A11B4073A2F4A4CD433E67EAA7C22BE2D760D9A4C5E9547F4C。原服 127.0.0.1:25585，控制文件 .local/playrc11.cmds，备份 .local/backups/before-rc11。保留雪球大战 1.1.0、色盲派对 1.0.2 candidate-03 和 TNT Run 1.0.2。不要用示例覆盖。回退先换回兼容包再恢复旧核心。
