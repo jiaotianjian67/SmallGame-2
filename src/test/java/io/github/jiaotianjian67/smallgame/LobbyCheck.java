@@ -36,11 +36,29 @@ public final class LobbyCheck {
         assert Pages.shortcut(4,true,true).isEmpty();
         assert Pages.shortcut(8,false,false).equals("leave");
         for(int i=0;i<9;i++)if(i%4!=0)assert Pages.shortcut(i,false,false).isEmpty();
+        var memberSlots=new HashSet<Integer>();
+        for(int i=0;i<16;i++){
+            int slot=Vanilla.memberSlot(i);
+            assert slot/9>=2&&slot/9<=4&&slot%9>=1&&slot%9<=7;
+            assert memberSlots.add(slot);
+        }
+        assert Vanilla.memberSlot(0)==19&&Vanilla.memberSlot(6)==25&&Vanilla.memberSlot(7)==28&&Vanilla.memberSlot(15)==38;
+        var before=new ArrayList<Button>();
+        var initial=new ArrayList<Field>();
+        Pages.preparation(a,id,initial,before,false);
+        assert initial.size()==2&&initial.getFirst().id().equals("rules");
+        assert initial.getFirst().value().equals(Pages.WIN);
+        assert before.stream().noneMatch(btn->Set.of("ready","unready").contains(btn.action()));
         a.ready(id,true,1);
+        var after=new ArrayList<Button>();
+        var changed=new ArrayList<Field>();
+        Pages.preparation(a,id,changed,after,false);
+        assert before.equals(after);
+        assert initial.getLast().icon().equals("minecraft:gray_dye")&&changed.getLast().icon().equals("minecraft:lime_dye");
         assert Pages.parameters(a).getFirst().label().equals("准备 1/1");
         var roster=new ArrayList<Field>();
         var actions=new ArrayList<Button>();
-        Pages.preparation(a,id,roster,actions);
+        Pages.preparation(a,id,roster,actions,true);
         assert actions.stream().map(Button::action).filter("leave"::equals).count()==1;
         assert actions.stream().noneMatch(v->Set.of("lobby","exit").contains(v.action()));
         assert actions.stream().anyMatch(v->v.action().equals("unready"));
@@ -49,7 +67,7 @@ public final class LobbyCheck {
         var state=Frames.decode(null,Frames.encode(null,readyView,true));
         a.ready(id,false,2);
         roster.clear();actions.clear();
-        Pages.preparation(a,id,roster,actions);
+        Pages.preparation(a,id,roster,actions,true);
         assert roster.getLast().icon().equals("minecraft:gray_dye");
         assert actions.stream().anyMatch(v->v.action().equals("ready"));
         var waitingView=new View("l","room","ready",roster,actions,2,0,0);

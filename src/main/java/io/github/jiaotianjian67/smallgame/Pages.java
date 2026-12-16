@@ -10,6 +10,11 @@ final class Pages {
         .map(m->m.getMetadata().getVersion().getFriendlyString()).orElse("开发环境");}
     private static Button b(String name,String action,String icon){return new Button(name,action,"minecraft:"+icon);}
     private static Field f(String id,String label,String value){return new Field(id,label,value,"minecraft:paper");}
+    static final String WIN="最后存活者获胜";
+    static String goal(Pack pack){
+        String text=pack.goal().replaceAll("\\s+"," ").strip();
+        return text.codePointCount(0,text.length())<=16?text:text.substring(0,text.offsetByCodePoints(0,15))+"…";
+    }
     static List<Field> parameters(Room r){
         List<Field> fields=new ArrayList<>();
         fields.add(f("ready","准备 "+r.ready.size()+"/"+r.members.size(),"全员准备后开局"));
@@ -116,8 +121,8 @@ final class Pages {
             case "detail"->{
                 Pack pack=platform.catalog.get(s.detail);if(pack==null)return null;
                 title=pack.name()+" · 游戏大厅";
-                fields.add(new Field("rules","玩法",pack.description(),pack.icon()));
                 boolean vanilla=!Wire.enhanced(p);
+                fields.add(vanilla?new Field("rules",goal(pack),WIN,pack.icon()):new Field("rules","玩法",pack.description(),pack.icon()));
                 if(vanilla){
                     fields.add(new Field("min","至少",pack.min()+" 人","minecraft:player_head"));
                     fields.add(new Field("max","上限",pack.max()+" 人","minecraft:armor_stand"));
@@ -149,7 +154,7 @@ final class Pages {
                     buttons.add(b("离开房间","leave","barrier"));
                     break;
                 }
-                preparation(r,id,fields,buttons);deadline=r.countdown;
+                preparation(r,id,fields,buttons,Wire.enhanced(p));deadline=r.countdown;
             }
             case "controls"->{
                 if(r==null||r.game==null)return null;
@@ -192,14 +197,19 @@ final class Pages {
         }
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
     }
-    static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons){
-        fields.addAll(parameters(r));
-        buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
+    static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons,boolean enhanced){
+        if(enhanced){
+            fields.addAll(parameters(r));
+            buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
+        }else{
+            // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
+            fields.add(f("rules",goal(r.pack),WIN));
+        }
         if(!r.modes.isEmpty()){
             var mode=r.selectedMode();
             if(r.modes.size()>1){
                 UUID leader=r.leader();
-                fields.add(f("leader","切换后重新准备",r.members.getOrDefault(leader,"暂无")+" 可选择模式"));
+                if(enhanced)fields.add(f("leader","切换后重新准备",r.members.getOrDefault(leader,"暂无")+" 可选择模式"));
                 if(id.equals(leader))for(var m:r.modes)if(m!=mode)
                     buttons.add(b("切换至 "+m.label(),"mode "+m.id(),"repeater"));
             }

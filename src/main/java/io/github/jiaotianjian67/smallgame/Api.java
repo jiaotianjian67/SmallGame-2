@@ -8,6 +8,7 @@ public final class Api {
         String description, String icon, String alias, int min, int max, int countdown,
         int grace, JsonObject data) {
         public Pack { data=data.deepCopy(); }
+        String goal(){return data.getAsJsonObject("views").get("goal").getAsString();}
         @Override public JsonObject data(){return data.deepCopy();}
     }
     public record Pos(int x,int y,int z) {}

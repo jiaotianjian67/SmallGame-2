@@ -45,6 +45,11 @@ final class Vanilla {
             if(view!=null&&view.fields().equals(v.fields())&&view.buttons().equals(v.buttons())
                     &&seconds(view)==seconds(v)&&view.deadline()==v.deadline())return;
             view=v; actions.clear();box.clearContent();
+            if(v.page().equals("room")&&!v.fields().isEmpty()&&v.fields().getFirst().id().equals("rules")){
+                preparation(v);
+                broadcastChanges();
+                return;
+            }
             int i=0;
             for(Field f:v.fields()){
                 if(i==27)break;
@@ -60,6 +65,10 @@ final class Vanilla {
                 if(v.page().equals("detail")&&f.id().startsWith("slot")){
                     int slot=roomSlot(f.id());
                     box.setItem(slot,item(f.icon(),"§b"+f.label(),f.value()));
+                    continue;
+                }
+                if(v.page().equals("detail")&&f.id().equals("rules")){
+                    box.setItem(i++,item(f.icon(),"§b"+f.label(),f.value()));
                     continue;
                 }
                 String text=f.value();
@@ -92,6 +101,21 @@ final class Vanilla {
             }
             broadcastChanges();
         }
+        private void preparation(View v){
+            Field rules=v.fields().getFirst();
+            box.setItem(4,item(rules.icon(),"§b规则 · "+rules.label(),rules.value()));
+            for(int i=1;i<v.fields().size();i++){
+                Field player=v.fields().get(i);
+                box.setItem(memberSlot(i-1),item(player.icon(),"§f"+player.label(),player.value()));
+            }
+            int mode=12;
+            for(Button button:v.buttons()){
+                int slot=button.action().equals("leave")?53:mode++;
+                box.setItem(slot,item(button.icon(),"§a"+button.label(),"点击执行"));
+                actions.put(slot,button.action());
+            }
+            if(v.deadline()>0)box.setItem(49,item("clock","§e剩余 "+seconds(v)+" 秒",""));
+        }
         @Override public void clicked(int index,int button,ContainerInput type,Player player){
             String action=actions.get(index);
             sendAllDataToRemote();
@@ -109,6 +133,10 @@ final class Vanilla {
         int n=Character.digit(key.charAt(key.length()-1),10);
         if(n<1||n>4)throw new IllegalArgumentException("房间编号无效");
         return 27+n;
+    }
+    static int memberSlot(int index){
+        if(index<0||index>=16)throw new IllegalArgumentException("成员序号越界");
+        return 19+index/7*9+index%7;
     }
     static long seconds(View v){return Math.max(0,(v.deadline()-v.now()+19)/20);}
     void show(ServerPlayer p,View v){
@@ -131,12 +159,8 @@ final class Vanilla {
         var fields=new ArrayList<Field>();
         for(Field f:Pages.parameters(r)){
             if(!f.id().equals("rules")){fields.add(f);continue;}
-            String rules=f.value();
-            for(int i=0;i<4&&!rules.isEmpty();i++){
-                int end=rules.offsetByCodePoints(0,Math.min(16,rules.codePointCount(0,rules.length())));
-                fields.add(new Field("line"+i,i==0?"规则":"",rules.substring(0,end)+(i==3&&end<rules.length()?"…":""),""));
-                rules=rules.substring(end);
-            }
+            fields.add(new Field("goal","目标",Pages.goal(r.pack),""));
+            fields.add(new Field("win","胜利",Pages.WIN,""));
         }
         fields.add(new Field("keys","快捷栏","1 面板 · 5 准备 · 9 离开",""));
         sidebar(p,new View("","room",r.pack.name()+" · "+r.slot+" 号房",fields,List.of(),0,0,0));
