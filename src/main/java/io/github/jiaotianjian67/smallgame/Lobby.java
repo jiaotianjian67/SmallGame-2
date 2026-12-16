@@ -63,7 +63,7 @@ final class Lobby {
         var field=new Field("seat_"+pack.id()+":"+slot,label,value,pinned.icon());
         fields.add(field);
         if(mine||reason.isEmpty()){
-            String name=mine?"返回房间":(current==null?"进入 ":"切换至 ")+slot+" 号房";
+            String name=mine?"返回房间":current==null?"进入":"切换";
             buttons.add(new Button(name,action(field),mine?"minecraft:ender_pearl":"minecraft:lime_dye"));
         }
     }

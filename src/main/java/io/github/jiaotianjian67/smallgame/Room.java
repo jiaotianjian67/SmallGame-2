@@ -7,7 +7,7 @@ final class Room {
     record Stage(int from,int safeCells,int minDistanceTenths) {
         Stage(int from,int safeCells){this(from,safeCells,0);}
     }
-    record Mode(String id,String label,int from,int every,int intervalTicks,List<String> pool,
+    record Mode(String id,String label,String description,int from,int every,int intervalTicks,List<String> pool,
                 int repeatFrom,List<Stage> sparseStages,Loadout loadout,com.google.gson.JsonObject ownership) {
         boolean grants(int round){
             if(from==0||round<from)return false;
@@ -47,8 +47,16 @@ final class Room {
     void limits(UUID id,int min,int max,long now){
         if(game!=null||building||finished||!id.equals(leader()))
             throw new IllegalStateException("仅首位在线成员可在建场前调整人数");
-        if(min<pack.min()||max>pack.max()||min>max||max<members.size())
-            throw new IllegalArgumentException("人数须在 "+pack.min()+"–"+pack.max()+" 内，上限不能低于最低人数或已占席位");
+        if(min<1||max>128||min>max||max<members.size())
+            throw new IllegalArgumentException("人数须在 1–128 内，上限不能低于最低人数或已占席位");
+        if(max>pack.max()&&max>16){
+            var arena=pack.data().getAsJsonObject("arena");
+            int radius=ArenaGeometry.radius(arena,pack.max());
+            if(radius==0)radius=arena.get("size").getAsInt()/2;
+            int margin=arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0;
+            if(ArenaGeometry.count(radius-margin)<max)
+                throw new IllegalArgumentException("场地可用出生点不足，请降低上限");
+        }
         minimum=min;maximum=max;
         evaluate(now);
     }
@@ -72,6 +80,7 @@ final class Room {
                     stage.has("minDistanceTenths")?stage.get("minDistanceTenths").getAsInt():0));
             }
             result.add(new Mode(mode.get("id").getAsString(),mode.get("label").getAsString(),
+                mode.has("description")?mode.get("description").getAsString():pack.description(),
                 grant==null||interval>0?0:grant.get("from").getAsInt(),
                 grant!=null&&grant.has("every")?grant.get("every").getAsInt():1,interval,
                 interval==0?List.of():grant.getAsJsonArray("pool").asList().stream().map(v->v.getAsString()).toList(),

@@ -36,13 +36,14 @@ final class Vanilla {
         final SimpleContainer box;
         final ServerPlayer viewer;
         View view;
+        int rosterPage;
         final Map<Integer,String> actions=new HashMap<>();
         Menu(int id,ServerPlayer p,SimpleContainer box,View v){
             super(MenuType.GENERIC_9x6,id,p.getInventory(),box,6);
             this.box=box; viewer=p; update(v);
         }
         void update(View v){
-            if(view!=null&&view.fields().equals(v.fields())&&view.buttons().equals(v.buttons())
+            if(view!=null&&view.key().equals(v.key())&&view.fields().equals(v.fields())&&view.buttons().equals(v.buttons())
                     &&seconds(view)==seconds(v)&&view.deadline()==v.deadline())return;
             view=v; actions.clear();box.clearContent();
             if(v.page().equals("room")&&!v.fields().isEmpty()&&v.fields().getFirst().id().equals("rules")){
@@ -50,6 +51,7 @@ final class Vanilla {
                 broadcastChanges();
                 return;
             }
+            box.setItem(44,item("minecraft:name_tag","§b"+v.title(),"当前页面"));
             int i=0;
             for(Field f:v.fields()){
                 if(i==27)break;
@@ -105,10 +107,15 @@ final class Vanilla {
         }
         private void preparation(View v){
             Field rules=v.fields().getFirst();
-            box.setItem(4,item(rules.icon(),"§b规则 · "+rules.label(),rules.value()));
-            for(int i=1;i<v.fields().size();i++){
+            box.setItem(4,item(rules.icon(),"§b规则 · "+rules.label(),rules.value()+"\n"+v.title()));
+            int last=Math.max(0,(v.fields().size()-2)/21);
+            rosterPage=Math.min(rosterPage,last);
+            if(rosterPage>0)box.setItem(50,item("minecraft:arrow","§b上一页",""));
+            if(rosterPage<last)box.setItem(51,item("minecraft:arrow","§b下一页",""));
+            int start=1+21*rosterPage;
+            for(int i=start;i<Math.min(start+21,v.fields().size());i++){
                 Field player=v.fields().get(i);
-                box.setItem(memberSlot(i-1),item(player.icon(),"§f"+player.label(),player.value()));
+                box.setItem(memberSlot(i-start),item(player.icon(),"§f"+player.label(),player.value()));
             }
             int mode=0;
             for(Button button:v.buttons()){
@@ -123,6 +130,12 @@ final class Vanilla {
             if(v.deadline()>0)box.setItem(49,item("clock","§e剩余 "+seconds(v)+" 秒",""));
         }
         @Override public void clicked(int index,int button,ContainerInput type,Player player){
+            if(player==viewer&&type==ContainerInput.PICKUP&&button==0&&view.page().equals("room")
+                    &&!view.fields().isEmpty()&&view.fields().getFirst().id().equals("rules")
+                    &&(index==50&&rosterPage>0||index==51&&view.fields().size()>1+21*(rosterPage+1))){
+                rosterPage+=index==50?-1:1;
+                box.clearContent();actions.clear();preparation(view);sendAllDataToRemote();return;
+            }
             String action=actions.get(index);
             sendAllDataToRemote();
             if(player==viewer&&action!=null&&type==ContainerInput.PICKUP&&button==0)
@@ -145,7 +158,7 @@ final class Vanilla {
         return 46+index;
     }
     static int memberSlot(int index){
-        if(index<0||index>=16)throw new IllegalArgumentException("成员序号越界");
+        if(index<0||index>=21)throw new IllegalArgumentException("成员序号越界");
         return 19+index/7*9+index%7;
     }
     static long seconds(View v){return Math.max(0,(v.deadline()-v.now()+19)/20);}
@@ -155,14 +168,14 @@ final class Vanilla {
             sidebar(p,v);return;
         }
         if(!v.page().equals("room"))clearSide(p);
-        if(p.containerMenu instanceof Menu menu && menu.view.key().equals(v.key())){
+        if(p.containerMenu instanceof Menu menu && menu.viewer==p){
             menu.update(v);return;
         }
         Hotbar bar=SmallGame.live.sessions.get(p.getUUID()).bar;
         var provider=new SimpleMenuProvider((id,inv,player)->{
             bar.opening=id;
             return new Menu(id,p,new SimpleContainer(54),v);
-        },Component.literal("§3"+v.title()));
+        },Component.literal("§3SmallGame"));
         try{p.openMenu(provider);}finally{bar.opening=-1;}
     }
     void preparation(ServerPlayer p,Room r){

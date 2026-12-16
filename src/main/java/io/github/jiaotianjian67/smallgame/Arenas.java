@@ -655,7 +655,7 @@ public final class Arenas {
         if (!p.isAlive() || p.isPassenger() || p.isVehicle() || p.isSleeping() || p.isFallFlying() || p.isOnFire()
                 || p.isUsingItem() || !p.getActiveEffects().isEmpty() || !p.containerMenu.getCarried().isEmpty()
                 || !p.inventoryMenu.getCraftSlots().isEmpty()) return "请先结束骑乘、使用物品、药效或合成操作";
-        if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+        if (p.containerMenu != p.inventoryMenu && !(p.containerMenu instanceof Vanilla.Menu)) p.closeContainer();
         if(original!=null){
             var field=games.get(original.room);
             if(field!=null)field.participants.remove(id);

@@ -70,11 +70,11 @@ public final class LobbyCheck {
         Lobby.roomRow(roomFields,roomButtons,a.pack,2,null,null,"",false);
         Lobby.roomRow(roomFields,roomButtons,a.pack,3,null,a,"",false);
         Lobby.roomRow(roomFields,roomButtons,a.pack,4,null,a,"清场中",false);
-        assert roomButtons.stream().map(Button::label).toList().equals(List.of("返回房间","进入 2 号房","切换至 3 号房"));
+        assert roomButtons.stream().map(Button::label).toList().equals(List.of("返回房间","进入","切换"));
         for(int i=0;i<3;i++)assert roomButtons.get(i).action().equals(Lobby.action(roomFields.get(i)));
         assert roomFields.size()==4&&roomFields.getLast().value().contains("清场中");
         var memberSlots=new HashSet<Integer>();
-        for(int i=0;i<16;i++){
+        for(int i=0;i<21;i++){
             int slot=Vanilla.memberSlot(i);
             assert slot/9>=2&&slot/9<=4&&slot%9>=1&&slot%9<=7;
             assert memberSlots.add(slot);

@@ -87,7 +87,7 @@ final class MatchItems {
             for(var shot:active)if(shot.owner.equals(id)&&++owned>=2)return false;
             if(!belt.consume(slot,now))return false;
         }else{
-            if(r.pack.max()>8){
+            if(r.pack.max()>8||r.members.size()>8){
                 if(active.size()>=16)return false;
                 for(var shot:active)if(shot.owner.equals(id))return false;
             }else if(active.size()>=CAP)return false;

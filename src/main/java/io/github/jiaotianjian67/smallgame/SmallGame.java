@@ -421,7 +421,7 @@ final class Platform {
     }
     void intent(ServerPlayer p,String key,String action){
         Session s=session(p);
-        if(!s.key.equals(key)||s.sent==null||s.sent.buttons().stream().noneMatch(b->b.action().equals(action))){
+        if(!s.key.equals(key)||s.sent==null||!Frames.permits(s.sent,action)){
             tell(p,"操作已失效，已刷新");render(p);return;
         }
         if(s.page.equals("occupied")&&action.startsWith("join ")){
@@ -473,7 +473,9 @@ final class Platform {
             case "occupied"->{s.occupiedOffset=a.length==1?0:Integer.parseInt(a[1]);open(p,"occupied");}
             case "page"->{s.offset=Integer.parseInt(a[1]);open(p,"lobby");}
             case "lobby"->{
-                if(r==null&&!arenas.hall(id).isEmpty()){close(p);arenas.restore(p);display(p);}
+                if(r!=null&&r.game!=null&&!r.spectators.containsKey(id)){confirm(p,"lobby");return;}
+                if(r!=null)remove(r,id,p,false);
+                else if(!arenas.hall(id).isEmpty()){arenas.restore(p);display(p);}
                 s.detail="";open(p,"lobby");
             }
             case "detail"->{
@@ -491,7 +493,7 @@ final class Platform {
                 open(p,r.game==null||r.building?"room":"hud");
             }
             case "limits"->{
-                if(r==null||a.length!=2||!a[1].matches("[0-9]{1,2} +[0-9]{1,2}"))
+                if(r==null||a.length!=2||!a[1].matches("[0-9]{1,3} +[0-9]{1,3}"))
                     throw new IllegalArgumentException("入房后使用 /sg limits 最低人数 上限");
                 var bounds=a[1].split(" +");
                 r.limits(id,Integer.parseInt(bounds[0]),Integer.parseInt(bounds[1]),now);
@@ -533,7 +535,7 @@ final class Platform {
             }
             case "confirm"->{
                 if(r==null||s.pending.isEmpty()||now>s.expires)throw new IllegalStateException("确认已过期");
-                String pending=s.pending;s.pending="";remove(r,id,p,!pending.equals("exit"));
+                String pending=s.pending;s.pending="";remove(r,id,p,!pending.equals("exit")&&!pending.equals("lobby"));
                 act(p,pending);
             }
             default->throw new IllegalArgumentException("未知操作");
@@ -579,10 +581,8 @@ final class Platform {
         }
     }
     private void onPreparationEntry(ServerPlayer p,Room r){
-        if(Wire.enhanced(p))open(p,"room");
-        else{
-            close(p);
-        }
+        if(Wire.enhanced(p)||p.containerMenu instanceof Vanilla.Menu)open(p,"room");
+        else close(p);
         update(r);
     }
 
@@ -612,7 +612,7 @@ final class Platform {
         }
     }
     private void returnFromRoom(ServerPlayer p,Room r,boolean normal){
-        close(p);
+        if(!(p.containerMenu instanceof Vanilla.Menu))close(p);
         Session s=session(p);
         s.pending="";s.detail="";
         if(normal&&!stopped&&catalog.containsKey(r.pack.id())){
@@ -624,6 +624,7 @@ final class Platform {
         }
         if(s.detail.isEmpty())arenas.restore(p);
         display(p);
+        if(p.containerMenu instanceof Vanilla.Menu)open(p,s.detail.isEmpty()?"lobby":"detail");
     }
     private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){

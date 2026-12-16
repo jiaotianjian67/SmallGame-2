@@ -92,7 +92,7 @@ public final class Wire {
             if(q.op()==Frames.CLOSED) {
                 session.hidden=true;
                 SmallGame.closed(p,q.key());
-            } else if(!session.hidden && v.buttons().stream().anyMatch(b->b.action().equals(q.action()))) {
+            } else if(!session.hidden && Frames.permits(v,q.action())) {
                 session.resend=true;
                 SmallGame.intent(p,q.key(),q.action());
             }

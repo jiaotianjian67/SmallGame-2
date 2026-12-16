@@ -130,8 +130,9 @@ final class Schema {
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
         for (var v:m.getAsJsonArray("depends")) check(!id(text(v,24,"depends")).equals(str(m,"id")), "自依赖");
         check(str(m,"version").matches("\\d+\\.\\d+\\.\\d+"),"version 需要 x.y.z");
-        int capacity=required.contains("room:large")?16:8;
-        int min = number(m,"min",2,capacity), max = number(m,"max",min,capacity);
+        int min=m.has("min")?exact(m,"min",1,128):2;
+        int max=m.has("max")?exact(m,"max",1,128):16;
+        check(min<=max,"最低人数不能超过上限");
         var pack = new Pack(id(str(m,"id")),str(m,"version"),hash,str(m,"name"),str(m,"mode"),
             text(m.get("description"),160,"description"),icon(m),id(str(m,"alias")),min,max,
             number(m,"countdown",1,60),number(m,"grace",0,60),data);
@@ -187,7 +188,7 @@ final class Schema {
         int cells=0;
         for(int n=min;n<=max;n++){
             int layers=effectiveLayers(a,n);
-            if(stepped||covered||max>8)check(layers==1,"动态半径、覆盖层及大房间仅支持单层");
+            if(stepped||covered)check(layers==1,"动态半径和覆盖层仅支持单层");
             int radius=ArenaGeometry.radius(a,n);
             int size=radius==0?a.get("size").getAsInt():radius*2+1;
             if(a.has("innerMargin")){
@@ -285,7 +286,7 @@ final class Schema {
             "限时归属需要 rules:ownership、grace=0、lastAlive、空变量且不占用其他物品栏");
         for(var value:modes){
             var mode=value.getAsJsonObject();
-            keys(mode,"id label ownership");
+            keys(mode,"id label description ownership");
             check(mode.has("ownership")&&mode.get("ownership").isJsonObject(),"各模式均须配置 ownership");
             var c=mode.getAsJsonObject("ownership");
             keys(c,"startTicks decreaseTicks minTicks randomMinPercent hidden counts rangeTenths cooldownTicks immunityTicks duelImmunityTicks speedPercent item warningTicks");
@@ -332,7 +333,8 @@ final class Schema {
         boolean grants=false;
         for(var raw:modes){
             var mode=raw.getAsJsonObject();
-            keys(mode,"id label grant sparseStages loadout ownership");
+            keys(mode,"id label description grant sparseStages loadout ownership");
+            if(mode.has("description"))text(mode.get("description"),160,"description");
             check(mode.has("loadout")==arena.has("cover"),"每种模式的 loadout 与 cover 须成对配置");
             if(mode.has("loadout")){
                 check(required.containsAll(Set.of("items:loadout","items:knockback_snowball")),"工具模式缺少能力声明");

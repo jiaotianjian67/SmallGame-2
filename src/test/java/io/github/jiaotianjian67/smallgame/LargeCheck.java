@@ -83,10 +83,43 @@ public final class LargeCheck {
         var d=sample();
         var pack=Schema.validate(d,"v1");
         for(int i=1;i<9;i++){
+            if(i==3)continue; // room:large is optional for new packs
             int at=i;
             reject(d,x->x.getAsJsonObject("manifest").getAsJsonArray("requires").remove(at));
         }
-        reject(d,x->x.getAsJsonObject("manifest").addProperty("max",17));
+        reject(d,x->x.getAsJsonObject("manifest").addProperty("max",129));
+        reject(d,x->x.getAsJsonObject("manifest").addProperty("min",0));
+        reject(d,x->x.getAsJsonObject("manifest").addProperty("max",16.5));
+        var defaults=d.deepCopy();
+        var meta=defaults.getAsJsonObject("manifest");
+        meta.remove("min");meta.remove("max");meta.getAsJsonArray("requires").remove(3);
+        var fallback=Schema.validate(defaults,"defaults");
+        assert fallback.min()==2&&fallback.max()==16;
+        meta.addProperty("max",128);
+        assert Schema.validate(defaults,"full").max()==128;
+        for(int size:new int[]{1,17,64,128}){
+            var big=new Room(fallback,1);
+            UUID host=new UUID(0,1);
+            big.add(host,"P1",fallback);
+            big.limits(host,1,128,0);
+            for(int i=2;i<=size;i++)big.add(new UUID(0,i),"P"+i,fallback);
+            for(var id:big.members.keySet())big.ready(id,true,0);
+            var fields=new ArrayList<Field>();
+            var buttons=new ArrayList<Button>();
+            Pages.preparation(big,host,fields,buttons,true);
+            var v=new View("k","room","",fields,buttons,0,0,0);
+            assert Frames.decode(null,Frames.encode(null,v,true)).view().equals(v);
+            assert !Frames.permits(v,"limits 1 "+(size-1));
+            big.begin(100);
+            var board=big.game.board();
+            var positions=new HashSet<Pos>();
+            for(int i=0;i<size;i++){
+                var pos=ArenaGeometry.spawn(board,i,size);
+                assert positions.add(pos)&&board.cells().containsKey(pos);
+            }
+            big.game.tick(101,Map.of(),null);
+            assert !big.game.done()&&big.game.winner()==null;
+        }
         var segmented=d.deepCopy();
         var cover=segmented.getAsJsonObject("arena").getAsJsonObject("cover");
         cover.remove("cooldownTicks");

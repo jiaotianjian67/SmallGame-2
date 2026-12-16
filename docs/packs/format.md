@@ -6,7 +6,7 @@
 
 |文件|字段与约束|
 |---|---|
-|manifest.json|format 固定 1，id 和 alias 以小写字母开头，后续为小写字母、数字或下划线，共 1–24 字符。version 为 x.y.z。name、mode、icon 最长 48 字符，description 最长 160。icon 为 minecraft: 物品标识，加载器仅做语法校验。min、max 默认 2–8，rc.9 显式 room:large 可至 16，countdown 为 1–60 秒，grace 为 0–60 秒。|
+|manifest.json|format 固定 1，id 和 alias 以小写字母开头，后续为小写字母、数字或下划线，共 1–24 字符。version 为 x.y.z。name、mode、icon 最长 48 字符，description 最长 160。icon 为 minecraft: 物品标识，加载器仅做语法校验。min、max 为房间初值，省略分别取 2、16，均为 1–128 的整数且 min 不大于 max，countdown 为 1–60 秒，grace 为 0–60 秒。|
 |arena.json|默认方形的 size 为 9–25 的奇数边长，spacing 为 4–6 格，layers 为整数或表达式。palette 将原版方块短名映射到最长 20 字符的目标提示。基础材质支持全色羊毛、sandstone、stone、glass、quartz_block、smooth_stone、gold_block。|
 |rules.json|variables、events、end 和 tie，使用[事件和动作](../game/rules.md)定义比赛。|
 |views.json|title 和目标文字 goal，按数组顺序排列 fields 与 buttons。每个字段包含 id 和 label，必须提供 target、alive 和 time，额外字段绑定局变量，合计最多 8 个。按钮含 label、action、icon，动作限 room、leave，各至多一次，调用同一服务端入口。|
@@ -233,7 +233,7 @@ rules.json 示例
 }
 ```
 
-- room:large 将人数上限由 8 提至 16，仍须满足服务器连接上限。max 超过 8、使用 radiusSteps 或 cover 时都要求单层。人数和档位参数均为整数。每个合法人数的出生点必须在场内且不重复。
+- room:large 兼容旧包。实际连接仍受服务端限制，调整人数不修改包，场地公式在初值范围外使用最近端点，出生点不足拒绝提高上限。单人不自动获胜。使用 radiusSteps 或 cover 时要求单层。模式可选 description（最长 160 字），省略时悬浮提示使用包说明。人数和档位参数均为整数。每个合法人数的出生点必须在场内且不重复。
 - arena:radius_steps 要求圆形。非空表第一项 from 等于 min，其后严格递增且不超过 max。radius 为 4–17 非递减整数。取不大于开局人数的最后一档，本局锁定。与固定 radius 和 maxLayers 互斥。外扩 0–6，默认 3。管理员 shape 转换会移除动态表。未使用表的圆形半径仍为 4–16。
 - arena:cover 支持方形和圆形。材质、调色板键、支撑按示例，1 ≤ min ≤ max ≤ 8，cooldownTicks 为 1–40。覆盖层和每个模式的 loadout 必须一起出现。禁止 step、choose、removeOthers、restore、grant、sparseStages 及 views.hotbar。每局起伏相邻差至多 2 层，厚度 1 靠实心支撑站立。左键沿视线 4.5 格内一次减一层，允许挖其他玩家脚下。最后一层连支撑一起移除，整局不回填。建场、恢复与采集共享每 tick 1024 写预算，采集预留两次写。写入冲突中止并隔离。
 - items:loadout 当前白名单为示例中的工具和投掷物。槽号均按 1–8，firstSlot 至 lastSlot 包含两端且不可包含 toolSlot，第 9 格保留指南针。每组 16，initial 为 0 至容量，yield 为 1–16。仅成功采集后从左到右补齐，满仓可继续挖，溢出丢弃。工具和弹药只投影给本人，不进存档或副手。断线清空弹药，恢复席位不重新发放。

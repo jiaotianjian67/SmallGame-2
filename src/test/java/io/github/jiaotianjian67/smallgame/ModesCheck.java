@@ -90,7 +90,7 @@ public final class ModesCheck {
         assert limits.countdown==0&&limits.ready.size()==2;
         limits.limits(A,2,2,3);
         assert limits.countdown==103&&limits.unavailable(pack).equals("已满");
-        for(int[] invalid:new int[][]{{1,2},{3,2},{2,4}}){
+        for(int[] invalid:new int[][]{{0,2},{3,2},{2,129},{1,1}}){
             try{limits.limits(A,invalid[0],invalid[1],4);throw new AssertionError();}
             catch(IllegalArgumentException expected){}
         }
@@ -100,7 +100,9 @@ public final class ModesCheck {
         var options=new ArrayList<Api.Button>();
         Pages.preparation(limits,A,new ArrayList<>(),options,true);
         assert options.stream().filter(o->o.action().startsWith("mode ")).count()==1;
-        assert options.stream().anyMatch(o->o.action().equals("limits 2 3"));
+        var view=new Api.View("k","room","",Pages.parameters(limits,false),options,0,0,0);
+        assert Frames.permits(view,"limits 2 128")&&Frames.permits(view,"limits 1 2");
+        assert !Frames.permits(view,"limits 1 128")&&!Frames.permits(view,"limits 2 129");
         assert Pages.readySidebar(limits,5).fields().get(2).value().equals("2–2 人");
         options.clear();
         Pages.preparation(limits,B,new ArrayList<>(),options,true);

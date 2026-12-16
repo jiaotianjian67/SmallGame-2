@@ -51,6 +51,18 @@ final class ArenaGeometry {
         return spawn(board.size(),index,total,board.innerMargin());
     }
     private static Pos spawn(int size,int index,int total,int innerMargin){
+        if(total>16){
+            int radius=size/2-innerMargin;
+            int cells=count(radius);
+            // Spread the roster over the validated disk in a deterministic order.
+            int target=(index*cells)/total;
+            for(int z=-radius;z<=radius;z++){
+                int half=(int)Math.sqrt(radius*radius-z*z);
+                if(target<=2*half)return new Pos(target-half,0,z);
+                target-=2*half+1;
+            }
+            throw new IllegalArgumentException("出生位置越界");
+        }
         double angle=2*Math.PI*index/total;
         int distance=size/3;
         if(innerMargin>0)distance=Math.min(distance,size/2-innerMargin-1);

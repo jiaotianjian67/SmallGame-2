@@ -46,7 +46,7 @@ public final class Game {
         distanceRandom=distanceOrder.isEmpty()?null:new Random(~seed);
         commonTargets=distanceOrder.isEmpty()?null:new BitSet();
         roster=Set.copyOf(players);
-        check(roster.size()==players.size() && players.size()>=pack.min() && players.size()<=pack.max(),"房间人数不符合规则");
+        check(roster.size()==players.size() && players.size()>=1 && players.size()<=128,"房间人数不符合规则");
         now=this.start=start;
         ownership=mode==null||mode.ownership()==null?null:new Ownership(mode.ownership(),players,start,seed);
         random=new Random(seed);
@@ -59,10 +59,12 @@ public final class Game {
         rules.getAsJsonObject("variables").entrySet().forEach(e -> variables.put(e.getKey(),e.getValue().getAsInt()));
         for(var e:rules.getAsJsonArray("events")) events.put(str(e.getAsJsonObject(),"on"),e.getAsJsonObject());
         var arena=data.getAsJsonObject("arena");
-        int circle=ArenaGeometry.radius(arena,players.size());
+        // Outside the pack's initial range keep terrain inside its validated budgets.
+        int terrainPlayers=Math.clamp(players.size(),pack.min(),pack.max());
+        int circle=ArenaGeometry.radius(arena,terrainPlayers);
         int margin=arena.has("outerMargin")?arena.get("outerMargin").getAsInt():(circle>0?3:0);
         int size=circle>0?circle*2+1:arena.get("size").getAsInt(), spacing=arena.get("spacing").getAsInt();
-        int depth=effectiveLayers(arena,players.size()), radius=size/2;
+        int depth=effectiveLayers(arena,terrainPlayers), radius=size/2;
         int area=circle>0?ArenaGeometry.count(circle):size*size;
         arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
         var floor=new LinkedHashMap<Pos,String>();
@@ -292,8 +294,8 @@ public final class Game {
         int survivors=roster.size()-eliminated.size();
         // Resolve only after all eliminations for this tick. A duel can have a winner
         // before it ends; later falls never revoke the result.
-        if(survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
-        if(survivors==0 || (survivors==1 && (ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
+        if(roster.size()>1&&survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
+        if(survivors==0 || (survivors==1 && roster.size()>1 && (ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
             done=true;
             if(ownership!=null)ownership.finish();
             timer=null;

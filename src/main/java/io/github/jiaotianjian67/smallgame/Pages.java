@@ -55,11 +55,13 @@ final class Pages {
             case "lobby"->{
                 buttons.addAll(Lobby.tabs);
                 var packs=List.copyOf(platform.catalog.values());
-                int pages=Math.max(1,(packs.size()+3)/4);
+                boolean scroll=Wire.enhanced(p);
+                int count=scroll?Math.max(1,packs.size()):4;
+                int pages=Math.max(1,Math.ceilDiv(packs.size(),count));
                 s.offset=Math.clamp(s.offset,0,pages-1);
-                title="SmallGame · 游戏大厅 "+(s.offset+1)+"/"+pages;
+                title="SmallGame · 游戏大厅"+(pages>1?" "+(s.offset+1)+"/"+pages:"");
                 if(packs.isEmpty())fields.add(f("empty","暂无可用游戏",p.permissions().hasPermission(Permissions.COMMANDS_ADMIN)?"放入 ZIP 后 /sg reload":"稍后刷新"));
-                for(Pack pack:packs.subList(s.offset*4,Math.min(s.offset*4+4,packs.size()))){
+                for(Pack pack:packs.subList(s.offset*count,Math.min(s.offset*count+count,packs.size()))){
                     int available=0,used=0,capacity=0;
                     for(int i=1;i<=4;i++){
                         Room existing=platform.rooms.get(pack.id()+":"+i);
@@ -73,16 +75,16 @@ final class Pages {
                 if(s.offset>0)buttons.add(b("上一页","page "+(s.offset-1),"arrow"));
                 if(s.offset+1<pages)buttons.add(b("下一页","page "+(s.offset+1),"arrow"));
                 if(r!=null)buttons.add(currentRoom(r));
-                buttons.add(b("刷新","directory","clock"));
+                buttons.add(Wire.enhanced(p)?b("返回主城","lobby","compass"):b("刷新","directory","clock"));
                 if(r==null)buttons.add(exit);
             }
             case "profile"->{
                 title="个人信息";
                 fields.add(new Field("player","玩家",p.getName().getString(),"minecraft:player_head"));
-                fields.add(f("client","界面",Wire.enhanced(p)?"增强客户端":"原版菜单"));
-                fields.add(f("seat","当前位置",r==null?"游戏大厅":r.pack.name()+" · "+r.slot+" 号房"));
-                if(r!=null)fields.add(f("mode","当前模式",r.modeLabel()));
-                fields.add(f("played","本次连接",s.results.played+" 局 · "+s.results.wins+" 胜"));
+                fields.add(new Field("client","界面",Wire.enhanced(p)?"增强客户端":"原版菜单","minecraft:painting"));
+                fields.add(new Field("seat","当前位置",r==null?"游戏大厅":r.pack.name()+" · "+r.slot+" 号房","minecraft:compass"));
+                if(r!=null)fields.add(new Field("mode","当前模式",r.modeLabel(),"minecraft:repeater"));
+                fields.add(new Field("played","本次连接",s.results.played+" 局 · "+s.results.wins+" 胜","minecraft:writable_book"));
             }
             case "points"->{
                 title="总积分";
@@ -205,13 +207,10 @@ final class Pages {
     static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons,boolean enhanced){
         if(enhanced){
             fields.addAll(parameters(r,false));
+            String hint=r.selectedMode()==null?r.pack.description():r.selectedMode().description();
+            fields.set(2,f("mode","模式",r.modeLabel()+"\n"+hint));
             if(id.equals(r.leader())){
                 buttons.add(b("当前人数","limits "+r.minimum()+" "+r.maximum(),"paper"));
-                for(int n=r.pack.min();n<=r.pack.max();n++){
-                    if(n!=r.minimum()&&n<=r.maximum())buttons.add(b("最低人数","limits "+n+" "+r.maximum(),"paper"));
-                    if(n!=r.maximum()&&n>=Math.max(r.minimum(),r.members.size()))
-                        buttons.add(b("人数上限","limits "+r.minimum()+" "+n,"paper"));
-                }
             }
             buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
         }else{
