@@ -1,6 +1,9 @@
 package io.github.jiaotianjian67.smallgame;
 
 import java.nio.file.*;
+import java.io.IOException;
+import net.minecraft.world.level.storage.LevelData.RespawnData;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
@@ -17,19 +20,89 @@ final class WinterHub {
     private final ServerLevel world;
     static final int X=-54,FLOOR=-55,Z=23;
 
+    private static final HubSpawn ICE=new HubSpawn(X+0.5,FLOOR+1,Z+0.5,-114,0);
+    private final Path file;
+    private HubSpawn custom;
+    private RespawnData original;
+    private HubSpawn published;
+
     WinterHub(MinecraftServer server,Path root){
+        file=root.resolve("hub.properties");
         if(!Files.isRegularFile(root.resolve("winter-hub.enabled"))){
             world=null;
             return;
         }
         var level=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse("smallgame:winter_hub")));
-        if(level==null||!safeSpawn(level)){
+        try{custom=HubSpawn.read(file);}
+        catch(IOException|IllegalArgumentException ex){
+            SmallGame.LOG.warn("Invalid hub.properties, using default ice spawn");
+        }
+        if(level==null||(!valid(level,custom)&&!safeSpawn(level))){
             SmallGame.LOG.error("Winter hub unavailable or unsafe ice spawn, keeping original spawn");
             world=null;
             return;
         }
         world=level;
-        SmallGame.LOG.info("Winter hub ready on open ice, daylight and snow");
+        original=server.getWorldData().overworldData().getRespawnData();
+        var spawn=destination();
+        publish(spawn);
+        SmallGame.LOG.info("Winter hub ready at {}, daylight and snow",spawn.description());
+    }
+    private static boolean valid(ServerLevel level,HubSpawn at){
+        if(at==null||at.y()+1.8>level.getMaxY()+1||at.y()<=level.getMinY())return false;
+        double x=at.x(),y=at.y(),z=at.z();
+        var body=new AABB(x-.3,y,z-.3,x+.3,y+1.8,z+.3);
+        if(!level.getWorldBorder().isWithinBounds(body))return false;
+        var below=BlockPos.containing(x,y-.01,z);
+        var block=level.getBlockState(below);
+        if(block.is(Blocks.MAGMA_BLOCK)||block.is(Blocks.CAMPFIRE)||block.is(Blocks.SOUL_CAMPFIRE)
+            ||block.is(Blocks.CACTUS)||block.is(Blocks.POWDER_SNOW))return false;
+        for(var pos:BlockPos.betweenClosed(BlockPos.containing(body.minX,y,body.minZ),
+                BlockPos.containing(body.maxX,body.maxY,body.maxZ))){
+            var state=level.getBlockState(pos);
+            if(!state.getFluidState().isEmpty()||state.is(Blocks.FIRE)||state.is(Blocks.SOUL_FIRE)
+                ||state.is(Blocks.POWDER_SNOW)||state.is(Blocks.NETHER_PORTAL)||state.is(Blocks.END_PORTAL))return false;
+        }
+        return !level.getBlockCollisions(null,body).iterator().hasNext()
+            &&level.getBlockCollisions(null,new AABB(x-.05,y-.01,z-.05,x+.05,y,z+.05)).iterator().hasNext();
+    }
+    private HubSpawn destination(){
+        if(valid(world,custom))return custom;
+        return safeSpawn(world)?ICE:null;
+    }
+    private void publish(HubSpawn at){
+        if(at==published)return;
+        world.getServer().setRespawnData(RespawnData.of(world.dimension(),
+            BlockPos.containing(at.x(),at.y(),at.z()),at.yaw(),at.pitch()));
+        published=at;
+    }
+    void stop(){
+        if(world!=null)world.getServer().setRespawnData(original);
+    }
+    String configure(String action,ServerPlayer p){
+        if(world==null)throw new IllegalStateException("雪城未启用或无安全出生点");
+        if(action.equals("spawninfo")){
+            var at=destination();
+            if(at==null)return "主城无安全出生点，请重新设置";
+            return (at==custom?"全服自定义出生点":custom==null?"全服默认冰面":"自定义点失效，回退冰面")+" · "+at.description();
+        }
+        try{
+            if(action.equals("setspawn")){
+                if(p==null||!contains(p.level()))throw new IllegalArgumentException("请站在雪城主城内设置出生点");
+                var at=new HubSpawn(p.getX(),p.getY(),p.getZ(),p.getYRot(),p.getXRot());
+                if(!valid(world,at))throw new IllegalArgumentException("请站在安全地面，并留出站立空间");
+                at.write(file);
+                custom=at;
+                publish(at);
+                return "已设置全服出生点 · "+at.description();
+            }
+            if(!action.equals("resetspawn"))throw new IllegalArgumentException("未知出生点操作");
+            if(!safeSpawn(world))throw new IllegalStateException("默认冰面已改变，请先修复冰面及上方净空");
+            Files.deleteIfExists(file);
+            custom=null;
+            publish(ICE);
+            return "已恢复全服默认冰面 · "+ICE.description();
+        }catch(IOException ex){throw new IllegalStateException("无法写入 hub.properties，原出生点未更改",ex);}
     }
     private static boolean safeSpawn(ServerLevel level){
         for(int x=X-1;x<=X+1;x++)for(int z=Z-1;z<=Z+1;z++){
@@ -58,9 +131,23 @@ final class WinterHub {
     }
     void home(ServerPlayer p){
         if(world==null)return;
-        if(!safeSpawn(world))throw new IllegalStateException("主城冰面出生点不可用");
+        var at=destination();
+        if(at==null){
+            if(published!=null){
+                world.getServer().setRespawnData(original);
+                published=null;
+                SmallGame.LOG.error("No safe winter hub spawn, restoring original spawn");
+            }
+            var fallback=world.getServer().getLevel(original.dimension());
+            if(fallback!=null&&fallback!=world){
+                var pos=original.pos();
+                Arenas.teleport(p,fallback,pos.getX()+.5,pos.getY(),pos.getZ()+.5,original.yaw(),original.pitch());
+            }
+            return;
+        }
+        publish(at);
         if(p.isPassenger())p.stopRiding();
-        Arenas.teleport(p,world,X+0.5,FLOOR+1,Z+0.5,-114,0);
+        Arenas.teleport(p,world,at.x(),at.y(),at.z(),at.yaw(),at.pitch());
         enforceMode(p);
         snow(p);
     }

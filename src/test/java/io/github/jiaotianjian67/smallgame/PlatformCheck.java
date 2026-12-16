@@ -19,6 +19,23 @@ public final class PlatformCheck {
             assert Platform.interactionLocked(false,false,true,building);
             assert !Platform.interactionLocked(false,false,false,building);
         }
+        Path config=Files.createTempDirectory("hub-check").resolve("hub.properties");
+        try{
+            assert HubSpawn.read(config)==null;
+            var first=new HubSpawn(2.25,64.5,-17.625,18.5f,-24.25f);
+            first.write(config);
+            assert HubSpawn.read(config).equals(first);
+            var second=new HubSpawn(-3,-54,20,130,13);
+            second.write(config);
+            assert HubSpawn.read(config).equals(second);
+            for(var bad:List.of("x=2","x=NaN","x=512","y=-64","pitch=91","yaw=Infinity")){
+                String content=Files.readString(config);
+                Files.writeString(config,bad.equals("x=2")?bad:content+bad);
+                try{HubSpawn.read(config);throw new AssertionError(bad);}
+                catch(IllegalArgumentException expected){}
+                second.write(config);
+            }
+        }finally{Files.deleteIfExists(config);Files.deleteIfExists(config.getParent());}
         var packs=new Packs(Path.of("build"));
         System.out.println(packs.reload());
         var pack=Objects.requireNonNull(packs.all().get("tntrun"));
@@ -64,6 +81,8 @@ public final class PlatformCheck {
         assert rows.size()==Routes.BASE.size()+10;
         for(boolean admin:List.of(true,false)){
             var commands=Routes.list(packs.all().values(),admin);
+            for(var path:List.of("setspawn","spawninfo","resetspawn"))
+                assert commands.stream().anyMatch(route->route.path().equals(path))==admin;
             for(int i=0;i<commands.size();i++){
                 var route=commands.get(i);
                 assert md.contains(route.usage());

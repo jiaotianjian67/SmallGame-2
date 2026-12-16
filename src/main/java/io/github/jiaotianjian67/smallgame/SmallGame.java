@@ -391,6 +391,9 @@ final class Platform {
         }
         if(Routes.admin(src)){
             switch(a[0]){
+                case "setspawn","spawninfo","resetspawn"->{
+                    answer(src,arenas.hub.configure(a[0],src.getPlayer()));return;
+                }
                 case "reload"->{load(src,packs::reload);return;}
                 case "init"->{answer(src,arenas.init());publish();return;}
                 case "edit"->{load(src,()->packs.edit(a[1],a[2],a.length==4?a[3]:""));return;}
@@ -981,5 +984,6 @@ final class Platform {
             try{arenas.restore(p);display(p);}catch(RuntimeException ex){SmallGame.LOG.error("Hall restore",ex);}
             Wire.disconnect(p);
         }
+        arenas.hub.stop();
     }
 }
