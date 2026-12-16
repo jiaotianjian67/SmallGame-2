@@ -131,6 +131,7 @@ final class Platform {
             return true;
         }
         String page="",detail="",pending="",key="";
+        String roomParent="detail",confirmParent="lobby";
         MatchReport report;
         int offset,occupiedOffset;
         final Lobby.Results results=new Lobby.Results();
@@ -435,7 +436,12 @@ final class Platform {
     }
     private void open(ServerPlayer p,String page){
         Session s=session(p);
-        if(!s.page.equals(page))s.invalidate();
+        if(!s.page.equals(page)){
+            if((page.equals("room")||page.equals("controls"))&&!s.page.equals("confirm"))
+                s.roomParent=Lobby.roomParent(s.page);
+            if(page.equals("confirm"))s.confirmParent=s.page;
+            s.invalidate();
+        }
         s.page=page;
         render(p);
     }
@@ -449,6 +455,17 @@ final class Platform {
         String[] a=action.split(" ",2);
         switch(a[0]){
             case "open"->open(p,Pages.panel(Wire.enhanced(p),r!=null&&r.game!=null&&!r.building,r!=null,catalog.containsKey(s.detail)));
+            case "back"->{
+                String parent=Lobby.parent(s.page,s.roomParent,s.confirmParent);
+                if(s.page.equals("confirm"))s.pending="";
+                if(parent.equals("detail")){
+                    if(r!=null&&!s.page.equals("confirm"))s.detail=r.pack.id();
+                    if(!catalog.containsKey(s.detail))parent="lobby";
+                }
+                if(r==null&&Set.of("room","controls","hud").contains(parent))parent="lobby";
+                if(r!=null&&parent.equals("room")&&r.game!=null&&!r.building)parent="controls";
+                open(p,parent);
+            }
             case "directory"->open(p,"lobby");
             case "controls"->open(p,"controls");
             case "profile","points","history","server"->open(p,action);
@@ -493,7 +510,7 @@ final class Platform {
                 String target=replay?s.report.room():a[1];
                 if(target.isEmpty())throw new IllegalArgumentException("没有可重玩的比赛");
                 if(r!=null){
-                    if(r.key.equals(target)){act(p,"room");return;}
+                    if(r.key.equals(target)){open(p,r.game==null||r.building?"room":"controls");return;}
                     confirm(p,"join "+target);return;
                 }
                 try{join(p,target);}catch(RuntimeException ex){if(action.equals("again"))open(p,arenas.hall(id).isEmpty()?"lobby":"detail");throw ex;}

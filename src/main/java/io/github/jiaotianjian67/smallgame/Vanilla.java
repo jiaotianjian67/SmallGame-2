@@ -91,7 +91,9 @@ final class Vanilla {
                     continue;
                 }
                 int slot=switch(b.action()){
-                    case "lobby","directory","cancel"->45;
+                    case "back"->45;
+                    case "lobby","cancel"->52;
+                    case "directory"->49;
                     case "exit","leave"->53;
                     default->28+(i/7)*9+i++%7;
                 };
@@ -108,9 +110,13 @@ final class Vanilla {
                 Field player=v.fields().get(i);
                 box.setItem(memberSlot(i-1),item(player.icon(),"§f"+player.label(),player.value()));
             }
-            int mode=12;
+            int mode=0;
             for(Button button:v.buttons()){
-                int slot=button.action().equals("leave")?53:mode++;
+                int slot=switch(button.action()){
+                    case "back"->45;
+                    case "leave"->53;
+                    default->modeSlot(mode++);
+                };
                 box.setItem(slot,item(button.icon(),"§a"+button.label(),"点击执行"));
                 actions.put(slot,button.action());
             }
@@ -133,6 +139,10 @@ final class Vanilla {
         int n=Character.digit(key.charAt(key.length()-1),10);
         if(n<1||n>4)throw new IllegalArgumentException("房间编号无效");
         return 27+n;
+    }
+    static int modeSlot(int index){
+        if(index<0||index>=3)throw new IllegalArgumentException("可切换模式序号越界");
+        return 46+index;
     }
     static int memberSlot(int index){
         if(index<0||index>=16)throw new IllegalArgumentException("成员序号越界");

@@ -46,7 +46,6 @@ final class Pages {
         long deadline=0,started=0;
         List<Field> fields=new ArrayList<>();
         List<Button> buttons=new ArrayList<>();
-        var home=b("返回首页","directory","compass");
         var exit=b("离开平台","exit","oak_door");
         switch(s.page){
             case "lobby"->{
@@ -80,35 +79,39 @@ final class Pages {
                 fields.add(f("seat","当前位置",r==null?"游戏大厅":r.pack.name()+" · "+r.slot+" 号房"));
                 if(r!=null)fields.add(f("mode","当前模式",r.modeLabel()));
                 fields.add(f("played","本次连接",s.results.played+" 局 · "+s.results.wins+" 胜"));
-                buttons.add(home);
             }
             case "points"->{
                 title="总积分";
                 fields.add(new Field("total","总积分","尚未启用","minecraft:gold_ingot"));
                 fields.add(new Field("wins","本次连接胜场",s.results.wins+" 胜 / "+s.results.played+" 局","minecraft:emerald"));
                 fields.add(f("scope","统计范围","胜场不折算积分，断线后清空"));
-                buttons.add(home);
             }
             case "history"->{
                 title="历史战绩";
                 fields.add(new Field("scope","本次连接","最近 10 局 · 断线后清空","minecraft:written_book"));
                 if(s.results.recent.isEmpty())fields.add(f("empty","暂无战绩","完成比赛后可在此查看"));
                 fields.addAll(s.results.recent);
-                buttons.add(home);
             }
             case "occupied"->{
                 var rooms=Lobby.occupied(platform.rooms.values());
-                int pages=Math.max(1,(rooms.size()+3)/4);
-                int page=s.occupiedOffset=Math.clamp(s.occupiedOffset,0,pages-1);
-                title="有人的房间 "+(page+1)+"/"+pages;
-                if(rooms.isEmpty())fields.add(f("empty","暂无在线房间","有人进入后自动更新"));
-                for(Room other:rooms.subList(page*4,Math.min(page*4+4,rooms.size()))){
-                    Pack current=platform.catalog.get(other.pack.id());
-                    Lobby.room(fields,buttons,other,r,current==null?"已停用":platform.reason(current,other.slot));
+                boolean list=Wire.enhanced(p);
+                int last=list?Lobby.lastWindow(rooms.size()):Math.max(0,(rooms.size()-1)/4);
+                int page=s.occupiedOffset=Math.clamp(s.occupiedOffset,0,last);
+                int start=page*(list?Lobby.STEP:4);
+                title=list?"有人的房间":"有人的房间 "+(page+1)+"/"+(last+1);
+                if(list&&last>0){
+                    fields.add(f("window",Integer.toString(start),Integer.toString(rooms.size())));
+                    for(int n=0;n<=last;n++)buttons.add(b("加载房间","occupied "+n,"clock"));
                 }
-                if(page>0)buttons.add(b("上一页","occupied "+(page-1),"arrow"));
-                if(page+1<pages)buttons.add(b("下一页","occupied "+(page+1),"arrow"));
-                buttons.add(home);
+                if(rooms.isEmpty())fields.add(f("empty","暂无在线房间","有人进入后自动更新"));
+                for(Room other:rooms.subList(start,Math.min(start+(list?Lobby.WINDOW:4),rooms.size()))){
+                    Pack current=platform.catalog.get(other.pack.id());
+                    String reason=current==null?"已停用":platform.reason(current,other.slot);
+                    if(list)Lobby.roomRow(fields,buttons,other.pack,other.slot,other,r,reason,true);
+                    else Lobby.room(fields,buttons,other,r,reason);
+                }
+                if(!list&&page>0)buttons.add(b("上一页","occupied "+(page-1),"arrow"));
+                if(!list&&page<last)buttons.add(b("下一页","occupied "+(page+1),"arrow"));
             }
             case "server"->{
                 title="服务器信息";
@@ -116,7 +119,6 @@ final class Pages {
                 fields.add(new Field("games","可用游戏",platform.catalog.size()+" 款","minecraft:chest"));
                 fields.add(new Field("occupied","有人的房间",Lobby.occupied(platform.rooms.values()).size()+" 间","minecraft:ender_eye"));
                 fields.add(new Field("version","SmallGame",version(),"minecraft:nether_star"));
-                buttons.add(home);
             }
             case "detail"->{
                 Pack pack=platform.catalog.get(s.detail);if(pack==null)return null;
@@ -137,13 +139,9 @@ final class Pages {
                         roomTile(fields,buttons,pack,i,r,other,reason);
                         continue;
                     }
-                    String preset=other==null||other.modes.isEmpty()?"":" · "+other.modeLabel();
-                    fields.add(f("slot"+i,"房间 "+i,(other==null?0:other.members.size())+"/"+(other==null?pack:other.pack).max()+preset+" · "+(reason.isEmpty()?"可加入":reason)));
-                    if(r!=null&&r==other)buttons.add(b("返回房间","room","ender_pearl"));
-                    else if(reason.isEmpty())buttons.add(b((r==null?"加入 ":"切换至 ")+i+" 号房","join "+key,"lime_dye"));
+                    Lobby.roomRow(fields,buttons,pack,i,other,r,reason,false);
                 }
                 if(r==null)buttons.add(b("返回主城","lobby","compass"));
-                else buttons.add(home);
             }
             case "room"->{
                 if(r==null)return null;
@@ -195,6 +193,8 @@ final class Pages {
             }
             default->{return null;}
         }
+        if(!s.page.equals("lobby")&&!s.page.equals("hud"))
+            buttons.add(b("返回上一层","back","arrow"));
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
     }
     static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons,boolean enhanced){

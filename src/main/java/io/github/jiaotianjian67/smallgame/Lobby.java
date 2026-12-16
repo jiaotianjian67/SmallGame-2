@@ -12,6 +12,20 @@ final class Lobby {
         new Button("有人的房间","occupied","minecraft:ender_eye"),
         new Button("服务器信息","server","minecraft:nether_star"));
 
+    static String roomParent(String source){
+        return switch(source){case "lobby","occupied"->source;default->"detail";};
+    }
+    static String parent(String page,String roomParent,String confirmParent){
+        return switch(page){
+            case "room","controls"->roomParent;
+            case "confirm"->switch(confirmParent){
+                case "detail","occupied","room","controls","hud"->confirmParent;
+                default->"lobby";
+            };
+            case "result"->"detail";
+            default->"lobby";
+        };
+    }
     static int slot(String action){
         return switch(action){
             case "profile"->0;
@@ -33,6 +47,25 @@ final class Lobby {
     static List<Room> occupied(Collection<Room> rooms){
         return rooms.stream().filter(r->r.members.size()>r.offline.size())
             .sorted(Comparator.comparing(r->r.key)).toList();
+    }
+    // Overlapping windows keep a continuous scrollbar without exceeding the frame budget.
+    static final int WINDOW=32, STEP=16;
+    static int lastWindow(int count){return Math.max(0,Math.ceilDiv(count-WINDOW,STEP));}
+    static void roomRow(List<Field> fields,List<Button> buttons,Pack pack,int slot,Room other,Room current,String reason,boolean occupied){
+        Pack pinned=other==null?pack:other.pack;
+        boolean mine=other!=null&&other==current;
+        int count=other==null?0:other.members.size();
+        int online=other==null?0:count-other.offline.size();
+        String status=mine?"当前房间":!reason.isEmpty()?reason:other!=null&&other.countdown>0?"倒计时中":"可加入";
+        String label=(occupied?pinned.name()+" · ":"")+slot+" 号房";
+        String mode=other==null?pinned.mode():other.modeLabel();
+        String value=count+"/"+pinned.max()+" 人"+(online<count?"（在线 "+online+"）":"")+" · "+mode+" · "+status;
+        var field=new Field("seat_"+pack.id()+":"+slot,label,value,pinned.icon());
+        fields.add(field);
+        if(mine||reason.isEmpty()){
+            String name=mine?"返回房间":(current==null?"进入 ":"切换至 ")+slot+" 号房";
+            buttons.add(new Button(name,action(field),mine?"minecraft:ender_pearl":"minecraft:lime_dye"));
+        }
     }
     static void room(List<Field> fields,List<Button> buttons,Room r,Room current,String reason){
         boolean mine=r==current;

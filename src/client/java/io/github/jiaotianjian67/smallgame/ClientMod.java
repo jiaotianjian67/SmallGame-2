@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.networking.v1.*;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -66,6 +67,7 @@ public final class ClientMod implements ClientModInitializer {
                 waiting=0;
                 send(Frames.RESET);
             }
+            if(visible&&mc.screen instanceof Panel panel)panel.loadWindow();
             while(actions.consumeClick()) {
                 if(ready&&mc.screen==null)mc.getConnection().sendCommand("sg");
             }
@@ -102,8 +104,9 @@ public final class ClientMod implements ClientModInitializer {
             var v=next.view();
             boolean wasHud=hud();
             boolean actionAnswered=waiting!=0;
-            boolean pageChange=base==null || !view().page().equals(v.page()) || !view().key().equals(v.key());
-            boolean rebuild=pageChange || !view().buttons().equals(v.buttons()) || view().fields().size()!=v.fields().size();
+            boolean navigation=base==null||!view().page().equals(v.page())||!view().title().equals(v.title());
+            boolean pageChange=navigation||!view().key().equals(v.key());
+            boolean rebuild=pageChange || (v.page().equals("occupied")&&!view().fields().equals(v.fields())) || !view().buttons().equals(v.buttons()) || view().fields().size()!=v.fields().size();
             received=System.nanoTime();
             if(pageChange || view().deadline()!=v.deadline()) {
                 timerSpan=Math.max(1,v.deadline()-v.now());
@@ -118,9 +121,9 @@ public final class ClientMod implements ClientModInitializer {
             deferred=false;
             if(hud()) {
                 if((!wasHud || actionAnswered) && mc.screen instanceof Panel) mc.setScreen(null);
-                else if(rebuild && mc.screen instanceof Panel p) p.update(pageChange);
+                else if(rebuild && mc.screen instanceof Panel p) p.update(navigation);
             } else if(mc.screen instanceof Panel p) {
-                if(rebuild) p.update(pageChange);
+                if(rebuild) p.update(navigation);
             } else if(mc.screen instanceof LevelLoadingScreen) deferred=true;
             else mc.setScreen(new Panel());
         } catch(IOException ex) {
@@ -165,7 +168,8 @@ public final class ClientMod implements ClientModInitializer {
         var v=view();
         int edge=System.nanoTime()-changed<650_000_000L?GOLD:MINT;
         card(g,x,y,w,22,0xee102236);
-        label(g,v.title(),x+8,y+6,w-(v.deadline()>0?62:16),TEXT);
+        int inset=v.buttons().stream().anyMatch(b->b.action().equals("back"))?44:0;
+        label(g,v.title(),x+8+inset,y+6,w-inset-(v.deadline()>0?62:16),TEXT);
         if(v.deadline()>0) {
             long left=Math.max(0,v.deadline()-now());
             label(g,((left+19)/20)+" 秒",x+w-45,y+6,42,left<=60?GOLD:MINT);
@@ -232,7 +236,7 @@ public final class ClientMod implements ClientModInitializer {
             super.onClose();
         }
         void update(boolean reset) {
-            if(reset) {offset=0;buttonPage=0;}
+            if(reset) {offset=0;buttonPage=0;infoScroll.reset();listScroll.reset();}
             rebuildWidgets();
         }
         private void button(String title,int bx,int by,int bw,Runnable action) {
@@ -309,69 +313,173 @@ public final class ClientMod implements ClientModInitializer {
             }
             button("关闭",x+8+footer.size()*cell,bottom,cell-2,this::onClose);
         }
-        private int members=-1;
-        private int contentRows(){
-            int count=view().fields().size();
-            return members<0?count:Math.max(members,count-members);
-        }
-        private void roster(GuiGraphicsExtractor g,int mx,int my){
+        private int contentRows(){return view().fields().size();}
+        private final ListScroll infoScroll=new ListScroll(),listScroll=new ListScroll();
+        private int listX,listY,listH,listW,infoW,first,rowHeight,windowStart,total;
+        private boolean listing,players;
+        private List<Api.Button> footer=List.of();
+        private static boolean back(Api.Button option){return option.action().equals("back");}
+        private void setupLists(){
             var fields=view().fields();
-            int split=x+w*55/100;
-            int left=split-x-12,right=x+w-8-split;
-            int first=Math.min(offset,Math.max(0,members-rows));
-            int player=members+Math.min(offset,Math.max(0,fields.size()-members-rows));
-            for(int i=0;i<rows;i++){
-                int top=y+32+i*23;
-                if(first+i<members){
-                    var f=fields.get(first+i);
-                    label(g,f.label(),x+10,top,left-4,MINT);
-                    label(g,value(f),x+10,top+10,left-4,TEXT);
-                    if(mx>=x+8&&mx<split&&my>=top&&my<top+22)
-                        g.setTooltipForNextFrame(Component.literal(f.label()+"  "+value(f)),mx,my);
-                }
-                if(player+i>=fields.size())continue;
-                var f=fields.get(player+i);
-                boolean marked=f.icon().equals("minecraft:lime_dye");
-                boolean hover=mx>=split&&mx<x+w-8&&my>=top&&my<top+21;
-                card(g,split,top,right,21,marked?(hover?0xff34865c:0xff226746):(hover?0xff525d6b:0xff394350));
-                var connection=Minecraft.getInstance().getConnection();
-                var info=connection==null?null:connection.getPlayerInfo(f.label());
-                var skin=info==null?net.minecraft.client.resources.DefaultPlayerSkin.getDefaultSkin():info.getSkin();
-                net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,skin,split+4,top+3,15);
-                int status=font.width(f.value());
-                label(g,f.label(),split+24,top+6,right-status-34,TEXT);
-                label(g,f.value(),split+right-status-5,top+6,status,marked?0xffcaffdf:0xffced5df);
-                if(hover)g.setTooltipForNextFrame(Component.literal(f.label()+" · "+f.value()),mx,my);
+            players=view().page().equals("room");
+            boolean occupied=view().page().equals("occupied");
+            listing=players||view().page().equals("detail")||occupied;
+            first=0;windowStart=0;
+            if(listing&&!occupied){
+                while(first<fields.size()&&!(players?fields.get(first).id().matches("p[0-9]+"):fields.get(first).id().startsWith("seat_")))first++;
+                if(first==fields.size())listing=false;
             }
+            total=fields.size()-first;
+            if(occupied&&!fields.isEmpty()&&fields.getFirst().id().equals("window")){
+                first=1;
+                windowStart=Integer.parseInt(fields.getFirst().label());
+                total=Integer.parseInt(fields.getFirst().value());
+            }
+            footer=view().buttons().stream().filter(b->!back(b)&&(!listing||
+                (!b.action().startsWith("join ")&&!b.action().startsWith("occupied ")))).toList();
+        }
+        private void layoutLists(int bottom){
+            listY=y+49;listH=Math.max(20,bottom-listY-5);
+            infoW=view().page().equals("occupied")?0:(w-24)*(players?48:36)/100;
+            listX=x+8+(infoW==0?0:infoW+8);
+            listW=x+w-8-listX;
+            rowHeight=players?26:36;
+            listScroll.resize(listH,total*rowHeight);
+            infoScroll.resize(listH,first*32);
+        }
+        private boolean inside(double mx,double my){
+            return my>=listY&&my<listY+listH&&mx>=x+8&&mx<listX+listW;
+        }
+        private void loadWindow(){
+            if(!listing||!view().page().equals("occupied")||waiting!=0||total<=Lobby.WINDOW)return;
+            int target=listScroll.window(total,rowHeight);
+            if(windowStart!=target*Lobby.STEP)choose("occupied "+target);
+        }
+        private void track(GuiGraphicsExtractor g,int right,ListScroll scroll,boolean hover){
+            card(g,right-7,listY,7,listH,0xff0a1623);
+            if(scroll.max()>0)card(g,right-7,listY+scroll.top(),7,scroll.thumb(),hover?MINT:0xff59839b);
+        }
+        private void renderLists(GuiGraphicsExtractor g,int mx,int my){
+            int right=listX+listW;
+            if(infoW>0){
+                int left=x+8;
+                label(g,players?"房间设置":"玩法说明",left+2,listY-15,infoW,MINT);
+                g.enableScissor(left,listY,left+infoW-9,listY+listH);
+                for(int i=0;i<first;i++){
+                    int top=listY+i*32-infoScroll.position();
+                    if(top+32<=listY||top>=listY+listH)continue;
+                    var f=view().fields().get(i);
+                    label(g,f.label(),left+2,top+3,infoW-14,MUTED);
+                    label(g,value(f),left+2,top+15,infoW-14,TEXT);
+                    if(inside(mx,my)&&mx<left+infoW-9&&my>=top&&my<top+31)
+                        g.setTooltipForNextFrame(Component.literal(f.label()+" · "+value(f)),mx,my);
+                }
+                g.disableScissor();
+                if(infoScroll.max()>0)track(g,left+infoW,infoScroll,mx>=left+infoW-9&&mx<left+infoW);
+            }
+            label(g,players?"玩家列表 · "+total:"房间列表",listX+2,listY-15,listW-10,MINT);
+            g.enableScissor(listX,listY,right-9,listY+listH);
+            int start=listScroll.position()/rowHeight;
+            for(int i=start;i<total;i++){
+                int top=listY+i*rowHeight-listScroll.position();
+                if(top>=listY+listH)break;
+                int index=first+i-windowStart;
+                if(index<first||index>=view().fields().size())continue;
+                var f=view().fields().get(index);
+                boolean hover=inside(mx,my)&&mx>=listX&&mx<right-10&&my>=top&&my<top+rowHeight-3;
+                if(players)playerRow(g,f,top,hover);
+                else roomRow(g,f,top,hover,mx,my);
+                if(hover)g.setTooltipForNextFrame(Component.literal(f.label()+" · "+value(f)),mx,my);
+            }
+            g.disableScissor();
+            track(g,right,listScroll,mx>=right-9&&mx<right);
+        }
+        private void playerRow(GuiGraphicsExtractor g,Field f,int top,boolean hover){
+            int width=listW-11;
+            boolean marked=f.icon().equals("minecraft:lime_dye");
+            card(g,listX,top,width,23,marked?(hover?0xff34865c:0xff226746):(hover?0xff525d6b:0xff394350));
+            var connection=Minecraft.getInstance().getConnection();
+            var info=connection==null?null:connection.getPlayerInfo(f.label());
+            var skin=info==null?net.minecraft.client.resources.DefaultPlayerSkin.getDefaultSkin():info.getSkin();
+            net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,skin,listX+4,top+4,15);
+            int status=font.width(f.value());
+            label(g,f.label(),listX+24,top+7,width-status-34,TEXT);
+            label(g,f.value(),listX+width-status-5,top+7,status,marked?0xffcaffdf:0xffced5df);
+        }
+        private Api.Button option(Field f){
+            String action=Lobby.action(f);
+            return view().buttons().stream().filter(b->b.action().equals(action)).findFirst().orElse(null);
+        }
+        private int actionWidth(){return Math.clamp(listW/3,66,86);}
+        private boolean onAction(double mx,double my,int top){
+            int end=listX+listW-16;
+            return mx>=end-actionWidth()&&mx<end&&my>=top+6&&my<top+27;
+        }
+        private void roomRow(GuiGraphicsExtractor g,Field f,int top,boolean hover,int mx,int my){
+            int width=listW-11,bw=actionWidth(),bx=listX+width-5-bw;
+            card(g,listX,top,width,33,hover?0xff253f56:0xff1a3044);
+            var action=option(f);
+            boolean empty=f.id().equals("empty");
+            int textW=width-14-(empty?0:bw+6);
+            label(g,f.label(),listX+6,top+5,textW,TEXT);
+            label(g,f.value(),listX+6,top+18,textW,MUTED);
+            if(empty)return;
+            boolean hot=action!=null&&onAction(mx,my,top);
+            card(g,bx,top+6,bw,21,action==null?0xff263643:hot?0xff55d8bf:0xff28695f);
+            String name=action==null?"暂不可用":action.label();
+            label(g,name,bx+Math.max(3,(bw-font.width(name))/2),top+12,bw-5,action==null?MUTED:hot?0xff102236:TEXT);
+        }
+        @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
+            if(listing&&e.button()==0&&inside(e.x(),e.y())){
+                int right=listX+listW;
+                if(e.x()>=right-9)return listScroll.press(e.y()-listY);
+                if(infoW>0&&e.x()>=x+infoW-1&&e.x()<x+8+infoW)return infoScroll.press(e.y()-listY);
+                if(!players&&e.x()>=listX){
+                    int i=(int)((e.y()-listY+listScroll.position())/rowHeight);
+                    int index=first+i-windowStart;
+                    if(index>=first&&index<view().fields().size()&&onAction(e.x(),e.y(),listY+i*rowHeight-listScroll.position())){
+                        var option=option(view().fields().get(index));
+                        if(option!=null)choose(option.action());
+                    }
+                }
+                return true;
+            }
+            return super.mouseClicked(e,twice);
+        }
+        @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy){
+            if(listing&&e.button()==0&&(listScroll.drag(e.y()-listY)||infoScroll.drag(e.y()-listY)))return true;
+            return super.mouseDragged(e,dx,dy);
+        }
+        @Override public boolean mouseReleased(MouseButtonEvent e){
+            listScroll.release();infoScroll.release();
+            return super.mouseReleased(e);
         }
         @Override protected void init() {
             if(base==null) return;
             w=Math.min(396,width-16); h=Math.min(316,height-16);
             x=(width-w)/2; y=(height-h)/2;
-            directory=Lobby.directory(view().page())&&view().fields().size()<=4
-                &&(view().page().equals("occupied")||view().buttons().stream().anyMatch(b->b.action().equals("profile")));
+            if(view().buttons().stream().anyMatch(Panel::back))
+                button("← 返回",x+6,y+5,42,()->choose("back"));
+            directory=view().page().equals("lobby");
+            listing=false;
             if(directory){directoryWidgets();return;}
-            members=-1;
-            if(view().page().equals("room")){
-                for(int i=0;i<view().fields().size();i++){
-                    if(view().fields().get(i).id().matches("p[0-9]+")){members=i;break;}
-                }
-            }
+            setupLists();
             columns=w>=285?3:2;
-            int buttonCount=view().buttons().size();
-            int buttonRows=Math.min(3,Math.max(1,(buttonCount+columns-1)/columns));
-            capacity=columns*buttonRows;
+            int buttonCount=footer.size();
+            int buttonRows=Math.min(3,Math.max(listing?0:1,(buttonCount+columns-1)/columns));
+            capacity=Math.max(1,columns*buttonRows);
             int bw=(w-16)/columns,by=y+h-31-buttonRows*22;
+            if(listing)layoutLists(by);
             rows=Math.max(1,(by-y-38)/23);
             offset=Math.clamp(offset,0,Math.max(0,contentRows()-rows));
             buttonPage=Math.clamp(buttonPage,0,Math.max(0,(buttonCount-1)/capacity));
             for(int i=0;i<capacity && buttonPage*capacity+i<buttonCount;i++) {
-                var option=view().buttons().get(buttonPage*capacity+i);
+                var option=footer.get(buttonPage*capacity+i);
                 button(option.label(),x+8+i%columns*bw,by+i/columns*22,bw-2,()->choose(option.action()));
             }
             int bottom=y+h-26;
             button(hud()?"继续":"关闭",x+w-64,bottom,56,this::onClose);
-            if(contentRows()>rows) {
+            if(!listing&&view().fields().size()>rows) {
                 button("↑",x+8,bottom,22,()->{offset=Math.max(0,offset-rows);});
                 button("↓",x+32,bottom,22,()->{offset=Math.min(contentRows()-rows,offset+rows);});
             }
@@ -382,6 +490,12 @@ public final class ClientMod implements ClientModInitializer {
         }
         @Override public boolean mouseScrolled(double mouseX,double mouseY,double dx,double dy) {
             if(base==null||directory) return false;
+            if(listing){
+                if(!inside(mouseX,mouseY))return false;
+                if(mouseX<listX&&infoScroll.max()>0)infoScroll.wheel(dy,32);
+                else listScroll.wheel(dy,rowHeight);
+                return true;
+            }
             offset=Math.clamp(offset-(int)Math.signum(dy),0,Math.max(0,contentRows()-rows));
             return true;
         }
@@ -390,7 +504,7 @@ public final class ClientMod implements ClientModInitializer {
             card(g,x,y,w,h,0xf7101927);
             header(g,x+5,y+5,w-10);
             if(directory){super.extractRenderState(g,mx,my,delta);return;}
-            if(members>=0)roster(g,mx,my);
+            if(listing)renderLists(g,mx,my);
             else for(int i=0;i<rows && offset+i<view().fields().size();i++) {
                 var f=view().fields().get(offset+i);
                 int top=y+32+i*23;
@@ -403,9 +517,9 @@ public final class ClientMod implements ClientModInitializer {
                 label(g,value(f),left+lw,top+6,x+w-14-left-lw,TEXT);
                 if(hover) g.setTooltipForNextFrame(Component.literal(f.label()+"  "+value(f)),mx,my);
             }
-            String status=waiting>0?"等待确认…":view().buttons().size()>capacity?
-                "操作 "+(buttonPage+1)+"/"+((view().buttons().size()+capacity-1)/capacity):
-                contentRows()>rows?(offset+1)+"–"+(offset+rows)+" / "+contentRows():"SmallGame";
+            String status=waiting>0?"等待确认…":footer.size()>capacity?
+                "操作 "+(buttonPage+1)+"/"+((footer.size()+capacity-1)/capacity):
+                !listing&&contentRows()>rows?(offset+1)+"–"+(offset+rows)+" / "+contentRows():"SmallGame";
             label(g,status,x+111,y+h-20,w-180,MUTED);
             super.extractRenderState(g,mx,my,delta);
         }

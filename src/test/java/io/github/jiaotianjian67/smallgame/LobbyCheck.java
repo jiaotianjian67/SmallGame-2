@@ -36,6 +36,43 @@ public final class LobbyCheck {
         assert Pages.shortcut(4,true,true).isEmpty();
         assert Pages.shortcut(8,false,false).equals("leave");
         for(int i=0;i<9;i++)if(i%4!=0)assert Pages.shortcut(i,false,false).isEmpty();
+        for(int n=0;n<3;n++)assert Vanilla.modeSlot(n)==46+n;
+        assert Lobby.parent("room",Lobby.roomParent("detail"),"").equals("detail");
+        assert Lobby.parent("room",Lobby.roomParent("occupied"),"").equals("occupied");
+        assert Lobby.parent("controls",Lobby.roomParent("lobby"),"").equals("lobby");
+        assert Lobby.parent("confirm","lobby","room").equals("room");
+        assert Lobby.parent("detail","occupied","").equals("lobby");
+        var scroll=new ListScroll();
+        scroll.resize(180,144);
+        assert scroll.thumb()==0&&!scroll.press(10);
+        scroll.resize(120,416);
+        scroll.wheel(-1,26);
+        assert scroll.position()==26&&scroll.thumb()>0;
+        assert scroll.press(scroll.top()+3);
+        assert scroll.drag(180)&&scroll.position()==296&&scroll.top()+scroll.thumb()==120;
+        assert scroll.drag(-100)&&scroll.position()==0;
+        scroll.release();
+        assert !scroll.drag(80);
+        for(int n=1;n<=256;n++){
+            scroll.resize(236,n*36);
+            for(int row=0;row<n;row++){
+                scroll.move(row*36);
+                int start=scroll.window(n,36)*Lobby.STEP;
+                assert start<=scroll.position()/36;
+                assert Math.min(n,Math.ceilDiv(scroll.position()+236,36))<=start+Lobby.WINDOW;
+            }
+        }
+        scroll.resize(200,26);
+        assert scroll.position()==0&&scroll.thumb()==0;
+        var roomFields=new ArrayList<Field>();
+        var roomButtons=new ArrayList<Button>();
+        Lobby.roomRow(roomFields,roomButtons,a.pack,1,a,a,"已满",false);
+        Lobby.roomRow(roomFields,roomButtons,a.pack,2,null,null,"",false);
+        Lobby.roomRow(roomFields,roomButtons,a.pack,3,null,a,"",false);
+        Lobby.roomRow(roomFields,roomButtons,a.pack,4,null,a,"清场中",false);
+        assert roomButtons.stream().map(Button::label).toList().equals(List.of("返回房间","进入 2 号房","切换至 3 号房"));
+        for(int i=0;i<3;i++)assert roomButtons.get(i).action().equals(Lobby.action(roomFields.get(i)));
+        assert roomFields.size()==4&&roomFields.getLast().value().contains("清场中");
         var memberSlots=new HashSet<Integer>();
         for(int i=0;i<16;i++){
             int slot=Vanilla.memberSlot(i);
