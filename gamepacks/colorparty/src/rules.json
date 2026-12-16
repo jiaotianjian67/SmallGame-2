@@ -98,42 +98,42 @@
           "minDistanceTenths": 0
         },
         {
-          "from": 5,
+          "from": 3,
           "safeCells": 44,
           "minDistanceTenths": 10
         },
         {
-          "from": 9,
+          "from": 5,
           "safeCells": 40,
           "minDistanceTenths": 12
         },
         {
-          "from": 13,
+          "from": 7,
           "safeCells": 36,
           "minDistanceTenths": 14
         },
         {
-          "from": 17,
+          "from": 9,
           "safeCells": 32,
           "minDistanceTenths": 16
         },
         {
-          "from": 21,
+          "from": 11,
           "safeCells": 28,
           "minDistanceTenths": 18
         },
         {
-          "from": 25,
+          "from": 13,
           "safeCells": 24,
           "minDistanceTenths": 20
         },
         {
-          "from": 29,
+          "from": 15,
           "safeCells": 20,
           "minDistanceTenths": 22
         },
         {
-          "from": 33,
+          "from": 16,
           "safeCells": 16,
           "minDistanceTenths": 24
         }
@@ -155,42 +155,42 @@
           "minDistanceTenths": 0
         },
         {
-          "from": 5,
+          "from": 3,
           "safeCells": 44,
           "minDistanceTenths": 10
         },
         {
-          "from": 9,
+          "from": 5,
           "safeCells": 40,
           "minDistanceTenths": 12
         },
         {
-          "from": 13,
+          "from": 7,
           "safeCells": 36,
           "minDistanceTenths": 14
         },
         {
-          "from": 17,
+          "from": 9,
           "safeCells": 32,
           "minDistanceTenths": 16
         },
         {
-          "from": 21,
+          "from": 11,
           "safeCells": 28,
           "minDistanceTenths": 18
         },
         {
-          "from": 25,
+          "from": 13,
           "safeCells": 24,
           "minDistanceTenths": 20
         },
         {
-          "from": 29,
+          "from": 15,
           "safeCells": 20,
           "minDistanceTenths": 22
         },
         {
-          "from": 33,
+          "from": 16,
           "safeCells": 16,
           "minDistanceTenths": 24
         }

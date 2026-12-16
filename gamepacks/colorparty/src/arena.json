@@ -9,5 +9,33 @@
     "lime_wool": "黄绿色羊毛",
     "white_wool": "白色羊毛",
     "black_wool": "黑色羊毛"
-  }
+  },
+  "materialStages": [
+    {
+      "from": 1,
+      "materials": [
+        "wool"
+      ]
+    },
+    {
+      "from": 6,
+      "materials": [
+        "concrete"
+      ]
+    },
+    {
+      "from": 11,
+      "materials": [
+        "terracotta"
+      ]
+    },
+    {
+      "from": 16,
+      "materials": [
+        "wool",
+        "concrete",
+        "terracotta"
+      ]
+    }
+  ]
 }
