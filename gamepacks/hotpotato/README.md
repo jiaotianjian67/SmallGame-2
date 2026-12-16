@@ -2,7 +2,7 @@
 
 [玩法 #22](https://github.com/jiaotianjian67/SmallGame-2/issues/22) · [迭代 #90](https://github.com/jiaotianjian67/SmallGame-2/issues/90) · 1.1.0 · L1 · 2～16 人
 
-**五模式已通过 rc.37 离线验证，尚未实机验收。** [1.1.0 候选](releases/1.1.0/candidate-01/NOTES.md) 依赖 [#89](https://github.com/jiaotianjian67/SmallGame-2/issues/89)。原 1.0.0 四模式 ZIP 保留。打包时的阻塞已解除，见[复测记录](checks/记录.md#110-五模式复测)。
+**1.1.0 已在 rc.37 固定服热加载并保留，五模式双端双人到期结算通过。** [1.1.0 候选](releases/1.1.0/candidate-01/NOTES.md) 依赖 [#89](https://github.com/jiaotianjian67/SmallGame-2/issues/89)。原 1.0.0 四模式 ZIP 保留。详见[原服验收范围](checks/记录.md#原服验收范围)。
 
 ## 怎么玩
 
