@@ -125,7 +125,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","items:holder_speed",
-                "rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+                "arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -157,7 +157,7 @@ final class Schema {
             }else number(a,"radius",4,16);
             if(a.has("outerMargin"))number(a,"outerMargin",0,6);
         }else{
-            keys(a,"size layers spacing palette underlay cover");
+            keys(a,"size layers spacing palette underlay cover materialStages");
             int size=number(a,"size",9,25);
             check(size%2==1,"arena.size 需要奇数");
         }
@@ -205,6 +205,10 @@ final class Schema {
         for(String key:palette.keySet()) {
             check(covered?key.equals("snow"):BLOCKS.contains(key) || backed && Set.of("sand","gravel").contains(key), "不支持的地板 "+key);
             text(palette.get(key),20,key);
+        }
+        if(a.has("materialStages")){
+            check(required.contains("arena:material_stages"),"arena.materialStages 缺少 arena:material_stages");
+            new RoundMaterials(a,0);
         }
         var variables = rules(data.getAsJsonObject("rules"),backed ? cells*2 : cells,required,a);
         JsonObject views = data.getAsJsonObject("views");
@@ -520,6 +524,7 @@ final class Schema {
             check(!layout||bulk==0,"换图自动恢复，不能在同一事件再执行批量动作");
             bulkWrites=Math.max(bulkWrites,layout?cells:bulk);
         }
+        check(!arena.has("materialStages")||patterned,"arena.materialStages 需要图案 choose");
         check(!staged||patterned,"sparseStages 需要图案 choose");
         check(!patterned||(!plain&&!hasErase&&selects.contains("start")),"图案须开局选择，所有 choose 均声明图案，禁止 erase");
         check(!grants||!selects.isEmpty(),"按轮发放需要 choose");

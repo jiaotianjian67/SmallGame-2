@@ -195,7 +195,7 @@ public final class Arenas {
         int areaIndex;
         boolean live = true, built;
 
-        FieldState(ServerLevel world, BlockPos center, Board board, Cover cover) {
+        FieldState(ServerLevel world, BlockPos center, Board board, Cover cover,Set<String> variants) {
             this.cover=cover;
             support=(cover==null?Blocks.TNT:Blocks.SNOW_BLOCK).defaultBlockState();
             this.world = world;
@@ -204,6 +204,13 @@ public final class Arenas {
             ArenaGeometry.validate(board);
             expected = board.layers()==1 && board.underlay().isEmpty() ? new HashMap<>() : null;
             palette.put("minecraft:air", Blocks.AIR.defaultBlockState());
+            for(String key:variants){
+                var block=BuiltInRegistries.BLOCK.getValue(Identifier.parse(key));
+                if(block==Blocks.AIR||block.defaultBlockState().hasBlockEntity()
+                    ||!block.defaultBlockState().isCollisionShapeFullBlock(world,center))
+                    throw new IllegalArgumentException("不支持的回合材质 "+key);
+                palette.put(key,block.defaultBlockState());
+            }
             if (cover!=null ? !board.underlay().equals("minecraft:snow_block") :
                     !board.underlay().isEmpty() && !board.underlay().equals("tnt"))
                 throw new IllegalArgumentException("未知底层");
@@ -357,7 +364,6 @@ public final class Arenas {
         @Override public void replace(Map<Pos,String> cells) {
             if (!live || expected==null || !cells.keySet().equals(originals.keySet()) || cells.size()>1024)
                 throw new IllegalStateException("换图范围不符");
-            // Every generated layout contains the full palette, including the initial board.
             // Compare with our last write, not merely membership in that palette.
             var changes=new LinkedHashMap<Pos,BlockState>();
             for (var entry:cells.entrySet()) {
@@ -490,18 +496,18 @@ public final class Arenas {
     }
 
     public boolean buildStep(String game,int slot,Board board,int budget) {
-        return buildStep(game,slot,board,null,budget);
+        return buildStep(game,slot,board,null,Set.of(),budget);
     }
 
     boolean buildStep(String game,int slot,Game match,int budget) {
-        return buildStep(game,slot,match.board(),match.cover(),budget);
+        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget);
     }
 
-    private boolean buildStep(String game,int slot,Board board,Cover cover,int budget) {
+    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget) {
         if(budget<2)throw new IllegalArgumentException("建场预算不足");
         Room room=new Room(game,slot);
         if(!available(game))throw new IllegalStateException("场地未就绪");
-        var field=games.computeIfAbsent(room,key->new FieldState(level(game),key.center(),board,cover));
+        var field=games.computeIfAbsent(room,key->new FieldState(level(game),key.center(),board,cover,variants));
         if(field.board!=board)throw new IllegalStateException("场地已租用");
         return field.advance(budget);
     }

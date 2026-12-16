@@ -19,6 +19,8 @@ public final class Game {
     Cover cover(){return cover;}
     private final JsonObject views;
     private final List<Button> buttons;
+    private final RoundMaterials materials;
+    Set<String> variants(){return materials==null?Set.of():Set.copyOf(materials.names.keySet());}
     private final Map<String,String> names = new LinkedHashMap<>();
     private long start,limit;
     private long now, due, deadline;
@@ -87,6 +89,7 @@ public final class Game {
         int depth=effectiveLayers(arena,terrainPlayers), radius=size/2;
         int area=circle>0?ArenaGeometry.count(circle):size*size;
         arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
+        materials=arena.has("materialStages")?new RoundMaterials(arena,seed):null;
         var floor=new LinkedHashMap<Pos,String>();
         var colors=new ArrayList<>(names.keySet());
         for (int l=0;l<depth;l++) {
@@ -170,7 +173,8 @@ public final class Game {
     }
 
     private void choose(JsonObject action,Effects effects,Map<UUID,Foot> feet) {
-        var choices=new ArrayList<>(names.keySet());
+        int round=Math.incrementExact(rounds);
+        var choices=new ArrayList<>(materials==null?names.keySet():materials.choices(round));
         boolean weighted=action.has("repeatChance");
         if(weighted || action.has("excludePrevious") && action.get("excludePrevious").getAsBoolean()){
             if(!action.has("patterns") && !missing.isEmpty()){
@@ -186,24 +190,25 @@ public final class Game {
             }
         }
         String next=choices.get(random.nextInt(choices.size()));
-        int round=Math.incrementExact(rounds);
         if(action.has("patterns")) {
+            String logical=materials==null?next:materials.logical(next);
             var patterns=action.getAsJsonArray("patterns");
             String pattern=pattern(patterns,round);
             boolean sparse=action.has("sparseFrom") && round>=action.get("sparseFrom").getAsInt();
             var palette=List.copyOf(names.keySet());
             var stage=stageAt(round);
-            var cells=stages.isEmpty()?RoundLayouts.build(board.size(),palette,pattern,next,sparse,random)
-                :RoundLayouts.build(board.size(),palette,pattern,next,stage==null?-1:stage.safeCells(),random);
+            var cells=stages.isEmpty()?RoundLayouts.build(board.size(),palette,pattern,logical,sparse,random)
+                :RoundLayouts.build(board.size(),palette,pattern,logical,stage==null?-1:stage.safeCells(),random);
             int requested=stage==null?0:stage.minDistanceTenths();
             var players=distanceOrder.isEmpty()?List.<Foot>of():distanceOrder.stream().filter(this::alive)
                 .map(feet::get).filter(Objects::nonNull).toList();
             BitSet overlap=commonTargets;
             if(requested>0 && !players.isEmpty()){
-                var layout=TargetDistance.apply(board.size(),cells,next,players,requested,commonTargets,distanceRandom);
+                var layout=TargetDistance.apply(board.size(),cells,logical,players,requested,commonTargets,distanceRandom);
                 cells=layout.cells();
                 overlap=layout.common();
             }
+            if(materials!=null)cells=materials.decorate(round,next,cells);
             if(effects!=null) {
                 writes+=cells.size();
                 check(writes<=1024,"换图超出写入预算");
@@ -345,7 +350,7 @@ public final class Game {
             if(visible.equals("eliminated") && !eliminated.containsKey(player)) continue;
             String id=str(f,"id");
             String value=switch(id) {
-                case "target" -> target==null?str(views,"goal"):names.get(target);
+                case "target" -> target==null?str(views,"goal"):(materials==null?names:materials.names).get(target);
                 case "alive" -> (roster.size()-eliminated.size())+" / "+roster.size();
                 case "time" -> String.format(Locale.ROOT,"%02d:%02d",score(player)/1200,score(player)/20%60);
                 case "phase" -> zones==null?Integer.toString(variables.get(id)):zones.phase();

@@ -327,3 +327,20 @@ rules.json 示例
 | speedPercent | 0–30，省略为 0，显式配置需 items:holder_speed。 |
 | item | minecraft:baked_potato、minecraft:amethyst_shard 或 minecraft:blaze_powder，虚拟副手标记。 |
 | warningTicks | 1–4 个严格递减的整数，范围 1 至 startTicks。进入阈值提升危险等级。 |
+
+## 回合材质（rc.38）
+
+声明 `arena:material_stages` 和 `arena:patterns`，在 arena.json 中增加以下数组。仅支持单层、无支撑的方形图案，每次 choose 都要声明 patterns。
+
+```json
+"materialStages": [
+  {"from":1, "materials":["wool"]},
+  {"from":6, "materials":["concrete"]},
+  {"from":11, "materials":["terracotta"]},
+  {"from":16, "materials":["wool","concrete","terracotta"]}
+]
+```
+
+阶段 1–16 项，from 从第 1 轮起严格递增，上限 1000000。materials 非空，只接受示例中的三种名称，禁止重复。基础 palette 使用至少两种现有羊毛颜色，建议写完整中文名，如 red_wool 对应红色羊毛。移除末尾的羊毛后拼接材质名，每项不超过 20 字符。缺能力、越界或未知材质拒绝加载，重载失败保留原修订。
+
+开局只预注册本局可能用到的方块。每轮从启用的颜色和材质组合中选精确目标，先按基础色生成安全区及距离，再把其他位置换成非目标方块。相同颜色不同材质会被撤去。沿用 sparseStages、原有计时、发放与 1024 写预算，提示和快捷栏使用目标完整名称和物品。省略 materialStages 保留旧布局。运行 verifyMaterialsCheck 验证切段，回退先恢复旧版 ZIP。
