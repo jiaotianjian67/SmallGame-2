@@ -1,0 +1,10 @@
+{
+  "shape": "circle", "layers": 1, "spacing": 4, "outerMargin": 0, "innerMargin": 1,
+  "radiusSteps": [
+    {"from": 1, "radius": 6},
+    {"from": 5, "radius": 7},
+    {"from": 9, "radius": 8},
+    {"from": 13, "radius": 9}
+  ],
+  "palette": {"smooth_stone": "浅灰石面"}
+}
