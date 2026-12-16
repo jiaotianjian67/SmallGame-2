@@ -26,6 +26,31 @@ public final class LobbyCheck {
         assert Pages.panel(false,false,false,true).equals("detail");
         for(int flags=0;flags<8;flags++)
             assert Pages.panel(true,(flags&1)!=0,(flags&2)!=0,(flags&4)!=0).equals("lobby");
+        for(int scale=1;scale<=8;scale++){
+            for(int width:new int[]{16,19,38,44,56,113,141,297}){
+                float origin=PanelMetrics.center(7,width,10.5f,scale);
+                assert Math.abs(origin+5.25f-(7+width/2f))<=.501f/scale;
+                assert Math.abs(origin*scale-Math.round(origin*scale))<.001;
+            }
+        }
+        for(int[] resolution:new int[][]{{854,480},{1280,720},{1920,1080},{2560,1440},{3840,2160}}){
+            for(int scale=1;resolution[0]/scale>=320&&resolution[1]/scale>=240;scale++){
+                int width=Math.min(297,resolution[0]/scale-12);
+                int height=Math.min(237,resolution[1]/scale-12);
+                assert width>=297&&height>=228;
+                assert (width-24)*48/100-74>=3*6;
+                assert height-49-45-5>=17+39+21+50;
+            }
+        }
+        assert PanelMetrics.progress(182,100,100,0)==0;
+        assert PanelMetrics.progress(182,50,100,1)==91;
+        assert PanelMetrics.progress(182,-1,100,1)==0;
+        for(int i=0;i<100;i++)assert PanelMetrics.smooth(i/100f)<=PanelMetrics.smooth((i+1)/100f);
+        assert Pages.WIN.equals("活到最后")&&Pages.wording("最后存活者获胜。").equals("活到最后。");
+        for(int index=-1;index<=90;index++)
+            for(var type:net.minecraft.world.inventory.ContainerInput.values())for(int button=0;button<3;button++)
+                assert InventoryLock.menuClick(index,button,type)==(index>=0&&index<54&&button==0
+                    &&type==net.minecraft.world.inventory.ContainerInput.PICKUP);
         for(int base:List.of(36,81))for(int i=-1;i<=9;i++)
             for(var type:net.minecraft.world.inventory.ContainerInput.values())for(int button=0;button<3;button++){
                 int expected=type==net.minecraft.world.inventory.ContainerInput.PICKUP&&button<2&&(i==0||i==4||i==8)?i:-1;

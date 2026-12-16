@@ -29,7 +29,8 @@ public final class ClientMod implements ClientModInitializer {
     private static final int TEXT=0xffedf6ff, MUTED=0xffa2b7ce, MINT=0xff65ebc0, GOLD=0xffffd079;
     private static final Map<String,ItemStack> icons=new LinkedHashMap<>();
     private static Frames.State base;
-    private static long opened;
+    private static long opened,timerOpened,exitingAt;
+    private static View exitingCard;
     private static long received, timerSpan, waiting, changed;
     private static int serial, retries;
     private static boolean ready,visible,deferred;
@@ -86,7 +87,7 @@ public final class ClientMod implements ClientModInitializer {
         clear(mc);
     }
     private static void clear(Minecraft mc) {
-        visible=false; deferred=false; waiting=0; base=null; icons.clear();
+        visible=false; deferred=false; waiting=0; base=null;exitingCard=null; icons.clear();
         if(mc.screen instanceof Panel) mc.setScreen(null);
     }
     private static void send(byte[] bytes) {
@@ -112,10 +113,13 @@ public final class ClientMod implements ClientModInitializer {
             boolean rebuild=pageChange || (v.page().equals("occupied")&&!view().fields().equals(v.fields())) || !view().buttons().equals(v.buttons()) || view().fields().size()!=v.fields().size();
             received=System.nanoTime();
             if(navigation||!visible)opened=received;
-            if(pageChange || view().deadline()!=v.deadline()) {
-                timerSpan=Math.max(1,v.deadline()-v.now());
-                changed=received;
-            }
+            if(wasHud&&!v.page().equals("hud")&&readyView(view())){
+                exitingCard=view();exitingAt=received;
+            }else if(v.page().equals("hud"))exitingCard=null;
+            boolean timerChange=base==null||view().deadline()!=v.deadline();
+            if(timerChange)timerSpan=Math.max(1,v.deadline()-v.now());
+            if(timerChange||navigation)timerOpened=received;
+            if(pageChange||timerChange)changed=received;
             if(pageChange || !visible) {
                 icons.clear();
                 org.slf4j.LoggerFactory.getLogger("smallgame").info("SmallGame view page={} fields={} actions={} seq={}",
@@ -159,22 +163,33 @@ public final class ClientMod implements ClientModInitializer {
         });
         if(!stack.isEmpty()) g.item(stack,x,y);
     }
-    private static final float SCALE=.75f;
-    private static int pixels(String s){return (int)Math.ceil(Minecraft.getInstance().font.width(s)*SCALE);}
-    private static int units(int pixels){return Math.max(1,(int)(pixels/SCALE));}
+    private static int guiScale(){return Minecraft.getInstance().getWindow().getGuiScale();}
+    private static float scale(){return guiScale()==1?1f:.75f;}
+    private static int pixels(String s){return (int)Math.ceil(Minecraft.getInstance().font.width(s)*scale());}
+    private static int units(int pixels){return Math.max(1,(int)(pixels/scale()));}
     private static void small(GuiGraphicsExtractor g,String s,int x,int y,int color){
         small(g,Component.literal(s).getVisualOrderText(),x,y,color);
     }
     private static void small(GuiGraphicsExtractor g,net.minecraft.util.FormattedCharSequence line,int x,int y,int color){
+        textAt(g,line,x,y+1,color);
+    }
+    private static void textAt(GuiGraphicsExtractor g,net.minecraft.util.FormattedCharSequence line,float x,float y,int color){
         var pose=g.pose();
         pose.pushMatrix();
-        pose.translate(x,y+1).scale(SCALE,SCALE);
+        pose.translate(x,y).scale(scale(),scale());
         g.text(Minecraft.getInstance().font,line,0,0,color,false);
         pose.popMatrix();
     }
+    private static void centered(GuiGraphicsExtractor g,String text,int x,int y,int w,int h,int color){
+        var font=Minecraft.getInstance().font;
+        int room=units(w-4);
+        String fit=font.width(text)<=room?text:font.plainSubstrByWidth(text,Math.max(0,room-font.width("…")))+"…";
+        float left=PanelMetrics.center(x,w,font.width(fit)*scale(),guiScale());
+        float top=PanelMetrics.center(y,h,(font.lineHeight-1)*scale(),guiScale());
+        textAt(g,Component.literal(fit).getVisualOrderText(),left,top,color);
+    }
     private static float ease(long start,int millis){
-        float t=Math.clamp((System.nanoTime()-start)/(millis*1_000_000f),0f,1f);
-        return t*t*(3-2*t);
+        return PanelMetrics.smooth((System.nanoTime()-start)/(millis*1_000_000f));
     }
     private static int blend(int a,int b,float t){
         int result=0;
@@ -182,21 +197,17 @@ public final class ClientMod implements ClientModInitializer {
             result|=Math.round(((a>>>i)&255)*(1-t)+((b>>>i)&255)*t)<<i;
         return result;
     }
-    // Fractional corner coverage keeps the panel edges soft at high GUI scales.
+    // Solid, pixel-aligned edges. Clip only a single physical pixel at each corner.
     private static void card(GuiGraphicsExtractor g,int x,int y,int w,int h,int color) {
-        if(w<5||h<5){g.fill(x,y,x+w,y+h,color);return;}
-        int soft=(color&0xffffff)|((color>>>24)*2/5<<24);
-        g.fill(x,y+2,x+w,y+h-2,color);
-        for(int row:new int[]{y,y+h-1}){
-            g.fill(x+2,row,x+w-2,row+1,color);
-            g.fill(x+1,row,x+2,row+1,soft);
-            g.fill(x+w-2,row,x+w-1,row+1,soft);
-        }
-        for(int row:new int[]{y+1,y+h-2}){
-            g.fill(x+1,row,x+w-1,row+1,color);
-            g.fill(x,row,x+1,row+1,soft);
-            g.fill(x+w-1,row,x+w,row+1,soft);
-        }
+        if(w<3||h<3){g.fill(x,y,x+w,y+h,color);return;}
+        int s=guiScale();
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate(x,y).scale(1f/s,1f/s);
+        g.fill(1,0,w*s-1,1,color);
+        g.fill(0,1,w*s,h*s-1,color);
+        g.fill(1,h*s-1,w*s-1,h*s,color);
+        pose.popMatrix();
     }
     private static void label(GuiGraphicsExtractor g,String text,int x,int y,int width,int color) {
         var font=Minecraft.getInstance().font;
@@ -213,21 +224,35 @@ public final class ClientMod implements ClientModInitializer {
             default->v.title();
         };
         int space=w-2*Math.max(inset+6,v.deadline()>0?48:6);
-        var font=Minecraft.getInstance().font;
-        label(g,heading,x+(w-Math.min(space,pixels(heading)))/2,y+6,space,TEXT);
+        centered(g,heading,x+(w-space)/2,y,space,20,TEXT);
         if(v.deadline()>0) {
             long left=Math.max(0,v.deadline()-now());
             label(g,((left+19)/20)+" 秒",x+w-45,y+6,42,left<=60?GOLD:MINT);
-            g.fill(x+2,y+20,x+2+(int)((w-4)*Math.min(1,left/(double)timerSpan)),y+22,edge);
-        } else g.fill(x+4,y+20,x+34,y+22,edge);
+            timerLine(g,x+2,y+20,w-4,2,left,edge);
+        }
+    }
+    private static void timerLine(GuiGraphicsExtractor g,int x,int y,int width,int height,long left,int color){
+        float opening=ease(timerOpened,260);
+        int length=PanelMetrics.progress(width,left,timerSpan,opening);
+        int track=Math.round(width*opening);
+        if(track>0)g.fill(x,y,x+track,y+height,0xff263f52);
+        if(length>0)g.fill(x,y,x+length,y+height,color);
+    }
+    private static boolean readyView(View v){
+        return !v.fields().isEmpty()&&v.fields().getFirst().id().equals("sg_ready");
+    }
+    private static int fade(int color,float alpha){
+        return (color&0xffffff)|(Math.round((color>>>24)*alpha)<<24);
     }
     private static String roomTitle(String title,boolean footer){
         int split=title.lastIndexOf(" · ");
         if(split<0)return footer?"":title;
         return footer?title.substring(split+3):title.substring(0,split);
     }
-    private static void readyCard(GuiGraphicsExtractor g){
-        var fields=view().fields();
+    private static void readyCard(GuiGraphicsExtractor g,View snapshot,float exit){
+        var fields=snapshot.fields();
+        float opacity=1-exit;
+        if(opacity<.03f)return;
         var font=Minecraft.getInstance().font;
         int width=Math.min(110,g.guiWidth()/2-6);
         int height=26;
@@ -235,15 +260,15 @@ public final class ClientMod implements ClientModInitializer {
             boolean below=f.id().equals("win")||pixels(f.label())+pixels(f.value())>width-18;
             height+=13+(below?11*font.split(Component.literal(f.value()),units(width-14)).size():0);
         }
-        int x=g.guiWidth()-width-5,y=Math.max(4,(g.guiHeight()-height)/2);
-        card(g,x,y,width,height,0xe9101d2c);
-        card(g,x+2,y+2,width-4,18,0xf31b3449);
-        g.fill(x+4,y+6,x+6,y+16,MINT);
-        label(g,view().title(),x+11,y+7,width-17,TEXT);
+        int x=g.guiWidth()-width-5+Math.round((width+6)*exit),y=Math.max(4,(g.guiHeight()-height)/2);
+        card(g,x,y,width,height,fade(0xf6101d2c,opacity));
+        card(g,x+2,y+2,width-4,18,fade(0xff1b3449,opacity));
+        g.fill(x+4,y+6,x+6,y+16,fade(MINT,opacity));
+        label(g,snapshot.title(),x+11,y+7,width-17,fade(TEXT,opacity));
         int top=y+24;
         for(var f:fields){
-            label(g,f.label(),x+7,top,width-14,MUTED);
-            int color=f.id().equals("sg_ready")?MINT:TEXT;
+            label(g,f.label(),x+7,top,width-14,fade(MUTED,opacity));
+            int color=fade(f.id().equals("sg_ready")?MINT:TEXT,opacity);
             if(f.id().equals("win")||pixels(f.label())+pixels(f.value())>width-18){
                 for(var line:font.split(Component.literal(f.value()),units(width-14)))
                     small(g,line,x+7,top+=11,color);
@@ -254,12 +279,19 @@ public final class ClientMod implements ClientModInitializer {
     private static void drawHud(GuiGraphicsExtractor g) {
         g.pose().pushMatrix();
         float slide=1-ease(opened,230);
-        g.pose().translate(view().fields().stream().anyMatch(f->f.id().equals("sg_ready"))?slide*28:0,-slide*6);
+        g.pose().translate(0,PanelMetrics.snap(-slide*6,guiScale()));
         try{drawHudContent(g);}finally{g.pose().popMatrix();}
     }
     private static void drawHudContent(GuiGraphicsExtractor g) {
-        if(!view().fields().isEmpty()&&view().fields().getFirst().id().equals("sg_ready")){
-            readyCard(g);return;
+        if(readyView(view())){
+            readyCard(g,view(),1-ease(opened,210));
+            long left=view().deadline()-now();
+            if(left>0){
+                int x=(g.guiWidth()-182)/2;
+                centered(g,"开局倒计时  "+((left+19)/20)+" 秒",x,1,182,10,TEXT);
+                timerLine(g,x,12,182,5,left,left<=60?GOLD:MINT);
+            }
+            return;
         }
         int w=Math.min(220,g.guiWidth()-16);
         int center=(g.guiWidth()-w)/2;
@@ -320,7 +352,11 @@ public final class ClientMod implements ClientModInitializer {
             super.onClose();
         }
         void update(boolean reset) {
-            if(reset) {shown=System.nanoTime();offset=0;buttonPage=0;wheelAt=0;listScroll.reset();}
+            if(reset) {
+                shown=System.nanoTime();
+                boolean pointer=clicked>0&&shown-clicked<800_000_000L;
+                originX=pointer?hitX:-1;originY=pointer?hitY:-1;
+                clicked=0;offset=0;buttonPage=0;wheelAt=0;listScroll.reset();}
             rebuildWidgets();
         }
         private void button(String title,int bx,int by,int bw,Runnable action) {
@@ -335,7 +371,25 @@ public final class ClientMod implements ClientModInitializer {
         private final List<Control> controls=new ArrayList<>();
         private int focus=-1;
         private long clicked,hoveredAt,shown=System.nanoTime();
-        private int hitX,hitY,hoverIndex=-1;
+        private int hitX,hitY,hoverIndex=-1,originX=-1,originY=-1;
+        private record Tip(String text,int x,int y){}
+        private static Tip pendingTip;
+        private static void tooltip(String text,int x,int y){pendingTip=new Tip(text,x,y);}
+        private void drawTip(GuiGraphicsExtractor g){
+            var tip=pendingTip;
+            if(tip==null)return;
+            var lines=font.split(Component.literal(tip.text()),units(Math.min(182,width-20)));
+            int tw=10;
+            for(var line:lines)tw=Math.max(tw,10+(int)Math.ceil(font.width(line)*scale()));
+            int gap=(int)Math.ceil(font.lineHeight*scale())+2;
+            int th=lines.size()*gap+7;
+            int left=Math.clamp(tip.x()+tw+10<=width?tip.x()+8:tip.x()-tw-6,2,Math.max(2,width-tw-2));
+            int top=Math.clamp(tip.y()-th-5,2,Math.max(2,height-th-2));
+            g.nextStratum();
+            card(g,left,top,tw,th,0xff47747d);
+            card(g,left+1,top+1,tw-2,th-2,0xff0e1b29);
+            for(int i=0;i<lines.size();i++)small(g,lines.get(i),left+5,top+3+i*gap,TEXT);
+        }
         private record Control(int x,int y,int width,int height,String text,Runnable action,int index,Api.Button tile){
             boolean contains(double mx,double my){
                 return mx>=x&&mx<x+width&&my>=y&&my<y+height;
@@ -354,7 +408,7 @@ public final class ClientMod implements ClientModInitializer {
                     }
                     g.fill(cx+1,cy-4,cx+4,cy-3,MINT);
                     g.fill(cx+3,cy-6,cx+4,cy-3,MINT);
-                    if(hover)g.setTooltipForNextFrame(Component.literal("刷新当前页"),mx,my);
+                    if(hover)tooltip("刷新当前页",mx,my);
                     return;
                 }
                 if(index==-2){
@@ -362,10 +416,12 @@ public final class ClientMod implements ClientModInitializer {
                     boolean danger=text.contains("离开")||text.contains("退出");
                     int fill=primary?0xff216b60:danger?0xff512f40:0xff1c344b;
                     int accent=primary?MINT:danger?0xffffa69b:0xff9abbd2;
-                    card(g,x,y,w,h,hover?accent:primary?0xff378e7d:danger?0xff794654:0xff304c63);
+                    boolean back=text.equals("← 返回");
+                    int border=back?blend(GOLD,MINT,ease(changed,650)):hover?accent:primary?0xff378e7d:danger?0xff794654:0xff304c63;
+                    card(g,x,y,w,h,border);
                     card(g,x+1,y+1,w-2,h-2,hover?(primary?0xff277e6d:danger?0xff673547:0xff264862):fill);
-                    label(g,text,x+Math.max(3,(w-pixels(text))/2),cy-4,w-6,primary||hover?TEXT:danger?0xffffb2ac:0xffd5e6f1);
-                    if(hover&&pixels(text)>w-6)g.setTooltipForNextFrame(Component.literal(text),mx,my);
+                    centered(g,text,x,y,w,h,primary||hover?TEXT:danger?0xffffb2ac:0xffd5e6f1);
+                    if(hover&&pixels(text)>w-6)tooltip(text,mx,my);
                     return;
                 }
                 boolean active=action!=null;
@@ -379,7 +435,7 @@ public final class ClientMod implements ClientModInitializer {
                         case "occupied"->"房间";default->"服务器";
                     };
                     if(pixels(name)>w-2)name="服务";
-                    small(g,name,x+(w-pixels(name))/2,y+21,hover?GOLD:TEXT);
+                    centered(g,name,x,y+19,w,h-19,hover?GOLD:TEXT);
                     tip=option.label();
                 }else{
                     Field field=view().fields().get(index);
@@ -390,7 +446,7 @@ public final class ClientMod implements ClientModInitializer {
                     if(active)label(g,"›",x+w-12,cy-4,10,MINT);
                     tip=field.label()+"  "+field.value()+(active?" · "+option.label():"");
                 }
-                if(hover)g.setTooltipForNextFrame(Component.literal(tip),mx,my);
+                if(hover)tooltip(tip,mx,my);
             }
         }
         private int[] limits;
@@ -477,8 +533,8 @@ public final class ClientMod implements ClientModInitializer {
                 boolean valid=!digits.isEmpty()&&allowed(limitAction(editing,Integer.parseInt(digits)));
                 card(g,field.x(),field.y(),field.width(),field.height(),0xff102236);
                 String text=digits+"_";
-                label(g,text,field.x()+(field.width()-pixels(text))/2,field.y()+4,field.width(),valid?MINT:GOLD);
-                g.setTooltipForNextFrame(Component.literal(valid?"回车确认 · Esc 取消":"输入有效人数 · Esc 取消"),field.x(),field.y()+30);
+                centered(g,text,field.x(),field.y(),field.width(),field.height(),valid?MINT:GOLD);
+                tooltip(valid?"回车确认 · Esc 取消":"输入有效人数 · Esc 取消",field.x(),field.y()+30);
             }
         }
         @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent e){
@@ -635,10 +691,10 @@ public final class ClientMod implements ClientModInitializer {
                     }
                     if(f.id().equals("mode")&&inside(mx,my)&&mx<left+infoW&&my>=start&&my<top){
                         String hint=f.value().replace("\n"," · ")+(cycle==null?"":"\n点击"+cycle.label());
-                        g.setTooltipForNextFrame(font.split(Component.literal(hint),Math.min(190,width-20)),mx,my);
+                        tooltip(hint,mx,my);
                     }else if(inside(mx,my)&&mx<left+infoW&&my>=start&&my<top&&
                         !(players&&(f.id().equals("capacity")||f.id().equals("mode"))))
-                        g.setTooltipForNextFrame(Component.literal(f.label()+" · "+value(f)),mx,my);
+                        tooltip(f.label()+" · "+value(f),mx,my);
                 }
             }
             label(g,players?"玩家列表 · "+total:"房间列表",listX+2,listY-15,listW-10,MINT);
@@ -657,9 +713,9 @@ public final class ClientMod implements ClientModInitializer {
                     var connection=Minecraft.getInstance().getConnection();
                     var info=connection==null?null:connection.getPlayerInfo(f.label());
                     String ping=info==null||info.getLatency()<0||f.value().equals("掉线")?"未知":info.getLatency()+" ms";
-                    g.setTooltipForNextFrame(font.split(Component.literal(f.label()+" · "+value(f)
-                        +"\n等级  预留\n头衔 / 外号  预留\nPING  "+ping),154),mx,my);
-                }else if(hover)g.setTooltipForNextFrame(Component.literal(f.label()+" · "+value(f)),mx,my);
+                    tooltip(f.label()+" · "+value(f)
+                        +"\n等级  预留\n头衔 / 外号  预留\nPING  "+ping,mx,my);
+                }else if(hover)tooltip(f.label()+" · "+value(f),mx,my);
             }
             g.disableScissor();
             track(g,right,listScroll,mx>=right-9&&mx<right);
@@ -697,7 +753,7 @@ public final class ClientMod implements ClientModInitializer {
             boolean hot=action!=null&&onAction(mx,my,top);
             card(g,bx,top+1,bw,17,action==null?0xff263643:hot?0xff55d8bf:0xff28695f);
             String name=action==null?"暂不可用":action.label();
-            label(g,name,bx+Math.max(3,(bw-pixels(name))/2),top+5,bw-5,action==null?MUTED:hot?0xff102236:TEXT);
+            centered(g,name,bx,top+1,bw,17,action==null?MUTED:hot?0xff102236:TEXT);
         }
         @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
             if(e.button()==0){
@@ -798,10 +854,23 @@ public final class ClientMod implements ClientModInitializer {
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta) {
             if(base==null) return;
             animateScroll();
-            float progress=ease(shown,210);
-            g.pose().pushMatrix();
-            g.pose().translate(0,8*(1-progress));
-            try{drawPanel(g,mx,my);}finally{g.pose().popMatrix();}
+            if(exitingCard!=null){
+                float exit=ease(exitingAt,215);
+                if(exit>=1)exitingCard=null;
+                else readyCard(g,exitingCard,exit);
+            }
+            pendingTip=null;
+            float progress=ease(shown,195);
+            int cx=originX<0?x+w/2:Math.clamp(originX,x,x+w);
+            int cy=originY<0?y+h/2:Math.clamp(originY,y,y+h);
+            // Reveal the final, stationary layout. Do not scale glyphs during navigation.
+            if(progress<1){
+                float t=.08f+.92f*progress;
+                g.enableScissor(cx-Math.round((cx-x+2)*t),cy-Math.round((cy-y+2)*t),
+                    cx+Math.round((x+w+2-cx)*t),cy+Math.round((y+h+4-cy)*t));
+            }
+            try{drawPanel(g,mx,my);}finally{if(progress<1)g.disableScissor();}
+            if(progress>=1)drawTip(g);
         }
         private void drawPanel(GuiGraphicsExtractor g,int mx,int my){
             card(g,x-2,y+2,w+4,h+2,0x30070e19);
@@ -820,7 +889,7 @@ public final class ClientMod implements ClientModInitializer {
                 int lw=Math.min(w/3,pixels(f.label())+6);
                 label(g,f.label(),left,top+6,lw,MINT);
                 label(g,value(f),left+lw,top+6,x+w-14-left-lw,TEXT);
-                if(hover) g.setTooltipForNextFrame(Component.literal(f.label()+"  "+value(f)),mx,my);
+                if(hover) tooltip(f.label()+"  "+value(f),mx,my);
             }
             pageStamp(g);
             drawControls(g,mx,my);

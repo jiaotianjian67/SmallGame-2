@@ -567,7 +567,7 @@ final class Platform {
         rooms.put(target,r);seats.put(id,r);
         display(p);
         Session s=session(p);s.report=null;s.pending="";s.detail="";
-        tell(p,"已加入 "+target+" · "+(Wire.enhanced(p)?pack.description():Pages.goal(pack)+" · "+Pages.WIN));
+        tell(p,"已加入 "+target+" · "+(Wire.enhanced(p)?Pages.wording(pack.description()):Pages.goal(pack)+" · "+Pages.WIN));
         onPreparationEntry(p,r);
     }
 

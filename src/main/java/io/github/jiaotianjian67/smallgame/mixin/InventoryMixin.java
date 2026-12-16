@@ -27,7 +27,7 @@ abstract class InventoryMixin {
 
     @Inject(method="handleContainerClick",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$click(ServerboundContainerClickPacket packet,CallbackInfo ci){
-        if(SmallGame.locked(player)&&InventoryLock.intercept(player,packet))ci.cancel();
+        if(InventoryLock.intercept(player,packet))ci.cancel();
     }
 
     @Inject(method={"handleSetCreativeModeSlot","handlePlaceRecipe","handleContainerButtonClick",

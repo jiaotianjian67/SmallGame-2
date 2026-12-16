@@ -38,8 +38,8 @@ final class Vanilla {
         View view;
         int rosterPage;
         final Map<Integer,String> actions=new HashMap<>();
-        Menu(int id,ServerPlayer p,SimpleContainer box,View v){
-            super(MenuType.GENERIC_9x6,id,p.getInventory(),box,6);
+        Menu(int id,ServerPlayer p,net.minecraft.world.entity.player.Inventory inventory,SimpleContainer box,View v){
+            super(MenuType.GENERIC_9x6,id,inventory,box,6);
             this.box=box; viewer=p; update(v);
         }
         void update(View v){
@@ -134,10 +134,9 @@ final class Vanilla {
                     &&!view.fields().isEmpty()&&view.fields().getFirst().id().equals("rules")
                     &&(index==50&&rosterPage>0||index==51&&view.fields().size()>1+21*(rosterPage+1))){
                 rosterPage+=index==50?-1:1;
-                box.clearContent();actions.clear();preparation(view);sendAllDataToRemote();return;
+                box.clearContent();actions.clear();preparation(view);return;
             }
             String action=actions.get(index);
-            sendAllDataToRemote();
             if(player==viewer&&action!=null&&type==ContainerInput.PICKUP&&button==0)
                 SmallGame.intent(viewer,view.key(),action);
         }
@@ -174,7 +173,7 @@ final class Vanilla {
         Hotbar bar=SmallGame.live.sessions.get(p.getUUID()).bar;
         var provider=new SimpleMenuProvider((id,inv,player)->{
             bar.opening=id;
-            return new Menu(id,p,new SimpleContainer(54),v);
+            return new Menu(id,p,inv,new SimpleContainer(54),v);
         },Component.literal("§3SmallGame"));
         try{p.openMenu(provider);}finally{bar.opening=-1;}
     }

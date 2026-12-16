@@ -34,13 +34,23 @@ public final class InventoryLock {
         var menu=p.containerMenu;
         boolean platform=menu instanceof Vanilla.Menu;
         int base=platform?menu.slots.size()-9:36;
-        if(platform&&packet.containerId()==menu.containerId&&packet.slotNum()<base)return false;
+        if(!platform&&!SmallGame.locked(p))return false;
         boolean valid=(platform||menu==p.inventoryMenu)&&packet.containerId()==menu.containerId
             &&packet.stateId()==menu.getStateId()&&menu.getCarried().isEmpty();
         int slot=clickSlot(packet.slotNum(),base,packet.buttonNum(),packet.containerInput());
-        menu.sendAllDataToRemote();
-        if(valid&&slot>=0&&!Wire.enhanced(p))SmallGame.live.clickShortcut(p,slot);
+        try{
+            if(valid&&menu instanceof Vanilla.Menu panel&&panel.stillValid(p)
+                    &&menuClick(packet.slotNum(),packet.buttonNum(),packet.containerInput()))
+                panel.clicked(packet.slotNum(),packet.buttonNum(),packet.containerInput(),p);
+            else if(valid&&slot>=0&&!Wire.enhanced(p))SmallGame.live.clickShortcut(p,slot);
+        }finally{
+            // Cancel vanilla prediction handling. Send only the post-action menu, including its cursor.
+            if(p.containerMenu==menu)menu.sendAllDataToRemote();
+        }
         return true;
+    }
+    static boolean menuClick(int index,int button,ContainerInput type){
+        return index>=0&&index<54&&button==0&&type==ContainerInput.PICKUP;
     }
     static int clickSlot(int index,int base,int button,ContainerInput type){
         int slot=index-base;

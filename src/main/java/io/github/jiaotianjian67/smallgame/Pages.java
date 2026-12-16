@@ -10,9 +10,10 @@ final class Pages {
         .map(m->m.getMetadata().getVersion().getFriendlyString()).orElse("开发环境");}
     private static Button b(String name,String action,String icon){return new Button(name,action,"minecraft:"+icon);}
     private static Field f(String id,String label,String value){return new Field(id,label,value,"minecraft:paper");}
-    static final String WIN="最后存活者获胜";
+    static final String WIN="活到最后";
+    static String wording(String text){return text.replace("最后存活者获胜",WIN);}
     static String goal(Pack pack){
-        String text=pack.goal().replaceAll("\\s+"," ").strip();
+        String text=wording(pack.goal()).replaceAll("\\s+"," ").strip();
         return text.codePointCount(0,text.length())<=16?text:text.substring(0,text.offsetByCodePoints(0,15))+"…";
     }
     static List<Field> parameters(Room r,boolean sidebar){
@@ -130,7 +131,7 @@ final class Pages {
                 Pack pack=platform.catalog.get(s.detail);if(pack==null)return null;
                 title=pack.name()+" · 游戏大厅";
                 boolean vanilla=!Wire.enhanced(p);
-                fields.add(vanilla?new Field("rules",goal(pack),WIN,pack.icon()):new Field("rules","玩法",pack.description(),pack.icon()));
+                fields.add(vanilla?new Field("rules",goal(pack),WIN,pack.icon()):new Field("rules","玩法",wording(pack.description()),pack.icon()));
                 if(vanilla){
                     fields.add(new Field("min","至少",pack.min()+" 人","minecraft:player_head"));
                     fields.add(new Field("max","上限",pack.max()+" 人","minecraft:armor_stand"));
@@ -202,13 +203,15 @@ final class Pages {
         }
         if(!s.page.equals("lobby")&&!s.page.equals("hud"))
             buttons.add(b("返回上一层","back","arrow"));
+        if(r!=null&&Wire.enhanced(p)&&!s.page.equals("confirm")&&!r.building&&!r.finished&&deadline==0)
+            deadline=r.game==null?r.countdown:r.game.alive(id)?r.game.deadline():0;
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
     }
     static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons,boolean enhanced){
         if(enhanced){
             fields.addAll(parameters(r,false));
             String hint=r.selectedMode()==null?r.pack.description():r.selectedMode().description();
-            fields.set(2,f("mode","模式",r.modeLabel()+"\n"+hint));
+            fields.set(2,f("mode","模式",r.modeLabel()+"\n"+wording(hint)));
             if(id.equals(r.leader())){
                 buttons.add(b("当前人数","limits "+r.minimum()+" "+r.maximum(),"paper"));
             }
