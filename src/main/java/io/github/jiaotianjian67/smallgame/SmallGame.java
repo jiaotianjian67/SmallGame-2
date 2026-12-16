@@ -24,6 +24,11 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 public final class SmallGame implements ModInitializer {
     static final Logger LOG=LoggerFactory.getLogger("smallgame");
     static Platform live;
+    public static void levelLoaded(ServerPlayer player){
+        if(live==null)return;
+        var session=live.sessions.get(player.getUUID());
+        if(session!=null)session.loadDeadline=0;
+    }
     @Override public void onInitialize(){
         Wire.register();
         InventoryLock.register();
@@ -31,7 +36,7 @@ public final class SmallGame implements ModInitializer {
         net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((p,from,to)->{
             if(live!=null){
                 var session=live.sessions.get(p.getUUID());
-                if(session!=null)session.resetUse();
+                if(session!=null){session.waitForLevel(live.now);session.resetUse();session.invalidate();session.vanilla.clearSide(p);}
             }
         });
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount)->{
@@ -134,6 +139,13 @@ final class Platform {
         String roomParent="detail",confirmParent="lobby";
         MatchReport report;
         int offset,occupiedOffset;
+        boolean pendingView;
+        // Vanilla's login/respawn timer does not restart on ordinary dimension transfers.
+        long loadDeadline;
+        void waitForLevel(long tick){loadDeadline=tick+40;}
+        boolean canOpen(ServerPlayer p,long tick){
+            return tick>=loadDeadline&&p.connection.hasClientLoaded()&&!p.isChangingDimension();
+        }
         final Lobby.Results results=new Lobby.Results();
         long last=-100,expires;
         View sent;
@@ -406,9 +418,13 @@ final class Platform {
         Session s=sessions.get(p.getUUID());
         if(s!=null&&s.key.equals(key)&&!s.page.equals("hud")){
             Room r=seats.get(p.getUUID());
-            s.page=r!=null&&!r.building&&(r.game!=null||Wire.enhanced(p))?"hud":"";
+            boolean hall=r==null&&!arenas.hall(p.getUUID()).isEmpty();
+            s.page=hall||r!=null&&!r.building&&(r.game!=null||Wire.enhanced(p))?"hud":"";
             s.invalidate();
-            if(s.page.equals("hud")&&Wire.enhanced(p))render(p);
+            if(s.page.equals("hud")){
+                if(Wire.enhanced(p))render(p);
+                else s.pendingView=true; // After Menu.removed has returned.
+            }
         }
     }
     void refresh(ServerPlayer p){
@@ -447,7 +463,7 @@ final class Platform {
         render(p);
     }
     private void close(ServerPlayer p){
-        Session s=session(p);s.page="";s.invalidate();
+        Session s=session(p);s.page="";s.pendingView=false;s.invalidate();
         s.vanilla.clear(p);Wire.clear(p);
     }
     private void act(ServerPlayer p,String action){
@@ -588,7 +604,14 @@ final class Platform {
 
     void render(ServerPlayer p){
         if(SmallGame.watching(p,true))return;
-        Session s=session(p);if(s.page.isEmpty())return;
+        Session s=session(p);
+        s.pendingView=false;
+        if(s.page.isEmpty())return;
+        // Respawn replaces the vanilla LocalPlayer and its menu. Wait for the new level.
+        if(!Wire.enhanced(p)&&!s.canOpen(p,now)){
+            s.invalidate();s.pendingView=true;
+            return;
+        }
         View v=Pages.build(this,p,s);
         if(v==null){close(p);return;}
         if(s.sent==null||!s.sent.buttons().equals(v.buttons())||!s.sent.title().equals(v.title())||!s.sent.page().equals(v.page()))
@@ -625,6 +648,7 @@ final class Platform {
         if(s.detail.isEmpty())arenas.restore(p);
         display(p);
         if(p.containerMenu instanceof Vanilla.Menu)open(p,s.detail.isEmpty()?"lobby":"detail");
+        else if(!s.detail.isEmpty())open(p,"hud");
     }
     private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){
@@ -691,6 +715,7 @@ final class Platform {
             display(p);
             Session s=sessions.get(p.getUUID());
             if(s==null)continue;
+            if(s.pendingView&&s.canOpen(p,now))render(p);
             if(s.report!=null){
                 if(now>=s.report.expires()){
                     s.report=null;

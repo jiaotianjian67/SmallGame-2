@@ -27,7 +27,16 @@ final class Pages {
         return fields;
     }
     static View readySidebar(Room r,long now){
-        return new View("","hud",r.pack.name()+" · "+r.slot+" 号房",parameters(r,true),List.of(),now,r.countdown,0);
+        var fields=parameters(r,true);
+        fields.add(f("area","位置",r.slot+" 号房准备区"));
+        fields.add(f("hint","说明","准备后等待开局"));
+        return new View("","hud",r.pack.name(),fields,List.of(),now,r.countdown,0);
+    }
+    static View hallSidebar(Pack pack,long now){
+        return new View("","hud",pack.name(),List.of(
+            f("sg_hall","位置","游戏大厅"),f("rules","玩法",goal(pack)),
+            f("win","获胜条件",WIN),f("hint","选房","用指南针选房间"),
+            f("hub","返回主城","/hub")),List.of(),now,0,0);
     }
     static Button currentRoom(Room room){
         return b("当前房间",room.game!=null&&!room.building?"controls":"room","ender_pearl");
@@ -173,7 +182,11 @@ final class Pages {
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
             }
             case "hud"->{
-                if(r==null||r.building)return null;
+                if(r==null){
+                    Pack pack=platform.catalog.get(platform.arenas.hall(id));
+                    return pack==null?null:hallSidebar(pack,platform.now);
+                }
+                if(r.building)return null;
                 if(r.game==null)return readySidebar(r,platform.now);
                 title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
                 if(!r.modes.isEmpty())fields.add(f("sg_mode","模式",r.modeLabel()));
@@ -220,16 +233,9 @@ final class Pages {
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
             fields.add(f("rules",goal(r.pack),WIN));
         }
-        if(!r.modes.isEmpty()){
-            var mode=r.selectedMode();
-            if(r.modes.size()>1){
-                UUID leader=r.leader();
-                if(id.equals(leader))for(int i=1;i<r.modes.size();i++){
-                    var m=r.modes.get((r.modes.indexOf(mode)+i)%r.modes.size());
-                    buttons.add(b("切换至 "+m.label(),"mode "+m.id(),"repeater"));
-                    if(enhanced)break;
-                }
-            }
+        if(r.modes.size()>1&&id.equals(r.leader())){
+            var next=r.modes.get((r.modes.indexOf(r.selectedMode())+1)%r.modes.size());
+            buttons.add(b((enhanced?"":"模式 · "+r.modeLabel()+" → ")+"切换至 "+next.label(),"mode "+next.id(),"repeater"));
         }
         r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
         buttons.add(b("离开房间","leave","barrier"));

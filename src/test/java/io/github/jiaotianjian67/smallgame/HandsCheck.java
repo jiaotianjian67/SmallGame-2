@@ -13,7 +13,7 @@ public final class HandsCheck {
         var inventory=new net.minecraft.world.entity.player.Inventory(null,new net.minecraft.world.entity.EntityEquipment());
         var button=new Button("返回","back","minecraft:arrow");
         var room=new View("room","room","测试",List.of(new Field("rules","目标","活到最后","minecraft:paper"),
-            new Field("p1","P1","准备","minecraft:feather")),List.of(button,new Button("离开","leave","minecraft:barrier")),0,0,0);
+            new Field("p1","P1","准备","minecraft:feather")),List.of(button,new Button("模式","mode next","minecraft:paper"),new Button("离开","leave","minecraft:barrier")),0,0,0);
         var profile=new View("profile","profile","资料",List.of(new Field("player","玩家","P1","minecraft:paper")),List.of(button),0,0,0);
         var menu=new Vanilla.Menu(1,null,inventory,new net.minecraft.world.SimpleContainer(54),room);
         var remote=new ContainerSynchronizer(){
@@ -25,8 +25,9 @@ public final class HandsCheck {
             public void sendInitialData(AbstractContainerMenu m,List<ItemStack> items,ItemStack cursor,int[] data){
                 snapshots++;
                 assert items.size()==90&&cursor.isEmpty()&&m.containerId==1;
-                var occupied=menu.view==room?List.of(4,19,45,53):List.of(0,44,45);
+                var occupied=menu.view==room?List.of(4,19,45,49,53):List.of(0,44,45);
                 for(int i=0;i<54;i++)assert items.get(i).isEmpty()!=occupied.contains(i):i;
+                assert "mode next".equals(menu.actions.get(49))==(menu.view==room);
                 assert menu.actions.containsKey(53)==(menu.view==room);
             }
         };
@@ -47,6 +48,20 @@ public final class HandsCheck {
             if(!holder.areComponentsBound())holder.bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
         }
         menuTransitions();
+        var halls=new java.util.HashSet<List<net.minecraft.world.level.block.Block>>();
+        for(int dimension=1;dimension<=64;dimension++){
+            var platforms=new java.util.HashSet<List<net.minecraft.world.level.block.Block>>();
+            for(int slot=0;slot<=4;slot++){
+                var floor=new java.util.ArrayList<net.minecraft.world.level.block.Block>();
+                for(int x=-5;x<=5;x++)for(int z=-5;z<=5;z++){
+                    floor.add(HallDesign.tile(dimension,slot,x,z,0));
+                    for(int h=1;h<=4;h++)assert (HallDesign.tile(dimension,slot,x,z,h)==net.minecraft.world.level.block.Blocks.AIR)
+                        ==(Math.max(Math.abs(x),Math.abs(z))<5||h>2);
+                }
+                assert platforms.add(floor);
+                if(slot==0)assert halls.add(floor);
+            }
+        }
         var hands=new Hotbar.Hands();
         var shovel=new ItemStack(Items.WOODEN_SHOVEL);
         var snow=new ItemStack(Items.SNOWBALL,8);

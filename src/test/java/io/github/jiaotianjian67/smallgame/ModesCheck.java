@@ -100,6 +100,9 @@ public final class ModesCheck {
         var options=new ArrayList<Api.Button>();
         Pages.preparation(limits,A,new ArrayList<>(),options,true);
         assert options.stream().filter(o->o.action().startsWith("mode ")).count()==1;
+        var vanilla=new ArrayList<Api.Button>();
+        Pages.preparation(limits,A,new ArrayList<>(),vanilla,false);
+        assert vanilla.stream().filter(b->b.action().startsWith("mode ")).count()==1;
         var view=new Api.View("k","room","",Pages.parameters(limits,false),options,0,0,0);
         assert Frames.permits(view,"limits 2 128")&&Frames.permits(view,"limits 1 2");
         assert !Frames.permits(view,"limits 1 128")&&!Frames.permits(view,"limits 2 129");

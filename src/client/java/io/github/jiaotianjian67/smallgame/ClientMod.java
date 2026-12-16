@@ -239,7 +239,7 @@ public final class ClientMod implements ClientModInitializer {
         if(length>0)g.fill(x,y,x+length,y+height,color);
     }
     private static boolean readyView(View v){
-        return !v.fields().isEmpty()&&v.fields().getFirst().id().equals("sg_ready");
+        return !v.fields().isEmpty()&&Set.of("sg_ready","sg_hall").contains(v.fields().getFirst().id());
     }
     private static int fade(int color,float alpha){
         return (color&0xffffff)|(Math.round((color>>>24)*alpha)<<24);

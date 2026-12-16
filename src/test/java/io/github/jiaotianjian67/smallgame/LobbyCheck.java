@@ -61,7 +61,7 @@ public final class LobbyCheck {
         assert Pages.shortcut(4,true,true).isEmpty();
         assert Pages.shortcut(8,false,false).equals("leave");
         for(int i=0;i<9;i++)if(i%4!=0)assert Pages.shortcut(i,false,false).isEmpty();
-        for(int n=0;n<3;n++)assert Vanilla.modeSlot(n)==46+n;
+        assert Vanilla.MODE_SLOT==49;
         assert Lobby.parent("room",Lobby.roomParent("detail"),"").equals("detail");
         assert Lobby.parent("room",Lobby.roomParent("occupied"),"").equals("occupied");
         assert Lobby.parent("controls",Lobby.roomParent("lobby"),"").equals("lobby");
@@ -122,7 +122,9 @@ public final class LobbyCheck {
         var side=Pages.readySidebar(a,10);
         assert side.page().equals("hud")&&side.buttons().isEmpty();
         assert side.fields().stream().map(Field::label).toList()
-            .equals(List.of("开局条件","实时人数","人数","模式","规则","获胜条件"));
+            .equals(List.of("开局条件","实时人数","人数","模式","规则","获胜条件","位置","说明"));
+        assert side.fields().get(6).value().equals(a.slot+" 号房准备区");
+        assert Pages.hallSidebar(a.pack,10).fields().getFirst().value().equals("游戏大厅");
         assert side.fields().get(1).value().equals("1 人");
         assert side.fields().get(2).value().equals(a.pack.min()+"–"+a.pack.max()+" 人");
         assert side.fields().getFirst().value().equals("全员准备 1/1");

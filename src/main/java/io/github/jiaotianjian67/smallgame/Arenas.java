@@ -142,24 +142,23 @@ public final class Arenas {
     // Preflight the shared hall and four waiting platforms before modifying any. Never replace foreign blocks.
     private void prepare(String game) {
         ServerLevel world = level(game);
-        Map<BlockPos,BlockState> plan = new LinkedHashMap<>();
+        Map<BlockPos,BlockState> plan = new LinkedHashMap<>(), legacy = new HashMap<>();
         for (int slot=0;slot<=4;slot++) {
             Room room = slot==0?Room.hall(game):new Room(game,slot);
             check(world,room.center().offset(-12,-96,-12));
             check(world,room.center().offset(12,4,12));
             for (int x=-5;x<=5;x++) for (int z=-5;z<=5;z++) {
-                boolean edge = Math.max(Math.abs(x),Math.abs(z)) == 5;
                 BlockPos floor = room.lobby().offset(x,0,z);
-                Block tile = edge ? Blocks.SEA_LANTERN : (x==0 || z==0 ? (room.hall?Blocks.BLUE_CONCRETE:Blocks.CYAN_CONCRETE) : Blocks.QUARTZ_BLOCK);
-                plan.put(floor, tile.defaultBlockState());
-                for (int h=1;h<=4;h++) plan.put(floor.above(h),
-                        (edge && h<=2 ? Blocks.GLASS : Blocks.AIR).defaultBlockState());
+                for(int h=0;h<=4;h++){
+                    plan.put(floor.above(h),HallDesign.tile(ids.get(game),slot,x,z,h).defaultBlockState());
+                    legacy.put(floor.above(h),HallDesign.legacy(slot,x,z,h).defaultBlockState());
+                }
             }
         }
         plan.forEach((p,s) -> {
             check(world,p);
             var existing = world.getBlockState(p);
-            if (!existing.isAir() && existing != s) throw new IllegalStateException("准备区被占用 " + p);
+            if (!existing.isAir() && existing != s && existing != legacy.get(p)) throw new IllegalStateException("准备区被占用 " + p);
         });
         plan.forEach((p,s) -> put(world,p,s));
         // Existing platforms may span chunks saved with incomplete sky or block lighting.
@@ -625,6 +624,7 @@ public final class Arenas {
     }
 
     private static void teleport(ServerPlayer p,ServerLevel world,double x,double y,double z,float yaw,float pitch) {
+        if(p.level()!=world&&p.containerMenu instanceof Vanilla.Menu)p.closeContainer();
         if (!p.teleportTo(world,x,y,z,Set.of(),yaw,pitch,false)) throw new IllegalStateException("传送失败");
         p.setDeltaMovement(0,0,0);
         p.resetFallDistance();

@@ -15,6 +15,11 @@ abstract class InventoryMixin {
     @Shadow public ServerPlayer player;
     private static final String THREAD="Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
 
+    @Inject(method="handleAcceptPlayerLoad",at=@At("RETURN"))
+    private void smallgame$levelLoaded(CallbackInfo ci){
+        SmallGame.levelLoaded(player);
+    }
+
     @Inject(method="handleMovePlayer",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$scene(CallbackInfo ci){
         if(SmallGame.watching(player,true))ci.cancel();

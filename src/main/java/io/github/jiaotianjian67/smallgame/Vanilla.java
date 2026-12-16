@@ -117,17 +117,16 @@ final class Vanilla {
                 Field player=v.fields().get(i);
                 box.setItem(memberSlot(i-start),item(player.icon(),"§f"+player.label(),player.value()));
             }
-            int mode=0;
             for(Button button:v.buttons()){
                 int slot=switch(button.action()){
                     case "back"->45;
                     case "leave"->53;
-                    default->modeSlot(mode++);
+                    default->MODE_SLOT;
                 };
                 box.setItem(slot,item(button.icon(),"§a"+button.label(),"点击执行"));
                 actions.put(slot,button.action());
             }
-            if(v.deadline()>0)box.setItem(49,item("clock","§e剩余 "+seconds(v)+" 秒",""));
+            if(v.deadline()>0)box.setItem(48,item("minecraft:clock","§e剩余 "+seconds(v)+" 秒",""));
         }
         @Override public void clicked(int index,int button,ContainerInput type,Player player){
             if(player==viewer&&type==ContainerInput.PICKUP&&button==0&&view.page().equals("room")
@@ -152,10 +151,7 @@ final class Vanilla {
         if(n<1||n>4)throw new IllegalArgumentException("房间编号无效");
         return 27+n;
     }
-    static int modeSlot(int index){
-        if(index<0||index>=3)throw new IllegalArgumentException("可切换模式序号越界");
-        return 46+index;
-    }
+    static final int MODE_SLOT=49;
     static int memberSlot(int index){
         if(index<0||index>=21)throw new IllegalArgumentException("成员序号越界");
         return 19+index/7*9+index%7;
