@@ -19,6 +19,7 @@ final class Room {
     private Mode selected;
     private int lastRound;
     net.minecraft.server.level.ServerLevel matchLevel;
+    ZoneDisplay projection;
     final Contact contact=new Contact();
     final HolderDisplay holders=new HolderDisplay();
     final MatchItems items=new MatchItems();
@@ -199,6 +200,7 @@ final class Room {
         else if(countdown==0)countdown=now+20L*pack.countdown();
     }
     void remove(UUID id,long now){
+        if(projection!=null)projection.detach(id);
         belts.remove(id);charges.remove(id);consumed.remove(id);notices.remove(id);
         members.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
@@ -211,6 +213,8 @@ final class Room {
     }
     boolean finish(){
         if(finished)return false;
+        if(game!=null)game.clearZones();
+        projection=null;
         belts.clear();charges.clear();consumed.clear();notices.clear();items.clear();matchLevel=null;
         finished=true;return true;
     }

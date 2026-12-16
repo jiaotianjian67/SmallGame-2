@@ -12,6 +12,11 @@ final class Pages {
     private static Field f(String id,String label,String value){return new Field(id,label,value,"minecraft:paper");}
     static final String WIN="活到最后";
     static String wording(String text){return text.replace("最后存活者获胜",WIN);}
+    static String victory(Pack pack){
+        int ticks=pack.soloTicks();
+        if(ticks==0)return WIN;
+        return "单人坚持"+(ticks%20==0?Integer.toString(ticks/20):Double.toString(ticks/20.0))+"秒，多人活到最后";
+    }
     static String goal(Pack pack){
         String text=wording(pack.goal()).replaceAll("\\s+"," ").strip();
         return text.codePointCount(0,text.length())<=16?text:text.substring(0,text.offsetByCodePoints(0,15))+"…";
@@ -23,7 +28,7 @@ final class Pages {
         fields.add(f("capacity","人数",r.minimum()+"–"+r.maximum()+" 人"));
         fields.add(f("mode","模式",r.modeLabel()));
         fields.add(f("rules","规则",goal(r.pack)));
-        fields.add(f("win","获胜条件",WIN));
+        fields.add(f("win","获胜条件",victory(r.pack)));
         return fields;
     }
     static View readySidebar(Room r,long now){
@@ -41,7 +46,7 @@ final class Pages {
     static View hallSidebar(Pack pack,long now){
         return new View("","hud",pack.name(),List.of(
             f("sg_hall","位置","游戏大厅"),f("rules","玩法",goal(pack)),
-            f("win","获胜条件",WIN),f("hint","选房","用指南针选房间"),
+            f("win","获胜条件",victory(pack)),f("hint","选房","用指南针选房间"),
             f("hub","返回主城","/hub")),List.of(),now,0,0);
     }
     static Button currentRoom(Room room){
@@ -146,7 +151,7 @@ final class Pages {
                 Pack pack=platform.catalog.get(s.detail);if(pack==null)return null;
                 title=pack.name()+" · 游戏大厅";
                 boolean vanilla=!Wire.enhanced(p);
-                fields.add(vanilla?new Field("rules",goal(pack),WIN,pack.icon()):new Field("rules","玩法",wording(pack.description()),pack.icon()));
+                fields.add(vanilla?new Field("rules",goal(pack),victory(pack),pack.icon()):new Field("rules","玩法",wording(pack.description()),pack.icon()));
                 if(vanilla){
                     fields.add(new Field("min","至少",pack.min()+" 人","minecraft:player_head"));
                     fields.add(new Field("max","上限",pack.max()+" 人","minecraft:armor_stand"));
@@ -249,7 +254,7 @@ final class Pages {
             buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
         }else{
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
-            fields.add(f("rules",goal(r.pack),WIN));
+            fields.add(f("rules",goal(r.pack),victory(r.pack)));
         }
         if(r.modes.size()>1&&id.equals(r.leader())){
             var next=r.modes.get((r.modes.indexOf(r.selectedMode())+1)%r.modes.size());

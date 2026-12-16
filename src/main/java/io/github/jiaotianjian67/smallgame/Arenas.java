@@ -35,13 +35,14 @@ public final class Arenas {
     private boolean overworldRain;
     private String problem;
 
+    static BlockPos center(int slot){return new BlockPos(512 * slot,160,0);}
     private record Room(String game,int slot,boolean hall) {
         Room(String game,int slot){this(game,slot,false);}
         Room {
             if (hall ? slot!=0 : slot < 1 || slot > 4) throw new IllegalArgumentException("房号越界");
         }
         static Room hall(String game){return new Room(game,0,true);}
-        BlockPos center() { return new BlockPos(512 * slot, 160, 0); }
+        BlockPos center() { return Arenas.center(slot); }
         BlockPos lobby() { return center().offset(0, 6, -40); }
     }
 

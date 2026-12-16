@@ -22,7 +22,7 @@ variables 保存初始整数，键使用小写标识符，禁止覆盖内建字�
 
 每局最多 64 个声明动作、2048 个待消失位置、每 tick 最多变更 1024 格。加载时估算批量写入规模，运行期仍核对边界。变量溢出或计时器时长失效触发单局中止，由平台恢复。
 
-每 tick 先收集玩家事实并处理所有玩家事件，再执行到期位置和定时器，最后结算。end 支持 lastAlive 和[限时生存模式](../packs/format.md)，tie 为 none。剩一名玩家则获胜，全部淘汰或限时结束多人并列时无人胜出。成绩以生存 tick 计，退出与淘汰后冻结。已结束实例忽略后续事件。
+每 tick 先收集玩家事实并处理所有玩家事件，再执行到期位置和定时器，最后结算。end 支持 lastAlive、[限时生存模式](../packs/format.md) 和下文的 survivalGoal，tie 为 none。剩一名玩家则获胜，全部淘汰或限时结束多人并列时无人胜出。成绩以生存 tick 计，退出与淘汰后冻结。已结束实例忽略后续事件。
 
 ## 可选回合布局和选色
 
@@ -37,3 +37,27 @@ variables 保存初始整数，键使用小写标识符，禁止覆盖内建字�
 [rc.5 字段和示例](../packs/format.md#rc5-回合扩展)。scatter 先生成同一套可达性保留格，再洗牌填满其他位置。规律图按需增减非保留格，每色至少保留一格。距离上限同上，适用于 sparseFrom 与 sparseStages。轮换不排除随机连续命中同一位置，单色图案全场同色。安全格计数包含保留格。
 
 repeatChance 是以百分数表示的实际相邻重复概率。首轮均匀选取。其后先判定是否重复，未命中时从排除上次目标后的合法集合均匀抽取。只有一种合法选择时直接使用，无重抽循环。旧目标不存在时按可选集合均匀选择。无图案且地板缺失时只考虑当前仍存在的颜色。各房间独立持有随机源、轮次和已选模式。
+
+## 格区预警和生存目标（rc.35）
+
+格式 1、L1，协议不变。管理员安装，重启核心后加载。以下字段放进 rules，保留 variables、events 和 tie。完整可执行示例见 [ZonesCheck.fixture](../../src/test/java/io/github/jiaotianjian67/smallgame/ZonesCheck.java)，运行 `gradlew verifyZonesCheck` 生成 build/zone_test/packs/zone_test.zip，仅用于验证。
+
+```json
+{
+  "zones": {
+    "height": 8, "heightTenths": 8, "material": "sand", "reason": "落点命中",
+    "stages": [
+      {"from": 0, "label": "初期", "intervalTicks": 32, "warningTicks": 40,
+       "descentTicks": 18, "percent": 5, "patterns": ["scatter", "line"]},
+      {"from": 400, "label": "加速", "intervalTicks": 25, "warningTicks": 34,
+       "descentTicks": 16, "percent": 8, "patterns": ["sweep", "cross", "rectangle"]}
+    ]
+  },
+  "end": {"type": "survivalGoal", "soloTicks": 2400}
+}
+```
+
+- #62 和 #63 一起声明 requires 中的 `rules:zones`、`effects:zone_projection`。仅静态单层（layers 数字 1），无支撑、覆盖、道具或动态布局，仅 fall → eliminate。可配圆场及 innerMargin。阶段 1–8 个，from 为放行后的相对 tick，首项 0，严格递增至多 72000。label、reason 为 1–16 个 UTF-16 单位纯文本。intervalTicks 6–200，warningTicks 12–100，descentTicks 6–40 默认 12，严格小于预警。percent 1–100，按有效格数向上取整作为格数上限。每批从非空、不重复的 patterns 随机取一个图案，依次支持散点、直线、推进、十字四臂和 2×2 矩形，受边界、预算裁剪。种子决定同覆盖次数格的顺序，优先少预警格，不读玩家位置。
+- 每房每 tick 最多 1 新批、32 新格，合计至多 8 批、64 投影。切段立即尝试新批，不改旧批。按落地 tick 合并，预留 8 tick 反应及 8 tick 移动，前次落地后至少留 8 tick，每个危险格须有四邻可达安全格。保守策略会跳过不足 16 tick 的预警或无解组合。至多尝试 8 次，预算不足、无解或预分配失败记入本局 skipped。只在落地时按脚底中心 floor(x,z) 及场内边界取并集，每人最多判一次。heightTenths 1–20，省略整列，脚底达到格顶加该值的十分之一即免疫。
+- height 3–12 默认 8，material 为 sand（默认）、stone 或 gravel。同房含旁观可见，地面黄转红，重叠取红优先。每格仅客户端展示物，按剩余时间插值，落地移除并恢复真实地板，每格最多 2 粒子，每批最多预警和落地各 1 声。未连续收到整段预警的连接免判该批，重连补当前画面，离房或取消清除。服务端按连接可发送状态判断，原生通道无画面回执。无投影接收器的离线 Game 不产生危险，测试用 project 挂接 Probe。发送异常中止本局。
+- #64 单独声明 `rules:survival_goal` 启用 survivalGoal，soloTicks 20–72000 默认 2400。放行阵容锁定，单人截止先判落地和跌落，再决定通关或失败，多人最后一人立即胜出，同刻全灭无冠军，退出不改为单人。断线仍受 manifest.grace 约束，即退用 0。views.fields 可加 phase（zones）和 reason（任一能力，本人淘汰原因），保留 target、alive、time。旧包省略新规则保持原行为。回退先撤依赖包再恢复旧核心。

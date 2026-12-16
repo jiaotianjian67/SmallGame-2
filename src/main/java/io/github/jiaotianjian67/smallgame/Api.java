@@ -8,6 +8,12 @@ public final class Api {
         String description, String icon, String alias, int min, int max, int countdown,
         int grace, JsonObject data) {
         public Pack { data=data.deepCopy(); }
+        int soloTicks(){
+            var rules=data.getAsJsonObject("rules");
+            if(rules==null||!rules.has("end")||!Zones.goal(rules))return 0;
+            var end=rules.getAsJsonObject("end");
+            return end.has("soloTicks")?end.get("soloTicks").getAsInt():2400;
+        }
         String goal(){return data.getAsJsonObject("views").get("goal").getAsString();}
         @Override public JsonObject data(){return data.deepCopy();}
     }

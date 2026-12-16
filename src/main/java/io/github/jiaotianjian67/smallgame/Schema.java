@@ -58,7 +58,7 @@ final class Schema {
         };
     }
 
-    private static String text(JsonElement v, int len, String key) {
+    static String text(JsonElement v, int len, String key) {
         check(v instanceof JsonPrimitive p && p.isString() && !p.getAsString().isBlank()
             && p.getAsString().length() <= len && p.getAsString().chars().noneMatch(Character::isISOControl), key+" 文本无效");
         return v.getAsString();
@@ -86,7 +86,7 @@ final class Schema {
         return s;
     }
 
-    private static void keys(JsonObject o,String allowed) {
+    static void keys(JsonObject o,String allowed) {
         var names = List.of(allowed.split(" "));
         for (String key : o.keySet()) check(names.contains(key), "未定义字段 "+key);
     }
@@ -124,7 +124,8 @@ final class Schema {
                 "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
-                "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","items:holder_speed").contains(capability), "缺少必需能力 "+v);
+                "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","items:holder_speed",
+                "rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -267,7 +268,7 @@ final class Schema {
         }
     }
 
-    private static int exact(JsonObject obj,String key,int min,int max){
+    static int exact(JsonObject obj,String key,int min,int max){
         int n=number(obj,key,min,max);
         check(obj.get(key).getAsBigDecimal().compareTo(java.math.BigDecimal.valueOf(n))==0,key+" 须为整数");
         return n;
@@ -281,7 +282,7 @@ final class Schema {
                 "内界或归属模式只支持静态地面及 fall 淘汰");
         }
         if(!enabled)return;
-        check(required.contains("rules:ownership")&&pack.grace()==0&&"lastAlive".equals(str(rules,"end"))
+        check(!rules.has("zones")&&rules.get("end").isJsonPrimitive()&&required.contains("rules:ownership")&&pack.grace()==0&&"lastAlive".equals(str(rules,"end"))
             &&!views.has("hotbar")&&!arena.has("cover")&&rules.getAsJsonObject("variables").isEmpty(),
             "限时归属需要 rules:ownership、grace=0、lastAlive、空变量且不占用其他物品栏");
         for(var value:modes){
@@ -414,16 +415,25 @@ final class Schema {
     }
 
     private static Set<String> rules(JsonObject r,int cells,Set<String> required,JsonObject arena) {
-        keys(r,"variables events end tie modes");
+        keys(r,"variables events end tie modes zones");
         boolean grants=modes(r,required,arena);
         boolean staged=r.has("modes")&&r.getAsJsonArray("modes").asList().stream()
             .anyMatch(m->m.getAsJsonObject().has("sparseStages"));
         check(str(r,"tie").equals("none"),"平局策略不受支持");
         if(r.has("end") && r.get("end").isJsonObject()) {
             JsonObject end=r.getAsJsonObject("end");
-            keys(end,"type timeout");
-            check(str(end,"type").equals("survival"),"终局策略不受支持");
-            number(end,"timeout",1,72000);
+            if(str(end,"type").equals("survivalGoal")){
+                check(required.contains("rules:survival_goal"),"rules.end 缺少 rules:survival_goal");
+                keys(end,"type soloTicks");
+                if(end.has("soloTicks")){
+                    try{exact(end,"soloTicks",20,72000);}
+                    catch(IllegalArgumentException e){throw new IllegalArgumentException("rules.end."+e.getMessage(),e);}
+                }
+            }else{
+                keys(end,"type timeout");
+                check(str(end,"type").equals("survival"),"终局策略不受支持");
+                number(end,"timeout",1,72000);
+            }
         } else check(str(r,"end").equals("lastAlive"),"终局策略不受支持");
         JsonObject vars = r.getAsJsonObject("variables");
         for (String k:vars.keySet()) {
@@ -525,6 +535,17 @@ final class Schema {
         check(names.containsAll(refs) && Collections.disjoint(refs,Set.of("start","step","fall")), "定时器引用无效");
         check(names.contains("fall") && events.asList().stream().map(JsonElement::getAsJsonObject)
             .anyMatch(e -> str(e,"on").equals("fall") && !e.getAsJsonArray("actions").isEmpty()),"缺少越界淘汰");
-        return vars.keySet();
+        var fields=new HashSet<>(vars.keySet());
+        if(r.has("zones")){
+            check(required.containsAll(Set.of("rules:zones","effects:zone_projection")),
+                "rules.zones 需要 rules:zones 与 effects:zone_projection");
+            check(!arena.has("cover")&&!arena.has("underlay")&&arena.get("layers").isJsonPrimitive()
+                &&arena.get("layers").getAsJsonPrimitive().isNumber()&&exact(arena,"layers",1,1)==1
+                &&events.size()==1&&!grants&&!staged,"rules.zones 仅支持静态单层、fall 淘汰且不发道具");
+            Zones.parse(r.get("zones"));
+            check(fields.add("phase"),"rules.zones 占用 phase");
+        }
+        if(r.has("zones")||Zones.goal(r))check(fields.add("reason"),"规则占用 reason");
+        return fields;
     }
 }

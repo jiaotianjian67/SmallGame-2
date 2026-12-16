@@ -52,7 +52,7 @@ public final class SmallGame implements ModInitializer {
             // Match participants normally have damage protection. Handle bypass damage
             // before vanilla respawn can replace the player and lose their room.
             p.setHealth(p.getMaxHealth());
-            r.game.quit(p.getUUID(),live.now+1);
+            r.game.eliminate(p.getUUID(),live.now+1,"角色死亡");
             return false;
         });
         ServerEntityEvents.ALLOW_LOAD.register((entity,world,reason,loaded)->live==null||live.arenas.allowEntity(entity,world));
@@ -757,6 +757,7 @@ final class Platform {
         cancelDig(p.getUUID());
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
+            if(r!=null&&r.projection!=null)r.projection.disconnect(id);
             if(r!=null){r.items.remove(id);r.offlineItems(id);}
             if(r!=null&&r.returnAt==0&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
                 if(r.game!=null)r.suspended.put(id,arenas.foot(p,r.pack.id(),r.slot));
@@ -825,6 +826,10 @@ final class Platform {
                 r.opening=null;
                 r.countdown=0;
                 r.game.rebase(now);r.start=now;r.building=false;
+                if(r.game.zones!=null){
+                    r.projection=new ZoneDisplay(r);
+                    r.game.project(r.projection);
+                }
                 r.grantItems(now);
                 r.holders.sync(r,now);
                 SmallGame.LOG.info("Started {} {} revision {} layers {} tick={}",r.key,r.match,r.pack.hash(),r.game.board().layers(),now);

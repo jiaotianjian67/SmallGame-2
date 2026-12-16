@@ -26,6 +26,21 @@ public final class Game {
     private boolean done;
     private UUID winner;
     private final Ownership ownership;
+    final Zones zones;
+    private Zones.Sink projection;
+    private final boolean goal;
+    private final Map<UUID,String> reasons=new HashMap<>();
+    boolean soloGoal(){return goal&&roster.size()==1;}
+    String reason(UUID id){return reasons.getOrDefault(id,"");}
+    void project(Zones.Sink sink){
+        check(zones!=null&&projection==null&&now==start&&!done,"预警仅能在开局挂接");
+        projection=Objects.requireNonNull(sink);
+        zones.tick(0,Map.of(),projection,true);
+    }
+    void clearZones(){
+        if(zones!=null)zones.clear();
+        if(projection!=null){projection.clear();projection=null;}
+    }
     Ownership ownership(){return ownership;}
     private int writes;
     private int rounds;
@@ -55,7 +70,12 @@ public final class Game {
         buttons=views.getAsJsonArray("buttons").asList().stream().map(JsonElement::getAsJsonObject)
             .map(o -> new Button(str(o,"label"),str(o,"action"),str(o,"icon"))).toList();
         var rules=data.getAsJsonObject("rules");
-        limit=rules.get("end").isJsonObject()?Math.addExact(start,rules.getAsJsonObject("end").get("timeout").getAsLong()):0;
+        goal=Zones.goal(rules);
+        if(rules.get("end").isJsonObject()){
+            var end=rules.getAsJsonObject("end");
+            if(!goal)limit=Math.addExact(start,end.get("timeout").getAsLong());
+            else if(soloGoal())limit=Math.addExact(start,pack.soloTicks());
+        }
         rules.getAsJsonObject("variables").entrySet().forEach(e -> variables.put(e.getKey(),e.getValue().getAsInt()));
         for(var e:rules.getAsJsonArray("events")) events.put(str(e.getAsJsonObject(),"on"),e.getAsJsonObject());
         var arena=data.getAsJsonObject("arena");
@@ -82,6 +102,7 @@ public final class Game {
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
                 arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0);
+        zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
         emit("start",null,null,null,Map.of());
     }
@@ -116,8 +137,12 @@ public final class Game {
     public String title() {return str(views,"title");}
     public List<Button> buttons() {return buttons;}
     public void quit(UUID id,long tick) {
+        eliminate(id,tick,"离开比赛");
+    }
+    void eliminate(UUID id,long tick,String reason){
         if(done||!alive(id))return;
-        eliminated.put(id,tick);
+        eliminated.put(id,goal&&limit!=0?Math.min(tick,limit):tick);
+        if(goal||zones!=null)reasons.put(id,reason);
         if(ownership!=null)ownership.leave(id,tick);
     }
 
@@ -212,7 +237,7 @@ public final class Game {
                 }
                 case "particle" -> effects.particle(pos);
                 case "sound" -> effects.sound(pos,str(a,"sound"));
-                case "eliminate" -> quit(id,now);
+                case "eliminate" -> eliminate(id,now,"跌出场地");
                 case "choose" -> choose(a,effects,feet);
                 case "timer" -> {
                     JsonPrimitive after=a.getAsJsonPrimitive("after");
@@ -267,8 +292,12 @@ public final class Game {
 
     public void tick(long tick,Map<UUID,Foot> feet,Effects effects) {
         if(done || tick<=now) return;
-        now=tick;
+        now=goal&&limit!=0?Math.min(tick,limit):tick;
         writes=0;
+        if(zones!=null){
+            for(UUID id:zones.tick(now-start,feet,projection,limit==0||now<limit))
+                eliminate(id,now,zones.config.reason());
+        }
         for(UUID id:roster) {
             Foot f=feet.get(id);
             if(!alive(id)||f==null) continue;
@@ -295,8 +324,10 @@ public final class Game {
         // Resolve only after all eliminations for this tick. A duel can have a winner
         // before it ends; later falls never revoke the result.
         if(roster.size()>1&&survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
-        if(survivors==0 || (survivors==1 && roster.size()>1 && (ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
+        if(soloGoal()&&survivors==1&&now>=limit)winner=roster.iterator().next();
+        if(survivors==0 || (survivors==1 && roster.size()>1 && (goal||ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
             done=true;
+            clearZones();
             if(ownership!=null)ownership.finish();
             timer=null;
             deadline=0;
@@ -316,6 +347,8 @@ public final class Game {
                 case "target" -> target==null?str(views,"goal"):names.get(target);
                 case "alive" -> (roster.size()-eliminated.size())+" / "+roster.size();
                 case "time" -> String.format(Locale.ROOT,"%02d:%02d",score(player)/1200,score(player)/20%60);
+                case "phase" -> zones==null?Integer.toString(variables.get(id)):zones.phase();
+                case "reason" -> !goal&&zones==null?Integer.toString(variables.get(id)): reason(player).isEmpty()?"—":reason(player);
                 default -> Integer.toString(variables.get(id));
             };
             String icon=f.has("icon")?str(f,"icon"):"";
