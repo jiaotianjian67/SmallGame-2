@@ -2,12 +2,23 @@ package io.github.jiaotianjian67.smallgame;
 
 import java.nio.file.*;
 import java.util.*;
+import net.minecraft.world.level.GameType;
 
 public final class PlatformCheck {
     public static void main(String[] args) throws Exception {
         assert !WinterHub.outside(WinterHub.X+0.5,WinterHub.FLOOR+1,WinterHub.Z+0.5)&&!WinterHub.outside(-511.9,-62,511.9);
         assert WinterHub.outside(512,0,0)&&WinterHub.outside(0,80,-512);
         assert WinterHub.outside(0,-63.1,0);
+        for(var mode:GameType.values()){
+            boolean building=WinterHub.buildMode(mode);
+            assert building==(mode==GameType.CREATIVE||mode==GameType.SURVIVAL);
+            assert Platform.interactionLocked(false,true,true,building)==!building;
+            assert Platform.interactionLocked(false,true,false,false);
+            assert Platform.interactionLocked(true,true,false,building);
+            assert Platform.interactionLocked(true,false,false,building);
+            assert Platform.interactionLocked(false,false,true,building);
+            assert !Platform.interactionLocked(false,false,false,building);
+        }
         var packs=new Packs(Path.of("build"));
         System.out.println(packs.reload());
         var pack=Objects.requireNonNull(packs.all().get("tntrun"));

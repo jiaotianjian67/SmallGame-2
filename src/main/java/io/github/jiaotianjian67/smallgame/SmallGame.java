@@ -164,7 +164,13 @@ final class Platform {
         serverLobby=Boolean.parseBoolean(System.getProperty("smallgame.serverLobby",Boolean.toString(s.isDedicatedServer())));
     }
     boolean locked(ServerPlayer p){
-        return !stopped && (arenas.hub.contains(p.level()) || (serverLobby&&!catalog.isEmpty()) || seats.containsKey(p.getUUID()) || !arenas.hall(p.getUUID()).isEmpty());
+        if(stopped)return false;
+        boolean managed=seats.containsKey(p.getUUID())||!arenas.hall(p.getUUID()).isEmpty();
+        return interactionLocked(managed,arenas.hub.contains(p.level()),serverLobby&&!catalog.isEmpty(),arenas.hub.editing(p));
+    }
+    static boolean interactionLocked(boolean managed,boolean hub,boolean lobby,boolean editor){
+        if(managed)return true;
+        return hub?!editor:lobby;
     }
     private int harvestWrites;
     private void cancelDig(UUID id){

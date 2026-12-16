@@ -673,11 +673,7 @@ public final class Arenas {
         try {
             p.getInventory().clearContent();
             p.inventoryMenu.broadcastFullState();
-            p.setGameMode(GameType.ADVENTURE);
-            p.getAbilities().invulnerable=true;
-            p.getAbilities().mayfly=false;
-            p.getAbilities().flying=false;
-            p.onUpdateAbilities();
+            adventure(p);
             bench(p,room,spawn);
             if(original!=null){
                 var field=games.get(original.room);
@@ -689,6 +685,14 @@ public final class Arenas {
             else restore(p);
             return "无法进入准备区：" + ex.getMessage();
         }
+    }
+
+    private static void adventure(ServerPlayer p){
+        p.setGameMode(GameType.ADVENTURE);
+        p.getAbilities().invulnerable=true;
+        p.getAbilities().mayfly=false;
+        p.getAbilities().flying=false;
+        p.onUpdateAbilities();
     }
 
     public void bench(ServerPlayer p,String game,int slot) {
@@ -746,6 +750,10 @@ public final class Arenas {
         for (var e : saved.entrySet()) {
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null) continue;
+            // A manual mode change must not carry building or flight into a managed area.
+            if(SmallGame.watching(p,false)){
+                if(!p.isSpectator())p.setGameMode(GameType.SPECTATOR);
+            }else if(p.gameMode()!=GameType.ADVENTURE)adventure(p);
             if (changed && p.level()==level(e.getValue().room.game)) clearSky(p);
             p.resetFallDistance();
             p.getFoodData().setFoodLevel(20);

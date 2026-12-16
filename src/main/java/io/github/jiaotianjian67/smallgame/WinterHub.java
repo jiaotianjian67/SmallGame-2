@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.resources.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -42,12 +43,25 @@ final class WinterHub {
         return Math.abs(x)>=512||Math.abs(z)>=512||y< -63;
     }
     boolean contains(ServerLevel level){return world!=null&&level==world;}
+    private boolean operator(ServerPlayer p){
+        return contains(p.level())&&world.getServer().getPlayerList().getOps()
+            .get(new NameAndId(p.getGameProfile()))!=null;
+    }
+    static boolean buildMode(GameType mode){
+        return mode==GameType.CREATIVE||mode==GameType.SURVIVAL;
+    }
+    boolean editing(ServerPlayer p){
+        return buildMode(p.gameMode())&&operator(p);
+    }
+    private void enforceMode(ServerPlayer p){
+        if(p.gameMode()!=GameType.ADVENTURE&&!operator(p))p.setGameMode(GameType.ADVENTURE);
+    }
     void home(ServerPlayer p){
         if(world==null)return;
         if(!safeSpawn(world))throw new IllegalStateException("主城冰面出生点不可用");
         if(p.isPassenger())p.stopRiding();
         Arenas.teleport(p,world,X+0.5,FLOOR+1,Z+0.5,-114,0);
-        if(p.gameMode()!=GameType.ADVENTURE)p.setGameMode(GameType.ADVENTURE);
+        enforceMode(p);
         snow(p);
     }
     void tick(ServerPlayer p,long now){
@@ -56,7 +70,7 @@ final class WinterHub {
             home(p);
             return;
         }
-        if(p.gameMode()!=GameType.ADVENTURE)p.setGameMode(GameType.ADVENTURE);
+        enforceMode(p);
         if(now%40==0)snow(p);
     }
     private static void snow(ServerPlayer p){
