@@ -28,6 +28,7 @@ public final class Api {
     public interface Effects {
         void block(Pos pos,String id);
         default void replace(Map<Pos,String> cells){cells.forEach(this::block);}
+        default void flushRemovals(){}
         void particle(Pos pos);
         default void sound(Pos pos,String sound){}
     }

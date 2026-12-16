@@ -79,12 +79,17 @@ final class ArenaGeometry {
             Schema.check(tile(pos.x(),pos.z(),size/2-innerMargin)&&used.add(pos),"场地落点重叠或越界，人数 "+total);
         }
     }
+    static void validateHeight(boolean circle,int layers,int spacing){
+        if(spacing<4||spacing>7||(layers-1L)*spacing>(circle?114:90))
+            throw new IllegalArgumentException("arena.spacing 应为 4–7，层顶总跨度不得超过圆场 114 格或方场 90 格");
+    }
     static void validate(Board board) {
+        validateHeight(board.radius()!=0,board.layers(),board.spacing());
         boolean circle=board.radius()!=0;
         if(board.innerMargin()!=0 && (board.innerMargin()<1 || board.innerMargin()>2 || board.radius()<6
                 || board.outerMargin()!=0 || board.layers()!=1))
             throw new IllegalArgumentException("内界仅支持半径至少 6 的单层无外扩圆场");
-        if (board.size()<9 || board.size()%2==0 || board.layers()<1 || board.spacing()<4 || board.spacing()>6
+        if (board.size()<9 || board.size()%2==0 || board.layers()<1
                 || (circle ? board.radius()<4 || board.radius()>(board.layers()==1?17:16) || board.size()!=2*board.radius()+1
                         || board.outerMargin()<0 || board.outerMargin()>6 || board.layers()>20
                         : board.size()>25 || board.layers()>16 || board.outerMargin()!=0)

@@ -258,7 +258,10 @@ final class Pages {
         }
         if(r.modes.size()>1&&id.equals(r.leader())){
             var next=r.modes.get((r.modes.indexOf(r.selectedMode())+1)%r.modes.size());
-            buttons.add(b((enhanced?"":"模式 · "+r.modeLabel()+" → ")+"切换至 "+next.label(),"mode "+next.id(),"repeater"));
+            String label="切换至 "+next.label();
+            if(!enhanced)label="模式 · "+r.modeLabel()+" → "+label+"\n"+wording(r.selectedMode().description())
+                +"\n下一项 · "+next.label()+"\n"+wording(next.description());
+            buttons.add(b(label,"mode "+next.id(),"repeater"));
         }
         r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
         buttons.add(b("离开房间","leave","barrier"));

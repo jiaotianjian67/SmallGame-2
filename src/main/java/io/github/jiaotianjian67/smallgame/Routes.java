@@ -40,7 +40,7 @@ final class Routes {
         new Route("init","仅隔离服，检查并初始化预设场地",true),
         new Route("reload","重新读取游戏包并更新目录、帮助和补全",true),
         new Route("status","查看房间、玩家、耗时及网络统计",true),
-        new Route("edit <id> set <path> <json...>","修改草稿，如 arena.layers 8、arena.spacing 5（4–6）、arena.radius 16、arena.maxLayers 20、arena.outerMargin 3、rules.modes.1.grant.intervalTicks 400，字符串须带 JSON 双引号",true),
+        new Route("edit <id> set <path> <json...>","修改草稿，如 arena.layers 8、arena.spacing 5（4–7）、arena.radius 16、arena.maxLayers 20、arena.outerMargin 3、rules.modes.1.grant.intervalTicks 400，字符串须带 JSON 双引号",true),
         new Route("edit <id> shape square <size>","草稿转方形，奇数边长 9–25，按各人数检查层数",true),
         new Route("edit <id> shape circle <radius>","草稿转圆形，半径 4–16，默认外扩 3、上限 20 层",true),
         new Route("edit <id> shape circle <radius> <margin>","转圆形并指定外扩 0–6",true),

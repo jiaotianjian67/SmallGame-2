@@ -7,7 +7,7 @@
 |文件|字段与约束|
 |---|---|
 |manifest.json|format 固定 1，id 和 alias 以小写字母开头，后续为小写字母、数字或下划线，共 1–24 字符。version 为 x.y.z。name、mode、icon 最长 48 字符，description 最长 160。icon 为 minecraft: 物品标识，加载器仅做语法校验。min、max 为房间初值，省略分别取 2、16，均为 1–128 的整数且 min 不大于 max，countdown 为 1–60 秒，grace 为 0–60 秒。|
-|arena.json|默认方形的 size 为 9–25 的奇数边长，spacing 为 4–6 格，layers 为整数或表达式。palette 将原版方块短名映射到最长 20 字符的目标提示。基础材质支持全色羊毛、sandstone、stone、glass、quartz_block、smooth_stone、gold_block。|
+|arena.json|默认方形的 size 为 9–25 的奇数边长，spacing 为 4–7 格（首末层顶跨度不超过 90 格），layers 为整数或表达式。palette 将原版方块短名映射到最长 20 字符的目标提示。基础材质支持全色羊毛、sandstone、stone、glass、quartz_block、smooth_stone、gold_block。|
 |rules.json|variables、events、end 和 tie，使用[事件和动作](../game/rules.md)定义比赛。|
 |views.json|title 和目标文字 goal，按数组顺序排列 fields 与 buttons。每个字段包含 id 和 label，必须提供 target、alive 和 time，额外字段绑定局变量，合计最多 8 个。按钮含 label、action、icon，动作限 room、leave，各至多一次，调用同一服务端入口。|
 
@@ -88,7 +88,7 @@ rules.end 默认为示例中的字符串 lastAlive，也支持对象 `{"type":"s
 ```
 
 - patterns 含 1–3 个不重复名称。图案只支持单层、无 underlay、无 erase。调色板上限为 8 与 (size+1)/2 中较小者。须在 start 选择图案，所有 choose 都要声明图案。禁止与 restore 或 removeOthers 放入同一事件。
-- modes 含 1–4 个对象。id 遵循包 ID 规则，label 为 1–12 个字符，各自唯一。每个模式可省略 grant。rc.3 的 sparseFrom 由所有模式共享。分模式的阶段配置见下文 rc.5。
+- modes 含 1–5 个对象（rc.37 起支持第 5 项，编辑下标为 4）。id 遵循包 ID 规则，label 为 1–12 个字符，各自唯一。每个模式可省略 grant。rc.3 的 sparseFrom 由所有模式共享。分模式的阶段配置见下文 rc.5。
 - from 必填，every 默认 1。from、every、sparseFrom 均为 1–1000000 的整数。按轮发放要求存在可达的 choose。开启图案、去重或按轮发放时，每个事件最多执行一次 choose。第 1 次 choose 记为第 1 轮，不读取作者自定义变量。
 - 缺少声明、越界、重复模式或图案、未知道具和错误时序在加载时拒绝。热加载失败保留上次有效修订。具体语义见[回合](../game/rules.md)和[房间](../game/runtime.md)。
 
@@ -102,7 +102,7 @@ rules.end 默认为示例中的字符串 lastAlive，也支持对象 `{"type":"s
 {"requires":["core:1","arena:underlay","arena:circle","effects:step_sound","room:modes","items:timed","items:knockback_snowball","items:double_jump_feather"]}
 ```
 
-**arena.json** 圆形用 shape 和 radius 取代 size。半径 4–16 必填，outerMargin 为 0–6，省略取 3。maxLayers 为 1–20，省略取 20。固定层数为 1–20，按人数表达式须对所有人数为正，实际层数取计算值与 maxLayers 的较小者。spacing 为层顶间距 4–6。圆形不支持 patterns。方形仍沿用原限制。
+**arena.json** 圆形用 shape 和 radius 取代 size。半径 4–16 必填，outerMargin 为 0–6，省略取 3。maxLayers 为 1–20，省略取 20。固定层数为 1–20，按人数表达式须对所有人数为正，实际层数取计算值与 maxLayers 的较小者。spacing 为层顶间距 4–7，首末层顶跨度不超过 114 格。圆形不支持 patterns。方形仍沿用原限制。
 
 ```json
 {"shape":"circle","radius":16,"outerMargin":3,"layers":"players * 2","maxLayers":20,"spacing":6,"underlay":"tnt","palette":{"sand":"沙子","gravel":"沙砾"}}

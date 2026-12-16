@@ -25,7 +25,8 @@ public final class PacksCheck {
     }
 
     static final class Stub implements Effects {
-        int particles;
+        int particles,flushes;
+        public void flushRemovals(){flushes++;}
         final Set<Pos> erased=new HashSet<>();
         public void particle(Pos pos) {particles++;}
         public void block(Pos pos,String id) {
@@ -73,7 +74,7 @@ public final class PacksCheck {
         old.tick(18,walking,fx);
         ok(fx.erased.isEmpty()&&fx.particles==1,"dedup");
         old.tick(19,walking,fx);
-        ok(fx.erased.equals(Set.of(new Pos(0,0,0))),"delay");
+        ok(fx.erased.equals(Set.of(new Pos(0,0,0)))&&fx.flushes==1,"delay");
         var fallen=new Foot(0,-100,0,false);
         old.tick(20,Map.of(u,fallen),fx);
         ok(!old.done()&&v.equals(old.winner())&&old.score(u)==10,"duel winner locked");
@@ -106,16 +107,24 @@ public final class PacksCheck {
         b.tick(162,Map.of(u,fallen,v,fallen),fx);
         ok(b.done()&&b.winner()==null,"draw");
         ok(b.hotbarTarget().isEmpty(),"clear finished target");
-        p.edit("tntrun","set","arena.spacing 6");
-        p.edit("tntrun","set","arena.layers 1");
+        p.edit("tntrun","set","arena.spacing 7");
+        p.edit("tntrun","set","arena.layers 6");
         p.edit("tntrun","set","views.title \"New\"");
         p.edit("tntrun","set","views.buttons.0.action \"room\"");
         p.edit("tntrun","set","views.fields [{\"id\":\"time\",\"label\":\"t\"},{\"id\":\"alive\",\"label\":\"a\"},{\"id\":\"target\",\"label\":\"g\"}]");
         ok(p.edit("tntrun","validate","").contains("通过"),"validate");
         ok(p.edit("tntrun","save","").contains("已保存"),"save");
         Game newer=new Game(p.all().get("tntrun"),two,10,0);
-        ok(newer.board().layers()==1 && old.board().layers()==4 && !old.title().equals(newer.title())
-                && newer.board().spacing()==6 && old.board().spacing()==5,"pinned");
+        ok(newer.board().layers()==6 && old.board().layers()==4 && !old.title().equals(newer.title())
+                && newer.board().spacing()==7 && old.board().spacing()==5,"pinned");
+        ArenaGeometry.validate(newer.board());
+        var six=new Stub();
+        for(int i=0;i<6;i++){
+            var foot=new Foot(.5,1-7*i,.5,true);
+            newer.tick(11+i,Map.of(u,foot,v,foot),six);
+        }
+        newer.tick(24,Map.of(),six);
+        ok(six.erased.size()==6&&six.flushes==1&&six.erased.contains(new Pos(0,-35,0)),"6x7 flush");
         ok(newer.fields(u).getFirst().id().equals("time")&&newer.buttons().getFirst().action().equals("room"),"ui changes");
         p.edit("tntrun","set","rules.end {\"type\":\"survival\",\"timeout\":60}");
         p.edit("tntrun","set","views.fields.0 {\"id\":\"time\",\"label\":\"t\",\"region\":\"left\",\"icon\":\"minecraft:clock\",\"visible\":\"alive\"}");
@@ -144,7 +153,7 @@ public final class PacksCheck {
             ok(p.edit("tntrun","validate","").contains("失败"),"invalid "+bad);
             p.edit("tntrun","discard","");
         }
-        for(String bad:List.of("arena.spacing 3","arena.spacing 7","arena.underlay \"stone\"")){
+        for(String bad:List.of("arena.spacing 3","arena.spacing 8","arena.underlay \"stone\"")){
             p.edit("tntrun","set",bad);
             ok(p.edit("tntrun","validate","").contains("失败"),"invalid "+bad);
             p.edit("tntrun","discard","");

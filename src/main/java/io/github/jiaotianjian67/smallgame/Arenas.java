@@ -11,6 +11,10 @@ import net.minecraft.resources.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.item.ItemStack;
@@ -185,6 +189,7 @@ public final class Arenas {
         final Iterator<Map.Entry<Pos,String>> scan;
         final Map<UUID,Long> heard = new HashMap<>();
         final Set<UUID> participants = new HashSet<>();
+        final List<Packet<? super ClientGamePacketListener>> removedPairs=new ArrayList<>();
         final Deque<Pos> placed = new ArrayDeque<>();
         Iterator<Map.Entry<Pos,String>> build;
         int areaIndex;
@@ -333,6 +338,21 @@ public final class Arenas {
             if(expected!=null) expected.put(p,next);
             if (next.isAir() && supports.containsKey(p)) put(world,b.below(),supports.get(p));
             if (next.isAir() && bases.containsKey(p)) put(world,b.below(2),bases.get(p));
+            // Section broadcasts may separate y=16n and y=16n-1. Publish both verified
+            // states in the same client task, support first, before the normal deltas.
+            if(built&&next.isAir()&&cover==null&&supports.containsKey(p)){
+                removedPairs.add(new ClientboundBlockUpdatePacket(world,b.below()));
+                removedPairs.add(new ClientboundBlockUpdatePacket(world,b));
+            }
+        }
+        @Override public void flushRemovals(){
+            if(removedPairs.isEmpty())return;
+            var bundle=new ClientboundBundlePacket(List.copyOf(removedPairs));
+            removedPairs.clear();
+            for(UUID id:participants){
+                var p=world.getServer().getPlayerList().getPlayer(id);
+                if(p!=null&&p.level()==world&&!p.hasDisconnected())p.connection.send(bundle);
+            }
         }
         @Override public void replace(Map<Pos,String> cells) {
             if (!live || expected==null || !cells.keySet().equals(originals.keySet()) || cells.size()>1024)

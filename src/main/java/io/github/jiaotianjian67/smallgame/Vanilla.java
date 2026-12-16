@@ -150,7 +150,8 @@ final class Vanilla {
                     case "leave"->53;
                     default->MODE_SLOT;
                 };
-                box.setItem(slot,item(button.icon(),"§a"+button.label(),"点击执行"));
+                String[] text=button.label().split("\n",2);
+                box.setItem(slot,item(button.icon(),"§a"+text[0],text.length==2?text[1]:"点击执行"));
                 actions.put(slot,button.action());
             }
             if(v.deadline()>0)box.setItem(48,item("minecraft:clock","§e剩余 "+seconds(v)+" 秒",""));

@@ -185,10 +185,11 @@ final class Schema {
             check(required.contains("arena:underlay"),"底层需声明 arena:underlay");
             check(str(a,"underlay").equals(covered?"minecraft:snow_block":"tnt"),"支撑与地表不匹配");
         }
-        number(a,"spacing",4,6);
+        int spacing=exact(a,"spacing",4,7);
         int cells=0;
         for(int n=min;n<=max;n++){
             int layers=effectiveLayers(a,n);
+            ArenaGeometry.validateHeight(a.has("shape"),layers,spacing);
             if(stepped||covered)check(layers==1,"动态半径和覆盖层仅支持单层");
             int radius=ArenaGeometry.radius(a,n);
             int size=radius==0?a.get("size").getAsInt():radius*2+1;
@@ -329,7 +330,7 @@ final class Schema {
         }
         check(required.contains("room:modes"),"缺少 room:modes");
         var modes=rules.getAsJsonArray("modes");
-        check(modes.size()>=1 && modes.size()<=4,"模式数量须为 1–4");
+        check(modes.size()>=1 && modes.size()<=5,"模式数量须为 1–5");
         Set<String> ids=new HashSet<>(),labels=new HashSet<>();
         boolean grants=false;
         for(var raw:modes){
