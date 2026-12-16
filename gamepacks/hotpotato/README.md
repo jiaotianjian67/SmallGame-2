@@ -2,7 +2,7 @@
 
 [玩法 #22](https://github.com/jiaotianjian67/SmallGame-2/issues/22) · [迭代 #90](https://github.com/jiaotianjian67/SmallGame-2/issues/90) · 1.1.0 · L1 · 2～16 人
 
-**五模式候选暂不可部署。** [1.1.0 候选](releases/1.1.0/candidate-01/NOTES.md) 依赖 [#89](https://github.com/jiaotianjian67/SmallGame-2/issues/89)。原 1.0.0 四模式 ZIP 保留。
+**五模式已通过 rc.37 离线验证，尚未实机验收。** [1.1.0 候选](releases/1.1.0/candidate-01/NOTES.md) 依赖 [#89](https://github.com/jiaotianjian67/SmallGame-2/issues/89)。原 1.0.0 四模式 ZIP 保留。打包时的阻塞已解除，见[复测记录](checks/记录.md#110-五模式复测)。
 
 ## 怎么玩
 
@@ -56,12 +56,13 @@ node gamepacks/hotpotato/checks/expectations.mjs
 ./gamepacks/hotpotato/checks/Preflight.ps1 -CoreRoot <主工程> -RC 13
 ./gamepacks/hotpotato/checks/Positive.ps1 -CoreRoot <主工程>
 ./gamepacks/hotpotato/checks/Positive.ps1 -CoreRoot <主工程> -Cooldown 36
+./gamepacks/hotpotato/checks/Positive.ps1 -CoreRoot <主工程> -Cooldown 37
 ```
 
 Positive.ps1 以 Java 25 编译包外测试，在隔离目录内直接使用 rc.14 的运行 JAR 和三款原包，不启动服务器。详见[测试记录](checks/记录.md)。预检使用无传递的临时计时器验证旧版基础功能。预检只在内存中为临时夹具去掉新增能力和内界，再用候选原件验证旧核心拒绝与同名恢复。打包使用 PowerShell 7.4+ 和 Node.js 20+，重复运行比对字节，候选有变化时用 -Candidate candidate-02 等新编号。
 
 ## 安装、升级与回退计划
 
-待支持第五项后，验收仅使用 releases/1.1.0/candidate-01/hotpotato.zip，尚无正式发行版。按 SHA256SUMS.txt 核验摘要，确认支持核心和可用维度，备份原目录、检查编辑草稿。由主对话在原服协调同名安装，执行 /sg reload、/sg status、/sg game hotpotato，检查五模式和新房 Started 摘要。不得用不同文件名并存相同 ID。
+由主对话协调 rc.37 验收，仅使用 releases/1.1.0/candidate-01/hotpotato.zip，尚无正式发行版。按 SHA256SUMS.txt 核验摘要，确认支持核心和可用维度，备份原目录、检查编辑草稿。由主对话在原服协调同名安装，执行 /sg reload、/sg status、/sg game hotpotato，检查五模式和新房 Started 摘要。不得用不同文件名并存相同 ID。
 
 升级时先在加载目录外留存原件，旧房锁定原修订。需回退时恢复已核验旧 ZIP 再重载，并用新房核对摘要。首次安装没有旧版时，将包移出扫描目录再重载，等待旧局清场，保留维度绑定。回退核心前先撤下依赖新能力的包。未授权旁路部署。

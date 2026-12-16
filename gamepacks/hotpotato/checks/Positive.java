@@ -1,6 +1,6 @@
 package io.github.jiaotianjian67.smallgame;
 
-import java.nio.file.Path;
+import java.nio.file.*;
 import java.util.*;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -48,7 +48,7 @@ public class Positive {
         }
         ok(g.done()&&g.alive(g.winner())&&state.holders().isEmpty()&&g.deadline()==0,"end");
     }
-    static void passes(){
+    static void passes(boolean instant){
         var ids=seats(4);
         Game g=new Game(pack,ids,0,23),other=new Game(pack,ids,0,23);
         var state=g.ownership();
@@ -58,7 +58,7 @@ public class Positive {
         var contact=new Contact();
         ok(contact.first(a,1)&&!contact.first(a,1),"duplicate");
         ok(contact.handoff(state,a,b,1,true),"pass");
-        ok(!state.transfer(b,c,1)&&!state.transfer(b,c,10)&&state.transferable(b,11),"cooldown");
+        ok(!state.transfer(b,c,1)&&state.transferable(b,2)==instant&&state.transferable(b,10)==instant&&state.transferable(b,11),"cooldown");
         ok(!state.transfer(b,a,30)&&!contact.handoff(state,b,a,31,true),"protection and overlap");
         ok(contact.handoff(state,b,a,32,false)&&other.ownership().holds(a),"separate");
         ok(state.transfer(a,b,399)&&!state.transfer(b,c,400)&&g.deadline()==400,"last tick");
@@ -122,21 +122,57 @@ public class Positive {
         wall.consider(2,edge);
         ok(!wall.matches(2),"wall");
     }
-    public static void main(String[] args){
+    static void delay(Game game,boolean instant){
+        var s=game.ownership();
+        UUID a=s.holders().iterator().next();
+        var free=seats(3).stream().filter(x->!s.holds(x)).toList();
+        UUID b=free.get(0),c=free.get(1);
+        var contact=new Contact();
+        long due=game.deadline();
+        ok(contact.handoff(s,a,b,1,false)&&!contact.handoff(s,b,c,1,false),"same tick");
+        if(instant)ok(contact.handoff(s,b,c,2,false),"next tick");
+        else ok(!contact.handoff(s,b,c,10,false)&&contact.handoff(s,b,c,11,false),"buffer");
+        ok(!contact.handoff(s,c,a,30,false)&&contact.handoff(s,c,a,31,false)&&game.deadline()==due,"immunity");
+    }
+    public static void main(String[] args)throws Exception{
         var loader=new Packs(Path.of("."));
         String result=loader.reload();
         pack=loader.all().get("hotpotato");
         ok(loader.all().size()==4&&pack!=null&&pack.hash().equalsIgnoreCase("06DDAB830D37649D232542FFE8DFB7C36415468C452925031BA9B936DC780ABD"),result);
+        boolean candidate=args.length==2;
+        var path=Path.of("packs/hotpotato.zip");
+        var oldGame=new Game(pack,seats(3),0,1);
+        String prior=pack.hash();
+        if(candidate){
+            Files.copy(Path.of(args[0]),path,StandardCopyOption.REPLACE_EXISTING);
+            String response=loader.reload();
+            pack=loader.all().get("hotpotato");
+            ok(loader.all().size()==4&&pack.hash().equalsIgnoreCase("A8E22AC545B88FFBDBF6FC1B1E9BE3B7C4AD839195BE468ED41DD7F99E3AE7CD"),response);
+        }
+        delay(oldGame,false);
+        delay(new Game(pack,seats(3),0,1),candidate);
         var modes=Room.modes(pack);
-        ok(modes.stream().map(Room.Mode::id).toList().equals(List.of("classic","mystery","multiple","speed")),"modes");
+        ok(modes.stream().map(Room.Mode::id).toList().equals(candidate?List.of("classic","mystery","multiple","speed","buffered"):List.of("classic","mystery","multiple","speed")),"modes");
         for(var mode:modes){
+            for(int seed=0;seed<64;seed++)
+                delay(new Game(pack,seats(3),0,seed,mode),candidate&&mode.id().equals("classic"));
             for(int n=2;n<=16;n++)for(int seed=0;seed<8;seed++)run(mode,n,seed);
             System.out.println("PASS "+mode.id()+" 120 full matches");
         }
-        passes();
+        passes(candidate);
         sample(modes.get(0));
         sample(modes.get(2));
         collisions(modes.get(2));
+        if(candidate){
+            var running=new Game(pack,seats(3),0,1);
+            Files.copy(Path.of(args[1]),path,StandardCopyOption.REPLACE_EXISTING);
+            loader.reload();
+            var restored=loader.all().get("hotpotato");
+            ok(loader.all().size()==4&&prior.equals(restored.hash()),"restore");
+            delay(running,true);
+            delay(new Game(restored,seats(3),0,1),false);
+            System.out.println("PASS reload, old/new match isolation and rollback");
+        }
         System.out.println("PASS four ZIPs, handoff, overlap, expiry, leave, duel, isolation");
     }
 }

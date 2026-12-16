@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$CoreRoot,[ValidateSet("35","36")][string]$Cooldown)
+param([Parameter(Mandatory)][string]$CoreRoot,[ValidateSet("35","36","37")][string]$Cooldown)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $CoreRoot).Path
 $dist="$root/dist/0.1.0-rc.14"
@@ -9,11 +9,11 @@ if($Cooldown){
     $dist="$root/dist/0.1.0-rc.$Cooldown"
     $jar="$dist/smallgame-0.1.0-rc.$Cooldown.jar"
     $new="$PSScriptRoot/../releases/1.1.0/candidate-01/hotpotato.zip"
-    $expected=if($Cooldown -eq '36'){'040dff6c822ee2fdc1a01ddebb2b7b38263dc601f158073dfb33b734f89e7ca7'}else{'C28A64B577C17C9F7EC987D077A18B44D6DBB2EEE446778731EAF803CCCB5AF6'}
+    $expected=if($Cooldown -eq '37'){'0473661DA7F50EFBD368EE8844E403D0CEDCA7A5A7E70DF35DC310524EE63118'}elseif($Cooldown -eq '36'){'040dff6c822ee2fdc1a01ddebb2b7b38263dc601f158073dfb33b734f89e7ca7'}else{'C28A64B577C17C9F7EC987D077A18B44D6DBB2EEE446778731EAF803CCCB5AF6'}
     if((Get-FileHash $new).Hash -ne 'A8E22AC545B88FFBDBF6FC1B1E9BE3B7C4AD839195BE468ED41DD7F99E3AE7CD'){throw 'Unexpected candidate'}
 }else{$expected='662CD48309A07DB47FF0326B1491F3CA85A57964F77F30B771D4EFCB6B97CCD8'}
 if((Get-FileHash $jar).Hash -ne $expected){throw 'Unexpected JAR'}
-$class=if($Cooldown){'Cooldown'}else{'Positive'}
+$class=if($Cooldown -and $Cooldown -ne '37'){'Cooldown'}else{'Positive'}
 $deps=(Get-Content "$root/.local/server.cp" -Raw).Trim().Split([IO.Path]::PathSeparator) |
     Where-Object { $_ -match '\.jar$' -and $_ -notmatch '[\\/]smallgame[^\\/]*\.jar$' }
 $work=Join-Path $PSScriptRoot ('positive-'+[guid]::NewGuid().ToString('N'))
@@ -26,7 +26,8 @@ try {
     Copy-Item $zip ./packs
     & "$($bin)javac" -proc:none -encoding UTF-8 -cp $cp -d . "$PSScriptRoot/$class.java"
     if($LASTEXITCODE){throw "javac $LASTEXITCODE"}
-    & "$($bin)java" '-Dstdout.encoding=UTF-8' -cp $cp "io.github.jiaotianjian67.smallgame.$class" $new $zip
+    $inputs=if($Cooldown){@($new,$zip)}else{@()}
+    & "$($bin)java" '-Dstdout.encoding=UTF-8' -cp $cp "io.github.jiaotianjian67.smallgame.$class" @inputs
     if($LASTEXITCODE){throw "java $LASTEXITCODE"}
 }finally{
     Pop-Location
