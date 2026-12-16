@@ -3,6 +3,7 @@
   "name": "天降方块", "version": "1.0.0", "mode": "经典",
   "description": "黄格预警，红格即将落地。移出落点或在落地瞬间跳高至少 0.8 格。单人坚持 120 秒，多人活到最后。",
   "icon": "minecraft:sand", "min": 1, "max": 16, "countdown": 5, "grace": 0,
-  "requires": ["core:1", "room:large", "arena:circle", "arena:radius_steps", "arena:inner_margin"],
+  "requires": ["core:1", "room:large", "arena:circle", "arena:radius_steps", "arena:inner_margin",
+    "rules:zones", "effects:zone_projection", "rules:survival_goal"],
   "optional": [], "depends": []
 }

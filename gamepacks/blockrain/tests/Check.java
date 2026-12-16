@@ -1,76 +1,230 @@
-import io.github.jiaotianjian67.smallgame.*;
+package io.github.jiaotianjian67.smallgame;
+
 import java.nio.file.*;
 import java.util.*;
-import java.util.zip.*;
 import java.util.stream.*;
+import static io.github.jiaotianjian67.smallgame.Api.*;
 
-class Check {
-    // Load only a temporary, non-playable fixture. Never copy it into releases.
-    public static void main(String[] args) throws Exception {
+public final class Check {
+    static final UUID A=new UUID(0,1), B=new UUID(0,2);
+    static final String[] LABEL={"热身","加速","密集","极限","决胜"};
+    static final int[] FROM={0,400,900,1500,2400,3600};
+    static final int SEEDS=12;
+    static final int[][] coverage=new int[4][5];
+    static int peak, skipped, batches, pairs, longest;
+    static int phase(long t){
+        int i=0;
+        while(i<4&&t>=FROM[i+1])i++;
+        return i;
+    }
+    static final class Probe implements Zones.Sink {
+        final Map<Long,Set<Pos>> expected=new TreeMap<>();
+        final Map<Pos,Long> seen=new HashMap<>();
+        final Board board;
+        List<Zones.Batch> active=List.of();
+        boolean accept=true;
+        long previous=-8;
+        int clears;
+        Probe(Game game){board=game.board();}
+        public boolean reserve(Zones.Batch b){
+            if(!accept)return false;
+            assert b.cells().size()<=32 && b.due()-b.start()>=16;
+            assert !b.red(b.due()-b.descent()-1)&&b.red(b.due()-b.descent());
+            expected.computeIfAbsent(b.due(),k->new HashSet<>()).addAll(b.cells());
+            for(var p:b.cells()){
+                assert board.cells().containsKey(p);
+                assert reachable(p,board.radius()-1);
+                longest=Math.max(longest,(int)(b.start()-seen.getOrDefault(p,0L)));
+                seen.put(p,b.start());
+            }
+            return true;
+        }
+        public void frame(long t,List<Zones.Batch> list,Set<Pos> landed){
+            var due=expected.remove(t);
+            assert landed.equals(due==null?Set.of():due);
+            if(due!=null){
+                assert t-previous>=8;
+                previous=t;
+                for(var p:landed){
+                    boolean exit=false;
+                    for(int d:new int[]{1,-1})for(Pos q:List.of(new Pos(p.x()+d,0,p.z()),new Pos(p.x(),0,p.z()+d)))
+                        if(!landed.contains(q)&&board.cells().containsKey(q)&&ArenaGeometry.inside(board,q.x()+.5,q.z()+.5))exit=true;
+                    assert exit;
+                }
+            }
+            active=list;
+            int total=0,created=0;
+            for(var b:list){
+                assert t>=b.start()&&t<b.due();
+                total+=b.cells().size();
+                if(b.start()==t)created++;
+            }
+            assert total<=64&&list.size()<=8&&created<=1;
+            peak=Math.max(peak,total);
+        }
+        public boolean shown(UUID id,long start){return B.equals(id)||start>=visibleFrom;}
+        long visibleFrom;
+        public void clear(){clears++;active=List.of();expected.clear();}
+        Foot target(long due,double y){
+            var p=expected.get(due).stream().filter(q->ArenaGeometry.inside(board,q.x()+.5,q.z()+.5)).findFirst().orElseThrow();
+            return new Foot(p.x()+.5,y,p.z()+.5,y==1);
+        }
+    }
+    static boolean reachable(Pos p,int limit){
+        return Math.hypot(Math.max(0,Math.abs(p.x())-.5),Math.max(0,Math.abs(p.z())-.5))<=limit;
+    }
+    // Walk one block in eight ticks, starting only after the warning has been visible for eight ticks.
+    static class Walker {
+        Pos here=new Pos(0,0,0), target=here;
+        int remaining;
+        Foot step(int t,Probe s){
+            if(remaining==0){
+                var danger=s.expected.get((long)t+7);
+                if(danger!=null&&danger.contains(here)){
+                    for(int d:new int[]{1,-1})for(Pos q:List.of(new Pos(here.x()+d,0,here.z()),new Pos(here.x(),0,here.z()+d)))
+                        if(ArenaGeometry.inside(s.board,q.x()+.5,q.z()+.5)&&!danger.contains(q))target=q;
+                    assert !target.equals(here);
+                    remaining=8;
+                }
+            }
+            if(remaining>0)remaining--;
+            double f=remaining/8.0;
+            double x=target.x()*(1-f)+here.x()*f, z=target.z()*(1-f)+here.z()*f;
+            if(remaining==0)here=target;
+            return new Foot(x+.5,1,z+.5,true);
+        }
+    }
+    static void endurance(Pack pack,int n,int seed){
+        var ids=IntStream.rangeClosed(1,n).mapToObj(i->new UUID(0,i)).toList();
+        var room=new Room(pack,1);
+        var g=room.game=new Game(pack,ids,0,seed);
+        var board=g.board();
+        assert board.radius()==6+(n-1)/4&&board.innerMargin()==1&&board.layers()==1;
+        var s=new Probe(g);
+        g.project(s);
+        var walker=new Walker();
+        int end=n==1?2400:3600;
+        for(int t=0;t<end;t++){
+            if(t>0)g.tick(t,Map.of(A,walker.step(t,s)),null);
+            assert g.alive(A);
+            assert !g.done();
+            if(t==FROM[phase(t)]||t+1==FROM[phase(t)+1]){
+                String label=LABEL[phase(t)];
+                assert g.fields(A).stream().anyMatch(f->f.id().equals("phase")&&f.value().equals(label));
+            }
+            int same=0;
+            for(var b:s.active){
+                if(b.start()==t){
+                    if(n>1)coverage[(n-1)/4][phase(t)]+=b.cells().size();
+                    batches++;
+                }
+                if(b.due()==2416)same++;
+            }
+            if(t==2400&&same==2)pairs++;
+        }
+        for(var p:board.cells().keySet())if(reachable(p,board.radius()-1)){
+            assert s.seen.containsKey(p):List.of(n,seed,p);
+            longest=Math.max(longest,end-s.seen.get(p).intValue());
+        }
+        skipped+=g.zones.skipped;
+        if(n==1){
+            g.tick(end,Map.of(A,walker.step(end,s)),null);
+            assert g.done()&&A.equals(g.winner())&&g.score(A)==2400;
+            assert MatchReport.create(room,A,end).personal().equals("限时挑战成功");
+        }else{
+            assert room.finish()&&!room.finish();
+        }
+        assert s.clears==1&&s.active.isEmpty();
+    }
+    static void cases(Pack pack){
+        assert Zones.cell(-.001,0).x()==-1&&Zones.cell(0,0).x()==0;
+        for(int i=0;i<6;i++){
+            var g=new Game(pack,List.of(A,B),0,17);
+            var s=new Probe(g);
+            if(i==5)s.accept=false;
+            g.project(s);
+            Foot hit=i==5?new Foot(.5,1,.5,true):s.target(40,1);
+            for(int t=1;t<40;t++)g.tick(t,Map.of(A,hit),null);
+            assert g.alive(A);
+            if(i==3)s.visibleFrom=1;
+            Foot a=switch(i){
+                case 1->s.target(40,1.8);
+                case 2->s.target(40,Math.nextDown(1.8));
+                case 4->{
+                    Pos p=g.board().cells().keySet().stream().filter(q->!s.expected.get(40L).contains(q)
+                        &&ArenaGeometry.inside(g.board(),q.x()+.5,q.z()+.5)).findFirst().orElseThrow();
+                    yield new Foot(p.x()+.5,1,p.z()+.5,true);
+                }
+                default->hit;
+            };
+            g.tick(40,Map.of(A,a,B,hit),null);
+            if(i==5){
+                assert !g.done()&&g.zones.skipped==2;
+                g.quit(B,41);g.tick(41,Map.of(),null);
+                assert A.equals(g.winner());
+            }else{
+                boolean dodge=i==1||i==3||i==4;
+                assert g.done()&&!g.alive(B)&&g.reason(B).equals("方块击中");
+                var room=new Room(pack,1);
+                room.game=g;
+                var report=MatchReport.create(room,B,40);
+                assert report.personal().equals("方块击中")&&report.result()==(dodge?MatchReport.Result.LOSS:MatchReport.Result.DRAW);
+                assert g.alive(A)==dodge&&Objects.equals(g.winner(),dodge?A:null);
+            }
+            assert s.clears==1;
+        }
+        var l=new Room(pack,1);
+        var r=new Room(pack,2);
+        var one=l.game=new Game(pack,List.of(A,B),0,13);
+        var two=r.game=new Game(pack,List.of(A,B),0,13);
+        var left=new Probe(one);
+        var right=new Probe(two);
+        one.project(left);two.project(right);
+        for(int tick=1;tick<40;tick++){
+            one.tick(tick,Map.of(),null);
+            two.tick(tick,Map.of(),null);
+            assert left.active.equals(right.active);
+        }
+        assert l.finish()&&left.active.isEmpty()&&!right.active.isEmpty();
+        two.tick(40,Map.of(A,right.target(40,1)),null);
+        assert B.equals(two.winner())&&one.alive(A)&&right.clears==1;
+        for(int seed=0;seed<64;seed++){
+            var g=new Game(pack,List.of(A),0,seed);
+            var s=new Probe(g);g.project(s);
+            for(int t=1;t<2400;t++)g.tick(t,Map.of(),null);
+            if(!s.expected.containsKey(2400L))continue;
+            g.tick(2400,Map.of(A,s.target(2400,1)),null);
+            assert g.done()&&!g.alive(A)&&g.winner()==null&&g.score(A)==2400;
+            assert s.clears==1;
+            return;
+        }
+        throw new AssertionError("deadline impact not exercised");
+    }
+    public static void main(String[] args)throws Exception{
+        if(!Check.class.desiredAssertionStatus())throw new IllegalStateException("enable assertions");
         var root=Files.createTempDirectory(Path.of("tests"),"check-");
         var packs=Files.createDirectory(root.resolve("packs"));
         var zip=packs.resolve("blockrain.zip");
-        try {
-            try(var out=new ZipOutputStream(Files.newOutputStream(zip))){
-                for(String name:List.of("manifest","arena","views","rules")){
-                    out.putNextEntry(new ZipEntry(name+".json"));
-                    if(name.equals("rules")){
-                        out.write("""
-                            {"variables":{},"events":[{"on":"fall","actions":[{"op":"eliminate"}]}],
-                             "end":{"type":"survival","timeout":2400},"tie":"none"}
-                            """.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                    }else Files.copy(Path.of("src",name+".json"),out);
-                    out.closeEntry();
-                }
-            }
+        try{
+            Files.copy(Path.of(args[0]),zip);
             var loader=new Packs(root);
-            String result=loader.reload();
-            var pack=loader.all().get("blockrain");
-            if(pack==null||pack.min()!=1||pack.max()!=16) throw new AssertionError(result);
-            for(int n=1;n<=16;n++){
-                var players=IntStream.range(0,n).mapToObj(i->new UUID(0,i+1)).toList();
-                var game=new Game(pack,players,1,0);
-                var board=game.board();
-                if(board.radius()!=6+(n-1)/4||board.layers()!=1||board.innerMargin()!=1||
-                   board.cells().isEmpty())throw new AssertionError(n);
-                for(var id:players)if(game.fields(id).size()!=3)throw new AssertionError(id);
+            var status=loader.reload();
+            var pack=Objects.requireNonNull(loader.all().get("blockrain"),status);
+            assert pack.min()==1&&pack.max()==16&&pack.version().equals("1.0.0");
+            cases(pack);
+            for(int n=1;n<=16;n++)for(int seed=0;seed<SEEDS;seed++)endurance(pack,n,seed);
+            assert pairs>0;
+            for(var row:coverage)for(int i=1;i<5;i++)
+                assert row[i]*(FROM[i]-FROM[i-1])>row[i-1]*(FROM[i+1]-FROM[i]):Arrays.toString(row);
+            System.out.println("PASS "+pack.hash()+" batches="+batches+" peak="+peak+" skipped="+skipped+
+                " paired="+pairs+" maxGap="+longest);
+            for(int r=0;r<4;r++){
+                System.out.print("radius "+(r+6));
+                for(int i=0;i<5;i++)System.out.printf(Locale.ROOT," %.2f",coverage[r][i]*20.0/(r==0?3:4)/SEEDS/(FROM[i+1]-FROM[i]));
+                System.out.println();
             }
-            // Characterize the old survival rule. These are not the desired outcomes.
-            var a=new UUID(0,1);
-            var b=new UUID(0,2);
-            var solo=new Game(pack,List.of(a),0,0);
-            var standing=new Api.Foot(.5,1,.5,true);
-            var out=new Api.Foot(.5,-3,.5,false);
-            solo.tick(2399,Map.of(a,standing),null);
-            if(solo.done())throw new AssertionError("early end");
-            solo.tick(2400,Map.of(a,standing),null);
-            if(!solo.done()||solo.winner()!=null)throw new AssertionError("recheck solo contract");
-            var duel=new Game(pack,List.of(a,b),0,0);
-            duel.tick(1,Map.of(a,standing,b,out),null);
-            if(!a.equals(duel.winner())||duel.done())throw new AssertionError("recheck duel contract");
-            var draw=new Game(pack,List.of(a,b),0,0);
-            draw.tick(1,Map.of(a,out,b,out),null);
-            if(!draw.done()||draw.winner()!=null)throw new AssertionError("draw");
-            for(int round=0;round<100;round++){
-                long start=round*3000L;
-                var left=new Game(pack,List.of(a),start,round);
-                var right=new Game(pack,List.of(b),start,round);
-                left.tick(start+2400,Map.of(a,out),null);
-                right.tick(start+2400,Map.of(b,standing),null);
-                if(!left.done()||left.alive(a)||!right.done()||!right.alive(b))
-                    throw new AssertionError("deadline or isolation");
-                left.tick(start+2410,Map.of(a,standing),null);
-                right.tick(start+2410,Map.of(b,out),null);
-                if(left.score(a)!=2400||right.score(b)!=2400||left.alive(a)||!right.alive(b))
-                    throw new AssertionError("late tick after completion");
-            }
-            System.out.println("PASS 100 independent game pairs, deadline fall and late ticks");
-            System.out.println("fixture: solo no winner, duel still running, simultaneous fall draw");
-            System.out.println("PASS fixture only: 16 roster sizes, 4 radii, 136 HUD reads");
-        } finally {
-            Files.deleteIfExists(zip);
-            Files.deleteIfExists(packs);
-            Files.deleteIfExists(root);
+        }finally{
+            Files.deleteIfExists(zip);Files.deleteIfExists(packs);Files.deleteIfExists(root);
         }
     }
 }
