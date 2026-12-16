@@ -35,7 +35,7 @@ class Check {
                    board.cells().isEmpty())throw new AssertionError(n);
                 for(var id:players)if(game.fields(id).size()!=3)throw new AssertionError(id);
             }
-            // Characterize rc.24 only. These are not the desired outcomes.
+            // Characterize the old survival rule. These are not the desired outcomes.
             var a=new UUID(0,1);
             var b=new UUID(0,2);
             var solo=new Game(pack,List.of(a),0,0);
@@ -51,7 +51,21 @@ class Check {
             var draw=new Game(pack,List.of(a,b),0,0);
             draw.tick(1,Map.of(a,out,b,out),null);
             if(!draw.done()||draw.winner()!=null)throw new AssertionError("draw");
-            System.out.println("rc.24 fixture: solo no winner, duel still running, simultaneous fall draw");
+            for(int round=0;round<100;round++){
+                long start=round*3000L;
+                var left=new Game(pack,List.of(a),start,round);
+                var right=new Game(pack,List.of(b),start,round);
+                left.tick(start+2400,Map.of(a,out),null);
+                right.tick(start+2400,Map.of(b,standing),null);
+                if(!left.done()||left.alive(a)||!right.done()||!right.alive(b))
+                    throw new AssertionError("deadline or isolation");
+                left.tick(start+2410,Map.of(a,standing),null);
+                right.tick(start+2410,Map.of(b,out),null);
+                if(left.score(a)!=2400||right.score(b)!=2400||left.alive(a)||!right.alive(b))
+                    throw new AssertionError("late tick after completion");
+            }
+            System.out.println("PASS 100 independent game pairs, deadline fall and late ticks");
+            System.out.println("fixture: solo no winner, duel still running, simultaneous fall draw");
             System.out.println("PASS fixture only: 16 roster sizes, 4 radii, 136 HUD reads");
         } finally {
             Files.deleteIfExists(zip);
