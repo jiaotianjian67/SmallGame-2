@@ -37,7 +37,11 @@ public final class SmallGame implements ModInitializer {
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount)->{
             if(live==null||!(entity instanceof ServerPlayer p))return true;
             var r=live.seats.get(p.getUUID());
-            if(r==null||r.game==null||r.building||p.level()!=r.matchLevel)return true;
+            if(r==null&&live.arenas.hall(p.getUUID()).isEmpty())return true;
+            if(r==null||r.game==null||r.building||p.level()!=r.matchLevel){
+                p.setHealth(p.getMaxHealth());
+                return false;
+            }
             // Match participants normally have damage protection. Handle bypass damage
             // before vanilla respawn can replace the player and lose their room.
             p.setHealth(p.getMaxHealth());
@@ -139,7 +143,7 @@ final class Platform {
         serverLobby=Boolean.parseBoolean(System.getProperty("smallgame.serverLobby",Boolean.toString(s.isDedicatedServer())));
     }
     boolean locked(ServerPlayer p){
-        return !stopped && ((serverLobby&&!catalog.isEmpty()) || seats.containsKey(p.getUUID()));
+        return !stopped && ((serverLobby&&!catalog.isEmpty()) || seats.containsKey(p.getUUID()) || !arenas.hall(p.getUUID()).isEmpty());
     }
     private int harvestWrites;
     private void cancelDig(UUID id){
@@ -284,10 +288,18 @@ final class Platform {
             }
             return;
         }
-        if(hand!=net.minecraft.world.InteractionHand.MAIN_HAND ||
-                p.getInventory().getSelectedSlot()!=(playing?8:0)||now-s.lastCompass<5)return;
+        if(hand!=net.minecraft.world.InteractionHand.MAIN_HAND||now-s.lastCompass<5)return;
+        int slot=p.getInventory().getSelectedSlot();
+        if(!playing&&r!=null){
+            String action=Pages.shortcut(slot,r.ready.contains(p.getUUID()),r.building);
+            if(action.isEmpty()||p.containerMenu!=p.inventoryMenu)return;
+            s.lastCompass=now;
+            try{act(p,action);}catch(IllegalStateException ex){tell(p,ex.getMessage());}
+            return;
+        }
+        if(slot!=(playing?8:0))return;
         s.lastCompass=now;
-        open(p,playing?"controls":r!=null?"room":"lobby");
+        open(p,playing?"controls":catalog.containsKey(s.detail)?"detail":"lobby");
     }
     private void display(ServerPlayer p){
         Room r=seats.get(p.getUUID());
@@ -305,6 +317,10 @@ final class Platform {
         for(var p:server.getPlayerList().getPlayers()){
             server.getCommands().sendCommands(p);
             Session s=session(p);
+            String hall=arenas.hall(p.getUUID());
+            if(!hall.isEmpty()&&!catalog.containsKey(hall)){
+                arenas.restore(p);s.detail="";display(p);
+            }
             if(s.page.equals("detail")&&!catalog.containsKey(s.detail))s.page="lobby";
             if(s.page.equals("detail")||s.page.equals("lobby")){s.invalidate();render(p);}
         }
@@ -364,7 +380,8 @@ final class Platform {
                 throw new IllegalStateException("战报已失效");
             switch(a.length==1?"detail":a.length==3?a[2]:""){
                 case "detail"->open(p,"result");
-                case "again","lobby"->act(p,a[2]);
+                case "again"->act(p,"again");
+                case "lobby"->act(p,"detail "+s.report.room().split(":")[0]);
                 default->throw new IllegalArgumentException("无效的战报操作");
             }
             return;
@@ -432,21 +449,37 @@ final class Platform {
             case "profile","points","history","server"->open(p,action);
             case "occupied"->{s.occupiedOffset=a.length==1?0:Integer.parseInt(a[1]);open(p,"occupied");}
             case "page"->{s.offset=Integer.parseInt(a[1]);open(p,"lobby");}
-            case "lobby"->{s.detail="";open(p,"lobby");}
-            case "detail"->{if(!catalog.containsKey(a[1]))throw new IllegalArgumentException("玩法已停用");s.detail=a[1];open(p,"detail");}
+            case "lobby"->{
+                if(r==null&&!arenas.hall(id).isEmpty()){close(p);arenas.restore(p);display(p);}
+                s.detail="";open(p,"lobby");
+            }
+            case "detail"->{
+                if(!catalog.containsKey(a[1]))throw new IllegalArgumentException("玩法已停用");
+                if(r==null){
+                    String error=arenas.enterHall(p,a[1]);
+                    if(!error.isEmpty())throw new IllegalStateException(error);
+                    display(p);
+                }
+                s.detail=a[1];open(p,"detail");
+            }
             case "room","cancel"->{
                 s.pending="";
                 if(r==null)throw new IllegalStateException("尚未加入");
-                open(p,r.game==null||r.building?"room":"hud");
+                if(r.game==null)preparation(p,r);else open(p,r.building?"room":"hud");
             }
             case "mode"->{
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定模式");
+                var previous=r.selectedMode();
                 r.selectMode(id,a[1]);
+                if(previous!=r.selectedMode())announce(r,"模式已切换为 "+r.modeLabel()+"，请重新准备");
                 open(p,"room");update(r);
             }
             case "ready","unready"->{
                 if(r==null)throw new IllegalStateException("尚未加入");
-                r.ready(id,action.equals("ready"),now);open(p,"room");update(r);
+                boolean before=r.ready.contains(id);
+                r.ready(id,action.equals("ready"),now);
+                if(before!=r.ready.contains(id))announce(r,r.members.get(id)+(before?" §7取消了准备":" §a已准备"));
+                update(r);
             }
             case "again","join"->{
                 boolean replay=action.equals("again");
@@ -458,17 +491,19 @@ final class Platform {
                     if(r.key.equals(target)){act(p,"room");return;}
                     confirm(p,"join "+target);return;
                 }
-                try{join(p,target);}catch(RuntimeException ex){if(action.equals("again")&&!clearing.contains(target))open(p,"lobby");throw ex;}
+                try{join(p,target);}catch(RuntimeException ex){if(action.equals("again"))open(p,arenas.hall(id).isEmpty()?"lobby":"detail");throw ex;}
             }
             case "exit","leave"->{
-                if(r!=null&&r.game!=null){confirm(p,action);return;}
-                if(r!=null)remove(r,id,p);
-                s.report=null;s.detail="";
-                if(action.equals("exit"))close(p);else open(p,"lobby");
+                if(r!=null&&r.game!=null&&!r.spectators.containsKey(id)){confirm(p,action);return;}
+                if(r!=null)remove(r,id,p,!action.equals("exit"));
+                if(action.equals("exit")){
+                    close(p);arenas.restore(p);display(p);s.report=null;s.detail="";
+                }else if(!arenas.hall(id).isEmpty())open(p,"detail");
+                else open(p,"lobby");
             }
             case "confirm"->{
                 if(r==null||s.pending.isEmpty()||now>s.expires)throw new IllegalStateException("确认已过期");
-                String pending=s.pending;s.pending="";remove(r,id,p);
+                String pending=s.pending;s.pending="";remove(r,id,p,!pending.equals("exit"));
                 act(p,pending);
             }
             default->throw new IllegalArgumentException("未知操作");
@@ -501,7 +536,25 @@ final class Platform {
         display(p);
         Session s=session(p);s.report=null;s.pending="";s.detail="";
         tell(p,"已加入 "+target+" · "+pack.description());
-        open(p,"room");update(r);
+        preparation(p,r);
+    }
+
+    private void announce(Room r,String text){
+        for(UUID id:r.members.keySet()){
+            var p=player(id);
+            if(p!=null&&!r.offline.containsKey(id)){
+                tell(p,text);
+                if(!Wire.enhanced(p))p.sendOverlayMessage(Component.literal(text));
+            }
+        }
+    }
+    private void preparation(ServerPlayer p,Room r){
+        if(Wire.enhanced(p))open(p,"room");
+        else{
+            close(p);
+            tell(p,"右键使用 · 1 控制面板 · 5 准备/取消准备 · 9 离开房间");
+        }
+        update(r);
     }
 
     void render(ServerPlayer p){
@@ -521,17 +574,37 @@ final class Platform {
     private void update(Room r){
         for(UUID id:r.members.keySet()){
             var p=player(id);
-            if(p!=null&&!r.offline.containsKey(id))render(p);
+            if(p==null||r.offline.containsKey(id))continue;
+            if(!Wire.enhanced(p)){
+                if(r.game==null)session(p).vanilla.preparation(p,r);
+                else if(r.building)session(p).vanilla.clearSide(p);
+            }
+            render(p);
         }
     }
-    private void remove(Room r,UUID id,ServerPlayer p){
+    private void returnFromRoom(ServerPlayer p,Room r,boolean normal){
+        close(p);
+        Session s=session(p);
+        s.pending="";s.detail="";
+        if(normal&&!stopped&&catalog.containsKey(r.pack.id())){
+            String error=arenas.enterHall(p,r.pack.id());
+            if(error.isEmpty()){
+                s.detail=r.pack.id();
+                tell(p,"已返回 "+r.pack.name()+" 大厅 · 第一格选房 · /sg lobby 返回主城");
+            }else tell(p,error+"，恢复入场前位置");
+        }
+        if(s.detail.isEmpty())arenas.restore(p);
+        display(p);
+    }
+    private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
+    private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){
         if(r.opening!=null)r.opening.detach(p);
         var view=r.spectators.remove(id);
         if(view!=null)view.detach(p);
         cancelDig(id);seats.remove(id);r.items.remove(id);r.holders.remove(id);
         r.remove(id,r.game!=null&&r.game.ownership()!=null?now+1:now);
         try{
-            if(p!=null){close(p);arenas.restore(p);display(p);}
+            if(p!=null)returnFromRoom(p,r,toHall);
         }catch(RuntimeException failure){
             blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,failure);
             throw new IllegalStateException("恢复失败，已隔离房间，请重连恢复",failure);
@@ -566,6 +639,7 @@ final class Platform {
             if(r!=null&&r.returnAt==0&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
                 if(r.game!=null)r.suspended.put(id,arenas.foot(p,r.pack.id(),r.slot));
                 r.offline.put(id,now+20L*r.pack.grace());r.ready.remove(id);r.countdown=0;
+                if(r.game==null){announce(r,r.members.get(id)+" 已掉线，准备已取消");update(r);}
             }else if(r!=null)remove(r,id,null);
             arenas.disconnect(p);
         }catch(Exception e){SmallGame.LOG.error("Disconnect recovery",e);}
@@ -758,7 +832,7 @@ final class Platform {
                 if(r.opening!=null)r.opening.detach(p);
                 var view=r.spectators.remove(id);
                 if(view!=null)view.detach(p);
-                close(p);arenas.restore(p);display(p);Session s=session(p);s.pending="";
+                returnFromRoom(p,r,success);Session s=session(p);
                 if(success){
                     if(s.report==null)s.report=MatchReport.create(r,id,now);
                     s.results.record(r.pack,r.modeLabel(),s.report.summary(),s.report.result()==MatchReport.Result.WIN);
@@ -776,6 +850,10 @@ final class Platform {
         for(var r:terrain)try{arenas.clear(r.pack.id(),r.slot);}
         catch(Exception e){SmallGame.LOG.error("Shutdown cleanup "+r.key,e);}
         terrain.clear();
-        for(var p:server.getPlayerList().getPlayers()){timers.clear(p);close(p);Wire.disconnect(p);}
+        for(var p:server.getPlayerList().getPlayers()){
+            timers.clear(p);close(p);
+            try{arenas.restore(p);display(p);}catch(RuntimeException ex){SmallGame.LOG.error("Hall restore",ex);}
+            Wire.disconnect(p);
+        }
     }
 }

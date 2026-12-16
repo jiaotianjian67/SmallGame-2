@@ -10,6 +10,23 @@ final class Pages {
         .map(m->m.getMetadata().getVersion().getFriendlyString()).orElse("开发环境");}
     private static Button b(String name,String action,String icon){return new Button(name,action,"minecraft:"+icon);}
     private static Field f(String id,String label,String value){return new Field(id,label,value,"minecraft:paper");}
+    static List<Field> parameters(Room r){
+        List<Field> fields=new ArrayList<>();
+        fields.add(f("ready","准备 "+r.ready.size()+"/"+r.members.size(),"全员准备后开局"));
+        fields.add(f("capacity","人数",r.pack.min()+"–"+r.pack.max()+" 人 · 倒计时 "+r.pack.countdown()+" 秒"));
+        if(!r.modes.isEmpty())modeHints(fields,r.selectedMode());
+        else fields.add(f("mode","模式",r.pack.mode()));
+        fields.add(f("rules","规则",r.pack.description()));
+        return fields;
+    }
+    static String shortcut(int slot,boolean ready,boolean building){
+        return switch(slot){
+            case 0 -> "room";
+            case 4 -> building?"":ready?"unready":"ready";
+            case 8 -> "leave";
+            default -> "";
+        };
+    }
     static View build(Platform platform,ServerPlayer p,Platform.Session s){
         UUID id=p.getUUID();Room r=platform.seats.get(id);
         String title;
@@ -89,7 +106,7 @@ final class Pages {
             }
             case "detail"->{
                 Pack pack=platform.catalog.get(s.detail);if(pack==null)return null;
-                title=pack.name()+" · "+pack.mode();
+                title=pack.name()+" · 游戏大厅";
                 fields.add(new Field("rules","玩法",pack.description(),pack.icon()));
                 boolean vanilla=!Wire.enhanced(p);
                 if(vanilla){
@@ -111,7 +128,8 @@ final class Pages {
                     if(r!=null&&r==other)buttons.add(b("返回房间","room","ender_pearl"));
                     else if(reason.isEmpty())buttons.add(b((r==null?"加入 ":"切换至 ")+i+" 号房","join "+key,"lime_dye"));
                 }
-                buttons.add(home);buttons.add(exit);
+                if(r==null)buttons.add(b("返回主城","lobby","compass"));
+                else buttons.add(home);
             }
             case "room"->{
                 if(r==null)return null;
@@ -119,24 +137,10 @@ final class Pages {
                 if(r.building){
                     fields.add(new Field("building","场地生成中","完成后自动开始","minecraft:clock"));
                     fields.add(f("mode","当前模式",r.modeLabel()));
-                    buttons.add(home);buttons.add(b("离开房间","leave","barrier"));
+                    buttons.add(b("离开房间","leave","barrier"));
                     break;
                 }
-                fields.add(f("rules","规则",r.pack.description()));
-                fields.add(f("ready","准备 "+r.ready.size()+"/"+r.members.size(),"至少 "+r.pack.min()+" 人，全员准备"));
-                buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
-                if(!r.modes.isEmpty()){
-                    var mode=r.selectedMode();
-                    modeHints(fields,mode);
-                    if(r.modes.size()>1){
-                        UUID leader=r.leader();
-                        fields.add(f("leader","切换后重新准备",r.members.getOrDefault(leader,"暂无")+" 可选择模式"));
-                        if(id.equals(leader))for(var m:r.modes)if(m!=mode)
-                            buttons.add(b("切换至 "+m.label(),"mode "+m.id(),"repeater"));
-                    }
-                }
-                r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
-                buttons.add(home);buttons.add(b("离开房间","leave","barrier"));deadline=r.countdown;
+                preparation(r,id,fields,buttons);deadline=r.countdown;
             }
             case "controls"->{
                 if(r==null||r.game==null)return null;
@@ -146,7 +150,6 @@ final class Pages {
                 fields.addAll(r.game.fields(id));
                 buttons.add(b("继续","room","ender_pearl"));
                 buttons.add(b("离开房间","leave","barrier"));
-                buttons.add(home);
                 HolderDisplay.fields(r,id,platform.now,fields);
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
             }
@@ -168,7 +171,8 @@ final class Pages {
                 fields.add(f("rank","排名",report.place()));
                 fields.add(new Field("time","生存时间",report.survival(),"minecraft:clock"));
                 fields.add(f("score","个人成绩",report.personal()));
-                buttons.add(b("再来一局","again","slime_ball"));buttons.add(home);buttons.add(exit);
+                buttons.add(b("再来一局","again","slime_ball"));
+                buttons.add(b("游戏大厅","detail "+report.room().split(":")[0],"compass"));
             }
             case "confirm"->{
                 title="确认离开房间";
@@ -178,6 +182,21 @@ final class Pages {
             default->{return null;}
         }
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
+    }
+    static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons){
+        fields.addAll(parameters(r));
+        buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
+        if(!r.modes.isEmpty()){
+            var mode=r.selectedMode();
+            if(r.modes.size()>1){
+                UUID leader=r.leader();
+                fields.add(f("leader","切换后重新准备",r.members.getOrDefault(leader,"暂无")+" 可选择模式"));
+                if(id.equals(leader))for(var m:r.modes)if(m!=mode)
+                    buttons.add(b("切换至 "+m.label(),"mode "+m.id(),"repeater"));
+            }
+        }
+        r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
+        buttons.add(b("离开房间","leave","barrier"));
     }
     static void modeHints(List<Field> fields,Room.Mode mode){
         fields.add(f("mode","当前模式",mode.label()));

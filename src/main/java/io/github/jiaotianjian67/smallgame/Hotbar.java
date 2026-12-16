@@ -19,7 +19,7 @@ import net.minecraft.world.item.*;
 /** Virtual items never enter inventory, saves, drops or the room snapshot. */
 public final class Hotbar {
     private final ItemStack[] overlay=new ItemStack[9];
-    private boolean locked, playing, spectating;
+    private boolean locked, playing, spectating, preparing, ready;
     private String target="";
     private ServerPlayer owner;
     private ItemStack offhand;
@@ -106,7 +106,10 @@ public final class Hotbar {
         boolean sameBelt=nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
-        if(!fresh && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
+        boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
+        boolean marked=waiting&&room.ready.contains(p.getUUID());
+        if(!fresh && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
+        preparing=waiting;ready=marked;
         spectating=watching;
         if(fresh || locked!=active)InventoryLock.sync(p,active);
         belt=nextBelt;revision=belt==null?0:belt.revision();
@@ -126,6 +129,10 @@ public final class Hotbar {
         for(int slot=0;slot<9;slot++){
             ItemStack before=overlay[slot];
             ItemStack after=!active||watching?null:slot==(match?8:0)?compass:preview;
+            if(waiting&&(slot==4||slot==8)){
+                after=new ItemStack(slot==8?Items.BARRIER:marked?Items.ORANGE_DYE:Items.LIME_DYE);
+                after.set(DataComponents.CUSTOM_NAME,Component.literal(slot==8?"§c离开房间":marked?"§6取消准备":"§a准备"));
+            }
             if(belt!=null&&slot<8){
                 int count=belt.count(slot);
                 after=slot==belt.spec.toolSlot()-1?tool(room.game.cover().segmented()):count>0?new ItemStack(Items.SNOWBALL,count):null;

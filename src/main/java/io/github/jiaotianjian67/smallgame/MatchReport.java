@@ -69,6 +69,6 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
         p.sendSystemMessage(Component.literal("排名 "+place+"  ·  生存 "+survival+"  ·  个人成绩 "+personal));
         p.sendSystemMessage(Component.empty().append(link("再来一局","again",ChatFormatting.GREEN)).append("  ")
             .append(link("详细战报","detail",ChatFormatting.AQUA)).append("  ")
-            .append(link("返回大厅","lobby",ChatFormatting.YELLOW)));
+            .append(link("游戏大厅","lobby",ChatFormatting.YELLOW)));
     }
 }

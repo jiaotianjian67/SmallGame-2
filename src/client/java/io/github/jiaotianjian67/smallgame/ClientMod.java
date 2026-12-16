@@ -309,6 +309,41 @@ public final class ClientMod implements ClientModInitializer {
             }
             button("关闭",x+8+footer.size()*cell,bottom,cell-2,this::onClose);
         }
+        private int members=-1;
+        private int contentRows(){
+            int count=view().fields().size();
+            return members<0?count:Math.max(members,count-members);
+        }
+        private void roster(GuiGraphicsExtractor g,int mx,int my){
+            var fields=view().fields();
+            int split=x+w*55/100;
+            int left=split-x-12,right=x+w-8-split;
+            int first=Math.min(offset,Math.max(0,members-rows));
+            int player=members+Math.min(offset,Math.max(0,fields.size()-members-rows));
+            for(int i=0;i<rows;i++){
+                int top=y+32+i*23;
+                if(first+i<members){
+                    var f=fields.get(first+i);
+                    label(g,f.label(),x+10,top,left-4,MINT);
+                    label(g,value(f),x+10,top+10,left-4,TEXT);
+                    if(mx>=x+8&&mx<split&&my>=top&&my<top+22)
+                        g.setTooltipForNextFrame(Component.literal(f.label()+"  "+value(f)),mx,my);
+                }
+                if(player+i>=fields.size())continue;
+                var f=fields.get(player+i);
+                boolean marked=f.icon().equals("minecraft:lime_dye");
+                boolean hover=mx>=split&&mx<x+w-8&&my>=top&&my<top+21;
+                card(g,split,top,right,21,marked?(hover?0xff34865c:0xff226746):(hover?0xff525d6b:0xff394350));
+                var connection=Minecraft.getInstance().getConnection();
+                var info=connection==null?null:connection.getPlayerInfo(f.label());
+                var skin=info==null?net.minecraft.client.resources.DefaultPlayerSkin.getDefaultSkin():info.getSkin();
+                net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,skin,split+4,top+3,15);
+                int status=font.width(f.value());
+                label(g,f.label(),split+24,top+6,right-status-34,TEXT);
+                label(g,f.value(),split+right-status-5,top+6,status,marked?0xffcaffdf:0xffced5df);
+                if(hover)g.setTooltipForNextFrame(Component.literal(f.label()+" · "+f.value()),mx,my);
+            }
+        }
         @Override protected void init() {
             if(base==null) return;
             w=Math.min(396,width-16); h=Math.min(316,height-16);
@@ -316,13 +351,19 @@ public final class ClientMod implements ClientModInitializer {
             directory=Lobby.directory(view().page())&&view().fields().size()<=4
                 &&(view().page().equals("occupied")||view().buttons().stream().anyMatch(b->b.action().equals("profile")));
             if(directory){directoryWidgets();return;}
+            members=-1;
+            if(view().page().equals("room")){
+                for(int i=0;i<view().fields().size();i++){
+                    if(view().fields().get(i).id().matches("p[0-9]+")){members=i;break;}
+                }
+            }
             columns=w>=285?3:2;
             int buttonCount=view().buttons().size();
             int buttonRows=Math.min(3,Math.max(1,(buttonCount+columns-1)/columns));
             capacity=columns*buttonRows;
             int bw=(w-16)/columns,by=y+h-31-buttonRows*22;
             rows=Math.max(1,(by-y-38)/23);
-            offset=Math.clamp(offset,0,Math.max(0,view().fields().size()-rows));
+            offset=Math.clamp(offset,0,Math.max(0,contentRows()-rows));
             buttonPage=Math.clamp(buttonPage,0,Math.max(0,(buttonCount-1)/capacity));
             for(int i=0;i<capacity && buttonPage*capacity+i<buttonCount;i++) {
                 var option=view().buttons().get(buttonPage*capacity+i);
@@ -330,9 +371,9 @@ public final class ClientMod implements ClientModInitializer {
             }
             int bottom=y+h-26;
             button(hud()?"继续":"关闭",x+w-64,bottom,56,this::onClose);
-            if(view().fields().size()>rows) {
+            if(contentRows()>rows) {
                 button("↑",x+8,bottom,22,()->{offset=Math.max(0,offset-rows);});
-                button("↓",x+32,bottom,22,()->{offset=Math.min(view().fields().size()-rows,offset+rows);});
+                button("↓",x+32,bottom,22,()->{offset=Math.min(contentRows()-rows,offset+rows);});
             }
             if(buttonCount>capacity) {
                 button("‹",x+60,bottom,22,()->{buttonPage--;rebuildWidgets();});
@@ -341,7 +382,7 @@ public final class ClientMod implements ClientModInitializer {
         }
         @Override public boolean mouseScrolled(double mouseX,double mouseY,double dx,double dy) {
             if(base==null||directory) return false;
-            offset=Math.clamp(offset-(int)Math.signum(dy),0,Math.max(0,view().fields().size()-rows));
+            offset=Math.clamp(offset-(int)Math.signum(dy),0,Math.max(0,contentRows()-rows));
             return true;
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta) {
@@ -349,7 +390,8 @@ public final class ClientMod implements ClientModInitializer {
             card(g,x,y,w,h,0xf7101927);
             header(g,x+5,y+5,w-10);
             if(directory){super.extractRenderState(g,mx,my,delta);return;}
-            for(int i=0;i<rows && offset+i<view().fields().size();i++) {
+            if(members>=0)roster(g,mx,my);
+            else for(int i=0;i<rows && offset+i<view().fields().size();i++) {
                 var f=view().fields().get(offset+i);
                 int top=y+32+i*23;
                 boolean hover=mx>x+8 && mx<x+w-8 && my>=top && my<top+21;
@@ -363,7 +405,7 @@ public final class ClientMod implements ClientModInitializer {
             }
             String status=waiting>0?"等待确认…":view().buttons().size()>capacity?
                 "操作 "+(buttonPage+1)+"/"+((view().buttons().size()+capacity-1)/capacity):
-                view().fields().size()>rows?(offset+1)+"–"+(offset+rows)+" / "+view().fields().size():"SmallGame";
+                contentRows()>rows?(offset+1)+"–"+(offset+rows)+" / "+contentRows():"SmallGame";
             label(g,status,x+111,y+h-20,w-180,MUTED);
             super.extractRenderState(g,mx,my,delta);
         }

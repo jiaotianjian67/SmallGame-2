@@ -34,10 +34,12 @@ public final class Arenas {
     private boolean overworldRain;
     private String problem;
 
-    private record Room(String game,int slot) {
+    private record Room(String game,int slot,boolean hall) {
+        Room(String game,int slot){this(game,slot,false);}
         Room {
-            if (slot < 1 || slot > 4) throw new IllegalArgumentException("房号越界");
+            if (hall ? slot!=0 : slot < 1 || slot > 4) throw new IllegalArgumentException("房号越界");
         }
+        static Room hall(String game){return new Room(game,0,true);}
         BlockPos center() { return new BlockPos(512 * slot, 160, 0); }
         BlockPos lobby() { return center().offset(0, 6, -40); }
     }
@@ -137,18 +139,18 @@ public final class Arenas {
                 || level.getBlockState(b) != state) throw new IllegalStateException("写入失败 " + b);
     }
 
-    // Preflight all four waiting platforms before modifying any. Never replace foreign blocks.
+    // Preflight the shared hall and four waiting platforms before modifying any. Never replace foreign blocks.
     private void prepare(String game) {
         ServerLevel world = level(game);
         Map<BlockPos,BlockState> plan = new LinkedHashMap<>();
-        for (int slot=1;slot<=4;slot++) {
-            Room room = new Room(game,slot);
+        for (int slot=0;slot<=4;slot++) {
+            Room room = slot==0?Room.hall(game):new Room(game,slot);
             check(world,room.center().offset(-12,-96,-12));
             check(world,room.center().offset(12,4,12));
             for (int x=-5;x<=5;x++) for (int z=-5;z<=5;z++) {
                 boolean edge = Math.max(Math.abs(x),Math.abs(z)) == 5;
                 BlockPos floor = room.lobby().offset(x,0,z);
-                Block tile = edge ? Blocks.SEA_LANTERN : (x==0 || z==0 ? Blocks.CYAN_CONCRETE : Blocks.QUARTZ_BLOCK);
+                Block tile = edge ? Blocks.SEA_LANTERN : (x==0 || z==0 ? (room.hall?Blocks.BLUE_CONCRETE:Blocks.CYAN_CONCRETE) : Blocks.QUARTZ_BLOCK);
                 plan.put(floor, tile.defaultBlockState());
                 for (int h=1;h<=4;h++) plan.put(floor.above(h),
                         (edge && h<=2 ? Blocks.GLASS : Blocks.AIR).defaultBlockState());
@@ -592,6 +594,10 @@ public final class Arenas {
                     p.getInventory().getSelectedSlot(),copy(p),room);
         }
 
+        Snapshot at(Room next){
+            return new Snapshot(world,x,y,z,yaw,pitch,mode,abilities,hp,food,saturation,selected,items,next);
+        }
+
         private static List<ItemStack> copy(ServerPlayer p) {
             List<ItemStack> out = new ArrayList<>();
             for (int i=0;i<p.getInventory().getContainerSize();i++) out.add(p.getInventory().getItem(i).copy());
@@ -629,15 +635,32 @@ public final class Arenas {
         teleport(p,world,floor.getX()+.5,floor.getY()+1,floor.getZ()+.5,0,0);
     }
 
+    String hall(UUID id){
+        Room location=waiting.get(id);
+        return location!=null&&location.hall?location.game:"";
+    }
+    String enterHall(ServerPlayer p,String game){
+        if(hall(p.getUUID()).equals(game))return "";
+        return enter(p,Room.hall(game));
+    }
     public String enter(ServerPlayer p,String game,int slot) {
+        return enter(p,new Room(game,slot));
+    }
+    private String enter(ServerPlayer p,Room room) {
+        String game=room.game;
         if (!available(game)) return "场地未启用或维度不足";
-        if (saved.containsKey(p.getUUID())) return "仍有待恢复的玩家状态";
+        UUID id=p.getUUID();
+        Snapshot original=saved.get(id);
+        if(original!=null&&hall(id).isEmpty()&&!room.hall)return "仍有待恢复的玩家状态";
         if (!p.isAlive() || p.isPassenger() || p.isVehicle() || p.isSleeping() || p.isFallFlying() || p.isOnFire()
                 || p.isUsingItem() || !p.getActiveEffects().isEmpty() || !p.containerMenu.getCarried().isEmpty()
                 || !p.inventoryMenu.getCraftSlots().isEmpty()) return "请先结束骑乘、使用物品、药效或合成操作";
-        Room room = new Room(game,slot);
         if (p.containerMenu != p.inventoryMenu) p.closeContainer();
-        saved.put(p.getUUID(),new Snapshot(p,room));
+        if(original!=null){
+            var field=games.get(original.room);
+            if(field!=null)field.participants.remove(id);
+        }
+        saved.put(id,original==null?new Snapshot(p,room):original.at(room));
         try {
             p.getInventory().clearContent();
             p.inventoryMenu.broadcastFullState();
@@ -646,7 +669,7 @@ public final class Arenas {
             p.getAbilities().mayfly=false;
             p.getAbilities().flying=false;
             p.onUpdateAbilities();
-            bench(p,game,slot);
+            bench(p,room);
             return "";
         } catch (RuntimeException ex) {
             restore(p);
@@ -655,7 +678,10 @@ public final class Arenas {
     }
 
     public void bench(ServerPlayer p,String game,int slot) {
-        Room room = new Room(game,slot);
+        bench(p,new Room(game,slot));
+    }
+    private void bench(ServerPlayer p,Room room) {
+        String game=room.game;
         if (!saved.containsKey(p.getUUID())) throw new IllegalStateException("缺少玩家快照");
         ServerLevel world=level(game);
         BlockPos center=room.lobby();

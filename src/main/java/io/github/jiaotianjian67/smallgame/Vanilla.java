@@ -116,7 +116,7 @@ final class Vanilla {
             if(p.containerMenu instanceof Menu)p.closeContainer();
             sidebar(p,v);return;
         }
-        clearSide(p);
+        if(!v.page().equals("room"))clearSide(p);
         if(p.containerMenu instanceof Menu menu && menu.view.key().equals(v.key())){
             menu.update(v);return;
         }
@@ -126,6 +126,20 @@ final class Vanilla {
             return new Menu(id,p,new SimpleContainer(54),v);
         },Component.literal("§3"+v.title()));
         try{p.openMenu(provider);}finally{bar.opening=-1;}
+    }
+    void preparation(ServerPlayer p,Room r){
+        var fields=new ArrayList<Field>();
+        for(Field f:Pages.parameters(r)){
+            if(!f.id().equals("rules")){fields.add(f);continue;}
+            String rules=f.value();
+            for(int i=0;i<4&&!rules.isEmpty();i++){
+                int end=rules.offsetByCodePoints(0,Math.min(16,rules.codePointCount(0,rules.length())));
+                fields.add(new Field("line"+i,i==0?"规则":"",rules.substring(0,end)+(i==3&&end<rules.length()?"…":""),""));
+                rules=rules.substring(end);
+            }
+        }
+        fields.add(new Field("keys","快捷栏","1 面板 · 5 准备 · 9 离开",""));
+        sidebar(p,new View("","room",r.pack.name()+" · "+r.slot+" 号房",fields,List.of(),0,0,0));
     }
     private void sidebar(ServerPlayer p,View v){
         if(side==null||!title.equals(v.title())){
