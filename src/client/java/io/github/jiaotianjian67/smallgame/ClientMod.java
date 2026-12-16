@@ -354,8 +354,8 @@ public final class ClientMod implements ClientModInitializer {
         void update(boolean reset) {
             if(reset) {
                 shown=System.nanoTime();
-                boolean pointer=clicked>0&&shown-clicked<800_000_000L;
-                originX=pointer?hitX:-1;originY=pointer?hitY:-1;
+                direction=returning?-1:1;
+                returning=false;
                 clicked=0;offset=0;buttonPage=0;wheelAt=0;listScroll.reset();}
             rebuildWidgets();
         }
@@ -365,13 +365,15 @@ public final class ClientMod implements ClientModInitializer {
         private void choose(String action){
             if(waiting!=0||!visible)return;
             waiting=System.nanoTime();
+            returning=action.equals("back")||action.equals("cancel");
             request(Frames.ACTION,action);
         }
         private boolean directory;
         private final List<Control> controls=new ArrayList<>();
         private int focus=-1;
         private long clicked,hoveredAt,shown=System.nanoTime();
-        private int hitX,hitY,hoverIndex=-1,originX=-1,originY=-1;
+        private int hitX,hitY,hoverIndex=-1,direction;
+        private boolean returning;
         private record Tip(String text,int x,int y){}
         private static Tip pendingTip;
         private static void tooltip(String text,int x,int y){pendingTip=new Tip(text,x,y);}
@@ -412,8 +414,8 @@ public final class ClientMod implements ClientModInitializer {
                     return;
                 }
                 if(index==-2){
-                    boolean primary=text.equals("准备")||text.equals("确认")||text.equals("继续");
-                    boolean danger=text.contains("离开")||text.contains("退出");
+                    boolean primary=text.equals("准备")||text.startsWith("确认")||text.equals("继续");
+                    boolean danger=!primary&&(text.contains("离开")||text.contains("退出")||text.equals("取消"));
                     int fill=primary?0xff216b60:danger?0xff512f40:0xff1c344b;
                     int accent=primary?MINT:danger?0xffffa69b:0xff9abbd2;
                     boolean back=text.equals("← 返回");
@@ -860,22 +862,27 @@ public final class ClientMod implements ClientModInitializer {
                 else readyCard(g,exitingCard,exit);
             }
             pendingTip=null;
-            float progress=ease(shown,195);
-            int cx=originX<0?x+w/2:Math.clamp(originX,x,x+w);
-            int cy=originY<0?y+h/2:Math.clamp(originY,y,y+h);
-            // Reveal the final, stationary layout. Do not scale glyphs during navigation.
-            if(progress<1){
-                float t=.08f+.92f*progress;
-                g.enableScissor(cx-Math.round((cx-x+2)*t),cy-Math.round((cy-y+2)*t),
-                    cx+Math.round((x+w+2-cx)*t),cy+Math.round((y+h+4-cy)*t));
-            }
-            try{drawPanel(g,mx,my);}finally{if(progress<1)g.disableScissor();}
-            if(progress>=1)drawTip(g);
-        }
-        private void drawPanel(GuiGraphicsExtractor g,int mx,int my){
+            float progress=ease(shown,155);
+            float shift=PanelMetrics.snap(direction*9*(1-progress),guiScale());
+            // Keep the frame stationary. Only the page content moves, at native text scale.
             card(g,x-2,y+2,w+4,h+2,0x30070e19);
             card(g,x-1,y-1,w+2,h+2,0xff30485c);
             card(g,x,y,w,h,0xff101b2a);
+            if(progress<1){
+                g.enableScissor(x,y,x+w,y+h);
+                g.pose().pushMatrix();
+                g.pose().translate(shift,0);
+            }
+            try{drawPanel(g,mx,my);}finally{
+                if(progress<1){
+                    g.pose().popMatrix();
+                    g.disableScissor();
+                    g.fill(x,y,x+w,y+h,fade(0xff101b2a,.78f*(1-progress)));
+                }
+            }
+            if(progress>=1)drawTip(g);
+        }
+        private void drawPanel(GuiGraphicsExtractor g,int mx,int my){
             header(g,x+5,y+5,w-10);
             if(directory){drawDirectory(g,mx,my);pageStamp(g);drawControls(g,mx,my);return;}
             if(listing)renderLists(g,mx,my);

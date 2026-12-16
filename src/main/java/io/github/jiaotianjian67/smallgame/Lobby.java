@@ -12,6 +12,15 @@ final class Lobby {
         new Button("有人的房间","occupied","minecraft:ender_eye"),
         new Button("服务器信息","server","minecraft:nether_star"));
 
+    static int targetSlot(String key){
+        int colon=key.indexOf(':');
+        if(colon<=0||colon!=key.length()-2||key.charAt(colon+1)<'1'||key.charAt(colon+1)>'4')
+            throw new IllegalArgumentException("房号应为 游戏ID:1–4");
+        return key.charAt(colon+1)-'0';
+    }
+    static boolean enterHallOnSelection(boolean seated,String hall){
+        return !seated&&hall.isEmpty();
+    }
     static String roomParent(String source){
         return switch(source){case "lobby","occupied"->source;default->"detail";};
     }

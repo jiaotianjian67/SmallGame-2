@@ -208,9 +208,17 @@ final class Pages {
                 buttons.add(b("游戏大厅","detail "+report.room().split(":")[0],"compass"));
             }
             case "confirm"->{
-                title="确认离开房间";
+                boolean switching=s.pending.startsWith("join ");
+                title=switching?"确认切换房间":"确认离开房间";
+                if(switching){
+                    String[] target=s.pending.substring(5).split(":");
+                    Pack pack=platform.catalog.get(target[0]);
+                    fields.add(f("target","前往",pack==null?"玩法已停用":pack.name()+" · "+target[1]+" 号房"));
+                }
                 fields.add(f("warning","离开影响",r!=null&&r.building?"将中止全房建场":r!=null&&r.game!=null?"本局将按弃权处理":"将释放当前席位"));
-                buttons.add(b("确认离开","confirm","red_dye"));buttons.add(b("取消","cancel","lime_dye"));deadline=s.expires;
+                fields.add(f("cancelHint","关闭面板","取消并留在当前房间"));
+                buttons.add(b(switching?"确认切换":"确认离开","confirm","lime_dye"));
+                buttons.add(b("取消","cancel","red_dye"));deadline=s.expires;
             }
             default->{return null;}
         }

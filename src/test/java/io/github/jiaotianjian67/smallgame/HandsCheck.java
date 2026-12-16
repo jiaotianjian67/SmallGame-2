@@ -37,13 +37,25 @@ public final class HandsCheck {
             menu.sendAllDataToRemote();
         }
         assert remote.snapshots>=100;
+        var confirm=new View("choice","confirm","确认切换房间",List.of(),List.of(
+            new Button("确认切换","confirm","minecraft:lime_dye"),
+            new Button("取消","cancel","minecraft:red_dye")),0,0,0);
+        for(int i=0;i<20;i++){
+            menu.update(confirm);
+            assert menu.getSlot(65).getItem().is(Items.LIME_DYE)&&"confirm".equals(menu.actions.get(65));
+            assert menu.getSlot(69).getItem().is(Items.RED_DYE)&&"cancel".equals(menu.actions.get(69));
+            assert inventory.isEmpty();
+            menu.update(room);
+            assert menu.getSlot(65).getItem().isEmpty()&&menu.getSlot(69).getItem().isEmpty();
+            assert menu.choices.isEmpty()&&!menu.actions.containsKey(65)&&!menu.actions.containsKey(69);
+        }
     }
 
     public static void main(String[] args){
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         // Standalone test has no world data pack to supply item defaults.
-        for(var item:java.util.List.of(Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER)){
+        for(var item:java.util.List.of(Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE)){
             var holder=item.builtInRegistryHolder();
             if(!holder.areComponentsBound())holder.bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
         }

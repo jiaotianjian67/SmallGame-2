@@ -60,6 +60,15 @@ public final class LobbyCheck {
         assert Pages.shortcut(4,true,false).equals("unready");
         assert Pages.shortcut(4,true,true).isEmpty();
         assert Pages.shortcut(8,false,false).equals("leave");
+        assert Lobby.targetSlot("one:1")==1&&Lobby.targetSlot("other:4")==4;
+        for(String invalid:List.of("one","one:",":1","one:0","one:5","one:1:","one:2:3","one:11")){
+            try{Lobby.targetSlot(invalid);throw new AssertionError(invalid);}
+            catch(IllegalArgumentException expected){}
+        }
+        assert Lobby.enterHallOnSelection(false,"");
+        assert !Lobby.enterHallOnSelection(false,"existing");
+        assert !Lobby.enterHallOnSelection(true,"");
+        assert !Lobby.enterHallOnSelection(true,"existing");
         for(int i=0;i<9;i++)if(i%4!=0)assert Pages.shortcut(i,false,false).isEmpty();
         assert Vanilla.MODE_SLOT==49;
         assert Lobby.parent("room",Lobby.roomParent("detail"),"").equals("detail");

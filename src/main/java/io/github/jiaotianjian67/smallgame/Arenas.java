@@ -646,20 +646,24 @@ public final class Arenas {
     public String enter(ServerPlayer p,String game,int slot) {
         return enter(p,new Room(game,slot));
     }
-    private String enter(ServerPlayer p,Room room) {
+    private String enter(ServerPlayer p,Room room) {return enter(p,room,null);}
+    String transfer(ServerPlayer p,String source,int from,String game,int slot){
+        return enter(p,new Room(game,slot),new Room(source,from));
+    }
+    private String enter(ServerPlayer p,Room room,Room source) {
         String game=room.game;
         if (!available(game)) return "场地未启用或维度不足";
         UUID id=p.getUUID();
         Snapshot original=saved.get(id);
-        if(original!=null&&hall(id).isEmpty()&&!room.hall)return "仍有待恢复的玩家状态";
+        if(source!=null&&(original==null||!source.equals(original.room)))return "原房间状态已变化";
+        if(source==null&&original!=null&&hall(id).isEmpty()&&!room.hall)return "仍有待恢复的玩家状态";
         if (!p.isAlive() || p.isPassenger() || p.isVehicle() || p.isSleeping() || p.isFallFlying() || p.isOnFire()
                 || p.isUsingItem() || !p.getActiveEffects().isEmpty() || !p.containerMenu.getCarried().isEmpty()
                 || !p.inventoryMenu.getCraftSlots().isEmpty()) return "请先结束骑乘、使用物品、药效或合成操作";
         if (p.containerMenu != p.inventoryMenu && !(p.containerMenu instanceof Vanilla.Menu)) p.closeContainer();
-        if(original!=null){
-            var field=games.get(original.room);
-            if(field!=null)field.participants.remove(id);
-        }
+        BlockPos spawn;
+        try{spawn=benchSpawn(p,room);}
+        catch(IllegalStateException failure){return failure.getMessage();}
         saved.put(id,original==null?new Snapshot(p,room):original.at(room));
         try {
             p.getInventory().clearContent();
@@ -669,10 +673,15 @@ public final class Arenas {
             p.getAbilities().mayfly=false;
             p.getAbilities().flying=false;
             p.onUpdateAbilities();
-            bench(p,room);
+            bench(p,room,spawn);
+            if(original!=null){
+                var field=games.get(original.room);
+                if(field!=null)field.participants.remove(id);
+            }
             return "";
         } catch (RuntimeException ex) {
-            restore(p);
+            if(source!=null)saved.put(id,original);
+            else restore(p);
             return "无法进入准备区：" + ex.getMessage();
         }
     }
@@ -680,9 +689,9 @@ public final class Arenas {
     public void bench(ServerPlayer p,String game,int slot) {
         bench(p,new Room(game,slot));
     }
-    private void bench(ServerPlayer p,Room room) {
+    private void bench(ServerPlayer p,Room room) {bench(p,room,benchSpawn(p,room));}
+    private BlockPos benchSpawn(ServerPlayer p,Room room) {
         String game=room.game;
-        if (!saved.containsKey(p.getUUID())) throw new IllegalStateException("缺少玩家快照");
         ServerLevel world=level(game);
         BlockPos center=room.lobby();
         BlockPos spawn=center;
@@ -706,6 +715,12 @@ public final class Arenas {
             }
         }
         if(!safe(world,spawn))throw new IllegalStateException("准备区落点不安全");
+        return spawn;
+    }
+    private void bench(ServerPlayer p,Room room,BlockPos spawn){
+        if (!saved.containsKey(p.getUUID())) throw new IllegalStateException("缺少玩家快照");
+        ServerLevel world=level(room.game);
+        BlockPos center=room.lobby();
         float yaw=(float)Math.toDegrees(Math.atan2(spawn.getX()-center.getX(),center.getZ()-spawn.getZ()));
         teleport(p,world,spawn.getX()+.5,spawn.getY()+1,spawn.getZ()+.5,yaw,15);
         clearSky(p);

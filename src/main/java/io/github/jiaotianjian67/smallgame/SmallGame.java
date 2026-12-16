@@ -315,7 +315,7 @@ final class Platform {
             :slot==(playing?8:0)?"open":"";
         if(action.isEmpty())return;
         s.lastCompass=now;s.lastShortcut=slot;
-        try{act(p,action);}catch(IllegalStateException ex){tell(p,ex.getMessage());}
+        try{panelAction(p,action);}catch(IllegalStateException ex){tell(p,ex.getMessage());}
     }
     private void display(ServerPlayer p){
         Room r=seats.get(p.getUUID());
@@ -418,6 +418,7 @@ final class Platform {
         Session s=sessions.get(p.getUUID());
         if(s!=null&&s.key.equals(key)&&!s.page.equals("hud")){
             Room r=seats.get(p.getUUID());
+            s.pending="";
             boolean hall=r==null&&!arenas.hall(p.getUUID()).isEmpty();
             s.page=hall||r!=null&&!r.building&&(r.game!=null||Wire.enhanced(p))?"hud":"";
             s.invalidate();
@@ -448,12 +449,17 @@ final class Platform {
         }
         if(now==s.last)return;
         s.last=now;
-        try{act(p,action);}
+        try{panelAction(p,action);}
         catch(RuntimeException e){tell(p,e.getMessage());render(p);}
+    }
+    private void panelAction(ServerPlayer p,String action){
+        if(action.equals("leave")&&seats.containsKey(p.getUUID()))confirm(p,action);
+        else act(p,action);
     }
     private void open(ServerPlayer p,String page){
         Session s=session(p);
         if(!s.page.equals(page)){
+            if(s.page.equals("confirm"))s.pending="";
             if((page.equals("room")||page.equals("controls"))&&!s.page.equals("confirm"))
                 s.roomParent=Lobby.roomParent(s.page);
             if(page.equals("confirm"))s.confirmParent=s.page;
@@ -463,7 +469,7 @@ final class Platform {
         render(p);
     }
     private void close(ServerPlayer p){
-        Session s=session(p);s.page="";s.pendingView=false;s.invalidate();
+        Session s=session(p);s.page="";s.pending="";s.pendingView=false;s.invalidate();
         s.vanilla.clear(p);Wire.clear(p);
     }
     private void act(ServerPlayer p,String action){
@@ -496,7 +502,7 @@ final class Platform {
             }
             case "detail"->{
                 if(!catalog.containsKey(a[1]))throw new IllegalArgumentException("玩法已停用");
-                if(r==null){
+                if(Lobby.enterHallOnSelection(r!=null,arenas.hall(id))){
                     String error=arenas.enterHall(p,a[1]);
                     if(!error.isEmpty())throw new IllegalStateException(error);
                     display(p);
@@ -535,11 +541,12 @@ final class Platform {
                     throw new IllegalStateException("没有可重玩的比赛");
                 String target=replay?s.report.room():a[1];
                 if(target.isEmpty())throw new IllegalArgumentException("没有可重玩的比赛");
+                Lobby.targetSlot(target); // Validate command input before opening a confirmation view.
                 if(r!=null){
                     if(r.key.equals(target)){open(p,r.game==null||r.building?"room":"controls");return;}
                     confirm(p,"join "+target);return;
                 }
-                try{join(p,target);}catch(RuntimeException ex){if(action.equals("again"))open(p,arenas.hall(id).isEmpty()?"lobby":"detail");throw ex;}
+                try{join(p,target,null);}catch(RuntimeException ex){if(action.equals("again"))open(p,arenas.hall(id).isEmpty()?"lobby":"detail");throw ex;}
             }
             case "exit","leave"->{
                 if(r!=null&&r.game!=null&&!r.spectators.containsKey(id)){confirm(p,action);return;}
@@ -550,15 +557,25 @@ final class Platform {
                 else open(p,"lobby");
             }
             case "confirm"->{
-                if(r==null||s.pending.isEmpty()||now>s.expires)throw new IllegalStateException("确认已过期");
-                String pending=s.pending;s.pending="";remove(r,id,p,!pending.equals("exit")&&!pending.equals("lobby"));
-                act(p,pending);
+                if(r==null||!s.page.equals("confirm")||s.pending.isEmpty()||now>s.expires)
+                    throw new IllegalStateException("确认已过期");
+                String pending=s.pending;s.pending="";
+                if(pending.startsWith("join ")){
+                    try{join(p,pending.substring(5),r);}
+                    catch(RuntimeException failure){
+                        if(seats.get(id)==r)act(p,"cancel");
+                        throw failure;
+                    }
+                }else{
+                    remove(r,id,p,pending.equals("leave"));
+                    act(p,pending);
+                }
             }
             default->throw new IllegalArgumentException("未知操作");
         }
     }
     private void confirm(ServerPlayer p,String action){
-        Session s=session(p);s.pending=action;s.expires=now+200;
+        Session s=session(p);s.invalidate();s.pending=action;s.expires=now+200;
         open(p,"confirm");
     }
     String reason(Pack pack,int slot){
@@ -569,16 +586,19 @@ final class Platform {
         Room r=rooms.get(key);
         return r==null?"":r.unavailable(pack);
     }
-    private void join(ServerPlayer p,String target){
-        String[] args=target.split(":");
-        if(args.length!=2||!args[1].matches("[1-4]"))throw new IllegalArgumentException("房号应为 游戏ID:1–4");
-        Pack pack=catalog.get(args[0]);if(pack==null)throw new IllegalStateException("玩法已停用");
-        int slot=Integer.parseInt(args[1]);String msg=reason(pack,slot);
+    private void join(ServerPlayer p,String target,Room from){
+        int slot=Lobby.targetSlot(target);
+        Pack pack=catalog.get(target.substring(0,target.indexOf(':')));
+        if(pack==null)throw new IllegalStateException("玩法已停用");
+        String msg=reason(pack,slot);
         if(!msg.isEmpty())throw new IllegalStateException(msg);
         UUID id=p.getUUID();Room r=rooms.get(target);
         if(r==null)r=new Room(pack,slot);
-        String error=arenas.enter(p,pack.id(),slot);
+        if(from!=null&&from==r)throw new IllegalStateException("已在该房间");
+        String error=from==null?arenas.enter(p,pack.id(),slot)
+            :arenas.transfer(p,from.pack.id(),from.slot,pack.id(),slot);
         if(!error.isEmpty())throw new IllegalStateException(error);
+        if(from!=null)remove(from,id,p,false,true);
         r.add(id,p.getName().getString(),pack);
         rooms.put(target,r);seats.put(id,r);
         display(p);
@@ -651,14 +671,15 @@ final class Platform {
         else if(!s.detail.isEmpty())open(p,"hud");
     }
     private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
-    private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){
+    private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){remove(r,id,p,toHall,false);}
+    private void remove(Room r,UUID id,ServerPlayer p,boolean toHall,boolean transferring){
         if(r.opening!=null)r.opening.detach(p);
         var view=r.spectators.remove(id);
         if(view!=null)view.detach(p);
         cancelDig(id);seats.remove(id);r.items.remove(id);r.holders.remove(id);
         r.remove(id,r.game!=null&&r.game.ownership()!=null?now+1:now);
         try{
-            if(p!=null)returnFromRoom(p,r,toHall);
+            if(p!=null&&!transferring)returnFromRoom(p,r,toHall);
         }catch(RuntimeException failure){
             blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,failure);
             throw new IllegalStateException("恢复失败，已隔离房间，请重连恢复",failure);

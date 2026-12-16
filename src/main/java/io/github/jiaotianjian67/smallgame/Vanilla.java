@@ -33,19 +33,34 @@ final class Vanilla {
         return stack;
     }
     static final class Menu extends ChestMenu {
+        static final int ACCEPT=65,CANCEL=69; // Player inventory, middle row, columns 3 and 7.
         final SimpleContainer box;
         final ServerPlayer viewer;
         View view;
         int rosterPage;
+        final Map<Integer,ItemStack> choices=new HashMap<>();
         final Map<Integer,String> actions=new HashMap<>();
         Menu(int id,ServerPlayer p,net.minecraft.world.entity.player.Inventory inventory,SimpleContainer box,View v){
             super(MenuType.GENERIC_9x6,id,inventory,box,6);
-            this.box=box; viewer=p; update(v);
+            this.box=box; viewer=p;
+            for(int i:new int[]{ACCEPT,CANCEL}){
+                Slot real=slots.get(i);
+                // The dyes exist only in this window. Never write to the player's inventory.
+                Slot projected=new Slot(inventory,real.getContainerSlot(),real.x,real.y){
+                    @Override public ItemStack getItem(){
+                        ItemStack dye=choices.get(i);
+                        return dye==null?super.getItem():dye;
+                    }
+                };
+                projected.index=i;
+                slots.set(i,projected);
+            }
+            update(v);
         }
         void update(View v){
             if(view!=null&&view.key().equals(v.key())&&view.fields().equals(v.fields())&&view.buttons().equals(v.buttons())
                     &&seconds(view)==seconds(v)&&view.deadline()==v.deadline())return;
-            view=v; actions.clear();box.clearContent();
+            view=v; actions.clear();choices.clear();box.clearContent();
             if(v.page().equals("room")&&!v.fields().isEmpty()&&v.fields().getFirst().id().equals("rules")){
                 preparation(v);
                 broadcastChanges();
@@ -90,6 +105,13 @@ final class Vanilla {
                 }
                 if(v.page().equals("detail")&&b.action().startsWith("join ")){
                     actions.put(roomSlot(b.action()),b.action());
+                    continue;
+                }
+                if(v.page().equals("confirm")&&(b.action().equals("confirm")||b.action().equals("cancel"))){
+                    boolean accept=b.action().equals("confirm");
+                    int index=accept?ACCEPT:CANCEL;
+                    choices.put(index,item(b.icon(),(accept?"§a":"§c")+b.label(),accept?"点击确认":"留在当前房间"));
+                    actions.put(index,b.action());
                     continue;
                 }
                 int slot=switch(b.action()){
@@ -142,6 +164,7 @@ final class Vanilla {
         @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
         @Override public void removed(Player p){
             super.removed(p);
+            if(!choices.isEmpty())viewer.inventoryMenu.sendAllDataToRemote();
             SmallGame.closed(viewer,view.key());
         }
     }
@@ -162,7 +185,8 @@ final class Vanilla {
             if(p.containerMenu instanceof Menu)p.closeContainer();
             sidebar(p,v);return;
         }
-        if(!v.page().equals("room"))clearSide(p);
+        Room seat=SmallGame.live.seats.get(p.getUUID());
+        if(seat==null||seat.game!=null)clearSide(p);
         if(p.containerMenu instanceof Menu menu && menu.viewer==p){
             menu.update(v);return;
         }
