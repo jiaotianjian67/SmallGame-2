@@ -14,6 +14,11 @@ final class Frames {
     static final byte[] ERASE={CLEAR};
     static final byte[] RESET={RESYNC};
 
+    static boolean hello(byte[] data){
+        return data.length==4&&data[0]==HELLO&&data[1]==1&&(data[3]&3)==3;
+    }
+    static int retryDelay(int attempts){return attempts<10?10:100;}
+
     record State(int seq, View view) {}
     // The leader gets one current pair. Permit one edit at a time against that exact view.
     static boolean permits(View v,String action){

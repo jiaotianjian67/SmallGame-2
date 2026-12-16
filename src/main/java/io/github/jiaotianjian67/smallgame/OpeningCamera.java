@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.level.GameType;
 import java.util.Objects;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
@@ -27,7 +28,8 @@ final class OpeningCamera {
     private static final int STEP=2;
     private final Map<ServerPlayer,Vec3> spawns=new HashMap<>();
     private final Map<ServerPlayer,Abilities.Packed> abilities=new HashMap<>();
-    boolean hovering(){return !abilities.isEmpty();}
+    private boolean hover;
+    boolean hovering(){return hover;}
     private final Display.BlockDisplay anchor;
     private final long start,end;
     private final List<ServerPlayer> viewers;
@@ -57,6 +59,16 @@ final class OpeningCamera {
         anchor.snapTo(shot.eye().x,shot.eye().y,shot.eye().z,shot.yaw(),shot.pitch());
     }
     void attach(){
+        for(var p:viewers){
+            if(p.gameMode()!=GameType.ADVENTURE)throw new IllegalStateException("开场前玩家模式异常");
+            abilities.put(p,p.getAbilities().pack());
+            p.setGameMode(GameType.SPECTATOR);
+            if(!p.isSpectator())throw new IllegalStateException("无法进入开场旁观");
+            p.setDeltaMovement(Vec3.ZERO);
+            p.resetFallDistance();
+        }
+        // Refresh existing tracking pairs too: spectators normally see each other's heads.
+        for(var p:viewers)p.level().getChunkSource().move(p);
         var spawn=new ClientboundAddEntityPacket(anchor.getId(),anchor.getUUID(),anchor.getX(),anchor.getY(),anchor.getZ(),
             anchor.getXRot(),anchor.getYRot(),anchor.getType(),0,Vec3.ZERO,anchor.getYRot());
         var data=new ClientboundSetEntityDataPacket(anchor.getId(),Objects.requireNonNull(anchor.getEntityData().getNonDefaultValues()));
@@ -83,10 +95,7 @@ final class OpeningCamera {
                 detach(p);
                 var at=spawns.get(p);
                 float yaw=(float)Math.toDegrees(Math.atan2(at.x-(512*r.slot+.5),.5-at.z));
-                var a=p.getAbilities();
-                abilities.put(p,a.pack());
-                a.flying=true;
-                a.setFlyingSpeed(0);
+                p.getAbilities().setFlyingSpeed(0);
                 p.onUpdateAbilities();
                 if(!p.teleportTo(r.matchLevel,at.x,at.y+LIFT,at.z,Set.of(),yaw,42,false))
                     throw new IllegalStateException("悬停传送失败");
@@ -94,6 +103,7 @@ final class OpeningCamera {
                 p.resetFallDistance();
                 p.connection.send(new ClientboundSetTitlesAnimationPacket(0,13,6));
             }
+            hover=true;
             SmallGame.LOG.info("Hover {} tick={} releaseAt={}",r.key,now,end);
         }
         if((end-now)%20==0){
@@ -104,14 +114,18 @@ final class OpeningCamera {
     }
     void release(){
         for(var p:viewers){
+            p.setGameMode(GameType.ADVENTURE);
+            if(p.isSpectator())throw new IllegalStateException("无法退出开场旁观");
             p.getAbilities().apply(abilities.get(p));
             p.onUpdateAbilities();
-            p.setDeltaMovement(Vec3.ZERO);
-            p.resetFallDistance();
+            // Discard queued spectator movement until the client acknowledges its release position.
+            var at=spawns.get(p);
+            Arenas.teleport(p,p.level(),at.x,at.y+LIFT,at.z,p.getYRot(),p.getXRot());
         }
+        for(var p:viewers)p.level().getChunkSource().move(p);
     }
     void detach(ServerPlayer p){
-        if(p==null||p.hasDisconnected()||abilities.containsKey(p))return;
+        if(p==null||p.hasDisconnected()||hover)return;
         p.connection.send(new ClientboundSetCameraPacket(p));
         p.connection.send(new ClientboundRemoveEntitiesPacket(anchor.getId()));
     }

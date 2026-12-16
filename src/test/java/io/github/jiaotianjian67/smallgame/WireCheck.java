@@ -49,6 +49,9 @@ public final class WireCheck {
         check(again.view().equals(first));
         var intent=Frames.request(Frames.ACTION,1,"r:3","ready");
         check(Frames.readRequest(intent).equals(new Frames.Request(Frames.ACTION,1,"r:3","ready")));
+        check(Frames.hello(Frames.OFFER)&&!Frames.hello(Frames.ACCEPT));
+        check(!Frames.hello(new byte[]{5,2,0,3})&&!Frames.hello(new byte[]{5,1,0,1}));
+        check(!Frames.hello(new byte[0])&&Frames.retryDelay(1)==10&&Frames.retryDelay(50)==100);
         reject(()->Frames.readRequest(Frames.OFFER));
         reject(()->Frames.readRequest(new byte[Frames.MAX_UP+1]));
         int all=0,diff=0,frames=0;

@@ -83,6 +83,10 @@ public final class SmallGame implements ModInitializer {
     public static boolean locked(ServerPlayer p){
         return live!=null && live.locked(p);
     }
+    public static boolean previewing(ServerPlayer viewer){
+        Room room=live==null?null:live.seats.get(viewer.getUUID());
+        return room!=null&&room.opening!=null&&viewer.isSpectator();
+    }
     public static boolean watching(ServerPlayer p,boolean lockedOnly){
         if(live==null)return false;
         Room r=live.seats.get(p.getUUID());

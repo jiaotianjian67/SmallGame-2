@@ -66,7 +66,7 @@ public final class Wire {
         if(!ServerPlayNetworking.canSend(p,Down.TYPE)) return;
         Session session=sessions.get(p.connection);
         if(session==null) {
-            if(data.length!=4 || data[0]!=Frames.HELLO || data[1]!=1 || (data[3]&3)!=3) return;
+            if(!Frames.hello(data))return;
             sessions.put(p.connection,new Session());
             send(p,Frames.ACCEPT);
             SmallGame.refresh(p);
@@ -74,6 +74,13 @@ public final class Wire {
         }
         if(tick-session.window>=20) {session.window=tick; session.count=0;}
         if(++session.count>20) return;
+        if(Frames.hello(data)){
+            // Re-ack without replacing the connection's sequence or replay protection.
+            send(p,Frames.ACCEPT);
+            session.resend=true;
+            SmallGame.refresh(p);
+            return;
+        }
         if(Arrays.equals(data,Frames.RESET)) {
             session.base=null;
             SmallGame.refresh(p);

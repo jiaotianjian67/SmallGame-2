@@ -32,7 +32,7 @@ public final class ClientMod implements ClientModInitializer {
     private static long opened,timerOpened,exitingAt;
     private static View exitingCard;
     private static long received, timerSpan, waiting, changed;
-    private static int serial, retries;
+    private static int serial, attempts, delay;
     private static boolean ready,visible,deferred;
     private static KeyMapping actions;
     private static boolean inventoryLocked;
@@ -57,7 +57,7 @@ public final class ClientMod implements ClientModInitializer {
             if(blockInventory(ctx.client().screen))ctx.client().setScreen(null);
         });
         ClientPlayConnectionEvents.JOIN.register((handler,sender,mc)->{
-            reset(mc); retries=100;
+            reset(mc);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler,mc)->reset(mc));
         ClientTickEvents.END_CLIENT_TICK.register(mc->{
@@ -66,7 +66,16 @@ public final class ClientMod implements ClientModInitializer {
                 deferred=false;
                 mc.setScreen(new Panel());
             }
-            if(!ready && retries>0 && --retries%10==9 && ClientPlayNetworking.canSend(Wire.Up.TYPE)) send(Frames.OFFER);
+            if(!ClientPlayNetworking.canSend(Wire.Up.TYPE)){
+                if(ready){ready=false;clear(mc);}
+                attempts=delay=0;
+            }else if(!ready){
+                if(delay==0){
+                    send(Frames.OFFER);
+                    delay=Frames.retryDelay(++attempts);
+                }
+                delay--;
+            }
             if(waiting>0 && System.nanoTime()-waiting>3_000_000_000L) {
                 waiting=0;
                 send(Frames.RESET);
@@ -83,7 +92,7 @@ public final class ClientMod implements ClientModInitializer {
 
     private static void reset(Minecraft mc) {
         inventoryLocked=false;
-        ready=false; serial=retries=0;
+        ready=false; serial=attempts=delay=0;
         clear(mc);
     }
     private static void clear(Minecraft mc) {
