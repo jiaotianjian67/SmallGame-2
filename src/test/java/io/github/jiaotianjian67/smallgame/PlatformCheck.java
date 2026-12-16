@@ -5,7 +5,7 @@ import java.util.*;
 
 public final class PlatformCheck {
     public static void main(String[] args) throws Exception {
-        assert !WinterHub.outside(0,-45,0)&&!WinterHub.outside(-511.9,-62,511.9);
+        assert !WinterHub.outside(WinterHub.X+0.5,WinterHub.FLOOR+1,WinterHub.Z+0.5)&&!WinterHub.outside(-511.9,-62,511.9);
         assert WinterHub.outside(512,0,0)&&WinterHub.outside(0,80,-512);
         assert WinterHub.outside(0,-63.1,0);
         var packs=new Packs(Path.of("build"));

@@ -8,11 +8,13 @@ import net.minecraft.resources.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Local, opt-in hub. No weather or game rule changes in the overworld or match levels. */
 final class WinterHub {
     private final ServerLevel world;
-    private static final int FLOOR=-46;
+    static final int X=-54,FLOOR=-55,Z=23;
 
     WinterHub(MinecraftServer server,Path root){
         if(!Files.isRegularFile(root.resolve("winter-hub.enabled"))){
@@ -20,19 +22,19 @@ final class WinterHub {
             return;
         }
         var level=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse("smallgame:winter_hub")));
-        if(level==null||!safeCenter(level)){
-            SmallGame.LOG.error("Winter hub unavailable or unsafe center, keeping original spawn");
+        if(level==null||!safeSpawn(level)){
+            SmallGame.LOG.error("Winter hub unavailable or unsafe ice spawn, keeping original spawn");
             world=null;
             return;
         }
         world=level;
-        SmallGame.LOG.info("Winter hub ready at center, daylight and snow");
+        SmallGame.LOG.info("Winter hub ready on open ice, daylight and snow");
     }
-    private static boolean safeCenter(ServerLevel level){
-        for(int x=-1;x<=0;x++)for(int z=-1;z<=0;z++){
-            var b=new BlockPos(x,FLOOR,z);
-            if(!level.getBlockState(b).isCollisionShapeFullBlock(level,b)
-                ||!level.getBlockState(b.above()).isAir()||!level.getBlockState(b.above(2)).isAir())return false;
+    private static boolean safeSpawn(ServerLevel level){
+        for(int x=X-1;x<=X+1;x++)for(int z=Z-1;z<=Z+1;z++){
+            var floor=level.getBlockState(new BlockPos(x,FLOOR,z));
+            if(!(floor.is(Blocks.ICE)||floor.is(Blocks.PACKED_ICE)||floor.is(Blocks.BLUE_ICE))
+                ||level.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)!=FLOOR+1)return false;
         }
         return true;
     }
@@ -42,9 +44,9 @@ final class WinterHub {
     boolean contains(ServerLevel level){return world!=null&&level==world;}
     void home(ServerPlayer p){
         if(world==null)return;
-        if(!safeCenter(world))throw new IllegalStateException("主城中心不可用");
+        if(!safeSpawn(world))throw new IllegalStateException("主城冰面出生点不可用");
         if(p.isPassenger())p.stopRiding();
-        Arenas.teleport(p,world,0,FLOOR+1,0,90,0);
+        Arenas.teleport(p,world,X+0.5,FLOOR+1,Z+0.5,-114,0);
         if(p.gameMode()!=GameType.ADVENTURE)p.setGameMode(GameType.ADVENTURE);
         snow(p);
     }
