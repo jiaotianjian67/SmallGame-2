@@ -12,6 +12,10 @@ final class PanelMetrics {
         t=Math.clamp(t,0f,1f);
         return t*t*(3-2*t);
     }
+    static int sidebarWidth(int screenWidth){return Math.min(99,screenWidth/2-6);}
+    static boolean wrapValue(int labelWidth,int valueWidth,int width){
+        return labelWidth+valueWidth+18>width;
+    }
     static int progress(int width,long remaining,long span,float opening){
         return Math.round(width*Math.clamp(remaining/(float)Math.max(1,span),0f,1f)*opening);
     }

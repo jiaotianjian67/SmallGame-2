@@ -647,6 +647,9 @@ public final class Arenas {
         return enter(p,new Room(game,slot));
     }
     private String enter(ServerPlayer p,Room room) {return enter(p,room,null);}
+    String transferToHall(ServerPlayer p,String source,int from,String game){
+        return enter(p,Room.hall(game),new Room(source,from));
+    }
     String transfer(ServerPlayer p,String source,int from,String game,int slot){
         return enter(p,new Room(game,slot),new Room(source,from));
     }

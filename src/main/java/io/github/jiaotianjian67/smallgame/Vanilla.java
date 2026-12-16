@@ -103,6 +103,11 @@ final class Vanilla {
                     }
                     if(b.action().startsWith("detail ")||b.action().startsWith("join "))continue;
                 }
+                if(v.page().equals("detail")&&b.action().startsWith("hall ")){
+                    box.setItem(53,item(b.icon(),"§a"+b.label(),v.title()));
+                    actions.put(53,b.action());
+                    continue;
+                }
                 if(v.page().equals("detail")&&b.action().startsWith("join ")){
                     actions.put(roomSlot(b.action()),b.action());
                     continue;

@@ -32,6 +32,12 @@ final class Pages {
         fields.add(f("hint","说明","准备后等待开局"));
         return new View("","hud",r.pack.name(),fields,List.of(),now,r.countdown,0);
     }
+    static View readyCard(Room r,long now){
+        return new View("","hud",r.pack.name()+" · "+r.slot+"号房",parameters(r,true),List.of(),now,r.countdown,0);
+    }
+    static Button hallButton(Pack pack){
+        return b("进入大厅","hall "+pack.id(),"ender_pearl");
+    }
     static View hallSidebar(Pack pack,long now){
         return new View("","hud",pack.name(),List.of(
             f("sg_hall","位置","游戏大厅"),f("rules","玩法",goal(pack)),
@@ -157,6 +163,7 @@ final class Pages {
                     }
                     Lobby.roomRow(fields,buttons,pack,i,other,r,reason,false);
                 }
+                buttons.add(hallButton(pack));
                 if(r==null)buttons.add(b("返回主城","lobby","compass"));
             }
             case "room"->{
@@ -187,7 +194,7 @@ final class Pages {
                     return pack==null?null:hallSidebar(pack,platform.now);
                 }
                 if(r.building)return null;
-                if(r.game==null)return readySidebar(r,platform.now);
+                if(r.game==null)return Wire.enhanced(p)?readyCard(r,platform.now):readySidebar(r,platform.now);
                 title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
                 if(!r.modes.isEmpty())fields.add(f("sg_mode","模式",r.modeLabel()));
                 itemHint(r,id,fields,platform.now,Wire.enhanced(p));
@@ -210,7 +217,10 @@ final class Pages {
             case "confirm"->{
                 boolean switching=s.pending.startsWith("join ");
                 title=switching?"确认切换房间":"确认离开房间";
-                if(switching){
+                if(s.pending.startsWith("hall ")){
+                    Pack pack=platform.catalog.get(s.pending.substring(5));
+                    fields.add(f("target","前往",pack==null?"玩法已停用":pack.name()+" · 游戏大厅"));
+                }else if(switching){
                     String[] target=s.pending.substring(5).split(":");
                     Pack pack=platform.catalog.get(target[0]);
                     fields.add(f("target","前往",pack==null?"玩法已停用":pack.name()+" · "+target[1]+" 号房"));

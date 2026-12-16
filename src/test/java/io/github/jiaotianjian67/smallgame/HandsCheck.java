@@ -37,6 +37,12 @@ public final class HandsCheck {
             menu.sendAllDataToRemote();
         }
         assert remote.snapshots>=100;
+        menu.update(new View("game","detail","测试 · 游戏大厅",List.of(),List.of(
+            new Button("进入大厅","hall test","minecraft:ender_pearl"),
+            new Button("返回主城","lobby","minecraft:compass")),0,0,0));
+        assert menu.getSlot(44).getItem().is(Items.NAME_TAG);
+        assert menu.getSlot(53).getItem().is(Items.ENDER_PEARL);
+        assert "hall test".equals(menu.actions.get(53))&&"lobby".equals(menu.actions.get(52));
         var confirm=new View("choice","confirm","确认切换房间",List.of(),List.of(
             new Button("确认切换","confirm","minecraft:lime_dye"),
             new Button("取消","cancel","minecraft:red_dye")),0,0,0);
@@ -55,7 +61,7 @@ public final class HandsCheck {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         // Standalone test has no world data pack to supply item defaults.
-        for(var item:java.util.List.of(Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE)){
+        for(var item:java.util.List.of(Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE,Items.ENDER_PEARL,Items.COMPASS)){
             var holder=item.builtInRegistryHolder();
             if(!holder.areComponentsBound())holder.bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
         }

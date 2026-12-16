@@ -509,6 +509,10 @@ final class Platform {
                 }
                 s.detail=a[1];open(p,"detail");
             }
+            case "hall"->{
+                if(r!=null){confirm(p,action);return;}
+                visitHall(p,a[1],null);
+            }
             case "room","cancel"->{
                 s.pending="";
                 if(r==null)throw new IllegalStateException("尚未加入");
@@ -532,7 +536,7 @@ final class Platform {
                 if(r==null)throw new IllegalStateException("尚未加入");
                 boolean before=r.ready.contains(id);
                 r.ready(id,action.equals("ready"),now);
-                if(before!=r.ready.contains(id))announce(r,r.members.get(id)+(before?" §7取消了准备":" §a已准备"));
+                if(before!=r.ready.contains(id))announce(r,r.members.get(id)+(before?" §7取消了准备":" §a已准备"),true);
                 update(r);
             }
             case "again","join"->{
@@ -560,8 +564,11 @@ final class Platform {
                 if(r==null||!s.page.equals("confirm")||s.pending.isEmpty()||now>s.expires)
                     throw new IllegalStateException("确认已过期");
                 String pending=s.pending;s.pending="";
-                if(pending.startsWith("join ")){
-                    try{join(p,pending.substring(5),r);}
+                if(pending.startsWith("join ")||pending.startsWith("hall ")){
+                    try{
+                        if(pending.startsWith("hall "))visitHall(p,pending.substring(5),r);
+                        else join(p,pending.substring(5),r);
+                    }
                     catch(RuntimeException failure){
                         if(seats.get(id)==r)act(p,"cancel");
                         throw failure;
@@ -573,6 +580,18 @@ final class Platform {
             }
             default->throw new IllegalArgumentException("未知操作");
         }
+    }
+    private void visitHall(ServerPlayer p,String game,Room from){
+        Pack pack=catalog.get(game);
+        if(pack==null)throw new IllegalStateException("玩法已停用");
+        String error=from==null?arenas.enterHall(p,game)
+            :arenas.transferToHall(p,from.pack.id(),from.slot,game);
+        if(!error.isEmpty())throw new IllegalStateException(error);
+        if(from!=null)remove(from,p.getUUID(),p,false,true);
+        Session s=session(p);
+        s.detail=game;
+        display(p);
+        open(p,"hud");
     }
     private void confirm(ServerPlayer p,String action){
         Session s=session(p);s.invalidate();s.pending=action;s.expires=now+200;
@@ -607,12 +626,13 @@ final class Platform {
         onPreparationEntry(p,r);
     }
 
-    private void announce(Room r,String text){
+    private void announce(Room r,String text){announce(r,text,false);}
+    private void announce(Room r,String text,boolean overlayBoth){
         for(UUID id:r.members.keySet()){
             var p=player(id);
             if(p!=null&&!r.offline.containsKey(id)){
                 tell(p,text);
-                if(!Wire.enhanced(p))p.sendOverlayMessage(Component.literal(text));
+                if(overlayBoth||!Wire.enhanced(p))p.sendOverlayMessage(Component.literal(text));
             }
         }
     }

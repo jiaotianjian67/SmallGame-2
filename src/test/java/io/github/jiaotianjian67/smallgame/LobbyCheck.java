@@ -128,6 +128,12 @@ public final class LobbyCheck {
         assert initial.getLast().icon().equals("minecraft:gray_dye")&&changed.getLast().icon().equals("minecraft:lime_dye");
         assert Pages.parameters(a,false).stream().map(Field::label).toList()
             .equals(List.of("开局条件","人数","模式","规则","获胜条件"));
+        var compact=Pages.readyCard(a,10);
+        assert compact.title().endsWith(a.slot+"号房");
+        assert compact.fields().size()==6&&compact.fields().stream().noneMatch(f->Set.of("area","hint").contains(f.id()));
+        assert PanelMetrics.sidebarWidth(320)==99;
+        assert !PanelMetrics.wrapValue(15,65,99)&&PanelMetrics.wrapValue(15,67,99);
+        assert Pages.hallButton(a.pack).action().equals("hall "+a.pack.id());
         var side=Pages.readySidebar(a,10);
         assert side.page().equals("hud")&&side.buttons().isEmpty();
         assert side.fields().stream().map(Field::label).toList()
