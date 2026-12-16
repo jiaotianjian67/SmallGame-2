@@ -16,13 +16,13 @@ final class Routes {
         String usage(){return "/sg"+(path.isEmpty()?"":" "+path);}
     }
     static final List<Route> BASE=List.of(
-        new Route("","打开大厅或恢复当前页面",false),
+        new Route("","增强端打开控制面板首页，原版打开当前场景面板",false),
         new Route("help","查看全部可用指令",false),
         new Route("help <page>","查看指定页，页码从 1 开始",false),
         new Route("lobby","游戏大厅返回主城，房间中仅浏览目录",false),
         new Route("game <alias>","未入房时进入该游戏大厅并选房，已入房时查看详情",false),
         new Route("join <room>","加入房间，格式为 游戏ID:房号（1–4）",false),
-        new Route("room","准备区右键 1 格控制面板、5 格准备或取消、9 格离开。工具模式左键采集、选弹药格右键投掷，副手模式选 1–8 格右键使用，9 格指南针打开控制中心",false),
+        new Route("room","准备区右键或背包点击 1 格控制面板、5 格准备或取消、9 格离开。工具模式左键采集、选弹药格右键投掷，副手模式选 1–8 格右键使用，9 格指南针打开控制中心",false),
         new Route("mode <preset>","首位在线成员在建场前选择模式，切换后须重新准备。定时道具的发放周期见准备页",false),
         new Route("ready","准备",false),
         new Route("unready","取消准备",false),

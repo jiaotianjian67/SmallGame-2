@@ -67,7 +67,7 @@ public final class ClientMod implements ClientModInitializer {
                 send(Frames.RESET);
             }
             while(actions.consumeClick()) {
-                if(mc.screen==null && hud() && !view().buttons().isEmpty()) mc.setScreen(new Panel());
+                if(ready&&mc.screen==null)mc.getConnection().sendCommand("sg");
             }
         });
         HudElementRegistry.addLast(Identifier.parse("smallgame:overlay"),(g,partial)->{

@@ -3,6 +3,8 @@ package io.github.jiaotianjian67.smallgame;
 import java.util.*;
 import net.fabricmc.fabric.api.networking.v1.*;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
@@ -27,6 +29,23 @@ public final class InventoryLock {
         ServerPlayNetworking.send(p,new State(locked));
         if(locked)notified.add(p.connection);else notified.remove(p.connection);
     }
-    public static boolean platformMenu(ServerPlayer p){return p.containerMenu instanceof Vanilla.Menu;}
+    // Never apply client-proposed slot changes. Only the current server overlay can be used.
+    public static boolean intercept(ServerPlayer p,ServerboundContainerClickPacket packet){
+        var menu=p.containerMenu;
+        boolean platform=menu instanceof Vanilla.Menu;
+        int base=platform?menu.slots.size()-9:36;
+        if(platform&&packet.containerId()==menu.containerId&&packet.slotNum()<base)return false;
+        boolean valid=(platform||menu==p.inventoryMenu)&&packet.containerId()==menu.containerId
+            &&packet.stateId()==menu.getStateId()&&menu.getCarried().isEmpty();
+        int slot=clickSlot(packet.slotNum(),base,packet.buttonNum(),packet.containerInput());
+        menu.sendAllDataToRemote();
+        if(valid&&slot>=0&&!Wire.enhanced(p))SmallGame.live.clickShortcut(p,slot);
+        return true;
+    }
+    static int clickSlot(int index,int base,int button,ContainerInput type){
+        int slot=index-base;
+        if(type!=ContainerInput.PICKUP||(button!=0&&button!=1))return -1;
+        return slot==0||slot==4||slot==8?slot:-1;
+    }
     private InventoryLock(){}
 }

@@ -18,7 +18,19 @@ public final class LobbyCheck {
         var id=UUID.randomUUID();
         a.add(id,"A",a.pack);b.add(UUID.randomUUID(),"B",b.pack);
         assert Lobby.occupied(List.of(a,empty,b)).size()==2;
-        assert Pages.shortcut(0,false,false).equals("room");
+        assert Pages.currentRoom(a).action().equals("room");
+        assert Pages.shortcut(8,false,true).isEmpty();
+        assert Pages.shortcut(0,false,false).equals("open");
+        assert Pages.panel(false,false,true,false).equals("room");
+        assert Pages.panel(false,true,true,false).equals("controls");
+        assert Pages.panel(false,false,false,true).equals("detail");
+        for(int flags=0;flags<8;flags++)
+            assert Pages.panel(true,(flags&1)!=0,(flags&2)!=0,(flags&4)!=0).equals("lobby");
+        for(int base:List.of(36,81))for(int i=-1;i<=9;i++)
+            for(var type:net.minecraft.world.inventory.ContainerInput.values())for(int button=0;button<3;button++){
+                int expected=type==net.minecraft.world.inventory.ContainerInput.PICKUP&&button<2&&(i==0||i==4||i==8)?i:-1;
+                assert InventoryLock.clickSlot(base+i,base,button,type)==expected;
+            }
         assert Pages.shortcut(4,false,false).equals("ready");
         assert Pages.shortcut(4,true,false).equals("unready");
         assert Pages.shortcut(4,true,true).isEmpty();

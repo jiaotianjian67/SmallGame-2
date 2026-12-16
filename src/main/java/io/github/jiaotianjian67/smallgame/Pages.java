@@ -19,11 +19,19 @@ final class Pages {
         fields.add(f("rules","规则",r.pack.description()));
         return fields;
     }
+    static Button currentRoom(Room room){
+        return b("当前房间",room.game!=null&&!room.building?"controls":"room","ender_pearl");
+    }
+    static String panel(boolean enhanced,boolean playing,boolean seated,boolean inHall){
+        if(enhanced)return "lobby";
+        if(playing)return "controls";
+        return seated?"room":inHall?"detail":"lobby";
+    }
     static String shortcut(int slot,boolean ready,boolean building){
         return switch(slot){
-            case 0 -> "room";
+            case 0 -> "open";
             case 4 -> building?"":ready?"unready":"ready";
-            case 8 -> "leave";
+            case 8 -> building?"":"leave";
             default -> "";
         };
     }
@@ -33,7 +41,7 @@ final class Pages {
         long deadline=0,started=0;
         List<Field> fields=new ArrayList<>();
         List<Button> buttons=new ArrayList<>();
-        var home=b("返回大厅","lobby","compass");
+        var home=b("返回首页","directory","compass");
         var exit=b("离开平台","exit","oak_door");
         switch(s.page){
             case "lobby"->{
@@ -56,8 +64,9 @@ final class Pages {
                 }
                 if(s.offset>0)buttons.add(b("上一页","page "+(s.offset-1),"arrow"));
                 if(s.offset+1<pages)buttons.add(b("下一页","page "+(s.offset+1),"arrow"));
-                if(r!=null)buttons.add(b("返回房间","room","ender_pearl"));
-                buttons.add(b("刷新","lobby","clock"));buttons.add(exit);
+                if(r!=null)buttons.add(currentRoom(r));
+                buttons.add(b("刷新","directory","clock"));
+                if(r==null)buttons.add(exit);
             }
             case "profile"->{
                 title="个人信息";

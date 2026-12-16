@@ -79,6 +79,10 @@ public final class Hotbar {
         return stack;
     }
 
+    boolean projected(ServerPlayer p,int slot){
+        return locked&&owner==p&&slot>=0&&slot<overlay.length&&overlay[slot]!=null;
+    }
+
     void resendSelected(ServerPlayer p){
         if(!locked||p!=owner)return;
         int slot=p.getInventory().getSelectedSlot();
@@ -124,7 +128,7 @@ public final class Hotbar {
             p.connection.send(new ClientboundSetPlayerInventoryPacket(40,offhand==null?p.getInventory().getItem(40):offhand));
         }
         ItemStack compass=new ItemStack(Items.COMPASS);
-        compass.set(DataComponents.CUSTOM_NAME,Component.literal("§b控制中心 §7· 右键打开"));
+        compass.set(DataComponents.CUSTOM_NAME,Component.literal("§b控制面板 §7· 右键打开"));
         ItemStack preview=next.isEmpty()?null:new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(next)));
         for(int slot=0;slot<9;slot++){
             ItemStack before=overlay[slot];

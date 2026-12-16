@@ -82,7 +82,7 @@ final class Vanilla {
                     continue;
                 }
                 int slot=switch(b.action()){
-                    case "lobby","cancel"->45;
+                    case "lobby","directory","cancel"->45;
                     case "exit","leave"->53;
                     default->28+(i/7)*9+i++%7;
                 };

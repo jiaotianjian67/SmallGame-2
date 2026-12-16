@@ -119,6 +119,7 @@ final class Platform {
         final Vanilla vanilla=new Vanilla();
         final Hotbar bar=new Hotbar();
         long lastCompass=-10;
+        int lastShortcut=-1;
         int lastUse=-1;
         DigProgress dig;
         long nextDig,lastCorrection=-1,lastCrack=-1;
@@ -288,18 +289,20 @@ final class Platform {
             }
             return;
         }
-        if(hand!=net.minecraft.world.InteractionHand.MAIN_HAND||now-s.lastCompass<5)return;
-        int slot=p.getInventory().getSelectedSlot();
-        if(!playing&&r!=null){
-            String action=Pages.shortcut(slot,r.ready.contains(p.getUUID()),r.building);
-            if(action.isEmpty()||p.containerMenu!=p.inventoryMenu)return;
-            s.lastCompass=now;
-            try{act(p,action);}catch(IllegalStateException ex){tell(p,ex.getMessage());}
-            return;
-        }
-        if(slot!=(playing?8:0))return;
-        s.lastCompass=now;
-        open(p,playing?"controls":catalog.containsKey(s.detail)?"detail":"lobby");
+        if(hand==net.minecraft.world.InteractionHand.MAIN_HAND&&p.containerMenu==p.inventoryMenu)
+            clickShortcut(p,p.getInventory().getSelectedSlot());
+    }
+    void clickShortcut(ServerPlayer p,int slot){
+        Session s=session(p);
+        if(SmallGame.watching(p,false)||!s.bar.projected(p,slot))return;
+        if(s.lastCompass==now||(s.lastShortcut==slot&&now-s.lastCompass<5))return;
+        Room r=seats.get(p.getUUID());
+        boolean playing=r!=null&&r.game!=null&&!r.building;
+        String action=r!=null&&!playing?Pages.shortcut(slot,r.ready.contains(p.getUUID()),r.building)
+            :slot==(playing?8:0)?"open":"";
+        if(action.isEmpty())return;
+        s.lastCompass=now;s.lastShortcut=slot;
+        try{act(p,action);}catch(IllegalStateException ex){tell(p,ex.getMessage());}
     }
     private void display(ServerPlayer p){
         Room r=seats.get(p.getUUID());
@@ -445,7 +448,9 @@ final class Platform {
         Session s=session(p);UUID id=p.getUUID();Room r=seats.get(id);
         String[] a=action.split(" ",2);
         switch(a[0]){
-            case "open"->open(p,r!=null?(r.game==null||r.building?"room":"hud"):catalog.containsKey(s.detail)?"detail":"lobby");
+            case "open"->open(p,Pages.panel(Wire.enhanced(p),r!=null&&r.game!=null&&!r.building,r!=null,catalog.containsKey(s.detail)));
+            case "directory"->open(p,"lobby");
+            case "controls"->open(p,"controls");
             case "profile","points","history","server"->open(p,action);
             case "occupied"->{s.occupiedOffset=a.length==1?0:Integer.parseInt(a[1]);open(p,"occupied");}
             case "page"->{s.offset=Integer.parseInt(a[1]);open(p,"lobby");}
@@ -465,7 +470,7 @@ final class Platform {
             case "room","cancel"->{
                 s.pending="";
                 if(r==null)throw new IllegalStateException("尚未加入");
-                if(r.game==null)preparation(p,r);else open(p,r.building?"room":"hud");
+                open(p,r.game==null||r.building?"room":"hud");
             }
             case "mode"->{
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定模式");
@@ -536,7 +541,7 @@ final class Platform {
         display(p);
         Session s=session(p);s.report=null;s.pending="";s.detail="";
         tell(p,"已加入 "+target+" · "+pack.description());
-        preparation(p,r);
+        onPreparationEntry(p,r);
     }
 
     private void announce(Room r,String text){
@@ -548,11 +553,11 @@ final class Platform {
             }
         }
     }
-    private void preparation(ServerPlayer p,Room r){
+    private void onPreparationEntry(ServerPlayer p,Room r){
         if(Wire.enhanced(p))open(p,"room");
         else{
             close(p);
-            tell(p,"右键使用 · 1 控制面板 · 5 准备/取消准备 · 9 离开房间");
+            tell(p,"右键或背包点击 · 1 控制面板 · 5 准备/取消准备 · 9 离开房间");
         }
         update(r);
     }
@@ -590,7 +595,7 @@ final class Platform {
             String error=arenas.enterHall(p,r.pack.id());
             if(error.isEmpty()){
                 s.detail=r.pack.id();
-                tell(p,"已返回 "+r.pack.name()+" 大厅 · 第一格选房 · /sg lobby 返回主城");
+                tell(p,"已返回 "+r.pack.name()+" 大厅 · 第一格打开面板 · /sg lobby 返回主城");
             }else tell(p,error+"，恢复入场前位置");
         }
         if(s.detail.isEmpty())arenas.restore(p);
