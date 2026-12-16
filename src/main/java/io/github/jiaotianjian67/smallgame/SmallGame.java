@@ -146,6 +146,7 @@ final class Platform {
         MatchReport report;
         int offset,occupiedOffset;
         boolean pendingView;
+        String negotiation="";
         // Vanilla's login/respawn timer does not restart on ordinary dimension transfers.
         long loadDeadline;
         void waitForLevel(long tick){loadDeadline=tick+40;}
@@ -667,6 +668,11 @@ final class Platform {
         if(s.sent==null||!sent.page().equals(s.sent.page()))
             SmallGame.LOG.info("View {} {} {} fields={} actions={}",Wire.enhanced(p)?"enhanced":"vanilla",sent.page(),sent.title(),sent.fields().stream().map(Field::id).toList(),sent.buttons().size());
         s.sent=sent;
+        String negotiation=Wire.negotiation(p);
+        if(!negotiation.equals(s.negotiation)){
+            s.negotiation=negotiation;
+            SmallGame.LOG.info("SmallGame handshake: {}",negotiation);
+        }
         if(Wire.enhanced(p))Wire.show(p,sent);else s.vanilla.show(p,sent);
     }
     private long serial;

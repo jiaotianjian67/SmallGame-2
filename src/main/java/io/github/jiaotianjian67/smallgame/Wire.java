@@ -108,6 +108,10 @@ public final class Wire {
         }
     }
 
+    static String negotiation(ServerPlayer p){
+        if(!ServerPlayNetworking.canSend(p,Down.TYPE))return "downstream unavailable";
+        return sessions.containsKey(p.connection)?"accepted":"waiting for hello";
+    }
     public static boolean enhanced(ServerPlayer p) {
         return sessions.containsKey(p.connection) && ServerPlayNetworking.canSend(p,Down.TYPE);
     }

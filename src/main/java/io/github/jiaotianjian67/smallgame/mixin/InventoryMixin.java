@@ -8,11 +8,21 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Intercept after vanilla dispatch to the server thread, before any inventory mutation. */
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class InventoryMixin {
     @Shadow public ServerPlayer player;
+    @Shadow private boolean clientIsFloating;
+
+    // Locked cameras discard movement, so vanilla cannot refresh the last airborne sample.
+    // Clear only that stale sample. Vanilla resets its own counter on the same tick.
+    @Inject(method="tickPlayer",at=@At("HEAD"))
+    private void smallgame$lockedCamera(CallbackInfoReturnable<Boolean> ci){
+        if(clientIsFloating&&player.isSpectator()&&SmallGame.watching(player,true))clientIsFloating=false;
+    }
+
     private static final String THREAD="Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
 
     @Inject(method="handleAcceptPlayerLoad",at=@At("RETURN"))

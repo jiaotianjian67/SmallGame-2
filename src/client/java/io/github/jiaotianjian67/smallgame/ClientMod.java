@@ -32,7 +32,7 @@ public final class ClientMod implements ClientModInitializer {
     private static long opened,timerOpened,exitingAt;
     private static View exitingCard;
     private static long received, timerSpan, waiting, changed;
-    private static int serial, attempts, delay;
+    private static int serial, attempts, delay, pendingTicks;
     private static boolean ready,visible,deferred;
     private static KeyMapping actions;
     private static boolean inventoryLocked;
@@ -66,8 +66,11 @@ public final class ClientMod implements ClientModInitializer {
                 deferred=false;
                 mc.setScreen(new Panel());
             }
-            if(!ClientPlayNetworking.canSend(Wire.Up.TYPE)){
-                if(ready){ready=false;clear(mc);}
+            boolean channel=ClientPlayNetworking.canSend(Wire.Up.TYPE);
+            if(!ready&&++pendingTicks==100)
+                org.slf4j.LoggerFactory.getLogger("smallgame").info("SmallGame handshake pending: upstream={} offers={}",channel,attempts);
+            if(!channel){
+                if(ready){ready=false;pendingTicks=0;clear(mc);}
                 attempts=delay=0;
             }else if(!ready){
                 if(delay==0){
@@ -92,7 +95,7 @@ public final class ClientMod implements ClientModInitializer {
 
     private static void reset(Minecraft mc) {
         inventoryLocked=false;
-        ready=false; serial=attempts=delay=0;
+        ready=false; serial=attempts=delay=pendingTicks=0;
         clear(mc);
     }
     private static void clear(Minecraft mc) {
@@ -109,7 +112,10 @@ public final class ClientMod implements ClientModInitializer {
         } catch(IOException ex) {send(Frames.RESET);}
     }
     private static void receive(Minecraft mc,byte[] bytes) {
-        if(Arrays.equals(bytes,Frames.ACCEPT)) {ready=true;return;}
+        if(Arrays.equals(bytes,Frames.ACCEPT)) {
+            if(!ready)org.slf4j.LoggerFactory.getLogger("smallgame").info("SmallGame handshake accepted");
+            ready=true;return;
+        }
         if(!ready) return;
         if(Arrays.equals(bytes,Frames.ERASE)) {clear(mc);return;}
         try {
