@@ -13,9 +13,22 @@ final class MatchItems {
     private final List<Flight> active=new ArrayList<>(CAP);
     private final Set<UUID> jumped=new HashSet<>();
 
-    record Flight(UUID owner,Vec3 pos,Vec3 velocity,long born){
+    interface Projection {
+        void move(Room room,Vec3 point);
+        void impact(Vec3 point,boolean player);
+        void detach(UUID id);
+        void clear();
+    }
+    record Flight(UUID owner,Vec3 pos,Vec3 velocity,long born,Projection display){
+        Flight(UUID owner,Vec3 pos,Vec3 velocity,long born){this(owner,pos,velocity,born,null);}
+        void clear(){if(display!=null)display.clear();}
+        void finish(Vec3 end,boolean player,boolean block){
+            if(display==null)return;
+            if(player||block)display.impact(end,player);
+            display.clear();
+        }
         boolean expired(long now){return now-born>=30;}
-        Flight step(){return new Flight(owner,pos.add(velocity),velocity.scale(.99).add(0,-.03,0),born);}
+        Flight step(){return new Flight(owner,pos.add(velocity),velocity.scale(.99).add(0,-.03,0),born,display);}
     }
 
     static AABB bounds(int slot,Api.Board board){
@@ -93,7 +106,7 @@ final class MatchItems {
             }else if(active.size()>=CAP)return false;
             if(!r.item(id).equals("knockback_snowball")||!r.consumeItem(id,now))return false;
         }
-        active.add(new Flight(id,eye,speed,now));
+        active.add(new Flight(id,eye,speed,now,r.matchLevel==null?null:new FlightDisplay(r,eye)));
         return true;
     }
     // The segment ends at the first solid obstacle. A target behind that point is never considered.
@@ -127,7 +140,7 @@ final class MatchItems {
             int ordinal=index++;
             Flight f=it.next();
             ServerPlayer source=server.getPlayerList().getPlayer(f.owner);
-            if(f.expired(now)||!players.contains(source)||!inside(r,area,f.pos)){it.remove();continue;}
+            if(f.expired(now)||!players.contains(source)||!inside(r,area,f.pos)){f.clear();it.remove();continue;}
             Flight next=f.step();
             boolean leaving=!inside(r,area,next.pos);
             Vec3 end=leaving?clipExit(r,area,f.pos,next.pos):next.pos;
@@ -156,10 +169,22 @@ final class MatchItems {
                 for(var p:players)r.matchLevel.sendParticles(p,ParticleTypes.ITEM_SNOWBALL,false,false,
                     end.x,end.y,end.z,stopped?8:3,.055,.055,.055,stopped?.08:.01);
             }
-            if(stopped)it.remove();else it.set(next);
+            if(stopped){
+                f.finish(end,hit!=null,block.getType()==HitResult.Type.BLOCK);
+                it.remove();
+            }else{
+                if(f.display!=null)f.display.move(r,next.pos);
+                it.set(next);
+            }
         }
     }
 
-    void remove(UUID id){active.removeIf(f->f.owner.equals(id));}
-    void clear(){active.clear();jumped.clear();}
+    void remove(UUID id){
+        active.removeIf(f->{
+            if(f.owner.equals(id)){f.clear();return true;}
+            if(f.display!=null)f.display.detach(id);
+            return false;
+        });
+    }
+    void clear(){active.forEach(Flight::clear);active.clear();jumped.clear();}
 }

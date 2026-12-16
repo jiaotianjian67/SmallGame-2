@@ -49,6 +49,25 @@ public final class MatchItemsCheck {
         assert MatchItems.contact(box,start,new Vec3(512.5,162,0)).isEmpty();
         var inside=new Vec3(512.8,162,0);
         assert MatchItems.contact(box,inside,start).orElseThrow().equals(inside);
+        class Capture implements MatchItems.Projection {
+            int cleared,players,blocks;
+            public void move(Room room,Vec3 point){}
+            public void detach(UUID id){}
+            public void impact(Vec3 point,boolean player){
+                assert point.equals(inside);
+                if(player)players++;else blocks++;
+            }
+            public void clear(){cleared++;}
+        }
+        for(int mask=0;mask<4;mask++){
+            var out=new Capture();
+            var f=new MatchItems.Flight(a,start,shot.velocity(),10,out).step();
+            f.finish(inside,(mask&1)!=0,(mask&2)!=0);
+            assert out.cleared==1&&out.players==(mask&1)&&out.blocks==(mask==2?1:0);
+        }
+        var expired=new Capture();
+        new MatchItems.Flight(a,start,shot.velocity(),10,expired).clear();
+        assert expired.cleared==1&&expired.players+expired.blocks==0;
         System.out.println("MatchItemsCheck PASS: eligibility, charges, isolation, expiry, segment collision");
     }
 }
