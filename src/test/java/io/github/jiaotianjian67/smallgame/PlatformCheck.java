@@ -5,6 +5,9 @@ import java.util.*;
 
 public final class PlatformCheck {
     public static void main(String[] args) throws Exception {
+        assert !WinterHub.outside(0,-45,0)&&!WinterHub.outside(-511.9,-62,511.9);
+        assert WinterHub.outside(512,0,0)&&WinterHub.outside(0,80,-512);
+        assert WinterHub.outside(0,-63.1,0);
         var packs=new Packs(Path.of("build"));
         System.out.println(packs.reload());
         var pack=Objects.requireNonNull(packs.all().get("tntrun"));

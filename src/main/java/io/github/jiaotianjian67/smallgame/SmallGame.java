@@ -39,6 +39,8 @@ public final class SmallGame implements ModInitializer {
                 if(session!=null){session.waitForLevel(live.now);session.resetUse();session.invalidate();session.vanilla.clearSide(p);}
             }
         });
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity,source,amount)->
+            !(entity instanceof ServerPlayer p)||live==null||!live.arenas.hub.contains(p.level()));
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount)->{
             if(live==null||!(entity instanceof ServerPlayer p))return true;
             var r=live.seats.get(p.getUUID());
@@ -62,7 +64,7 @@ public final class SmallGame implements ModInitializer {
             if(live!=null)live.disconnect(p);
             Wire.disconnect(p);
         });
-        ServerPlayConnectionEvents.JOIN.register((h,sender,s)->{if(live!=null)live.connect(h.getPlayer());});
+        ServerPlayConnectionEvents.JOIN.register((h,sender,s)->{if(live!=null)live.arrivals.add(h.getPlayer());});
     }
     static void command(CommandSourceStack src,String input){
         if(live==null)throw new IllegalStateException("平台尚未就绪");
@@ -157,7 +159,7 @@ final class Platform {
         serverLobby=Boolean.parseBoolean(System.getProperty("smallgame.serverLobby",Boolean.toString(s.isDedicatedServer())));
     }
     boolean locked(ServerPlayer p){
-        return !stopped && ((serverLobby&&!catalog.isEmpty()) || seats.containsKey(p.getUUID()) || !arenas.hall(p.getUUID()).isEmpty());
+        return !stopped && (arenas.hub.contains(p.level()) || (serverLobby&&!catalog.isEmpty()) || seats.containsKey(p.getUUID()) || !arenas.hall(p.getUUID()).isEmpty());
     }
     private int harvestWrites;
     private void cancelDig(UUID id){
@@ -498,6 +500,7 @@ final class Platform {
                 if(r!=null&&r.game!=null&&!r.spectators.containsKey(id)){confirm(p,"lobby");return;}
                 if(r!=null)remove(r,id,p,false);
                 else if(!arenas.hall(id).isEmpty()){arenas.restore(p);display(p);}
+                else arenas.hub.home(p);
                 s.detail="";open(p,"lobby");
             }
             case "detail"->{
@@ -709,10 +712,14 @@ final class Platform {
             else if(r.game==null)update(r);
         }
     }
-    void connect(ServerPlayer p){
+    // JOIN can fire before vanilla registers the player in its initial level.
+    // Cross-level placement must wait until that registration is complete.
+    final Set<ServerPlayer> arrivals=new LinkedHashSet<>();
+    private void connect(ServerPlayer p){
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
             arenas.restore(p);
+            arenas.hub.home(p);
             if(r==null||!r.offline.containsKey(id))return;
             if(r.returnAt!=0){remove(r,id,null);return;}
             if(r.offline.get(id)<=now){remove(r,id,null);return;}
@@ -727,6 +734,7 @@ final class Platform {
         }
     }
     void disconnect(ServerPlayer p){
+        arrivals.remove(p);
         cancelDig(p.getUUID());
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
@@ -743,6 +751,11 @@ final class Platform {
     void tick(){
         now++;
         long t=System.nanoTime();
+        if(!arrivals.isEmpty()){
+            var joined=List.copyOf(arrivals);
+            arrivals.clear();
+            for(var p:joined)if(!p.hasDisconnected()&&player(p.getUUID())==p)connect(p);
+        }
         try{arenas.tick();}catch(Exception e){SmallGame.LOG.error("Arena tick",e);}
         for(var r:List.copyOf(rooms.values())){
             try{advance(r);}
@@ -753,6 +766,7 @@ final class Platform {
         }
         terrainStep();
         for(var p:server.getPlayerList().getPlayers()){
+            arenas.hub.tick(p,now);
             display(p);
             Session s=sessions.get(p.getUUID());
             if(s==null)continue;

@@ -23,6 +23,7 @@ import net.minecraft.world.level.storage.LevelResource;
 public final class Arenas {
     private final MinecraftServer server;
     private final Path file;
+    final WinterHub hub;
     private final Map<String,Integer> ids = new TreeMap<>();
     private final Set<String> prepared = new HashSet<>();
     private Set<String> requested = Set.of();
@@ -46,6 +47,7 @@ public final class Arenas {
 
     public Arenas(MinecraftServer server, Path root) {
         this.server = server;
+        hub=new WinterHub(server,root);
         overworldRain = server.overworld().isRaining();
         file = server.getWorldPath(LevelResource.ROOT).resolve("smallgame-arenas.properties");
         try {
@@ -623,7 +625,7 @@ public final class Arenas {
                 && world.getBlockState(floor.above()).isAir() && world.getBlockState(floor.above(2)).isAir();
     }
 
-    private static void teleport(ServerPlayer p,ServerLevel world,double x,double y,double z,float yaw,float pitch) {
+    static void teleport(ServerPlayer p,ServerLevel world,double x,double y,double z,float yaw,float pitch) {
         if(p.level()!=world&&p.containerMenu instanceof Vanilla.Menu)p.closeContainer();
         if (!p.teleportTo(world,x,y,z,Set.of(),yaw,pitch,false)) throw new IllegalStateException("传送失败");
         p.setDeltaMovement(0,0,0);
@@ -765,6 +767,11 @@ public final class Arenas {
         if(field!=null)field.participants.remove(p.getUUID());
         waiting.remove(p.getUUID());
         s.apply(p);
+        if(hub.contains(s.world)){
+            hub.home(p);
+            saved.remove(p.getUUID());
+            return;
+        }
         BlockPos b = BlockPos.containing(s.x,s.y,s.z).below();
         var box = p.getBoundingBox().move(s.x-p.getX(),s.y-p.getY(),s.z-p.getZ());
         if ((safe(s.world,b) || s.abilities.flying() && s.world.isInWorldBounds(b))
