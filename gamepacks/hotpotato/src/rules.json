@@ -16,6 +16,7 @@
     {
       "id": "classic",
       "label": "经典",
+      "description": "接到山芋后，下一刻就能传给第三人。传出者仍有短暂防回传保护。",
       "ownership": {
         "startTicks": 400,
         "decreaseTicks": 40,
@@ -26,7 +27,7 @@
           {"from": 2, "count": 1}
         ],
         "rangeTenths": 25,
-        "cooldownTicks": 10,
+        "cooldownTicks": 0,
         "immunityTicks": 30,
         "duelImmunityTicks": 15,
         "speedPercent": 10,
@@ -85,6 +86,28 @@
         "startTicks": 240,
         "decreaseTicks": 20,
         "minTicks": 100,
+        "randomMinPercent": 100,
+        "hidden": false,
+        "counts": [
+          {"from": 2, "count": 1}
+        ],
+        "rangeTenths": 25,
+        "cooldownTicks": 10,
+        "immunityTicks": 30,
+        "duelImmunityTicks": 15,
+        "speedPercent": 10,
+        "item": "minecraft:baked_potato",
+        "warningTicks": [100, 40]
+      }
+    },
+    {
+      "id": "buffered",
+      "label": "缓冲",
+      "description": "沿用经典倒计时。每次接到山芋后，需等待 0.5 秒才能再传。",
+      "ownership": {
+        "startTicks": 400,
+        "decreaseTicks": 40,
+        "minTicks": 120,
         "randomMinPercent": 100,
         "hidden": false,
         "counts": [

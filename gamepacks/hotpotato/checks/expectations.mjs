@@ -9,11 +9,11 @@ assert.equal(manifest.max, 16)
 assert.equal(manifest.grace, 0)
 assert.equal(manifest.id, 'hotpotato')
 assert.equal(manifest.alias, manifest.id)
-assert.equal(manifest.version, '1.0.0')
-const modes = ['classic', 'mystery', 'multiple', 'speed']
+assert.equal(manifest.version, '1.1.0')
+const modes = ['classic', 'mystery', 'multiple', 'speed', 'buffered']
 const rules=read('rules')
 assert.deepEqual(rules.modes.map(m=>m.id),modes)
-assert.deepEqual(rules.modes.map(m=>m.label),['经典','神秘','多重危机','极速'])
+assert.deepEqual(rules.modes.map(m=>m.label),['经典','神秘','多重危机','极速','缓冲'])
 assert.deepEqual(rules.variables,{})
 assert.deepEqual(rules.events,[{on:'fall',actions:[{op:'eliminate'}]}])
 assert.equal(rules.end,'lastAlive')
@@ -49,7 +49,7 @@ for (const mode of modes) {
     startTicks:mode==='speed'?240:400, decreaseTicks:mode==='speed'?20:40,
     minTicks:mode==='speed'?100:120, randomMinPercent:mode==='mystery'?75:100,
     hidden:mode==='mystery', counts:mode==='multiple'?[{from:2,count:1},{from:6,count:2},{from:11,count:3}]:[{from:2,count:1}],
-    rangeTenths:25, cooldownTicks:10, immunityTicks:30, duelImmunityTicks:15,
+    rangeTenths:25, cooldownTicks:mode==='classic'?0:10, immunityTicks:30, duelImmunityTicks:15,
     speedPercent:10, item:'minecraft:baked_potato', warningTicks:[100,40]
   })
   for (let n=2; n<=16; n++) {
@@ -87,7 +87,7 @@ function scenario(n, mode='classic') {
     owners.delete(a)
     owners.add(b)
     protect.set(a,t+(live.size===2?15:30))
-    ready.set(b,t+10)
+    ready.set(b,t+Math.max(1,rules.modes.find(m=>m.id===mode).ownership.cooldownTicks))
     return true
   }
   function leave(t,id) {
@@ -112,7 +112,13 @@ function scenario(n, mode='classic') {
   return {owners,live,pass,leave,expire,deadline}
 }
 {
-  const a=scenario(3), b=scenario(3)
+  const instant=scenario(3)
+  assert.ok(instant.pass(2,0,1))
+  assert.equal(instant.pass(2,1,2),false)
+  assert.ok(instant.pass(3,1,2))
+  assert.equal(instant.pass(31,2,0),false)
+  assert.ok(instant.pass(32,2,0))
+  const a=scenario(3,'buffered'), b=scenario(3)
   assert.equal(a.pass(0,0,1,2.501),false)
   assert.equal(a.pass(1,0,1,2,false),false)
   assert.equal(a.pass(1,0,2),false)

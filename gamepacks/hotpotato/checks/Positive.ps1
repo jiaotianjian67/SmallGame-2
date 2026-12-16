@@ -1,11 +1,19 @@
-param([Parameter(Mandatory)][string]$CoreRoot)
+param([Parameter(Mandatory)][string]$CoreRoot,[ValidateSet("35","36")][string]$Cooldown)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $CoreRoot).Path
 $dist="$root/dist/0.1.0-rc.14"
 $jar="$dist/smallgame-0.1.0-rc.14.jar"
 $zip="$PSScriptRoot/../releases/1.0.0/candidate-01/hotpotato.zip"
-if((Get-FileHash $jar).Hash -ne '662CD48309A07DB47FF0326B1491F3CA85A57964F77F30B771D4EFCB6B97CCD8'){throw 'Unexpected JAR'}
 if((Get-FileHash $zip).Hash -ne '06DDAB830D37649D232542FFE8DFB7C36415468C452925031BA9B936DC780ABD'){throw 'Unexpected ZIP'}
+if($Cooldown){
+    $dist="$root/dist/0.1.0-rc.$Cooldown"
+    $jar="$dist/smallgame-0.1.0-rc.$Cooldown.jar"
+    $new="$PSScriptRoot/../releases/1.1.0/candidate-01/hotpotato.zip"
+    $expected=if($Cooldown -eq '36'){'040dff6c822ee2fdc1a01ddebb2b7b38263dc601f158073dfb33b734f89e7ca7'}else{'C28A64B577C17C9F7EC987D077A18B44D6DBB2EEE446778731EAF803CCCB5AF6'}
+    if((Get-FileHash $new).Hash -ne 'A8E22AC545B88FFBDBF6FC1B1E9BE3B7C4AD839195BE468ED41DD7F99E3AE7CD'){throw 'Unexpected candidate'}
+}else{$expected='662CD48309A07DB47FF0326B1491F3CA85A57964F77F30B771D4EFCB6B97CCD8'}
+if((Get-FileHash $jar).Hash -ne $expected){throw 'Unexpected JAR'}
+$class=if($Cooldown){'Cooldown'}else{'Positive'}
 $deps=(Get-Content "$root/.local/server.cp" -Raw).Trim().Split([IO.Path]::PathSeparator) |
     Where-Object { $_ -match '\.jar$' -and $_ -notmatch '[\\/]smallgame[^\\/]*\.jar$' }
 $work=Join-Path $PSScriptRoot ('positive-'+[guid]::NewGuid().ToString('N'))
@@ -16,9 +24,9 @@ Push-Location $work
 try {
     foreach($name in 'ColorParty.zip','TNTRun.zip','snowfight.zip'){Copy-Item "$dist/$name" ./packs}
     Copy-Item $zip ./packs
-    & "$($bin)javac" -proc:none -encoding UTF-8 -cp $cp -d . "$PSScriptRoot/Positive.java"
+    & "$($bin)javac" -proc:none -encoding UTF-8 -cp $cp -d . "$PSScriptRoot/$class.java"
     if($LASTEXITCODE){throw "javac $LASTEXITCODE"}
-    & "$($bin)java" '-Dstdout.encoding=UTF-8' -cp $cp io.github.jiaotianjian67.smallgame.Positive
+    & "$($bin)java" '-Dstdout.encoding=UTF-8' -cp $cp "io.github.jiaotianjian67.smallgame.$class" $new $zip
     if($LASTEXITCODE){throw "java $LASTEXITCODE"}
 }finally{
     Pop-Location
