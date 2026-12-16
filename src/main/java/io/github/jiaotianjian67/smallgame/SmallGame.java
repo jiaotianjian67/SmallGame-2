@@ -406,8 +406,9 @@ final class Platform {
         Session s=sessions.get(p.getUUID());
         if(s!=null&&s.key.equals(key)&&!s.page.equals("hud")){
             Room r=seats.get(p.getUUID());
-            s.page=r!=null&&r.game!=null&&!r.building?"hud":"";
+            s.page=r!=null&&!r.building&&(r.game!=null||Wire.enhanced(p))?"hud":"";
             s.invalidate();
+            if(s.page.equals("hud")&&Wire.enhanced(p))render(p);
         }
     }
     void refresh(ServerPlayer p){
@@ -574,7 +575,6 @@ final class Platform {
         if(Wire.enhanced(p))open(p,"room");
         else{
             close(p);
-            tell(p,"右键或背包点击 · 1 控制面板 · 5 准备/取消准备 · 9 离开房间");
         }
         update(r);
     }

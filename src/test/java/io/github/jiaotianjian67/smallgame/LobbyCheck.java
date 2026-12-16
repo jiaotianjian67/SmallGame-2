@@ -47,7 +47,7 @@ public final class LobbyCheck {
         assert scroll.thumb()==0&&!scroll.press(10);
         scroll.resize(120,416);
         scroll.wheel(-1,26);
-        assert scroll.position()==26&&scroll.thumb()>0;
+        assert scroll.position()==13&&scroll.thumb()>0;
         assert scroll.press(scroll.top()+3);
         assert scroll.drag(180)&&scroll.position()==296&&scroll.top()+scroll.thumb()==120;
         assert scroll.drag(-100)&&scroll.position()==0;
@@ -92,7 +92,15 @@ public final class LobbyCheck {
         Pages.preparation(a,id,changed,after,false);
         assert before.equals(after);
         assert initial.getLast().icon().equals("minecraft:gray_dye")&&changed.getLast().icon().equals("minecraft:lime_dye");
-        assert Pages.parameters(a).getFirst().label().equals("准备 1/1");
+        assert Pages.parameters(a,false).stream().map(Field::label).toList()
+            .equals(List.of("开局条件","人数","模式","规则","获胜条件"));
+        var side=Pages.readySidebar(a,10);
+        assert side.page().equals("hud")&&side.buttons().isEmpty();
+        assert side.fields().stream().map(Field::label).toList()
+            .equals(List.of("开局条件","实时人数","人数","模式","规则","获胜条件"));
+        assert side.fields().get(1).value().equals("1 人");
+        assert side.fields().get(2).value().equals(a.pack.min()+"–"+a.pack.max()+" 人");
+        assert side.fields().getFirst().value().equals("全员准备 1/1");
         var roster=new ArrayList<Field>();
         var actions=new ArrayList<Button>();
         Pages.preparation(a,id,roster,actions,true);
@@ -109,7 +117,10 @@ public final class LobbyCheck {
         assert actions.stream().anyMatch(v->v.action().equals("ready"));
         var waitingView=new View("l","room","ready",roster,actions,2,0,0);
         assert Frames.decode(state,Frames.encode(state,waitingView,false)).view().equals(waitingView);
-        assert Pages.parameters(a).getFirst().label().equals("准备 0/1");
+        var previousSide=Frames.decode(null,Frames.encode(null,side,true));
+        var nextSide=Pages.readySidebar(a,11);
+        assert Frames.decode(previousSide,Frames.encode(previousSide,nextSide,false)).view().equals(nextSide);
+        assert nextSide.fields().getFirst().value().equals("全员准备 0/1");
         a.offline.put(id,100L);
         assert Lobby.occupied(List.of(a,empty,b)).equals(List.of(b));
         a.offline.clear();

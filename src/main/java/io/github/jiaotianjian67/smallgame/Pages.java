@@ -15,14 +15,18 @@ final class Pages {
         String text=pack.goal().replaceAll("\\s+"," ").strip();
         return text.codePointCount(0,text.length())<=16?text:text.substring(0,text.offsetByCodePoints(0,15))+"…";
     }
-    static List<Field> parameters(Room r){
+    static List<Field> parameters(Room r,boolean sidebar){
         List<Field> fields=new ArrayList<>();
-        fields.add(f("ready","准备 "+r.ready.size()+"/"+r.members.size(),"全员准备后开局"));
-        fields.add(f("capacity","人数",r.pack.min()+"–"+r.pack.max()+" 人 · 倒计时 "+r.pack.countdown()+" 秒"));
-        if(!r.modes.isEmpty())modeHints(fields,r.selectedMode());
-        else fields.add(f("mode","模式",r.pack.mode()));
-        fields.add(f("rules","规则",r.pack.description()));
+        fields.add(f("sg_ready","开局条件","全员准备 "+r.ready.size()+"/"+r.members.size()));
+        if(sidebar)fields.add(f("online","实时人数",(r.members.size()-r.offline.size())+" 人"));
+        fields.add(f("capacity","人数",r.pack.min()+"–"+r.pack.max()+" 人"));
+        fields.add(f("mode","模式",r.modeLabel()));
+        fields.add(f("rules","规则",goal(r.pack)));
+        fields.add(f("win","获胜条件",WIN));
         return fields;
+    }
+    static View readySidebar(Room r,long now){
+        return new View("","hud",r.pack.name()+" · "+r.slot+" 号房",parameters(r,true),List.of(),now,r.countdown,0);
     }
     static Button currentRoom(Room room){
         return b("当前房间",room.game!=null&&!room.building?"controls":"room","ender_pearl");
@@ -166,7 +170,8 @@ final class Pages {
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
             }
             case "hud"->{
-                if(r==null||r.game==null)return null;
+                if(r==null||r.building)return null;
+                if(r.game==null)return readySidebar(r,platform.now);
                 title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
                 if(!r.modes.isEmpty())fields.add(f("sg_mode","模式",r.modeLabel()));
                 itemHint(r,id,fields,platform.now,Wire.enhanced(p));
@@ -199,7 +204,7 @@ final class Pages {
     }
     static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons,boolean enhanced){
         if(enhanced){
-            fields.addAll(parameters(r));
+            fields.addAll(parameters(r,false));
             buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
         }else{
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
@@ -209,34 +214,12 @@ final class Pages {
             var mode=r.selectedMode();
             if(r.modes.size()>1){
                 UUID leader=r.leader();
-                if(enhanced)fields.add(f("leader","切换后重新准备",r.members.getOrDefault(leader,"暂无")+" 可选择模式"));
                 if(id.equals(leader))for(var m:r.modes)if(m!=mode)
                     buttons.add(b("切换至 "+m.label(),"mode "+m.id(),"repeater"));
             }
         }
         r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
         buttons.add(b("离开房间","leave","barrier"));
-    }
-    static void modeHints(List<Field> fields,Room.Mode mode){
-        fields.add(f("mode","当前模式",mode.label()));
-        var kit=mode.loadout();
-        if(kit!=null){
-            fields.add(new Field("tool","第 "+kit.toolSlot()+" 格左键采集","每层 +"+kit.yieldPerLayer()+" 枚，挖穿后留洞","minecraft:wooden_shovel"));
-            fields.add(new Field("ammo","第 "+kit.firstSlot()+"–"+kit.lastSlot()+" 格右键投掷","初始 "+kit.initial()+" 枚，9 格指南针","minecraft:snowball"));
-        }
-        if(mode.intervalTicks()>0)
-            fields.add(f("grant","定时道具",GrantClock.period(mode.intervalTicks())+"，仅留 1 件"));
-        if(mode.from()>0){
-            fields.add(new Field("grant","击退雪球","第 "+mode.from()+" 轮首发，上限 1 枚","minecraft:snowball"));
-            int next=mode.repeatFrom()>0?mode.repeatFrom():mode.from()+mode.every();
-            String cadence=mode.every()==1?"每轮":"每 "+mode.every()+" 轮";
-            fields.add(f("repeat","后续发放","第 "+next+" 轮起"+cadence+" 1 枚"));
-        }
-        var stages=mode.sparseStages();
-        if(!stages.isEmpty()){
-            int least=stages.stream().mapToInt(Room.Stage::safeCells).min().orElseThrow();
-            fields.add(f("stages","安全格",stages.getFirst().from()+"轮起 · "+stages.size()+"阶段 · 最少"+least+"格"));
-        }
     }
     private static void itemHint(Room r,UUID id,List<Field> fields,long now,boolean showClock){
         if(r.building||r.finished||r.offline.containsKey(id)||r.game.done()||!r.game.alive(id))return;

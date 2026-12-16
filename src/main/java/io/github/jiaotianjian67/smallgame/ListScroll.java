@@ -17,7 +17,7 @@ final class ListScroll {
     int thumb(){return max()==0?0:Math.min(height-1,Math.max(12,height*height/content));}
     int top(){return max()==0?0:(int)Math.round(offset*(height-thumb())/max());}
     void move(double value){offset=Math.clamp(value,0,max());}
-    void wheel(double delta,int row){move(offset-delta*row);}
+    void wheel(double delta,int row){move(offset-delta*row/2.0);}
     boolean press(double y){
         if(max()==0||height<2||y<0||y>=height)return false;
         grab=y>=top()&&y<top()+thumb()?y-top():thumb()/2.0;

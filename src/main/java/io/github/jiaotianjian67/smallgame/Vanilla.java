@@ -166,14 +166,7 @@ final class Vanilla {
         try{p.openMenu(provider);}finally{bar.opening=-1;}
     }
     void preparation(ServerPlayer p,Room r){
-        var fields=new ArrayList<Field>();
-        for(Field f:Pages.parameters(r)){
-            if(!f.id().equals("rules")){fields.add(f);continue;}
-            fields.add(new Field("goal","目标",Pages.goal(r.pack),""));
-            fields.add(new Field("win","胜利",Pages.WIN,""));
-        }
-        fields.add(new Field("keys","快捷栏","1 面板 · 5 准备 · 9 离开",""));
-        sidebar(p,new View("","room",r.pack.name()+" · "+r.slot+" 号房",fields,List.of(),0,0,0));
+        sidebar(p,Pages.readySidebar(r,0));
     }
     private void sidebar(ServerPlayer p,View v){
         if(side==null||!title.equals(v.title())){

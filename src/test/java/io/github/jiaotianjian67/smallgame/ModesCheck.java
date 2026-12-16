@@ -71,11 +71,8 @@ public final class ModesCheck {
         preview.selectMode(A,"late");
         assert preview.selectedMode().sparseStages().equals(List.of(
             new Room.Stage(21,36),new Room.Stage(31,25),new Room.Stage(41,16)));
-        var hints=new ArrayList<Field>();
-        Pages.modeHints(hints,preview.selectedMode());
-        assert hints.size()==4;
-        assert hints.get(1).value().contains("11")&&hints.get(2).value().contains("21");
-        assert hints.getLast().value().equals("21轮起 · 3阶段 · 最少16格");
+        assert preview.selectedMode().from()==11&&preview.selectedMode().repeatFrom()==21;
+        assert preview.modeLabel().equals(preview.selectedMode().label());
         assert delayed.selectedMode().sparseStages().isEmpty();
     }
     public static void main(String[] args){

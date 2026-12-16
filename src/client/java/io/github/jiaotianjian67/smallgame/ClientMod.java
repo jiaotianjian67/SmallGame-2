@@ -11,7 +11,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -24,6 +24,8 @@ import io.github.jiaotianjian67.smallgame.Api.Field;
 import io.github.jiaotianjian67.smallgame.Api.View;
 
 public final class ClientMod implements ClientModInitializer {
+    private static final String VERSION=FabricLoader.getInstance().getModContainer("smallgame")
+        .map(m->m.getMetadata().getVersion().getFriendlyString()).orElse("dev");
     private static final int TEXT=0xffedf6ff, MUTED=0xffa2b7ce, MINT=0xff65ebc0, GOLD=0xffffd079;
     private static final Map<String,ItemStack> icons=new LinkedHashMap<>();
     private static Frames.State base;
@@ -169,14 +171,42 @@ public final class ClientMod implements ClientModInitializer {
         int edge=System.nanoTime()-changed<650_000_000L?GOLD:MINT;
         card(g,x,y,w,22,0xee102236);
         int inset=v.buttons().stream().anyMatch(b->b.action().equals("back"))?44:0;
-        label(g,v.title(),x+8+inset,y+6,w-inset-(v.deadline()>0?62:16),TEXT);
+        label(g,v.page().equals("room")?roomTitle(v.title(),false):v.title(),x+8+inset,y+6,w-inset-(v.deadline()>0?62:16),TEXT);
         if(v.deadline()>0) {
             long left=Math.max(0,v.deadline()-now());
             label(g,((left+19)/20)+" 秒",x+w-45,y+6,42,left<=60?GOLD:MINT);
             g.fill(x+2,y+20,x+2+(int)((w-4)*Math.min(1,left/(double)timerSpan)),y+22,edge);
         } else g.fill(x+4,y+20,x+34,y+22,edge);
     }
+    private static String roomTitle(String title,boolean footer){
+        int split=title.lastIndexOf(" · ");
+        if(split<0)return footer?"":title;
+        return footer?title.substring(split+3):title.substring(0,split);
+    }
+    private static void readyCard(GuiGraphicsExtractor g){
+        var fields=view().fields();
+        var font=Minecraft.getInstance().font;
+        int width=font.width(view().title())+22;
+        for(var field:fields)width=Math.max(width,font.width(field.label())+font.width(field.value())+30);
+        width=Math.min(Math.max(146,width),g.guiWidth()/2-6);
+        int height=28+fields.size()*15;
+        int x=g.guiWidth()-width-5,y=Math.max(4,(g.guiHeight()-height)/2);
+        card(g,x,y,width,height,0xe9101d2c);
+        card(g,x+2,y+2,width-4,18,0xf31b3449);
+        g.fill(x+4,y+6,x+6,y+16,MINT);
+        label(g,view().title(),x+11,y+7,width-17,TEXT);
+        for(int i=0;i<fields.size();i++){
+            var f=fields.get(i);
+            int top=y+25+i*15;
+            label(g,f.label(),x+7,top,44,MUTED);
+            int available=width-20-font.width(f.label());
+            label(g,f.value(),x+width-7-Math.min(available,font.width(f.value())),top,available,i==0?MINT:TEXT);
+        }
+    }
     private static void drawHud(GuiGraphicsExtractor g) {
+        if(!view().fields().isEmpty()&&view().fields().getFirst().id().equals("sg_ready")){
+            readyCard(g);return;
+        }
         int w=Math.min(220,g.guiWidth()-16);
         int center=(g.guiWidth()-w)/2;
         header(g,center,5,w);
@@ -236,12 +266,11 @@ public final class ClientMod implements ClientModInitializer {
             super.onClose();
         }
         void update(boolean reset) {
-            if(reset) {offset=0;buttonPage=0;infoScroll.reset();listScroll.reset();}
+            if(reset) {offset=0;buttonPage=0;listScroll.reset();}
             rebuildWidgets();
         }
         private void button(String title,int bx,int by,int bw,Runnable action) {
-            addRenderableWidget(Button.builder(Component.literal(title),b->action.run())
-                .bounds(bx,by,bw,20).build());
+            controls.add(new Control(bx,by,bw,20,title,action,-2,null));
         }
         private void choose(String action){
             if(waiting!=0||!visible)return;
@@ -249,18 +278,29 @@ public final class ClientMod implements ClientModInitializer {
             request(Frames.ACTION,action);
         }
         private boolean directory;
-        private static final class Tile extends Button {
-            private final int index;
-            private final Api.Button option;
-            Tile(int x,int y,int width,int height,int index,Api.Button option,String title,Runnable click){
-                super(x,y,width,height,Component.literal(title),b->click.run(),DEFAULT_NARRATION);
-                this.index=index;
-                this.option=option;
-                active=option!=null;
+        private final List<Control> controls=new ArrayList<>();
+        private int focus=-1;
+        private record Control(int x,int y,int width,int height,String text,Runnable action,int index,Api.Button tile){
+            boolean contains(double mx,double my){
+                return mx>=x&&mx<x+width&&my>=y&&my<y+height;
             }
-            @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float delta){
-                int x=getX(),y=getY(),w=getWidth(),h=getHeight(),cy=y+h/2;
-                boolean hover=isHoveredOrFocused();
+            void draw(GuiGraphicsExtractor g,int mx,int my,boolean focused){
+                boolean hover=contains(mx,my)||focused;
+                int w=width,h=height,cy=y+h/2;
+                var font=Minecraft.getInstance().font;
+                if(index==-2){
+                    boolean primary=text.equals("准备")||text.equals("确认")||text.equals("继续");
+                    boolean danger=text.contains("离开")||text.contains("退出");
+                    int fill=primary?0xff216b60:danger?0xff512f40:0xff1c344b;
+                    int accent=primary?MINT:danger?0xffffa69b:0xff9abbd2;
+                    card(g,x,y,w,h,hover?accent:primary?0xff378e7d:danger?0xff794654:0xff304c63);
+                    card(g,x+1,y+1,w-2,h-2,hover?(primary?0xff277e6d:danger?0xff673547:0xff264862):fill);
+                    label(g,text,x+Math.max(3,(w-font.width(text))/2),cy-4,w-6,primary||hover?TEXT:danger?0xffffb2ac:0xffd5e6f1);
+                    if(hover&&font.width(text)>w-6)g.setTooltipForNextFrame(Component.literal(text),mx,my);
+                    return;
+                }
+                boolean active=action!=null;
+                var option=tile;
                 card(g,x,y,w,h,hover&&active?0xff30556a:0xff1a3044);
                 String tip;
                 if(index<0){
@@ -269,7 +309,6 @@ public final class ClientMod implements ClientModInitializer {
                         case "profile"->"个人";case "points"->"积分";case "history"->"战绩";
                         case "occupied"->"房间";default->"服务器";
                     };
-                    var font=Minecraft.getInstance().font;
                     if(font.width(name)>w-2)name="服务";
                     g.text(font,name,x+(w-font.width(name))/2,y+21,hover?GOLD:TEXT,false);
                     tip=option.label();
@@ -285,6 +324,26 @@ public final class ClientMod implements ClientModInitializer {
                 if(hover)g.setTooltipForNextFrame(Component.literal(tip),mx,my);
             }
         }
+        private void drawControls(GuiGraphicsExtractor g,int mx,int my){
+            for(int i=0;i<controls.size();i++)controls.get(i).draw(g,mx,my,i==focus);
+        }
+        @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent e){
+            if(e.key()==org.lwjgl.glfw.GLFW.GLFW_KEY_TAB&&!controls.isEmpty()){
+                int step=(e.modifiers()&org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT)!=0?-1:1;
+                if(focus<0&&step<0)focus=0;
+                for(int n=0;n<controls.size();n++){
+                    focus=Math.floorMod(focus+step,controls.size());
+                    if(controls.get(focus).action()!=null)break;
+                }
+                return true;
+            }
+            if(focus>=0&&(e.key()==org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER||e.key()==org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE)){
+                var run=controls.get(focus).action();
+                if(run!=null)run.run();
+                return true;
+            }
+            return super.keyPressed(e);
+        }
         private void directoryWidgets(){
             var v=view();
             int inner=w-16,top=y+32;
@@ -293,8 +352,8 @@ public final class ClientMod implements ClientModInitializer {
                 int slot=Lobby.slot(option.action());
                 if(slot>=0){
                     int left=inner*slot/9;
-                    addRenderableWidget(new Tile(x+8+left,top,inner*(slot+1)/9-left-2,34,-1,
-                        option,option.label(),()->choose(option.action())));
+                    controls.add(new Control(x+8+left,top,inner*(slot+1)/9-left-2,34,
+                        option.label(),()->choose(option.action()),-1,option));
                 }else if(!option.action().startsWith("detail ")&&!option.action().startsWith("join "))footer.add(option);
             }
             if(v.page().equals("lobby"))top+=40;
@@ -304,7 +363,7 @@ public final class ClientMod implements ClientModInitializer {
                 var field=v.fields().get(i);
                 String action=Lobby.action(field);
                 var option=v.buttons().stream().filter(b->b.action().equals(action)).findFirst().orElse(null);
-                addRenderableWidget(new Tile(x+8,top+i*step,inner,step-2,i,option,field.label(),()->choose(action)));
+                controls.add(new Control(x+8,top+i*step,inner,step-2,field.label(),option==null?null:()->choose(action),i,option));
             }
             int cell=inner/(footer.size()+1);
             for(int i=0;i<footer.size();i++){
@@ -314,7 +373,7 @@ public final class ClientMod implements ClientModInitializer {
             button("关闭",x+8+footer.size()*cell,bottom,cell-2,this::onClose);
         }
         private int contentRows(){return view().fields().size();}
-        private final ListScroll infoScroll=new ListScroll(),listScroll=new ListScroll();
+        private final ListScroll listScroll=new ListScroll();
         private int listX,listY,listH,listW,infoW,first,rowHeight,windowStart,total;
         private boolean listing,players;
         private List<Api.Button> footer=List.of();
@@ -345,7 +404,6 @@ public final class ClientMod implements ClientModInitializer {
             listW=x+w-8-listX;
             rowHeight=players?26:36;
             listScroll.resize(listH,total*rowHeight);
-            infoScroll.resize(listH,first*32);
         }
         private boolean inside(double mx,double my){
             return my>=listY&&my<listY+listH&&mx>=x+8&&mx<listX+listW;
@@ -364,18 +422,21 @@ public final class ClientMod implements ClientModInitializer {
             if(infoW>0){
                 int left=x+8;
                 label(g,players?"房间设置":"玩法说明",left+2,listY-15,infoW,MINT);
-                g.enableScissor(left,listY,left+infoW-9,listY+listH);
+                int step=Math.min(35,listH/Math.max(1,first));
                 for(int i=0;i<first;i++){
-                    int top=listY+i*32-infoScroll.position();
-                    if(top+32<=listY||top>=listY+listH)continue;
+                    int top=listY+i*step;
                     var f=view().fields().get(i);
-                    label(g,f.label(),left+2,top+3,infoW-14,MUTED);
-                    label(g,value(f),left+2,top+15,infoW-14,TEXT);
-                    if(inside(mx,my)&&mx<left+infoW-9&&my>=top&&my<top+31)
+                    if(step>=23){
+                        label(g,f.label(),left+2,top+1,infoW-5,MUTED);
+                        label(g,value(f),left+2,top+12,infoW-5,TEXT);
+                    }else{
+                        int valueX=font.width(f.label())+9;
+                        label(g,f.label(),left+2,top+2,valueX-5,MUTED);
+                        label(g,value(f),left+valueX,top+2,infoW-valueX-2,TEXT);
+                    }
+                    if(inside(mx,my)&&mx<left+infoW&&my>=top&&my<top+step)
                         g.setTooltipForNextFrame(Component.literal(f.label()+" · "+value(f)),mx,my);
                 }
-                g.disableScissor();
-                if(infoScroll.max()>0)track(g,left+infoW,infoScroll,mx>=left+infoW-9&&mx<left+infoW);
             }
             label(g,players?"玩家列表 · "+total:"房间列表",listX+2,listY-15,listW-10,MINT);
             g.enableScissor(listX,listY,right-9,listY+listH);
@@ -430,10 +491,16 @@ public final class ClientMod implements ClientModInitializer {
             label(g,name,bx+Math.max(3,(bw-font.width(name))/2),top+12,bw-5,action==null?MUTED:hot?0xff102236:TEXT);
         }
         @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
+            if(e.button()==0){
+                focus=-1;
+                for(var control:controls)if(control.contains(e.x(),e.y())){
+                    if(control.action()!=null)control.action().run();
+                    return true;
+                }
+            }
             if(listing&&e.button()==0&&inside(e.x(),e.y())){
                 int right=listX+listW;
                 if(e.x()>=right-9)return listScroll.press(e.y()-listY);
-                if(infoW>0&&e.x()>=x+infoW-1&&e.x()<x+8+infoW)return infoScroll.press(e.y()-listY);
                 if(!players&&e.x()>=listX){
                     int i=(int)((e.y()-listY+listScroll.position())/rowHeight);
                     int index=first+i-windowStart;
@@ -447,15 +514,16 @@ public final class ClientMod implements ClientModInitializer {
             return super.mouseClicked(e,twice);
         }
         @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy){
-            if(listing&&e.button()==0&&(listScroll.drag(e.y()-listY)||infoScroll.drag(e.y()-listY)))return true;
+            if(listing&&e.button()==0&&listScroll.drag(e.y()-listY))return true;
             return super.mouseDragged(e,dx,dy);
         }
         @Override public boolean mouseReleased(MouseButtonEvent e){
-            listScroll.release();infoScroll.release();
+            listScroll.release();
             return super.mouseReleased(e);
         }
         @Override protected void init() {
             if(base==null) return;
+            controls.clear();focus=-1;
             w=Math.min(396,width-16); h=Math.min(316,height-16);
             x=(width-w)/2; y=(height-h)/2;
             if(view().buttons().stream().anyMatch(Panel::back))
@@ -492,8 +560,8 @@ public final class ClientMod implements ClientModInitializer {
             if(base==null||directory) return false;
             if(listing){
                 if(!inside(mouseX,mouseY))return false;
-                if(mouseX<listX&&infoScroll.max()>0)infoScroll.wheel(dy,32);
-                else listScroll.wheel(dy,rowHeight);
+                if(mouseX<listX)return false;
+                listScroll.wheel(dy,rowHeight);
                 return true;
             }
             offset=Math.clamp(offset-(int)Math.signum(dy),0,Math.max(0,contentRows()-rows));
@@ -503,7 +571,7 @@ public final class ClientMod implements ClientModInitializer {
             if(base==null) return;
             card(g,x,y,w,h,0xf7101927);
             header(g,x+5,y+5,w-10);
-            if(directory){super.extractRenderState(g,mx,my,delta);return;}
+            if(directory){drawControls(g,mx,my);return;}
             if(listing)renderLists(g,mx,my);
             else for(int i=0;i<rows && offset+i<view().fields().size();i++) {
                 var f=view().fields().get(offset+i);
@@ -520,8 +588,10 @@ public final class ClientMod implements ClientModInitializer {
             String status=waiting>0?"等待确认…":footer.size()>capacity?
                 "操作 "+(buttonPage+1)+"/"+((footer.size()+capacity-1)/capacity):
                 !listing&&contentRows()>rows?(offset+1)+"–"+(offset+rows)+" / "+contentRows():"SmallGame";
-            label(g,status,x+111,y+h-20,w-180,MUTED);
-            super.extractRenderState(g,mx,my,delta);
+            if(view().page().equals("room")){
+                label(g,"SmallGame v"+VERSION+"   "+roomTitle(view().title(),true),x+9,y+h-20,w-80,MUTED);
+            }else label(g,status,x+111,y+h-20,w-180,MUTED);
+            drawControls(g,mx,my);
         }
     }
 }
