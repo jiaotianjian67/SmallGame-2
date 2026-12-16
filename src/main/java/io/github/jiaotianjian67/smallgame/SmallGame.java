@@ -490,11 +490,18 @@ final class Platform {
                 if(r==null)throw new IllegalStateException("尚未加入");
                 open(p,r.game==null||r.building?"room":"hud");
             }
+            case "limits"->{
+                if(r==null||a.length!=2||!a[1].matches("[0-9]{1,2} +[0-9]{1,2}"))
+                    throw new IllegalArgumentException("入房后使用 /sg limits 最低人数 上限");
+                var bounds=a[1].split(" +");
+                r.limits(id,Integer.parseInt(bounds[0]),Integer.parseInt(bounds[1]),now);
+                open(p,"room");update(r);
+            }
             case "mode"->{
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定模式");
                 var previous=r.selectedMode();
                 r.selectMode(id,a[1]);
-                if(previous!=r.selectedMode())announce(r,"模式已切换为 "+r.modeLabel()+"，请重新准备");
+                if(previous!=r.selectedMode())announce(r,"模式已切换为 "+r.modeLabel());
                 open(p,"room");update(r);
             }
             case "ready","unready"->{
@@ -612,7 +619,7 @@ final class Platform {
             String error=arenas.enterHall(p,r.pack.id());
             if(error.isEmpty()){
                 s.detail=r.pack.id();
-                tell(p,"已返回 "+r.pack.name()+" 大厅 · 第一格打开面板 · /sg lobby 返回主城");
+                tell(p,"已返回 "+r.pack.name()+" 大厅 · 第一格打开面板 · /hub 返回主城");
             }else tell(p,error+"，恢复入场前位置");
         }
         if(s.detail.isEmpty())arenas.restore(p);

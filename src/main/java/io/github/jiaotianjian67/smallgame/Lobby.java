@@ -59,7 +59,7 @@ final class Lobby {
         String status=mine?"当前房间":!reason.isEmpty()?reason:other!=null&&other.countdown>0?"倒计时中":"可加入";
         String label=(occupied?pinned.name()+" · ":"")+slot+" 号房";
         String mode=other==null?pinned.mode():other.modeLabel();
-        String value=count+"/"+pinned.max()+" 人"+(online<count?"（在线 "+online+"）":"")+" · "+mode+" · "+status;
+        String value=count+"/"+(other==null?pinned.max():other.maximum())+" 人"+(online<count?"（在线 "+online+"）":"")+" · "+mode+" · "+status;
         var field=new Field("seat_"+pack.id()+":"+slot,label,value,pinned.icon());
         fields.add(field);
         if(mine||reason.isEmpty()){
@@ -72,7 +72,7 @@ final class Lobby {
         int count=r.members.size(), online=count-r.offline.size();
         String status=reason.isEmpty()?(r.countdown>0?"倒计时中":"可加入"):reason;
         String label=r.pack.name()+" · "+r.slot+" 号房";
-        String value=r.modeLabel()+" · "+count+"/"+r.pack.max()+" 人"
+        String value=r.modeLabel()+" · "+count+"/"+r.maximum()+" 人"
             +(online<count?"（在线 "+online+"）":"")+" · "+status;
         Field tile=new Field("seat_"+r.key,label,value,r.pack.icon());
         fields.add(tile);

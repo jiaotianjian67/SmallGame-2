@@ -41,8 +41,19 @@ final class Room {
     String lockedWinnerName;
     boolean finished,building;
     final UUID match=UUID.randomUUID();
+    private int minimum,maximum;
+    int minimum(){return minimum;}
+    int maximum(){return maximum;}
+    void limits(UUID id,int min,int max,long now){
+        if(game!=null||building||finished||!id.equals(leader()))
+            throw new IllegalStateException("仅首位在线成员可在建场前调整人数");
+        if(min<pack.min()||max>pack.max()||min>max||max<members.size())
+            throw new IllegalArgumentException("人数须在 "+pack.min()+"–"+pack.max()+" 内，上限不能低于最低人数或已占席位");
+        minimum=min;maximum=max;
+        evaluate(now);
+    }
     Room(Pack pack,int slot){
-        this.pack=pack;this.slot=slot;key=pack.id()+":"+slot;
+        this.pack=pack;minimum=pack.min();maximum=pack.max();this.slot=slot;key=pack.id()+":"+slot;
         modes=modes(pack);
         selected=modes.isEmpty()?null:modes.getFirst();
     }
@@ -76,12 +87,12 @@ final class Room {
         return null;
     }
     void selectMode(UUID id,String mode){
-        if(game!=null||finished)throw new IllegalStateException("开局后不能更改模式");
+        if(game!=null||building||finished)throw new IllegalStateException("开局后不能更改模式");
         if(!id.equals(leader()))throw new IllegalStateException("只有首位在线成员可以更改模式");
         Mode next=modes.stream().filter(m->m.id().equals(mode)).findFirst()
             .orElseThrow(()->new IllegalArgumentException("当前房间没有这个模式"));
         if(selected==next)return;
-        selected=next;ready.clear();countdown=0;
+        selected=next;
     }
     void grantItems(){grantItems(start);}
     boolean grantItems(long now){
@@ -160,7 +171,7 @@ final class Room {
         if(opening!=null)return opening.hovering()?"等待释放":"地图预览中";
         if(building)return "建场中";
         if(game!=null)return "比赛中";
-        if(members.size()>=pack.max())return "已满";
+        if(members.size()>=maximum)return "已满";
         return "";
     }
     void add(UUID id,String name,Pack current){
@@ -175,7 +186,7 @@ final class Room {
         evaluate(now);
     }
     void evaluate(long now){
-        if(members.size()<pack.min()||ready.size()!=members.size()||!offline.isEmpty())countdown=0;
+        if(members.size()<minimum||ready.size()!=members.size()||!offline.isEmpty())countdown=0;
         else if(countdown==0)countdown=now+20L*pack.countdown();
     }
     void remove(UUID id,long now){

@@ -171,7 +171,13 @@ public final class ClientMod implements ClientModInitializer {
         int edge=System.nanoTime()-changed<650_000_000L?GOLD:MINT;
         card(g,x,y,w,22,0xee102236);
         int inset=v.buttons().stream().anyMatch(b->b.action().equals("back"))?44:0;
-        label(g,v.page().equals("room")?roomTitle(v.title(),false):v.title(),x+8+inset,y+6,w-inset-(v.deadline()>0?62:16),TEXT);
+        String heading=switch(v.page()){
+            case "room","detail"->roomTitle(v.title(),false);
+            default->v.title();
+        };
+        int space=w-2*Math.max(inset+6,v.deadline()>0?48:6);
+        var font=Minecraft.getInstance().font;
+        label(g,heading,x+(w-Math.min(space,font.width(heading)))/2,y+6,space,TEXT);
         if(v.deadline()>0) {
             long left=Math.max(0,v.deadline()-now());
             label(g,((left+19)/20)+" 秒",x+w-45,y+6,42,left<=60?GOLD:MINT);
@@ -186,21 +192,26 @@ public final class ClientMod implements ClientModInitializer {
     private static void readyCard(GuiGraphicsExtractor g){
         var fields=view().fields();
         var font=Minecraft.getInstance().font;
-        int width=font.width(view().title())+22;
-        for(var field:fields)width=Math.max(width,font.width(field.label())+font.width(field.value())+30);
-        width=Math.min(Math.max(146,width),g.guiWidth()/2-6);
-        int height=28+fields.size()*15;
+        int width=Math.min(110,g.guiWidth()/2-6);
+        int height=26;
+        for(var f:fields){
+            boolean below=f.id().equals("win")||font.width(f.label())+font.width(f.value())>width-18;
+            height+=13+(below?11*font.split(Component.literal(f.value()),width-14).size():0);
+        }
         int x=g.guiWidth()-width-5,y=Math.max(4,(g.guiHeight()-height)/2);
         card(g,x,y,width,height,0xe9101d2c);
         card(g,x+2,y+2,width-4,18,0xf31b3449);
         g.fill(x+4,y+6,x+6,y+16,MINT);
         label(g,view().title(),x+11,y+7,width-17,TEXT);
-        for(int i=0;i<fields.size();i++){
-            var f=fields.get(i);
-            int top=y+25+i*15;
-            label(g,f.label(),x+7,top,44,MUTED);
-            int available=width-20-font.width(f.label());
-            label(g,f.value(),x+width-7-Math.min(available,font.width(f.value())),top,available,i==0?MINT:TEXT);
+        int top=y+24;
+        for(var f:fields){
+            label(g,f.label(),x+7,top,width-14,MUTED);
+            int color=f.id().equals("sg_ready")?MINT:TEXT;
+            if(f.id().equals("win")||font.width(f.label())+font.width(f.value())>width-18){
+                for(var line:font.split(Component.literal(f.value()),width-14))
+                    g.text(font,line,x+7,top+=11,color,false);
+            }else g.text(font,f.value(),x+width-7-font.width(f.value()),top,color,false);
+            top+=13;
         }
     }
     private static void drawHud(GuiGraphicsExtractor g) {
@@ -324,10 +335,84 @@ public final class ClientMod implements ClientModInitializer {
                 if(hover)g.setTooltipForNextFrame(Component.literal(tip),mx,my);
             }
         }
+        private int[] limits;
+        private Api.Button cycle;
+        private int editing=-1;
+        private String digits="";
+        private final int[] input=new int[2];
+        private String limitAction(int which,int n){
+            return "limits "+(which==0?n:limits[0])+" "+(which==1?n:limits[1]);
+        }
+        private boolean allowed(String action){
+            return view().buttons().stream().anyMatch(b->b.action().equals(action));
+        }
+        private void change(int which,int n){
+            String action=limitAction(which,n);
+            if(!allowed(action))return;
+            editing=-1;
+            if(n!=limits[which])choose(action);
+        }
+        private void stepper(int which,int left,int top,int width){
+            for(int delta:new int[]{-1,1}){
+                int n=limits[which]+delta;
+                if(allowed(limitAction(which,n)))
+                    controls.add(new Control(delta<0?left:left+width-18,top,18,17,delta<0?"−":"+",()->change(which,n),-2,null));
+            }
+            input[which]=controls.size();
+            controls.add(new Control(left+20,top,width-40,17,""+limits[which],()->{
+                editing=which;digits="";
+            },-2,null));
+        }
+        private void settings(){
+            limits=null;cycle=null;editing=-1;
+            if(!players)return;
+            int left=x+40,width=infoW-34,top=listY+17;
+            for(var b:view().buttons()){
+                if(limits==null&&b.action().matches("limits [0-9]{1,2} [0-9]{1,2}")){
+                    var parts=b.action().split(" ");
+                    limits=new int[]{Integer.parseInt(parts[1]),Integer.parseInt(parts[2])};
+                    stepper(0,left,top,width);
+                    stepper(1,left,top+19,width);
+                }
+                if(b.action().startsWith("mode ")&&cycle==null)cycle=b;
+            }
+            if(cycle!=null){
+                String current=view().fields().stream().filter(f->f.id().equals("mode")).findFirst().orElseThrow().value();
+                controls.add(new Control(left,top+(limits==null?17:39),width,17,current+"  ›",()->choose(cycle.action()),-2,null));
+            }
+        }
+        @Override public boolean charTyped(net.minecraft.client.input.CharacterEvent e){
+            if(editing<0)return super.charTyped(e);
+            if(e.codepoint()>='0'&&e.codepoint()<='9'&&digits.length()<2)digits+=e.codepointAsString();
+            return true;
+        }
+        private void pageStamp(GuiGraphicsExtractor g){
+            String page=switch(view().page()){
+                case "room","detail","lobby"->roomTitle(view().title(),true);
+                default->view().title();
+            };
+            label(g,"SmallGame v"+VERSION+" · "+page,x+9,y+h-15,w-(listing&&!players&&!directory?80:18),MUTED);
+        }
         private void drawControls(GuiGraphicsExtractor g,int mx,int my){
             for(int i=0;i<controls.size();i++)controls.get(i).draw(g,mx,my,i==focus);
+            if(editing>=0){
+                var field=controls.get(input[editing]);
+                boolean valid=!digits.isEmpty()&&allowed(limitAction(editing,Integer.parseInt(digits)));
+                card(g,field.x(),field.y(),field.width(),field.height(),0xff102236);
+                String text=digits+"_";
+                label(g,text,field.x()+(field.width()-font.width(text))/2,field.y()+4,field.width(),valid?MINT:GOLD);
+                g.setTooltipForNextFrame(Component.literal(valid?"回车确认 · Esc 取消":"输入有效人数 · Esc 取消"),field.x(),field.y()+30);
+            }
         }
         @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent e){
+            if(editing>=0){
+                switch(e.key()){
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE -> editing=-1;
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE -> {if(!digits.isEmpty())digits=digits.substring(0,digits.length()-1);}
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER,org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER -> {if(!digits.isEmpty())change(editing,Integer.parseInt(digits));}
+                }
+                return true;
+            }
             if(e.key()==org.lwjgl.glfw.GLFW.GLFW_KEY_TAB&&!controls.isEmpty()){
                 int step=(e.modifiers()&org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT)!=0?-1:1;
                 if(focus<0&&step<0)focus=0;
@@ -357,7 +442,7 @@ public final class ClientMod implements ClientModInitializer {
                 }else if(!option.action().startsWith("detail ")&&!option.action().startsWith("join "))footer.add(option);
             }
             if(v.page().equals("lobby"))top+=40;
-            int bottom=y+h-28;
+            int bottom=y+h-42;
             int step=Math.min(38,(bottom-top-2)/4);
             for(int i=0;i<v.fields().size();i++){
                 var field=v.fields().get(i);
@@ -394,7 +479,7 @@ public final class ClientMod implements ClientModInitializer {
                 windowStart=Integer.parseInt(fields.getFirst().label());
                 total=Integer.parseInt(fields.getFirst().value());
             }
-            footer=view().buttons().stream().filter(b->!back(b)&&(!listing||
+            footer=view().buttons().stream().filter(b->!back(b)&&!(players&&(b.action().startsWith("limits ")||b.action().startsWith("mode ")))&&(!listing||
                 (!b.action().startsWith("join ")&&!b.action().startsWith("occupied ")))).toList();
         }
         private void layoutLists(int bottom){
@@ -402,7 +487,7 @@ public final class ClientMod implements ClientModInitializer {
             infoW=view().page().equals("occupied")?0:(w-24)*(players?48:36)/100;
             listX=x+8+(infoW==0?0:infoW+8);
             listW=x+w-8-listX;
-            rowHeight=players?26:36;
+            rowHeight=players?26:34;
             listScroll.resize(listH,total*rowHeight);
         }
         private boolean inside(double mx,double my){
@@ -422,19 +507,35 @@ public final class ClientMod implements ClientModInitializer {
             if(infoW>0){
                 int left=x+8;
                 label(g,players?"房间设置":"玩法说明",left+2,listY-15,infoW,MINT);
-                int step=Math.min(35,listH/Math.max(1,first));
+                int top=listY;
                 for(int i=0;i<first;i++){
-                    int top=listY+i*step;
                     var f=view().fields().get(i);
-                    if(step>=23){
-                        label(g,f.label(),left+2,top+1,infoW-5,MUTED);
-                        label(g,value(f),left+2,top+12,infoW-5,TEXT);
+                    int start=top;
+                    if(players&&limits!=null&&f.id().equals("capacity")){
+                        label(g,"最低",left+2,top+4,32,MUTED);
+                        label(g,"上限",left+2,top+23,32,MUTED);
+                        top+=39;
+                    }else if(players&&cycle!=null&&f.id().equals("mode")){
+                        label(g,"模式",left+2,top+4,32,MUTED);
+                        top+=21;
+                    }else if(players&&!f.id().equals("win")&&!f.id().equals("rules")){
+                        int dx=font.width(f.label())+9;
+                        label(g,f.label(),left+2,top+2,dx-4,MUTED);
+                        label(g,value(f),left+dx,top+2,infoW-dx,TEXT);
+                        top+=17;
                     }else{
-                        int valueX=font.width(f.label())+9;
-                        label(g,f.label(),left+2,top+2,valueX-5,MUTED);
-                        label(g,value(f),left+valueX,top+2,infoW-valueX-2,TEXT);
+                        label(g,f.label(),left+2,top,infoW-4,MUTED);
+                        top+=11;
+                        int bottom=listY+listH-(i+1<first?25:0);
+                        for(var line:font.split(Component.literal(value(f)),infoW-4)){
+                            if(top+9>bottom)break;
+                            g.text(font,line,left+2,top,TEXT,false);
+                            top+=10;
+                        }
+                        top=Math.min(bottom,top+4);
                     }
-                    if(inside(mx,my)&&mx<left+infoW&&my>=top&&my<top+step)
+                    if(inside(mx,my)&&mx<left+infoW&&my>=start&&my<top&&
+                        !(players&&(f.id().equals("capacity")||f.id().equals("mode"))))
                         g.setTooltipForNextFrame(Component.literal(f.label()+" · "+value(f)),mx,my);
                 }
             }
@@ -471,27 +572,33 @@ public final class ClientMod implements ClientModInitializer {
             String action=Lobby.action(f);
             return view().buttons().stream().filter(b->b.action().equals(action)).findFirst().orElse(null);
         }
-        private int actionWidth(){return Math.clamp(listW/3,66,86);}
+        private int actionWidth(){return Math.clamp(listW/3,64,86);}
         private boolean onAction(double mx,double my,int top){
             int end=listX+listW-16;
-            return mx>=end-actionWidth()&&mx<end&&my>=top+6&&my<top+27;
+            return mx>=end-actionWidth()&&mx<end&&my>=top+1&&my<top+18;
         }
         private void roomRow(GuiGraphicsExtractor g,Field f,int top,boolean hover,int mx,int my){
             int width=listW-11,bw=actionWidth(),bx=listX+width-5-bw;
-            card(g,listX,top,width,33,hover?0xff253f56:0xff1a3044);
+            card(g,listX,top,width,31,hover?0xff253f56:0xff1a3044);
             var action=option(f);
             boolean empty=f.id().equals("empty");
             int textW=width-14-(empty?0:bw+6);
             label(g,f.label(),listX+6,top+5,textW,TEXT);
-            label(g,f.value(),listX+6,top+18,textW,MUTED);
+            label(g,f.value(),listX+6,top+20,width-12,MUTED);
             if(empty)return;
             boolean hot=action!=null&&onAction(mx,my,top);
-            card(g,bx,top+6,bw,21,action==null?0xff263643:hot?0xff55d8bf:0xff28695f);
+            card(g,bx,top+1,bw,17,action==null?0xff263643:hot?0xff55d8bf:0xff28695f);
             String name=action==null?"暂不可用":action.label();
-            label(g,name,bx+Math.max(3,(bw-font.width(name))/2),top+12,bw-5,action==null?MUTED:hot?0xff102236:TEXT);
+            label(g,name,bx+Math.max(3,(bw-font.width(name))/2),top+5,bw-5,action==null?MUTED:hot?0xff102236:TEXT);
         }
         @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
             if(e.button()==0){
+                if(editing>=0&&!controls.get(input[editing]).contains(e.x(),e.y())){
+                    if(!digits.isEmpty()&&allowed(limitAction(editing,Integer.parseInt(digits)))&&Integer.parseInt(digits)!=limits[editing]){
+                        change(editing,Integer.parseInt(digits));return true;
+                    }
+                    editing=-1;
+                }
                 focus=-1;
                 for(var control:controls)if(control.contains(e.x(),e.y())){
                     if(control.action()!=null)control.action().run();
@@ -523,8 +630,12 @@ public final class ClientMod implements ClientModInitializer {
         }
         @Override protected void init() {
             if(base==null) return;
-            controls.clear();focus=-1;
-            w=Math.min(396,width-16); h=Math.min(316,height-16);
+            controls.clear();focus=-1;editing=-1;
+            w=Math.min(297,width-12); h=Math.min(237,height-12);
+            if(view().page().equals("detail")&&!view().fields().isEmpty()){
+                int lines=font.split(Component.literal(view().fields().getFirst().value()),(w-24)*36/100-4).size();
+                h=Math.min(height-12,Math.max(h,143+lines*10));
+            }
             x=(width-w)/2; y=(height-h)/2;
             if(view().buttons().stream().anyMatch(Panel::back))
                 button("← 返回",x+6,y+5,42,()->choose("back"));
@@ -532,12 +643,12 @@ public final class ClientMod implements ClientModInitializer {
             listing=false;
             if(directory){directoryWidgets();return;}
             setupLists();
-            columns=w>=285?3:2;
+            columns=players?2:w>=285?3:2;
             int buttonCount=footer.size();
             int buttonRows=Math.min(3,Math.max(listing?0:1,(buttonCount+columns-1)/columns));
             capacity=Math.max(1,columns*buttonRows);
-            int bw=(w-16)/columns,by=y+h-31-buttonRows*22;
-            if(listing)layoutLists(by);
+            int bw=(w-16)/columns,by=y+h-(listing?23:45)-buttonRows*22;
+            if(listing){layoutLists(by);settings();}
             rows=Math.max(1,(by-y-38)/23);
             offset=Math.clamp(offset,0,Math.max(0,contentRows()-rows));
             buttonPage=Math.clamp(buttonPage,0,Math.max(0,(buttonCount-1)/capacity));
@@ -545,8 +656,8 @@ public final class ClientMod implements ClientModInitializer {
                 var option=footer.get(buttonPage*capacity+i);
                 button(option.label(),x+8+i%columns*bw,by+i/columns*22,bw-2,()->choose(option.action()));
             }
-            int bottom=y+h-26;
-            button(hud()?"继续":"关闭",x+w-64,bottom,56,this::onClose);
+            int bottom=y+h-(listing?23:43);
+            if(!players)button(hud()?"继续":"关闭",x+w-64,bottom,56,this::onClose);
             if(!listing&&view().fields().size()>rows) {
                 button("↑",x+8,bottom,22,()->{offset=Math.max(0,offset-rows);});
                 button("↓",x+32,bottom,22,()->{offset=Math.min(contentRows()-rows,offset+rows);});
@@ -571,7 +682,7 @@ public final class ClientMod implements ClientModInitializer {
             if(base==null) return;
             card(g,x,y,w,h,0xf7101927);
             header(g,x+5,y+5,w-10);
-            if(directory){drawControls(g,mx,my);return;}
+            if(directory){pageStamp(g);drawControls(g,mx,my);return;}
             if(listing)renderLists(g,mx,my);
             else for(int i=0;i<rows && offset+i<view().fields().size();i++) {
                 var f=view().fields().get(offset+i);
@@ -585,12 +696,7 @@ public final class ClientMod implements ClientModInitializer {
                 label(g,value(f),left+lw,top+6,x+w-14-left-lw,TEXT);
                 if(hover) g.setTooltipForNextFrame(Component.literal(f.label()+"  "+value(f)),mx,my);
             }
-            String status=waiting>0?"等待确认…":footer.size()>capacity?
-                "操作 "+(buttonPage+1)+"/"+((footer.size()+capacity-1)/capacity):
-                !listing&&contentRows()>rows?(offset+1)+"–"+(offset+rows)+" / "+contentRows():"SmallGame";
-            if(view().page().equals("room")){
-                label(g,"SmallGame v"+VERSION+"   "+roomTitle(view().title(),true),x+9,y+h-20,w-80,MUTED);
-            }else label(g,status,x+111,y+h-20,w-180,MUTED);
+            pageStamp(g);
             drawControls(g,mx,my);
         }
     }

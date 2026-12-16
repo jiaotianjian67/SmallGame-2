@@ -11,7 +11,7 @@ public final class ModesCheck {
         var data=JsonParser.parseString("""
             {
               "arena":{"size":9,"layers":1,"spacing":5,"palette":{"stone":"石头","glass":"玻璃"}},
-              "views":{"buttons":[]},
+              "views":{"buttons":[],"goal":"保持存活"},
               "rules":{"variables":{},"end":"lastAlive",
                 "modes":[{"id":"plain","label":"经典"},
                          {"id":"duel","label":"对战","grant":{"item":"knockback_snowball","from":11}},
@@ -83,6 +83,31 @@ public final class ModesCheck {
         delayedGrants(pack);
         var r=room(pack,1);
         var other=room(pack,2);
+        var limits=room(pack,3);
+        limits.remove(C,0);
+        limits.ready(A,true,1);limits.ready(B,true,1);
+        limits.limits(A,3,3,2);
+        assert limits.countdown==0&&limits.ready.size()==2;
+        limits.limits(A,2,2,3);
+        assert limits.countdown==103&&limits.unavailable(pack).equals("已满");
+        for(int[] invalid:new int[][]{{1,2},{3,2},{2,4}}){
+            try{limits.limits(A,invalid[0],invalid[1],4);throw new AssertionError();}
+            catch(IllegalArgumentException expected){}
+        }
+        try{limits.limits(B,2,3,5);throw new AssertionError();}
+        catch(IllegalStateException expected){}
+        assert limits.maximum()==2&&other.maximum()==3;
+        var options=new ArrayList<Api.Button>();
+        Pages.preparation(limits,A,new ArrayList<>(),options,true);
+        assert options.stream().filter(o->o.action().startsWith("mode ")).count()==1;
+        assert options.stream().anyMatch(o->o.action().equals("limits 2 3"));
+        assert Pages.readySidebar(limits,5).fields().get(2).value().equals("2–2 人");
+        options.clear();
+        Pages.preparation(limits,B,new ArrayList<>(),options,true);
+        assert options.stream().noneMatch(o->o.action().matches("(mode|limits) .*"));
+        limits.begin(103);
+        try{limits.limits(A,2,3,104);throw new AssertionError();}
+        catch(IllegalStateException expected){}
         assert r.modeLabel().equals("经典");
         reject(r,B,"duel");reject(r,A,"missing");
         r.offline.put(A,150L);reject(r,A,"duel");
@@ -90,7 +115,7 @@ public final class ModesCheck {
         for(UUID id:r.members.keySet())r.ready(id,true,50);
         r.selectMode(A,"slow");assert r.countdown==150;
         r.selectMode(A,"duel");
-        assert r.countdown==0&&r.ready.isEmpty()&&other.modeLabel().equals("经典");
+        assert r.countdown==150&&r.ready.equals(r.members.keySet())&&other.modeLabel().equals("经典");
         start(r);reject(r,A,"plain");
         for(int i=1;i<=10;i++){assert !r.hasItem(A);if(i<10)next(r);}
         r.offline.put(B,500L);next(r);

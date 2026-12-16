@@ -19,7 +19,7 @@ final class Pages {
         List<Field> fields=new ArrayList<>();
         fields.add(f("sg_ready","开局条件","全员准备 "+r.ready.size()+"/"+r.members.size()));
         if(sidebar)fields.add(f("online","实时人数",(r.members.size()-r.offline.size())+" 人"));
-        fields.add(f("capacity","人数",r.pack.min()+"–"+r.pack.max()+" 人"));
+        fields.add(f("capacity","人数",r.minimum()+"–"+r.maximum()+" 人"));
         fields.add(f("mode","模式",r.modeLabel()));
         fields.add(f("rules","规则",goal(r.pack)));
         fields.add(f("win","获胜条件",WIN));
@@ -63,7 +63,7 @@ final class Pages {
                     int available=0,used=0,capacity=0;
                     for(int i=1;i<=4;i++){
                         Room existing=platform.rooms.get(pack.id()+":"+i);
-                        capacity+=(existing==null?pack:existing.pack).max();
+                        capacity+=existing==null?pack.max():existing.maximum();
                         if(existing!=null)used+=existing.members.size();
                         if(platform.reason(pack,i).isEmpty())available++;
                     }
@@ -205,6 +205,14 @@ final class Pages {
     static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons,boolean enhanced){
         if(enhanced){
             fields.addAll(parameters(r,false));
+            if(id.equals(r.leader())){
+                buttons.add(b("当前人数","limits "+r.minimum()+" "+r.maximum(),"paper"));
+                for(int n=r.pack.min();n<=r.pack.max();n++){
+                    if(n!=r.minimum()&&n<=r.maximum())buttons.add(b("最低人数","limits "+n+" "+r.maximum(),"paper"));
+                    if(n!=r.maximum()&&n>=Math.max(r.minimum(),r.members.size()))
+                        buttons.add(b("人数上限","limits "+r.minimum()+" "+n,"paper"));
+                }
+            }
             buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
         }else{
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
@@ -214,8 +222,11 @@ final class Pages {
             var mode=r.selectedMode();
             if(r.modes.size()>1){
                 UUID leader=r.leader();
-                if(id.equals(leader))for(var m:r.modes)if(m!=mode)
+                if(id.equals(leader))for(int i=1;i<r.modes.size();i++){
+                    var m=r.modes.get((r.modes.indexOf(mode)+i)%r.modes.size());
                     buttons.add(b("切换至 "+m.label(),"mode "+m.id(),"repeater"));
+                    if(enhanced)break;
+                }
             }
         }
         r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
@@ -240,8 +251,8 @@ final class Pages {
         boolean mine=current!=null&&current==other;
         String icon=mine?"minecraft:cyan_dye":reason.isEmpty()?"minecraft:lime_dye":"minecraft:gray_dye";
         String status=reason.isEmpty()?other!=null&&other.countdown>0?"开局倒计时中":"可加入":reason;
-        String label=slot+" 号房  "+count+"/"+pinned.max()+" 人 · "+status;
-        String lore="模式  "+(other==null?pinned.mode():other.modeLabel())+"\n版本  "+pinned.version()+"\n开局  "+pinned.min()+"–"+pinned.max()+" 人";
+        String label=slot+" 号房  "+count+"/"+(other==null?pinned.max():other.maximum())+" 人 · "+status;
+        String lore="模式  "+(other==null?pinned.mode():other.modeLabel())+"\n版本  "+pinned.version()+"\n开局  "+(other==null?pinned.min():other.minimum())+"–"+(other==null?pinned.max():other.maximum())+" 人";
         if(other==null||other.game==null)lore+="\n准备  "+(other==null?0:other.ready.size())+"/"+count;
         if(mine||reason.isEmpty()){
             String prompt=mine?"返回房间":current==null?"加入房间":"切换房间";
