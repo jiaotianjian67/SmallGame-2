@@ -17,6 +17,13 @@ ROAD = {(x, z) for x in range(-11, 12) for z in range(-11, 12)
         if not (3 <= abs(x) <= 7 and 3 <= abs(z) <= 7)}
 
 
+def starts(n):
+    for i in range(n):
+        side, offset = divmod((10 + 80*i//n) % 80, 20)
+        u = offset - 10
+        yield ((u,-10),(10,u),(-u,10),(-10,-u))[side]
+
+
 def adjacent(p):
     x, z = p
     return {(x+1,z), (x-1,z), (x,z+1), (x,z-1)} & ROAD
@@ -33,7 +40,7 @@ class Round:
         self.rng = Random(seed)
         self.mode = mode
         self.limit = min(64, n * 4)
-        self.players = dict(enumerate(self.rng.sample(sorted(ROAD),n)))
+        self.players = dict(enumerate(starts(n)))
         self.team = {i: i % 2 if mode == "团队" else i for i in self.players}
         self.score = Counter()
         self.first = {(k, 0): 0 for k in self.team.values()}
