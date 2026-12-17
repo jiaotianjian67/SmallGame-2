@@ -5,7 +5,7 @@ param(
  [string]$Scene='Opening',
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Game,
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Mode,
- [string]$Replay,[switch]$Run,[ValidateRange(30,3900)][int]$Timeout=240)
+ [ValidateSet('adventure','survival')][string]$MatchMode='adventure',[string]$Replay,[switch]$Run,[ValidateRange(30,3900)][int]$Timeout=240)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 Set-Location "$PSScriptRoot/.."
@@ -120,7 +120,7 @@ try{
             foreach($n in $names){Send-Test $n 'ready'}
             foreach($phase in 'Preview','Hover','Started'){
                 Wait-Event " $phase $($Game):1 " 60
-                $gm=if($phase -eq 'Preview'){'spectator'}else{'adventure'}
+                $gm=if($phase -eq 'Preview'){'spectator'}elseif($phase -eq 'Started'){$MatchMode}else{'adventure'}
                 foreach($n in $names){
                     $null=Get-Reply $ctl @("execute if entity @a[name=$n,gamemode=$gm] run time query gametime") 'The game time is'
                 }

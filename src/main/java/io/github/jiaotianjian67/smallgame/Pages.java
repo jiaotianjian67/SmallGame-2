@@ -220,7 +220,8 @@ final class Pages {
                 fields.add(f("score","个人成绩",report.personal()));
                 int index=0;
                 for(String line:report.breakdown()){
-                    fields.add(f("capture"+index,index==0?"连击":"捕捉",line));
+                    fields.add(line.startsWith("物资·")?f("supply"+index,"物资",line.substring(3)):
+                        f("capture"+index,index==0?"连击":"捕捉",line));
                     index++;
                 }
                 buttons.add(b("再来一局","again","slime_ball"));
@@ -273,7 +274,7 @@ final class Pages {
         if(id.equals(r.leader())){
             String target=r.pvp()?"off":"on";
             String title="PvP · "+r.pvpLabel();
-            if(!enhanced)title+="\n点击"+(r.pvp()?"禁止":"允许")+"比赛内玩家互相击退（不扣血）";
+            if(!enhanced)title+="\n点击"+(r.pvp()?"禁止":"允许")+"同房原版对战（致死淘汰）";
             buttons.add(b(title,"pvp "+target,r.pvp()?"diamond_sword":"iron_sword"));
         }
         r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
@@ -283,7 +284,7 @@ final class Pages {
         if(r.building||r.finished||r.offline.containsKey(id)||r.game.done()||!r.game.alive(id))return;
         long end=r.nextGrant(id);
         if(showClock&&end>0){
-            fields.add(GrantClock.field(end,r.selectedMode().intervalTicks()));
+            fields.add(GrantClock.field(end,r.grantInterval(id)));
             String notice=r.grantNotice(id,now);
             if(!notice.isEmpty())fields.add(new Field("sg:notice","道具",notice,"","left"));
         }

@@ -27,6 +27,8 @@ public final class Hotbar {
     private String item="";
     private Loadout.Belt belt;
     private int revision;
+    SupplyRuntime storage;
+    long storageRevision=-1;
     int opening=-1;
     private final Hands hands=new Hands();
 
@@ -94,7 +96,17 @@ public final class Hotbar {
 
     void update(ServerPlayer p,boolean active,Room room){
         if(owner!=p)hands.changes(null,null);
+        var current=active?SupplyRuntime.active(p):null;
+        boolean changed=current!=storage||current!=null&&(owner!=p||storageRevision!=current.bags.revision(p.getUUID()));
+        if(changed){
+            storage=current;storageRevision=current==null?-1:current.bags.revision(p.getUUID());
+            owner=null;offhand=null;item="";
+        }
         updateOverlay(p,active,room);
+        if(changed){
+            InventoryLock.sync(p,active&&current==null);
+            p.inventoryMenu.sendAllDataToRemote();
+        }
         // Selection can change without a new belt revision or target.
         int mask=hands.changes(selected(),offhand);
         if(mask==0)return;
@@ -123,7 +135,7 @@ public final class Hotbar {
         if(!fresh && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
         shownReward=reward;preparing=waiting;ready=marked;
         spectating=watching;
-        if(fresh || locked!=active)InventoryLock.sync(p,active);
+        if(fresh || locked!=active)InventoryLock.sync(p,active&&storage==null);
         belt=nextBelt;revision=belt==null?0:belt.revision();
         owner=p;locked=active;playing=match;target=next;
         if(!kind.equals(item)||fresh&&!kind.isEmpty()){
@@ -135,6 +147,7 @@ public final class Hotbar {
                 marker?"§c持有标记 · 左键点人传出":feather?"§b二段跳羽毛 · 空中选第 1–8 格右键":"§b击退雪球 · 选第 1–8 格右键"));
             p.connection.send(new ClientboundSetPlayerInventoryPacket(40,offhand==null?p.getInventory().getItem(40):offhand));
         }
+        if(storage!=null)offhand=storage.show(p.getUUID(),36);
         ItemStack compass=new ItemStack(Items.COMPASS);
         compass.set(DataComponents.CUSTOM_NAME,Component.literal("§b控制面板 §7· 右键打开"));
         ItemStack preview=next.isEmpty()?null:new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(next)));
@@ -153,6 +166,7 @@ public final class Hotbar {
                 int count=belt.count(slot);
                 after=slot==belt.spec.toolSlot()-1?tool(room.game.cover().segmented()):count>0?new ItemStack(Items.SNOWBALL,count):null;
             }
+            if(storage!=null&&slot<8)after=storage.show(p.getUUID(),slot);
             overlay[slot]=after;
             if(before==null && after==null)continue;
             if(!fresh && before!=null && after!=null && ItemStack.matches(before,after))continue;
@@ -190,6 +204,17 @@ public final class Hotbar {
         if(platform==null || !p.level().getServer().isSameThread())return packet;
         Platform.Session s=platform.sessions.get(p.getUUID());
         if(s==null || !s.bar.locked || s.bar.owner!=p)return packet;
+        var storage=s.bar.storage;
+        if(storage!=null&&storage==SupplyRuntime.active(p)){
+            var id=p.getUUID();
+            if(packet instanceof ClientboundContainerSetContentPacket full&&full.containerId()==0&&full.items().size()==46){
+                var items=new ArrayList<>(full.items());
+                for(int i=5;i<=45;i++)items.set(i,i==44?s.bar.overlay[8]:storage.show(id,SupplyRuntime.slot(i)));
+                return new ClientboundContainerSetContentPacket(0,full.stateId(),items,storage.show(id,41));
+            }
+            if(packet instanceof ClientboundContainerSetSlotPacket one&&one.getContainerId()==0&&SupplyRuntime.slot(one.getSlot())>=0)
+                return new ClientboundContainerSetSlotPacket(0,one.getStateId(),one.getSlot(),storage.show(id,SupplyRuntime.slot(one.getSlot())));
+        }
         ItemStack[] slots=s.bar.overlay;
         ItemStack held=s.bar.offhand;
         if(packet instanceof ClientboundSetPlayerInventoryPacket one){

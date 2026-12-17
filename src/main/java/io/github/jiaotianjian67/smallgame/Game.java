@@ -28,6 +28,11 @@ public final class Game {
     private boolean done;
     private UUID winner;
     final TargetMatch targets;
+    final SupplyPlan supply;
+    final Map<UUID,String> previewTier=new HashMap<>();
+    long nextCenter=-1;
+    final Map<UUID,int[]> supplyStats=new HashMap<>();
+    final long supplySeed;
     List<UUID> champions=List.of();
     private final Ownership ownership;
     final Zones zones;
@@ -85,9 +90,10 @@ public final class Game {
         var arena=data.getAsJsonObject("arena");
         // Outside the pack's initial range keep terrain inside its validated budgets.
         int terrainPlayers=Math.clamp(players.size(),pack.min(),pack.max());
+        IslandPlan islands=arena.has("islands")?IslandPlan.read(arena,players.size()):null;
         int circle=ArenaGeometry.radius(arena,terrainPlayers);
         int margin=arena.has("outerMargin")?arena.get("outerMargin").getAsInt():(circle>0?3:0);
-        int size=circle>0?circle*2+1:arena.get("size").getAsInt(), spacing=arena.get("spacing").getAsInt();
+        int size=islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:arena.get("size").getAsInt(), spacing=arena.get("spacing").getAsInt();
         int depth=effectiveLayers(arena,terrainPlayers), radius=size/2;
         int area=circle>0?ArenaGeometry.count(circle):size*size;
         arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
@@ -96,8 +102,15 @@ public final class Game {
         var colors=new ArrayList<>(names.keySet());
         var starts=List.<Pos>of();
         var layout=arena.has("enclosure")?Schema.enclosure(arena,pack.max()):null;
+        supply=rules.has("supply")?SupplyPlan.read(rules,mode==null?"":mode.id()):null;
+        supplySeed=seed;
+        if(supply!=null&&supply.survival!=null)
+            limit=start+supply.survival.duration()+(soloGoal()?0:supply.survival.overtime());
         targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
-        if(arena.has("enclosure")){
+        if(islands!=null){
+            floor.putAll(islands.blocks(arena));
+            starts=islands.seats;
+        }else if(arena.has("enclosure")){
             var town=layout;
             starts=town.spawns;
             check(players.size()<=starts.size(),"封闭场地出生点不足");
@@ -115,7 +128,7 @@ public final class Game {
         }
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
-                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts);
+                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary);
         zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
         emit("start",null,null,null,Map.of());
@@ -323,7 +336,10 @@ public final class Game {
         for(UUID id:roster) {
             Foot f=feet.get(id);
             if(!alive(id)||f==null) continue;
-            if(f.y()<-(board.layers()-1)*board.spacing()-2) {
+            if(supply!=null&&supply.survival!=null){
+                var reason=supply.survival.danger(now-start,f,board.islandBoundary());
+                if(!reason.isEmpty())eliminate(id,now,reason);
+            }else if(f.y()<(board.islandBoundary()>0?-24:-(board.layers()-1)*board.spacing()-2)) {
                 emit("fall",id,null,effects,feet);
             } else if(f.grounded()&&events.containsKey("step")) {
                 Pos p=support(f);
@@ -376,6 +392,14 @@ public final class Game {
                 case "target" -> target==null?str(views,"goal"):(materials==null?names:materials.names).get(target);
                 case "alive" -> (roster.size()-eliminated.size())+" / "+roster.size();
                 case "time" -> String.format(Locale.ROOT,"%02d:%02d",score(player)/1200,score(player)/20%60);
+                case "stage" -> supply==null?Integer.toString(variables.get(id)):
+                    supply.survival!=null&&now-start>=supply.survival.duration()?"加时":
+                    "阶段 "+(1+supply.phases.indexOf(supply.phase(now-start)));
+                case "center" -> supply==null?Integer.toString(variables.get(id)):nextCenter<0?"已结束":
+                    Math.max(0,(nextCenter-now+start+19)/20)+" 秒";
+                case "void_line" -> supply==null?Integer.toString(variables.get(id)):supply.survival==null?"—":
+                    String.format(Locale.ROOT,"%.1f",supply.survival.bottom(now-start));
+                case "preview" -> supply==null?Integer.toString(variables.get(id)):previewTier.getOrDefault(player,"待定");
                 case "points" -> Integer.toString(targets==null?variables.get(id):targets.points(player));
                 case "phase" -> zones==null?Integer.toString(variables.get(id)):zones.phase();
                 case "reason" -> !goal&&zones==null?Integer.toString(variables.get(id)): reason(player).isEmpty()?"—":reason(player);

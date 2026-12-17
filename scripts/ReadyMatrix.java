@@ -8,7 +8,8 @@ class ReadyMatrix {
   var packs=new Packs(Path.of("fixture"));packs.reload();assert packs.all().size()==Integer.parseInt(args[0]);
   int cases=0;
   for(var pack:packs.all().values()){
-      boolean limited=pack.data().getAsJsonObject("arena").has("enclosure");
+      var arena=pack.data().getAsJsonObject("arena");
+      boolean limited=arena.has("enclosure")||arena.has("islands");
       for(int n:limited?new int[]{1,2,8,16}:new int[]{1,17,64,128}){
     var b=new Room(pack,1);
     var lead=new UUID(1,1);

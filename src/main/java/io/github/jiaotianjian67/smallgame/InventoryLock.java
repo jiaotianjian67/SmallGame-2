@@ -35,6 +35,12 @@ public final class InventoryLock {
         boolean platform=menu instanceof Vanilla.Menu;
         int base=platform?menu.slots.size()-9:36;
         if(!platform&&!SmallGame.locked(p))return false;
+        var storage=SupplyRuntime.active(p);
+        if(storage!=null&&menu==p.inventoryMenu){
+            try{storage.click(p,packet,SmallGame.live.now);}
+            finally{SmallGame.live.display(p);menu.sendAllDataToRemote();}
+            return true;
+        }
         boolean valid=(platform||menu==p.inventoryMenu)&&packet.containerId()==menu.containerId
             &&packet.stateId()==menu.getStateId()&&menu.getCarried().isEmpty();
         int slot=clickSlot(packet.slotNum(),base,packet.buttonNum(),packet.containerInput());

@@ -21,6 +21,7 @@ final class Room {
     net.minecraft.server.level.ServerLevel matchLevel;
     ZoneDisplay projection;
     WolfTargets wolves;
+    SupplyRuntime supplies;
     final Contact contact=new Contact();
     final HolderDisplay holders=new HolderDisplay();
     final MatchItems items=new MatchItems();
@@ -49,6 +50,7 @@ final class Room {
     String pvpLabel(){return pvp?"允许":"禁止";}
     boolean canFight(UUID from,UUID target){
         return pvp&&opening==null&&!from.equals(target)
+            &&(game==null||game.ownership()==null||!game.ownership().holds(from))
             &&MatchItems.present(this,from)&&MatchItems.present(this,target);
     }
     void pvp(UUID id,boolean enabled){
@@ -71,6 +73,7 @@ final class Room {
         if(min<1||max>128||min>max||max<members.size())
             throw new IllegalArgumentException("人数须在 1–128 内，上限不能低于最低人数或已占席位");
         var arena=pack.data().getAsJsonObject("arena");
+        if(arena.has("islands")&&max>16)throw new IllegalArgumentException("独立柱体最多支持16人");
         if(arena.has("enclosure") && max>arena.getAsJsonObject("enclosure").getAsJsonArray("starts").size())
             throw new IllegalArgumentException("封闭场地出生点不足，请降低上限");
         if(grouping(selected).equals("pairs")&&max<2)throw new IllegalArgumentException("两队模式至少需要两人");
@@ -175,11 +178,17 @@ final class Room {
             if(MatchItems.present(this,id))charges.put(id,"knockback_snowball");
         return true;
     }
+    int grantInterval(UUID id){
+        if(supplies!=null)return game.supply.phase(supplies.clock(id).last).interval();
+        return selected.intervalTicks();
+    }
     long nextGrant(UUID id){
+        if(supplies!=null&&MatchItems.present(this,id))return start+supplies.clock(id).due;
         if(selected==null||selected.intervalTicks()==0||!MatchItems.present(this,id))return 0;
         return start+(lastPeriod+1)*selected.intervalTicks();
     }
     String grantNotice(UUID id,long now){
+        if(supplies!=null&&MatchItems.present(this,id))return supplies.notice(id,now);
         String kind=notices.get(id);
         if(kind==null||!MatchItems.present(this,id))return "";
         long elapsed=now-start-lastPeriod*selected.intervalTicks();

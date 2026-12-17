@@ -30,6 +30,7 @@ final class ArenaGeometry {
     // Coordinates use Foot's origin, at the low corner of the centre block.
     static boolean inside(Board board,double x,double z) {
         double dx=x-.5, dz=z-.5;
+        if(board.islandBoundary()>0)return Math.hypot(dx,dz)<=board.islandBoundary();
         if(board.radius()==0)return Math.max(Math.abs(dx),Math.abs(dz))<=board.size()*.5;
         int limit=limit(board);
         return dx*dx+dz*dz<=limit*limit;
@@ -89,6 +90,14 @@ final class ArenaGeometry {
     }
     static void validate(Board board) {
         validateHeight(board.radius()!=0,board.layers(),board.spacing());
+        if(board.islandBoundary()!=0){
+            if(board.islandBoundary()<19 || board.islandBoundary()>37 || board.size()!=2*(board.islandBoundary()-11)+1
+                    || board.radius()!=0 || board.layers()!=1 || !board.underlay().isEmpty()
+                    || board.starts().isEmpty() || board.starts().size()>16 || board.cells().size()>2961
+                    || !board.cells().keySet().containsAll(board.starts()))
+                throw new IllegalArgumentException("柱体场地越界");
+            return;
+        }
         if(!board.starts().isEmpty()){
             if(board.layers()!=1 || board.size()<9 || board.size()>25 || board.size()%2==0
                     || board.radius()!=0 || board.outerMargin()!=0 || board.innerMargin()!=0 || !board.underlay().isEmpty()
@@ -111,7 +120,7 @@ final class ArenaGeometry {
     static boolean contains(Board board,Pos p) {
         int half=board.size()/2;
         if(!board.starts().isEmpty())return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
-                && p.y()>=0 && p.y()<=6 && board.cells().containsKey(p);
+                && (board.islandBoundary()>0?p.y()>=-19 && p.y()<=0:p.y()>=0 && p.y()<=6) && board.cells().containsKey(p);
         return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
             && p.y()<=0 && p.y()>=-(board.layers()-1)*board.spacing() && p.y()%board.spacing()==0
             && (board.radius()==0 || tile(p.x(),p.z(),board.radius()));

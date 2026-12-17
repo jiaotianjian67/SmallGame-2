@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 
-/** Room-local left click. A holder can only transfer, other players can only push. */
+/** Room-local left click. A holder can only transfer, ordinary PvP bypasses this handler. */
 final class Contact {
     private final Map<UUID,Long> attempts=new HashMap<>();
     private final Map<UUID,Long> nextPush=new HashMap<>();
@@ -72,7 +72,7 @@ final class Contact {
         var state=r.game.ownership();
         boolean holder=state!=null&&state.holds(from);
         if(!MatchItems.present(r,from)||!first(from,tick))return false;
-        if(holder ? !state.transferable(from,tick) : !r.pvp())return false;
+        if(holder ? !state.transferable(from,tick) : r.pvp()||r.supplies==null)return false;
         int range=holder?state.rangeTenths():30;
         var bounds=MatchItems.bounds(r.slot,r.game.board());
         if(!eligible(r,p,bounds)||!p.connection.hasClientLoaded()
@@ -93,7 +93,8 @@ final class Contact {
         if(target==null||!ray.matches(targetEntityId))return false;
         if(holder)return handoff(state,from,target.getUUID(),tick,
             p.getBoundingBox().intersects(target.getBoundingBox()));
-        if(r.canFight(from,target.getUUID())&&target.connection.hasClientLoaded()&&pushReady(from,tick)){
+        if(target.connection.hasClientLoaded()&&pushReady(from,tick)
+            &&r.supplies.attack(p,target,tick)){
             target.push(knockback(look));
             target.hurtMarked=true;
         }

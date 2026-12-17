@@ -129,6 +129,9 @@ public final class ModesCheck {
         limits.building=true;
         assert !limits.canFight(A,B);
         limits.building=false;
+        limits.finished=true;
+        assert !limits.canFight(A,B);
+        limits.finished=false;
         limits.offline.put(B,200L);
         assert !limits.canFight(A,B);
         limits.offline.remove(B);

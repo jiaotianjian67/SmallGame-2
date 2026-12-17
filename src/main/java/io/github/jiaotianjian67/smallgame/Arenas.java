@@ -175,7 +175,7 @@ public final class Arenas {
         plan.keySet().forEach(lighting::checkBlock);
     }
 
-    private static final class FieldState implements Effects {
+    private static final class FieldState implements Effects,BuildLedger.World {
         final ServerLevel world;
         final BlockPos center;
         final Map<Pos,BlockState> originals = new LinkedHashMap<>();
@@ -297,6 +297,7 @@ public final class Arenas {
         }
         int columnCost(){return bases.isEmpty()?(supports.isEmpty()?1:2):3;}
         boolean clean(int budget) {
+            if(board.islandBoundary()>0)budget=Math.min(budget,128);
             live=false;
             int cost=columnCost();
             while(budget>=cost && !placed.isEmpty()) {
@@ -327,6 +328,35 @@ public final class Arenas {
                     heard.put(id,tick);
                 }
             }
+        }
+        public boolean empty(Pos p){
+            BlockPos b=at(p);
+            return live&&built&&world.hasChunkAt(b)&&world.getWorldBorder().isWithinBounds(b)
+                &&world.getBlockState(b).isAir()&&world.getEntities((net.minecraft.world.entity.Entity)null,new net.minecraft.world.phys.AABB(b),
+                    entity->!entity.isSpectator()&&entity.isAlive()).isEmpty();
+        }
+        public void place(Pos p,String block){
+            if(!empty(p))throw new IllegalStateException("搭建位置已变化");
+            var b=at(p);
+            String name=block.startsWith("ladder:")?"ladder":block;
+            var state=BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(name)).defaultBlockState();
+            if(name.equals("ladder")){
+                var direction=net.minecraft.core.Direction.valueOf(block.substring(7));
+                state=state.setValue(LadderBlock.FACING,direction);
+                if(!state.canSurvive(world,b))throw new IllegalStateException("梯子缺少支撑");
+            }
+            if(name.endsWith("_leaves"))state=state.setValue(LeavesBlock.PERSISTENT,true);
+            if(state.isAir()||state.hasBlockEntity()||!name.equals("ladder")&&!name.equals("cobweb")&&!state.isCollisionShapeFullBlock(world,b))
+                throw new IllegalStateException("非受控建材");
+            originals.put(p,world.getBlockState(b));placed.addLast(p);
+            expected.put(p,state);
+            put(world,b,state);
+        }
+        public void erase(Pos p){
+            var b=at(p);
+            checkOwned(p,b);
+            put(world,b,originals.get(p));
+            expected.remove(p);placed.remove(p);originals.remove(p);
         }
         BlockPos at(Pos p) { return center.offset(p.x(),p.y(),p.z()); }
         void require(Pos p) {
@@ -443,6 +473,10 @@ public final class Arenas {
                     && world.getBlockState(b.above(2)).isAir() && world.getWorldBorder().isWithinBounds(b);
         }
         void checkOwned(Pos p,BlockPos b) {
+            if(board.islandBoundary()>0&&built&&expected.containsKey(p)){
+                if(world.getBlockState(b)!=expected.get(p))throw new IllegalStateException("柱群遭修改，隔离 "+b);
+                return;
+            }
             if(cover!=null){
                 for(int d=0;d<columnCost();d++){
                     var actual=world.getBlockState(b.below(d));
@@ -580,6 +614,16 @@ public final class Arenas {
         BlockPos c=room.center();
         if (p.level()!=level(game)) return new Foot(0,-200,0,false);
         var field=games.get(room);
+        if(field!=null && field.live && field.built && field.board.islandBoundary()>0 && field.participants.contains(p.getUUID())){
+            double dx=p.getX()-c.getX()-.5,dz=p.getZ()-c.getZ()-.5;
+            double distance=Math.hypot(dx,dz);
+            if(distance>field.board.islandBoundary()){
+                double scale=(field.board.islandBoundary()-.05)/distance;
+                if(!p.teleportTo(field.world,c.getX()+.5+dx*scale,p.getY(),c.getZ()+.5+dz*scale,
+                        Set.of(net.minecraft.world.entity.Relative.DELTA_Y),p.getYRot(),p.getXRot(),false))
+                    throw new IllegalStateException("柱体场地限位失败");
+            }
+        }
         boolean constrained=field!=null && field.live && field.built && field.board.radius()>0 && field.participants.contains(p.getUUID());
         if(constrained&&field.board.innerMargin()>0)enforceInset(p,field);
         else if(constrained&&!ArenaGeometry.inside(field.board,p.getX()-c.getX(),p.getZ()-c.getZ())) {
@@ -787,11 +831,24 @@ public final class Arenas {
             // A manual mode change must not carry building or flight into a managed area.
             if(SmallGame.watching(p,false)&&!SmallGame.hovering(p)){
                 if(!p.isSpectator())p.setGameMode(GameType.SPECTATOR);
+            }else if(SupplyRuntime.active(p)!=null && SupplyRuntime.active(p).build!=null){
+                // Survival sends START/ABORT even with an empty hand. InventoryMixin still owns every mutation.
+                if(p.gameMode()!=GameType.SURVIVAL){
+                    p.setGameMode(GameType.SURVIVAL);p.getAbilities().invulnerable=true;p.onUpdateAbilities();
+                }
             }else if(p.gameMode()!=GameType.ADVENTURE)adventure(p);
+            if(waiting.containsKey(e.getKey())&&journaled.contains(e.getKey()))p.setHealth(p.getMaxHealth());
             if (changed && p.level()==level(e.getValue().room.game)) clearSky(p);
             p.resetFallDistance();
             p.getFoodData().setFoodLevel(20);
-            p.getFoodData().setSaturation(5);
+            p.getFoodData().setSaturation(20);
+            var match=SmallGame.live.seats.get(e.getKey());
+            boolean combat=match!=null&&match.pvp()&&match.opening==null&&p.level()==match.matchLevel
+                &&MatchItems.present(match,e.getKey())&&!p.isSpectator();
+            if(!p.isSpectator()&&p.getAbilities().invulnerable==combat){
+                p.getAbilities().invulnerable=!combat;
+                p.onUpdateAbilities();
+            }
             Room room = waiting.get(e.getKey());
             if (room == null) continue;
             BlockPos b = room.lobby();
@@ -802,13 +859,62 @@ public final class Arenas {
         }
     }
 
+    private final Set<UUID> journaled=new HashSet<>();
+    private Path journal(UUID id){
+        return file.resolveSibling("smallgame").resolve("pending-inventory").resolve(id+".nbt");
+    }
+    boolean backedUp(UUID id){
+        var s=saved.get(id);
+        var p=server.getPlayerList().getPlayer(id);
+        if(s==null||p==null)return false;
+        Path path=journal(id);
+        try{
+            if(Files.exists(path))return journaled.contains(id);
+            var ops=p.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+            var tag=new net.minecraft.nbt.CompoundTag();
+            tag.putInt("selected",s.selected);
+            tag.put("items",ItemStack.OPTIONAL_CODEC.listOf().encodeStart(ops,s.items).getOrThrow());
+            Files.createDirectories(path.getParent());
+            var tmp=Files.createTempFile(path.getParent(),"inventory-",".tmp");
+            try{
+                net.minecraft.nbt.NbtIo.writeCompressed(tag,tmp);
+                Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE);
+                journaled.add(id);
+            }finally{Files.deleteIfExists(tmp);}
+            return true;
+        }catch(Exception ex){SmallGame.LOG.error("Inventory snapshot failed",ex);return false;}
+    }
+    private void clearJournal(UUID id){
+        try{Files.deleteIfExists(journal(id));journaled.remove(id);}
+        catch(IOException ex){throw new IllegalStateException("无法清除待恢复背包",ex);}
+    }
+    private void recoverInventory(ServerPlayer p){
+        Path path=journal(p.getUUID());
+        if(!Files.exists(path))return;
+        try{
+            var tag=net.minecraft.nbt.NbtIo.readCompressed(path,net.minecraft.nbt.NbtAccounter.create(32L<<20));
+            var ops=p.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+            var items=ItemStack.OPTIONAL_CODEC.listOf().parse(ops,tag.get("items")).getOrThrow();
+            int selected=tag.getIntOr("selected",-1);
+            var inv=p.getInventory();
+            if(items.size()!=inv.getContainerSize()||selected<0||selected>=9)throw new IOException("背包尺寸不匹配");
+            for(int i=0;i<items.size();i++)inv.setItem(i,items.get(i));
+            inv.setSelectedSlot(selected);inv.setChanged();p.inventoryMenu.broadcastFullState();
+            clearJournal(p.getUUID());
+        }catch(Exception ex){
+            p.connection.disconnect(Component.literal("原背包恢复失败，请联系管理员"));
+            throw new IllegalStateException("待恢复背包已保留",ex);
+        }
+    }
+
     public void restore(ServerPlayer p) {
         Snapshot s = saved.get(p.getUUID());
-        if (s == null) return;
+        if (s == null) {recoverInventory(p);return;}
         var field=games.get(s.room);
         if(field!=null)field.participants.remove(p.getUUID());
         waiting.remove(p.getUUID());
         s.apply(p);
+        clearJournal(p.getUUID());
         if(hub.contains(s.world)){
             hub.home(p);
             saved.remove(p.getUUID());

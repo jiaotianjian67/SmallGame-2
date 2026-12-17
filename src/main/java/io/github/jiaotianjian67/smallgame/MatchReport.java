@@ -42,7 +42,13 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
         if(game.soloGoal()&&winner!=null)personal="限时挑战成功";
         if(game.ownership()!=null&&game.ownership().expired(id))personal="持有到期";
         return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
-            winner==null?"无人获胜":"冠军 · "+r.members.getOrDefault(winner,r.lockedWinnerName),place,time/20.0+" 秒",personal,result,List.of());
+            winner==null?"无人获胜":"冠军 · "+r.members.getOrDefault(winner,r.lockedWinnerName),place,time/20.0+" 秒",personal,result,
+            game.supply==null?List.of():supplies(game.supplyStats.getOrDefault(id,new int[11])));
+    }
+    static List<String> supplies(int[] n){
+        return List.of("物资·普通 "+n[0]+" 优秀 "+n[1]+" 稀有 "+n[2]+" 史诗 "+n[3]+" 传说 "+n[4],
+            "物资·搭建 "+n[5]+" 拆除 "+n[6]+" 使用 "+n[7],
+            "物资·中央 "+n[8]+" 遗物 "+n[9]+" 救援 "+n[10]);
     }
     boolean valid(long now,String token){return now<expires&&ticket.equals(token);}
     String summary(){return place+" · 生存 "+survival;}

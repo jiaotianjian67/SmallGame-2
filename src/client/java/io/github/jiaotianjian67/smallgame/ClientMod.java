@@ -731,7 +731,7 @@ public final class ClientMod implements ClientModInitializer {
                         top=Math.min(bottom,top+4);
                     }
                     if(f.id().equals("pvp")&&inside(mx,my)&&mx<left+infoW&&my>=start&&my<top){
-                        tooltip("PvP · "+value(f)+(pvp==null?"":"\n仅击退，不扣血"),mx,my);
+                        tooltip("PvP · "+value(f)+(pvp==null?"":"\n原版攻击与击退，致死淘汰"),mx,my);
                     }else if(f.id().equals("mode")&&inside(mx,my)&&mx<left+infoW&&my>=start&&my<top){
                         String hint=f.value().replace("\n"," · ")+(cycle==null?"":"\n点击"+cycle.label());
                         tooltip(hint,mx,my);

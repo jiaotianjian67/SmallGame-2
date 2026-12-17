@@ -40,7 +40,7 @@ public final class SmallGame implements ModInitializer {
             }
         });
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity,source,amount)->
-            !(entity instanceof ServerPlayer p)||live==null||!live.arenas.hub.contains(p.level()));
+            !(entity instanceof ServerPlayer p)||live==null||allowDamage(p,source));
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount)->{
             if(live==null||!(entity instanceof ServerPlayer p))return true;
             var r=live.seats.get(p.getUUID());
@@ -52,7 +52,7 @@ public final class SmallGame implements ModInitializer {
             // Match participants normally have damage protection. Handle bypass damage
             // before vanilla respawn can replace the player and lose their room.
             p.setHealth(p.getMaxHealth());
-            r.game.eliminate(p.getUUID(),live.now+1,"角色死亡");
+            r.game.eliminate(p.getUUID(),live.now+1,source.getEntity() instanceof ServerPlayer?"对抗":"角色死亡");
             return false;
         });
         ServerEntityEvents.ALLOW_LOAD.register((entity,world,reason,loaded)->live==null||live.arenas.allowEntity(entity,world));
@@ -99,6 +99,35 @@ public final class SmallGame implements ModInitializer {
         var view=r.spectators.get(p.getUUID());
         return view!=null&&(!lockedOnly||view.locked());
     }
+    public static boolean build(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundUseItemOnPacket packet){
+        var run=SupplyRuntime.active(p);
+        if(run==null||run.build==null||p.getInventory().getSelectedSlot()==8)return false;
+        if(packet.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||!live.sessions.get(p.getUUID()).acceptUse(packet.getSequence()))return true;
+        try{
+            if(run.rewards==null||!run.rewards.use(p,live.now))run.place(p,packet.getHitResult(),live.now);
+            live.display(p);
+        }
+        catch(RuntimeException ex){LOG.error("Build aborted",ex);live.finish(run.room,false);}
+        return true;
+    }
+    public static boolean isolatedInventory(ServerPlayer p){
+        var room=live==null?null:live.seats.get(p.getUUID());
+        return room!=null&&room.game!=null&&room.game.supply!=null;
+    }
+    public static boolean storageAction(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action action){
+        var storage=SupplyRuntime.active(p);
+        if(storage==null)return false;
+        if(p.containerMenu==p.inventoryMenu){
+            int slot=p.getInventory().getSelectedSlot();
+            var id=p.getUUID();
+            if(action==net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND)
+                storage.bags.swap(id,slot,MatchStorage.OFFHAND,live.now,storage.bags.revision(id));
+            else storage.drop(p,slot,live.now,action==net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS);
+            live.display(p);
+        }
+        p.containerMenu.sendAllDataToRemote();
+        return true;
+    }
     public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         if(live!=null)live.use(p,hand,sequence);
     }
@@ -115,6 +144,27 @@ public final class SmallGame implements ModInitializer {
                     attack?CaptureRound.Button.ATTACK:CaptureRound.Button.INTERACT));
         }
         return true;
+    }
+    private static boolean allowDamage(ServerPlayer victim,net.minecraft.world.damagesource.DamageSource source){
+        if(live.arenas.hub.contains(victim.level()))return false;
+        var room=live.seats.get(victim.getUUID());
+        if(room==null)return true;
+        // Also check secondary sweep victims. Environmental damage remains managed by the game.
+        return source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)
+            &&source.getDirectEntity() instanceof ServerPlayer attacker
+            &&vanillaAttack(attacker,victim.getId())
+            &&(room.supplies==null||!room.supplies.actions.blocks(victim.getUUID(),live.now+1));
+    }
+    public static boolean vanillaAttack(ServerPlayer p,int targetEntityId){
+        if(live==null||p.isSpectator()||p.containerMenu!=p.inventoryMenu)return false;
+        var r=live.seats.get(p.getUUID());
+        if(r==null||p.level()!=r.matchLevel||!r.pvp()
+                ||!(p.level().getEntity(targetEntityId) instanceof ServerPlayer victim)
+                ||victim.isSpectator()||live.seats.get(victim.getUUID())!=r
+                ||!r.canFight(p.getUUID(),victim.getUUID()))return false;
+        var s=r.supplies;
+        return s==null||(!s.protectedAt(p.getUUID(),live.now+1)
+            &&!s.protectedAt(victim.getUUID(),live.now+1));
     }
     public static void attack(ServerPlayer p,int targetEntityId){
         if(live!=null)live.attack(p,targetEntityId);
@@ -218,6 +268,11 @@ final class Platform {
         UUID id=p.getUUID();
         Room r=seats.get(id);
         Session s=sessions.get(id);
+        var supply=SupplyRuntime.active(p);
+        if(supply!=null&&supply.build!=null){
+            if(!start||s!=null&&s.acceptUse(sequence))supply.dig(p,pos,start,now);
+            return;
+        }
         if(s==null||r==null||r.game==null||r.game.cover()==null||p.level()!=r.matchLevel)return;
         if(!start&&s.dig!=null){
             if(!s.dig.pos.equals(pos))return;
@@ -298,7 +353,7 @@ final class Platform {
     }
     void attack(ServerPlayer p,int targetEntityId){
         Room r=seats.get(p.getUUID());
-        if(r==null||r.game==null||(!r.pvp()&&r.game.ownership()==null))return;
+        if(r==null||r.game==null||(!r.pvp()&&r.supplies==null&&r.game.ownership()==null))return;
         try{
             if(!r.contact.attack(r,p,targetEntityId,now+1))return;
             tell(p,"已传出标记");
@@ -320,6 +375,12 @@ final class Platform {
             return;
         }
         if(playing && p.getInventory().getSelectedSlot()!=8){
+            if(r.supplies!=null&&r.supplies.rewards!=null&&sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND
+                &&SupplyRuntime.active(p)!=null){
+                try{r.supplies.rewards.use(p,now);display(p);}
+                catch(RuntimeException ex){SmallGame.LOG.error("Reward aborted",ex);finish(r,false);}
+                return;
+            }
             if(r.wolves!=null && r.game.targets!=null && p.getInventory().getSelectedSlot()==7){
                 if(sequence>=0 && hand==net.minecraft.world.InteractionHand.MAIN_HAND && p.containerMenu==p.inventoryMenu
                         && r.game.alive(p.getUUID()))r.game.targets.tools.use(r.game.targets.seats.indexOf(p.getUUID()));
@@ -353,7 +414,7 @@ final class Platform {
         s.lastCompass=now;s.lastShortcut=slot;
         try{panelAction(p,action);}catch(IllegalStateException ex){tell(p,ex.getMessage());}
     }
-    private void display(ServerPlayer p){
+    void display(ServerPlayer p){
         Room r=seats.get(p.getUUID());
         session(p).bar.update(p,locked(p),r);
         timers.update(p,r,now);
@@ -472,7 +533,7 @@ final class Platform {
         Session s=session(p);
         if(Wire.enhanced(p)){
             s.invalidate();s.vanilla.clear(p);
-            InventoryLock.sync(p,locked(p));
+            InventoryLock.sync(p,locked(p)&&SupplyRuntime.active(p)==null);
         }
         render(p);
     }
@@ -748,6 +809,7 @@ final class Platform {
     private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){remove(r,id,p,toHall,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall,boolean transferring){
+        if(r.supplies!=null)r.supplies.leave(id);
         if(r.opening!=null)r.opening.detach(p);
         var view=r.spectators.remove(id);
         if(view!=null)view.detach(p);
@@ -778,6 +840,7 @@ final class Platform {
             if(r.offline.get(id)<=now){remove(r,id,null);return;}
             String reason=arenas.enter(p,r.pack.id(),r.slot);
             if(!reason.isEmpty())throw new IllegalStateException(reason);
+            if(r.supplies!=null&&r.game.alive(id)&&!arenas.backedUp(id))throw new IllegalStateException("重连背包备份失败");
             if(r.game!=null&&r.game.alive(id))arenas.resume(p,r.pack.id(),r.slot,r.suspended.get(id));
             r.suspended.remove(id);r.offline.remove(id);
             open(p,r.game==null||r.building?"room":"hud");
@@ -792,6 +855,7 @@ final class Platform {
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
             if(r!=null && r.wolves!=null)r.wolves.reset(p);
+            if(r!=null&&r.supplies!=null){r.supplies.present.remove(id);r.supplies.waterViewsOnDisconnect(id);}
             if(r!=null&&r.projection!=null)r.projection.disconnect(id);
             if(r!=null){r.items.remove(id);r.offlineItems(id);}
             if(r!=null&&r.returnAt==0&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
@@ -882,6 +946,10 @@ final class Platform {
                 r.opening=null;
                 r.countdown=0;
                 r.game.rebase(now);r.start=now;r.building=false;
+                if(r.game.supply!=null){
+                    r.supplies=new SupplyRuntime(r,arenas);
+                    r.supplies.tick(now,players);
+                }
                 if(r.game.targets!=null){
                     r.wolves=arenas.createTargets(r.pack.id(),r.slot,r.game.targets);
                     advanceTargets(r);
@@ -905,7 +973,12 @@ final class Platform {
             if(p!=null)feet.put(id,arenas.foot(p,r.pack.id(),r.slot));
         }
         if(r.wolves!=null)advanceTargets(r);
+        if(r.supplies!=null)r.supplies.before(now,feet);
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
+        if(r.supplies!=null){
+            if(r.game.done()){r.supplies.close();r.supplies=null;}
+            else r.supplies.tick(now,feet.keySet().stream().filter(id->!r.offline.containsKey(id)).map(this::player).filter(Objects::nonNull).toList());
+        }
         boolean roleChanged=false;
         if(r.game.ownership()!=null){
             r.contact.tick(r);
@@ -1013,9 +1086,11 @@ final class Platform {
             else{SmallGame.LOG.error("Build aborted "+r.key,e);finish(r,false);}
         }
     }
-    private void finish(Room r,boolean success){
+    void finish(Room r,boolean success){
         if(r.finished)return;
         for(UUID id:r.members.keySet())cancelDig(id);
+        if(r.supplies!=null)r.supplies.close();
+        r.supplies=null;
         r.holders.clear();
         closeTargets(r);
         if(!r.finish())return;

@@ -151,7 +151,7 @@ final class Timers {
             grant.event.setColor(BossBarColor.PURPLE);
             grant.event.setName(Component.literal(GrantClock.remaining(next,now)));
         }
-        if(reset)grant.span=r.selectedMode().intervalTicks();
+        if(reset)grant.span=r.grantInterval(id);
         grant.refresh(p,now,reset);
     }
     private void countdown(ServerPlayer p,Room r,long now,boolean preparing,long end){

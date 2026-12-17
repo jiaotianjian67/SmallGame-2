@@ -344,3 +344,15 @@ rules.json 示例
 阶段 1–16 项，from 从第 1 轮起严格递增，上限 1000000。materials 非空，只接受示例中的三种名称，禁止重复。基础 palette 使用至少两种现有羊毛颜色，建议写完整中文名，如 red_wool 对应红色羊毛。移除末尾的羊毛后拼接材质名，每项不超过 20 字符。缺能力、越界或未知材质拒绝加载，重载失败保留原修订。
 
 开局只预注册本局可能用到的方块。每轮从启用的颜色和材质组合中选精确目标，先按基础色生成安全区及距离，再把其他位置换成非目标方块。相同颜色不同材质会被撤去。沿用 sparseStages、原有计时、发放与 1024 写预算，提示和快捷栏使用目标完整名称和物品。省略 materialStages 保留旧布局。运行 verifyMaterialsCheck 验证切段，回退先恢复旧版 ZIP。
+
+## 柱群与局内物资（开发分支，#101–108）
+
+仅限受信 L1 包。rc.41 不支持这些能力。示例和非法输入见 IslandPackCheck、SupplyCheck、BuildingCheck。须使用独立 ZIP 和匹配核心，回退前先移除依赖包。配置在开局锁定。
+
+- arena:islands 按 1–16 人逐档提供 radius、width 和 seats，柱顶按 tops 顺序。采用单层、独立出生，中心与柱身材料由 center、body 指定。准确 JSON 以 IslandPackCheck.arena 为准。
+- items:storage 和 items:supply 同时声明才可在柱群设置 rules.supply。服务端维护 8 快捷格、27 主槽、护甲、副手与光标，第 9 格留给菜单。丢弃记录仅在本局可领，最多 64 堆，300 tick 失效。暂存 3 奖次，整批试放，淘汰或退出清理。入场前必须存在原状态快照，放行时持久化原背包。异常待恢复记录位于存档 smallgame/pending-inventory，恢复失败禁止继续入局。
+- supply.pool 为 1–150 项，id 为白名单短名，category 为小写英文分类，build 用于建材，fun 用于娱乐。tier 取 0–4，weight 取 1–10000，min 和 max 不超过物品堆叠上限。支持 after 含起点、until 不含终点、modes 筛选及 label。每阶段保留低档常驻建材和非娱乐非建材。initial 为 0–3 组，每组 count 配 id 或 16 项 bySeat。phases 为 1–5 个从 0 起递增的 from、interval（30–100 tick）和五项 weights。shared 指定基础序列是否同步。模式内 supply 可覆盖 initial、phases、shared、survival 和建材减量 buildReduction。
+- items:building 配 building=true。服务端复核 4.5 格命中面和占用，受控搭拆期间向玩家显示生存模式，服务端继续拦截合成、外部拾取、容器及未授权编辑。临时格相对高度 −8 至 16，半径为柱环半径加 8，个人 512、房间 4096，每 tick 共 128 写。水流采用向下投影，每源 16 格、每房 128 格、100 tick，冰转换为浮冰。
+- rules:survival_curve 配 survival 和 survivalGoal。damage 控制比赛武器和跌落伤害，push 可显式开启独立击退，普通 PvP 继续沿用房间设置。protection、duration、overtime 使用 tick，finalRadius 为加时最终半径。curve 为 2–8 个 tick 和 height 节点，首点 (0,−24)，末点在加时结束，高度单调且不超过 16。先合并危险再结算，挂起位置随虚空判定。
+- items:rewards 配 rewards=true。能力和效果 ID 见 SupplyPlan.powers、effects，必须带 label。额外奖励不触发连抽，救援在加时禁用。骰子重抽副手，主手右键使用道具。恢复物资按局内生命结算，弓弩即时消耗箭，弹道每房最多 32 条、最长 40 tick，珍珠只接受安全顶面。装饰品不开放原版交互。
+- 视图可声明 stage、center、void_line、preview，含原字段最多 8 项。局内计时和短卡复用已有通道，个人战报保留五档物资和搭拆、使用、中央、遗物与救援次数。
