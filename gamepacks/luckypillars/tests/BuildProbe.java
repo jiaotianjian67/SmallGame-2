@@ -56,6 +56,27 @@ final class BuildProbe implements BuildLedger.World {
         assert ledger.legal(new Pos(radius,16,0)) && !ledger.legal(new Pos(radius+1,16,0));
         assert ledger.legal(new Pos(0,-8,0)) && !ledger.legal(new Pos(0,-9,0));
         assert !ledger.legal(new Pos(0,17,0));
+        for(var e:plan.entries)if(e.category().equals("build")||e.category().equals("utility"))
+            assert SupplyRuntime.solid(e.key()):e.key();
+        if(plan.allowed.containsKey("water_bucket")){
+            assert !ledger.flow(ids.getFirst(),new Pos(0,0,0),11);
+            assert ledger.flow(ids.getFirst(),new Pos(0,4,0),11);
+            assert ledger.water.size()==4 && world.blocks.equals(board.cells());
+            ledger.advance(110,-24);
+            assert ledger.water.size()==4;
+            ledger.advance(111,-24);
+            assert ledger.water.isEmpty() && ledger.cells.isEmpty();
+            if(ids.size()==16){
+                for(int i=0;i<8;i++)assert ledger.flow(ids.get(i),new Pos(i,16,0),112);
+                assert ledger.water.size()==128;
+                assert !ledger.flow(ids.get(8),new Pos(8,16,0),113);
+                assert !ledger.legal(new Pos(1,15,0));
+                assert world.blocks.equals(board.cells());
+                ledger.advance(212,-24);
+                assert ledger.water.isEmpty() && ledger.cells.isEmpty() && world.blocks.equals(board.cells());
+                assert ledger.legal(new Pos(1,15,0));
+            }
+        }
         return ids.size();
     }
 }

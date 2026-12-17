@@ -1,8 +1,8 @@
 param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate)
 $ErrorActionPreference='Stop'
-$jar=(Resolve-Path "$Core/.local/checks/report-108/report-108.jar").Path
-if((Get-FileHash $jar).Hash -ne '5FF9D0AA0B87213B593C45098822D29CABB7D35EBED4E184B4CB961054808229'){
-  throw 'unexpected #108 test JAR'
+$jar=(Resolve-Path "$Core/.local/checks/materials-104/materials-104.jar").Path
+if((Get-FileHash $jar).Hash -ne '480523E4620F8379B76894F9CEE89EDC5D88C3BA064A4ABBBEB3BC82164AF6D9'){
+  throw 'unexpected materials test JAR'
 }
 $pack=(Resolve-Path "$PSScriptRoot/..").Path
 $dist=(Resolve-Path "$Core/dist/0.1.0-rc.41").Path
