@@ -77,12 +77,23 @@ public final class CoreProbe {
         String flat="""
             {"size":17,"layers":1,"spacing":4,"palette":{"stone":"测试地板"}}
             """;
-        if(!Files.exists(src.resolve("arena.json"))){
-            reject(src);
+        Files.write(file,archive(src));
+        status=loader.reload();
+        assert loader.all().size()==original && !loader.all().containsKey("luckypillars"):status;
+        System.out.println("PASS pre-island core rejects incompatible pack");
+        var staging=Files.createDirectory(Path.of("stage"));
+        for(var name:List.of("manifest.json","views.json","rules.json"))
+            Files.copy(src.resolve(name),staging.resolve(name));
+        var manifest=staging.resolve("manifest.json");
+        var json=com.google.gson.JsonParser.parseString(Files.readString(manifest)).getAsJsonObject();
+        assert json.getAsJsonArray("requires").remove(new com.google.gson.JsonPrimitive("arena:islands"));
+        Files.writeString(manifest,json.toString());
+        {
+            reject(staging);
             try(var zip=new ZipOutputStream(Files.newOutputStream(file))){
                 for(String name:List.of("manifest.json","rules.json","views.json")){
                     zip.putNextEntry(new ZipEntry(name));
-                    Files.copy(src.resolve(name),zip);
+                    Files.copy(staging.resolve(name),zip);
                     zip.closeEntry();
                 }
             }
@@ -90,9 +101,6 @@ public final class CoreProbe {
             assert loader.all().size()==original&&status.contains("arena"):status;
             System.out.println("PASS unfinished source rejected by production loader");
         }
-        var staging=Files.createDirectory(Path.of("stage"));
-        for(var name:List.of("manifest.json","views.json","rules.json"))
-            Files.copy(src.resolve(name),staging.resolve(name));
         Files.writeString(staging.resolve("arena.json"),flat);
         byte[] canonical=archive(staging);
         Files.writeString(staging.resolve("arena.json"),flat.replace("\n","\r\n"));
@@ -128,13 +136,13 @@ public final class CoreProbe {
             assert g.done()&&g.winner()==null;
         }
         // A genuine old schema counterexample: a 51-wide solid floor still cannot supply islands.
-        write(file,src,flat.replace("17","51"),views);
+        write(file,staging,flat.replace("17","51"),views);
         status=loader.reload();
         assert loader.all().get(p.id()).hash().equals(p.hash()):status;
         var fresh=new Packs(root);
         status=fresh.reload();
         assert fresh.all().size()==original&&!fresh.all().containsKey(p.id()):status;
-        write(file,src,flat,views.replace("幸运之柱","验证修订"));
+        write(file,staging,flat,views.replace("幸运之柱","验证修订"));
         loader.reload();
         assert !loader.all().get(p.id()).hash().equals(p.hash());
         assert new Game(p,List.of(a),0,1).title().equals("幸运之柱");
