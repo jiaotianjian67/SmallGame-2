@@ -284,14 +284,14 @@ final class Platform {
     }
     void attack(ServerPlayer p,int targetEntityId){
         Room r=seats.get(p.getUUID());
-        if(r==null||r.game==null||r.game.ownership()==null)return;
+        if(r==null||r.game==null||(!r.pvp()&&r.game.ownership()==null))return;
         try{
             if(!r.contact.attack(r,p,targetEntityId,now+1))return;
             tell(p,"已传出标记");
             r.holders.sync(r,now+1);
             update(r);
         }catch(RuntimeException e){
-            SmallGame.LOG.error("Handoff aborted "+r.key,e);
+            SmallGame.LOG.error("Contact aborted "+r.key,e);
             finish(r,false);
         }
     }
@@ -373,6 +373,7 @@ final class Platform {
     private static void answer(CommandSourceStack src,String text){src.sendSuccess(()->Component.literal(text),false);}
     Collection<String> suggestions(String key){
         return switch(key){
+            case "toggle"->List.of("on","off");
             case "id"->catalog.keySet();
             case "alias"->catalog.values().stream().map(Pack::alias).toList();
             case "room"->catalog.keySet().stream().flatMap(id->java.util.stream.IntStream.rangeClosed(1,4).mapToObj(i->id+":"+i)).toList();
@@ -544,6 +545,14 @@ final class Platform {
                     throw new IllegalArgumentException("入房后使用 /sg limits 最低人数 上限");
                 var bounds=a[1].split(" +");
                 r.limits(id,Integer.parseInt(bounds[0]),Integer.parseInt(bounds[1]),now);
+                open(p,"room");update(r);
+            }
+            case "pvp"->{
+                if(r==null||a.length!=2||!Set.of("on","off").contains(a[1]))
+                    throw new IllegalArgumentException("入房后使用 /sg pvp on 或 /sg pvp off");
+                boolean before=r.pvp();
+                r.pvp(id,a[1].equals("on"));
+                if(before!=r.pvp())announce(r,"本局 PvP 已"+r.pvpLabel());
                 open(p,"room");update(r);
             }
             case "mode"->{

@@ -23,6 +23,7 @@ final class Routes {
         new Route("game <alias>","未入房时进入该游戏大厅并选房，已入房时查看详情",false),
         new Route("join <room>","加入房间，格式为 游戏ID:房号（1–4）",false),
         new Route("room","准备区右键或背包点击 1 格控制面板、5 格准备或取消、9 格离开。工具模式左键采集、选弹药格右键投掷，副手模式选 1–8 格右键使用，9 格指南针打开控制中心",false),
+        new Route("pvp <toggle>","首位在线成员在建场前设置同房无伤击退，on 允许，off 禁止（默认）",false),
         new Route("mode <preset>","首位在线成员在建场前选择模式，保留准备状态和倒计时",false),
         new Route("limits <min> <max>","首位在线成员设置最低开局人数和上限，范围 1–128，不能挤出已占席位",false),
         new Route("ready","准备",false),

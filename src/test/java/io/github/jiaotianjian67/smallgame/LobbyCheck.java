@@ -127,18 +127,18 @@ public final class LobbyCheck {
         assert before.equals(after);
         assert initial.getLast().icon().equals("minecraft:gray_dye")&&changed.getLast().icon().equals("minecraft:lime_dye");
         assert Pages.parameters(a,false).stream().map(Field::label).toList()
-            .equals(List.of("开局条件","人数","模式","规则","获胜条件"));
+            .equals(List.of("开局条件","人数","模式","PvP","规则","获胜条件"));
         var compact=Pages.readyCard(a,10);
         assert compact.title().endsWith(a.slot+"号房");
-        assert compact.fields().size()==6&&compact.fields().stream().noneMatch(f->Set.of("area","hint").contains(f.id()));
+        assert compact.fields().size()==7&&compact.fields().stream().noneMatch(f->Set.of("area","hint").contains(f.id()));
         assert PanelMetrics.sidebarWidth(320)==99;
         assert !PanelMetrics.wrapValue(15,65,99)&&PanelMetrics.wrapValue(15,67,99);
         assert Pages.hallButton(a.pack).action().equals("hall "+a.pack.id());
         var side=Pages.readySidebar(a,10);
         assert side.page().equals("hud")&&side.buttons().isEmpty();
         assert side.fields().stream().map(Field::label).toList()
-            .equals(List.of("开局条件","实时人数","人数","模式","规则","获胜条件","位置","说明"));
-        assert side.fields().get(6).value().equals(a.slot+" 号房准备区");
+            .equals(List.of("开局条件","实时人数","人数","模式","PvP","规则","获胜条件","位置","说明"));
+        assert side.fields().get(7).value().equals(a.slot+" 号房准备区");
         assert Pages.hallSidebar(a.pack,10).fields().getFirst().value().equals("游戏大厅");
         assert side.fields().get(1).value().equals("1 人");
         assert side.fields().get(2).value().equals(a.pack.min()+"–"+a.pack.max()+" 人");

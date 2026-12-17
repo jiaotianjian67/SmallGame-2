@@ -26,7 +26,8 @@ final class Frames {
         if(!v.page().equals("room")||!action.matches("limits [0-9]{1,3} [0-9]{1,3}"))return false;
         String[] next=action.split(" ");
         int min=Integer.parseInt(next[1]),max=Integer.parseInt(next[2]);
-        if(min<1||max>128||min>max||max<v.fields().size()-5)return false;
+        long seats=v.fields().stream().filter(f->f.id().matches("p[0-9]+")).count();
+        if(min<1||max>128||min>max||max<seats)return false;
         for(var b:v.buttons())if(b.action().matches("limits [0-9]{1,3} [0-9]{1,3}")){
             var current=b.action().split(" ");
             return next[1].equals(current[1])||next[2].equals(current[2]);

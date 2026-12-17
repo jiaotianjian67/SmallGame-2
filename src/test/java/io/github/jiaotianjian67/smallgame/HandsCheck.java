@@ -13,7 +13,7 @@ public final class HandsCheck {
         var inventory=new net.minecraft.world.entity.player.Inventory(null,new net.minecraft.world.entity.EntityEquipment());
         var button=new Button("返回","back","minecraft:arrow");
         var room=new View("room","room","测试",List.of(new Field("rules","目标","活到最后","minecraft:paper"),
-            new Field("p1","P1","准备","minecraft:feather")),List.of(button,new Button("模式","mode next","minecraft:paper"),new Button("离开","leave","minecraft:barrier")),0,0,0);
+            new Field("p1","P1","准备","minecraft:feather")),List.of(button,new Button("PvP","pvp on","minecraft:iron_sword"),new Button("模式","mode next","minecraft:paper"),new Button("离开","leave","minecraft:barrier")),0,0,0);
         var profile=new View("profile","profile","资料",List.of(new Field("player","玩家","P1","minecraft:paper")),List.of(button),0,0,0);
         var menu=new Vanilla.Menu(1,null,inventory,new net.minecraft.world.SimpleContainer(54),room);
         var remote=new ContainerSynchronizer(){
@@ -25,8 +25,10 @@ public final class HandsCheck {
             public void sendInitialData(AbstractContainerMenu m,List<ItemStack> items,ItemStack cursor,int[] data){
                 snapshots++;
                 assert items.size()==90&&cursor.isEmpty()&&m.containerId==1;
-                var occupied=menu.view==room?List.of(4,19,45,49,53):List.of(0,44,45);
+                var occupied=menu.view==room?List.of(4,19,45,47,49,53):List.of(0,44,45);
                 for(int i=0;i<54;i++)assert items.get(i).isEmpty()!=occupied.contains(i):i;
+                assert "pvp on".equals(menu.actions.get(47))==(menu.view==room);
+                if(menu.view==room)assert items.get(47).is(net.minecraft.world.item.Items.IRON_SWORD);
                 assert "mode next".equals(menu.actions.get(49))==(menu.view==room);
                 assert menu.actions.containsKey(53)==(menu.view==room);
             }
@@ -61,7 +63,7 @@ public final class HandsCheck {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         // Standalone test has no world data pack to supply item defaults.
-        for(var item:java.util.List.of(Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE,Items.ENDER_PEARL,Items.COMPASS)){
+        for(var item:java.util.List.of(Items.IRON_SWORD,Items.DIAMOND_SWORD,Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE,Items.ENDER_PEARL,Items.COMPASS)){
             var holder=item.builtInRegistryHolder();
             if(!holder.areComponentsBound())holder.bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
         }

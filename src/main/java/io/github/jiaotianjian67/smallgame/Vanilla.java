@@ -148,6 +148,7 @@ final class Vanilla {
                 int slot=switch(button.action()){
                     case "back"->45;
                     case "leave"->53;
+                    case "pvp on","pvp off"->PVP_SLOT;
                     default->MODE_SLOT;
                 };
                 String[] text=button.label().split("\n",2);
@@ -180,7 +181,7 @@ final class Vanilla {
         if(n<1||n>4)throw new IllegalArgumentException("房间编号无效");
         return 27+n;
     }
-    static final int MODE_SLOT=49;
+    static final int MODE_SLOT=49,PVP_SLOT=47;
     static int memberSlot(int index){
         if(index<0||index>=21)throw new IllegalArgumentException("成员序号越界");
         return 19+index/7*9+index%7;

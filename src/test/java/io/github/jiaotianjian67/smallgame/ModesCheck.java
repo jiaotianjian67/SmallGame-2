@@ -103,14 +103,38 @@ public final class ModesCheck {
         var vanilla=new ArrayList<Api.Button>();
         Pages.preparation(limits,A,new ArrayList<>(),vanilla,false);
         assert vanilla.stream().filter(b->b.action().startsWith("mode ")).count()==1;
-        var view=new Api.View("k","room","",Pages.parameters(limits,false),options,0,0,0);
+        var view=new Api.View("k","room","",Pages.parameters(limits,false),List.copyOf(options),0,0,0);
         assert Frames.permits(view,"limits 2 128")&&Frames.permits(view,"limits 1 2");
         assert !Frames.permits(view,"limits 1 128")&&!Frames.permits(view,"limits 2 129");
         assert Pages.readySidebar(limits,5).fields().get(2).value().equals("2–2 人");
         options.clear();
         Pages.preparation(limits,B,new ArrayList<>(),options,true);
         assert options.stream().noneMatch(o->o.action().matches("(mode|limits) .*"));
+        var fullFields=new ArrayList<Api.Field>();
+        Pages.preparation(limits,A,fullFields,new ArrayList<>(),true);
+        var fullView=new Api.View("k","room","",fullFields,view.buttons(),0,0,0);
+        assert Frames.permits(fullView,"limits 1 2");
+        assert !limits.pvp()&&!other.pvp()&&Frames.permits(view,"pvp on")&&!Frames.permits(view,"pvp off");
+        assert vanilla.stream().anyMatch(o->o.action().equals("pvp on")&&o.icon().equals("minecraft:iron_sword"));
+        assert options.stream().noneMatch(o->o.action().startsWith("pvp "));
+        try{limits.pvp(B,true);throw new AssertionError();}catch(IllegalStateException expected){}
+        limits.pvp(A,true);
+        assert limits.pvp()&&!other.pvp()&&limits.countdown==103&&limits.ready.size()==2;
+        options.clear();
+        Pages.preparation(limits,A,new ArrayList<>(),options,true);
+        assert options.stream().anyMatch(o->o.action().equals("pvp off"));
+        assert !limits.canFight(A,B);
         limits.begin(103);
+        assert limits.canFight(A,B)&&!limits.canFight(A,A)&&!limits.canFight(A,C);
+        limits.building=true;
+        assert !limits.canFight(A,B);
+        limits.building=false;
+        limits.offline.put(B,200L);
+        assert !limits.canFight(A,B);
+        limits.offline.remove(B);
+        limits.game.quit(B,104);
+        assert !limits.canFight(A,B);
+        try{limits.pvp(A,false);throw new AssertionError();}catch(IllegalStateException expected){}
         try{limits.limits(A,2,3,104);throw new AssertionError();}
         catch(IllegalStateException expected){}
         assert r.modeLabel().equals("经典");

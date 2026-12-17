@@ -27,6 +27,7 @@ final class Pages {
         if(sidebar)fields.add(f("online","实时人数",(r.members.size()-r.offline.size())+" 人"));
         fields.add(f("capacity","人数",r.minimum()+"–"+r.maximum()+" 人"));
         fields.add(f("mode","模式",r.modeLabel()));
+        fields.add(f("pvp","PvP",r.pvpLabel()));
         fields.add(f("rules","规则",goal(r.pack)));
         fields.add(f("win","获胜条件",victory(r.pack)));
         return fields;
@@ -262,6 +263,12 @@ final class Pages {
             if(!enhanced)label="模式 · "+r.modeLabel()+" → "+label+"\n"+wording(r.selectedMode().description())
                 +"\n下一项 · "+next.label()+"\n"+wording(next.description());
             buttons.add(b(label,"mode "+next.id(),"repeater"));
+        }
+        if(id.equals(r.leader())){
+            String target=r.pvp()?"off":"on";
+            String title="PvP · "+r.pvpLabel();
+            if(!enhanced)title+="\n点击"+(r.pvp()?"禁止":"允许")+"比赛内玩家互相击退（不扣血）";
+            buttons.add(b(title,"pvp "+target,r.pvp()?"diamond_sword":"iron_sword"));
         }
         r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));
         buttons.add(b("离开房间","leave","barrier"));

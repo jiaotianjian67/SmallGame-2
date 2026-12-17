@@ -43,7 +43,13 @@ class ReadyMatrix {
       assert (r.countdown>0)==yes;
       var fields=new ArrayList<Field>();var buttons=new ArrayList<Button>();
       Pages.preparation(r,leader,fields,buttons,true);
-      assert fields.size()==size+5;
+      assert fields.size()==size+6;
+      assert fields.get(3).id().equals("pvp")&&fields.get(3).value().equals("禁止");
+      assert buttons.stream().filter(b->b.action().equals("pvp on")).count()==1;
+      long due=r.countdown;
+      r.pvp(leader,true);
+      assert Pages.readyCard(r,2).fields().get(4).value().equals("允许")&&r.countdown==due;
+      r.pvp(leader,false);
       assert buttons.stream().filter(b->b.action().startsWith("mode ")).count()==(r.modes.size()>1?1:0);
       assert buttons.stream().filter(b->b.action().startsWith("limits ")).count()>0;
       for(var b:buttons)if(b.action().startsWith("limits ")){
@@ -61,7 +67,7 @@ class ReadyMatrix {
       assert r.unavailable(pack).equals("已满")&&r.countdown==timer&&r.ready.equals(saved);
       r.limits(leader,pack.min(),pack.max(),2);
       var side=Pages.readySidebar(r,2);
-      assert side.fields().size()==8&&side.buttons().isEmpty();
+      assert side.fields().size()==9&&side.buttons().isEmpty();
       assert side.fields().get(1).value().equals(size+" 人");
       assert side.fields().get(3).value().equals(r.modeLabel());
       assert side.fields().getFirst().value().endsWith((yes?size:size-1)+"/"+size);
@@ -76,7 +82,8 @@ class ReadyMatrix {
       String victory=pack.soloTicks()==0?Pages.WIN:"单人坚持"+seconds+"秒，多人活到最后";
       assert compact.getFirst().id().equals("rules")&&compact.getFirst().value().equals(victory);
       assert compact.getFirst().label().length()<=16;
-      assert actions.stream().allMatch(b->b.action().startsWith("mode ")||b.action().equals("leave"));
+      assert actions.stream().allMatch(b->b.action().startsWith("mode ")||b.action().equals("pvp on")||b.action().equals("leave"));
+      assert actions.stream().anyMatch(b->b.action().equals("pvp on")&&b.icon().equals("minecraft:iron_sword"));
       assert actions.size()<=4;
       var occupied=new HashSet<Integer>();
       for(int j=0;j<size;j++){

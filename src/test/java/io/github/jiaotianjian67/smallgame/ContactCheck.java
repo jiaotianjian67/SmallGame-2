@@ -28,6 +28,10 @@ public final class ContactCheck {
         var b=new UUID(1,2);
         assert contact.first(a,1)&&!contact.first(a,1)&&contact.first(b,1)&&contact.first(a,2);
         assert new Contact().first(a,1);
+        assert contact.pushReady(a,1)&&!contact.pushReady(a,10)&&contact.pushReady(a,11);
+        assert contact.pushReady(b,1);
+        assert Contact.knockback(new Vec3(0,-1,1)).equals(new Vec3(0,.22,.4));
+        assert Contact.knockback(new Vec3(-1,1,0)).equals(new Vec3(-.4,.22,0));
 
         var config=JsonParser.parseString("""
             {"startTicks":400,"decreaseTicks":40,"minTicks":120,"randomMinPercent":100,

@@ -43,6 +43,18 @@ final class Room {
     boolean finished,building;
     final UUID match=UUID.randomUUID();
     private int minimum,maximum;
+    private boolean pvp;
+    boolean pvp(){return pvp;}
+    String pvpLabel(){return pvp?"允许":"禁止";}
+    boolean canFight(UUID from,UUID target){
+        return pvp&&opening==null&&!from.equals(target)
+            &&MatchItems.present(this,from)&&MatchItems.present(this,target);
+    }
+    void pvp(UUID id,boolean enabled){
+        if(game!=null||building||finished||!id.equals(leader()))
+            throw new IllegalStateException("仅首位在线成员可在建场前调整 PvP");
+        pvp=enabled;
+    }
     int minimum(){return minimum;}
     int maximum(){return maximum;}
     void limits(UUID id,int min,int max,long now){

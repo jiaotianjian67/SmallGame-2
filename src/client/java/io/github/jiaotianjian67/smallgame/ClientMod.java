@@ -472,7 +472,7 @@ public final class ClientMod implements ClientModInitializer {
             }
         }
         private int[] limits;
-        private Api.Button cycle;
+        private Api.Button cycle,pvp;
         private int editing=-1;
         private String digits="";
         private final int[] input=new int[2];
@@ -500,7 +500,7 @@ public final class ClientMod implements ClientModInitializer {
             },-2,null));
         }
         private void settings(){
-            limits=null;cycle=null;editing=-1;
+            limits=null;cycle=null;pvp=null;editing=-1;
             if(!players)return;
             int left=x+40,width=infoW-34,top=listY+17;
             for(var b:view().buttons()){
@@ -511,10 +511,17 @@ public final class ClientMod implements ClientModInitializer {
                     stepper(1,left,top+19,width);
                 }
                 if(b.action().startsWith("mode ")&&cycle==null)cycle=b;
+                if(b.action().startsWith("pvp "))pvp=b;
             }
+            int modeY=top+(limits==null?17:39);
             if(cycle!=null){
                 String current=view().fields().stream().filter(f->f.id().equals("mode")).findFirst().orElseThrow().value();
-                controls.add(new Control(left,top+(limits==null?17:39),width,17,current.split("\n",2)[0],()->choose(cycle.action()),-2,null));
+                controls.add(new Control(left,modeY,width,17,current.split("\n",2)[0],()->choose(cycle.action()),-2,null));
+            }
+            if(pvp!=null){
+                var state=view().fields().stream().filter(f->f.id().equals("pvp")).findFirst();
+                state.ifPresent(f->controls.add(new Control(left,modeY+(cycle==null?17:21),width,17,
+                        f.value(),()->choose(pvp.action()),-2,null)));
             }
         }
         @Override public boolean charTyped(net.minecraft.client.input.CharacterEvent e){
@@ -659,7 +666,7 @@ public final class ClientMod implements ClientModInitializer {
             }
             hall=listing&&view().page().equals("detail")?view().buttons().stream()
                 .filter(b->b.action().startsWith("hall ")).findFirst().orElse(null):null;
-            footer=view().buttons().stream().filter(b->b!=hall&&!back(b)&&!(players&&(b.action().startsWith("limits ")||b.action().startsWith("mode ")))&&(!listing||
+            footer=view().buttons().stream().filter(b->b!=hall&&!back(b)&&!(players&&(b.action().startsWith("limits ")||b.action().startsWith("mode ")||b.action().startsWith("pvp ")))&&(!listing||
                 (!b.action().startsWith("join ")&&!b.action().startsWith("occupied ")))).toList();
         }
         private void layoutLists(int bottom){
@@ -699,6 +706,14 @@ public final class ClientMod implements ClientModInitializer {
                     }else if(players&&cycle!=null&&f.id().equals("mode")){
                         label(g,"模式",left+2,top+4,32,MUTED);
                         top+=21;
+                    }else if(players&&pvp!=null&&f.id().equals("pvp")){
+                        label(g,"PvP",left+2,top+4,32,MUTED);
+                        top+=21;
+                    }else if(players&&listH<148&&(f.id().equals("rules")||f.id().equals("win"))){
+                        int dx=pixels(f.label())+7;
+                        label(g,f.label(),left+2,top+2,dx-4,MUTED);
+                        label(g,value(f),left+dx,top+2,infoW-dx,TEXT);
+                        top+=15;
                     }else if(players&&!f.id().equals("win")&&!f.id().equals("rules")){
                         int dx=pixels(f.label())+9;
                         label(g,f.label(),left+2,top+2,dx-4,MUTED);
@@ -715,7 +730,9 @@ public final class ClientMod implements ClientModInitializer {
                         }
                         top=Math.min(bottom,top+4);
                     }
-                    if(f.id().equals("mode")&&inside(mx,my)&&mx<left+infoW&&my>=start&&my<top){
+                    if(f.id().equals("pvp")&&inside(mx,my)&&mx<left+infoW&&my>=start&&my<top){
+                        tooltip("PvP · "+value(f)+(pvp==null?"":"\n仅击退，不扣血"),mx,my);
+                    }else if(f.id().equals("mode")&&inside(mx,my)&&mx<left+infoW&&my>=start&&my<top){
                         String hint=f.value().replace("\n"," · ")+(cycle==null?"":"\n点击"+cycle.label());
                         tooltip(hint,mx,my);
                     }else if(inside(mx,my)&&mx<left+infoW&&my>=start&&my<top&&

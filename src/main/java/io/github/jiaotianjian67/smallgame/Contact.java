@@ -5,9 +5,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 
-/** Room-local, immediate left-click handoff. No proximity polling or queued intents. */
+/** Room-local left click. A holder can only transfer, other players can only push. */
 final class Contact {
     private final Map<UUID,Long> attempts=new HashMap<>();
+    private final Map<UUID,Long> nextPush=new HashMap<>();
     private final Set<Pair> overlap=new HashSet<>();
 
     private record Pair(UUID a,UUID b){
@@ -56,18 +57,30 @@ final class Contact {
             &&MatchItems.present(r,p.getUUID())&&MatchItems.inside(r,bounds,p.position());
     }
 
+    boolean pushReady(UUID id,long tick){
+        if(tick<nextPush.getOrDefault(id,Long.MIN_VALUE))return false;
+        nextPush.put(id,tick+10);
+        return true;
+    }
+    static Vec3 knockback(Vec3 look){
+        return look.horizontal().normalize().scale(.4).add(0,.22,0);
+    }
+    // true means a successful transfer, the only action that updates token displays.
     boolean attack(Room r,ServerPlayer p,int targetEntityId,long tick){
-        if(r.matchLevel==null||r.game==null||r.game.ownership()==null)return false;
+        if(r.matchLevel==null||r.game==null||r.opening!=null)return false;
         UUID from=p.getUUID();
         var state=r.game.ownership();
-        if(!MatchItems.present(r,from)||!first(from,tick)||!state.transferable(from,tick))return false;
+        boolean holder=state!=null&&state.holds(from);
+        if(!MatchItems.present(r,from)||!first(from,tick))return false;
+        if(holder ? !state.transferable(from,tick) : !r.pvp())return false;
+        int range=holder?state.rangeTenths():30;
         var bounds=MatchItems.bounds(r.slot,r.game.board());
         if(!eligible(r,p,bounds)||!p.connection.hasClientLoaded()
             ||p.containerMenu!=p.inventoryMenu||targetEntityId==p.getId())return false;
         Vec3 eye=p.getEyePosition(),look=p.getLookAngle();
-        var wall=r.matchLevel.clip(new ClipContext(eye,eye.add(look.scale(state.rangeTenths()/10.0)),
+        var wall=r.matchLevel.clip(new ClipContext(eye,eye.add(look.scale(range/10.0)),
             ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
-        var ray=new Ray(eye,look,state.rangeTenths(),wall.getType()==HitResult.Type.MISS?
+        var ray=new Ray(eye,look,range,wall.getType()==HitResult.Type.MISS?
             Double.POSITIVE_INFINITY:eye.distanceToSqr(wall.getLocation()));
         ServerPlayer target=null;
         for(var id:r.members.keySet()){
@@ -77,8 +90,14 @@ final class Contact {
             ray.consider(candidate.getId(),candidate.getBoundingBox());
             if(candidate.getId()==targetEntityId)target=candidate;
         }
-        return target!=null&&ray.matches(targetEntityId)&&handoff(state,from,target.getUUID(),tick,
+        if(target==null||!ray.matches(targetEntityId))return false;
+        if(holder)return handoff(state,from,target.getUUID(),tick,
             p.getBoundingBox().intersects(target.getBoundingBox()));
+        if(r.canFight(from,target.getUUID())&&target.connection.hasClientLoaded()&&pushReady(from,tick)){
+            target.push(knockback(look));
+            target.hurtMarked=true;
+        }
+        return false;
     }
 
     boolean handoff(Ownership state,UUID from,UUID to,long tick,boolean touching){
@@ -93,6 +112,7 @@ final class Contact {
         if(r.finished||r.game==null||r.game.done()||r.matchLevel==null){
             overlap.clear();
             attempts.clear();
+            nextPush.clear();
             return;
         }
         if(overlap.isEmpty())return;
