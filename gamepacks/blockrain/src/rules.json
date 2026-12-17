@@ -2,7 +2,11 @@
   "variables": {},
   "events": [{"on": "fall", "actions": [{"op": "eliminate"}]}],
   "zones": {
-    "height": 8, "material": "sand", "heightTenths": 8, "reason": "方块击中",
+    "height": 8, "heightTenths": 8, "reason": "方块击中",
+    "materials": [
+      {"material": "anvil", "weight": 95},
+      {"material": "pointed_dripstone", "weight": 5}
+    ],
     "stages": [
       {"from": 0, "label": "热身", "intervalTicks": 32, "warningTicks": 40, "descentTicks": 18, "percent": 5, "patterns": ["scatter"]},
       {"from": 400, "label": "加速", "intervalTicks": 25, "warningTicks": 34, "descentTicks": 16, "percent": 6, "patterns": ["scatter", "line"]},
