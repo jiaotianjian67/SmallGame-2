@@ -13,9 +13,13 @@
 
 #66、#84、#85、#95、#97、#98 为复用候选，不能假定已经提供。已生成 candidate-01 供离线联调。新能力仅开发分支可用，Draft 不可合并。
 
+## 兼容性矩阵
+
+当前 tests/check-islands.ps1 以 54254fb8fb9a7d986a0b680b7e07d5b238b607e0 的 .local/checks/seven-87/seven-87.jar 为基线，SHA-256 165438FB7E01D34DB7827F143495D2B3B207F1DE10E9354E631415185D745B9C。脚本只读该提交的 scripts/ReadyMatrix.java 并在本包临时目录编译。对 rc.41 六包副本独立执行 198 组，加上已核摘要的 candidate-01 后 258 组，均退出 0。另验 1、2、8、16 人准备、视图帧编码解码、开局出生和首 tick，拒绝设置上限 17。上述为离线兼容性，不代表实机或线路测量。下方开发 JAR 均为此前分轮验证的历史基线，后续版本不覆盖候选归档。
+
 ## #104 特殊材料补充
 
-当前 tests/check-islands.ps1 使用 c18124ff247265e4618571499d6ed4446e9f2a79 的 .local/checks/materials-104/materials-104.jar，SHA-256 480523E4620F8379B76894F9CEE89EDC5D88C3BA064A4ABBBEB3BC82164AF6D9。候选摘要不变，四模式完整复跑通过。所有 build 和 utility 项均由 SupplyRuntime.solid 认可。含水模式中，柱体保护、中央阻挡、每源最多 16 格、8 源 128 格、额外源拒绝、100 tick 到期、内存世界无真实水方块写入均通过。未测真实水流投影、减速、梯子朝向、树叶与蛛网交互。与六包同时加载只证明 Packs 不互斥，不代表完整目录、房间或网络兼容性。
+该轮 tests/check-islands.ps1 使用 c18124ff247265e4618571499d6ed4446e9f2a79 的 .local/checks/materials-104/materials-104.jar，SHA-256 480523E4620F8379B76894F9CEE89EDC5D88C3BA064A4ABBBEB3BC82164AF6D9。候选摘要不变，四模式完整复跑通过。所有 build 和 utility 项均由 SupplyRuntime.solid 认可。含水模式中，柱体保护、中央阻挡、每源最多 16 格、8 源 128 格、额外源拒绝、100 tick 到期、内存世界无真实水方块写入均通过。未测真实水流投影、减速、梯子朝向、树叶与蛛网交互。与六包同时加载只证明 Packs 不互斥，不代表完整目录、房间或网络兼容性。
 
 ## #108 与 candidate-01
 
