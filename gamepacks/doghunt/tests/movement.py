@@ -1,4 +1,4 @@
-"""Offline rc.41 regression baseline. No world or client connection."""
+"""Offline rc.41 baseline or --rc43 route regression. No world or client connection."""
 from hashlib import sha256
 from pathlib import Path
 import os
@@ -17,8 +17,21 @@ gson=next(p for p in deps if Path(p).name.startswith("gson-") and p.endswith(".j
 revision=sha256(pack.read_bytes()).hexdigest()
 if revision!="6a520e9ac04b8758d6918f0ca24ccef73783dba2c8e63b3023e8fa55f9429083":
     raise ValueError("unexpected candidate")
-if sha256(jar.read_bytes()).hexdigest()!="1e74d7f97fef708855e44122a0a92426534919ffdf2c702df96ccfeb25709622":
-    raise ValueError("unexpected rc.41")
+expected="1e74d7f97fef708855e44122a0a92426534919ffdf2c702df96ccfeb25709622"
+entry="MovementBaseline"
+sources=[here/"MovementBaseline.java"]
+if sys.argv[2:] in (["--rc43-a"],["--rc43"]):
+    jar=root/".local/checks/rc43-a/core.jar"
+    expected="eb3133e45e3fb1060391e5a1ed62bf4e1599a0e03c3f28020a46781b92f3cb65"
+    if sys.argv[2]=="--rc43":
+        jar=root/"dist/0.1.0-rc.43/smallgame-0.1.0-rc.43.jar"
+        expected="e9642913611664d95ba0d88993dab392fc2e9c7676baaa70878d1da0912796bb"
+    entry="MovementCheck"
+    sources.append(here/"MovementCheck.java")
+elif sys.argv[2:]:
+    raise ValueError("expected core root and optional --rc43 or --rc43-a")
+if sha256(jar.read_bytes()).hexdigest()!=expected:
+    raise ValueError("unexpected core")
 
 with tempfile.TemporaryDirectory(dir=here) as tmp:
     cp=os.pathsep.join([str(jar),gson,tmp])
@@ -26,6 +39,6 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
     packs.mkdir()
     shutil.copyfile(pack,packs/pack.name)
     subprocess.run([java/"javac.exe","-encoding","UTF-8","-proc:none","-cp",cp,
-                    "-d",tmp,here/"MovementBaseline.java"],cwd=tmp,check=True)
+                    "-d",tmp,*sources],cwd=tmp,check=True)
     subprocess.run([java/"java.exe","-ea","-cp",cp,
-                    "io.github.jiaotianjian67.smallgame.MovementBaseline",revision],cwd=tmp,check=True)
+                    "io.github.jiaotianjian67.smallgame."+entry,revision],cwd=tmp,check=True)
