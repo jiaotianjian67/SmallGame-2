@@ -1,11 +1,19 @@
-param([Parameter(Mandatory)][string]$CoreRoot,[ValidateSet("35","36","37")][string]$Cooldown)
+param([Parameter(Mandatory)][string]$CoreRoot,[ValidateSet("35","36","37")][string]$Cooldown,[switch]$Reach)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $CoreRoot).Path
 $dist="$root/dist/0.1.0-rc.14"
 $jar="$dist/smallgame-0.1.0-rc.14.jar"
 $zip="$PSScriptRoot/../releases/1.0.0/candidate-01/hotpotato.zip"
 if((Get-FileHash $zip).Hash -ne '06DDAB830D37649D232542FFE8DFB7C36415468C452925031BA9B936DC780ABD'){throw 'Unexpected ZIP'}
-if($Cooldown){
+if($Reach){
+    if($Cooldown){throw 'Run -Reach separately'}
+    $dist="$root/dist/0.1.0-rc.42"
+    $jar="$dist/smallgame-0.1.0-rc.42.jar"
+    $expected='0504e8b820cd49239bcdee91e567d1fd76b62601ed0bc97c28f3b9b4380f9c18'
+    $zip="$PSScriptRoot/../releases/1.1.0/candidate-01/hotpotato.zip"
+    $new="$PSScriptRoot/../releases/1.1.1/candidate-01/hotpotato.zip"
+    if((Get-FileHash $new).Hash -ne '448FA17211D7194643E8E04562FF780311410CB78A242EDFD3BA6A50E1D8B8C5'){throw 'Unexpected reach candidate'}
+}elseif($Cooldown){
     $dist="$root/dist/0.1.0-rc.$Cooldown"
     $jar="$dist/smallgame-0.1.0-rc.$Cooldown.jar"
     $new="$PSScriptRoot/../releases/1.1.0/candidate-01/hotpotato.zip"
@@ -26,7 +34,7 @@ try {
     Copy-Item $zip ./packs
     & "$($bin)javac" -proc:none -encoding UTF-8 -cp $cp -d . "$PSScriptRoot/$class.java"
     if($LASTEXITCODE){throw "javac $LASTEXITCODE"}
-    $inputs=if($Cooldown){@($new,$zip)}else{@()}
+    $inputs=if($Reach){@($new,$zip,'reach')}elseif($Cooldown){@($new,$zip)}else{@()}
     & "$($bin)java" '-Dstdout.encoding=UTF-8' -cp $cp "io.github.jiaotianjian67.smallgame.$class" @inputs
     if($LASTEXITCODE){throw "java $LASTEXITCODE"}
 }finally{

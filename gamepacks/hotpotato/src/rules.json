@@ -26,7 +26,7 @@
         "counts": [
           {"from": 2, "count": 1}
         ],
-        "rangeTenths": 25,
+        "rangeTenths": 30,
         "cooldownTicks": 0,
         "immunityTicks": 30,
         "duelImmunityTicks": 15,
@@ -47,7 +47,7 @@
         "counts": [
           {"from": 2, "count": 1}
         ],
-        "rangeTenths": 25,
+        "rangeTenths": 30,
         "cooldownTicks": 10,
         "immunityTicks": 30,
         "duelImmunityTicks": 15,
@@ -70,7 +70,7 @@
           {"from": 6, "count": 2},
           {"from": 11, "count": 3}
         ],
-        "rangeTenths": 25,
+        "rangeTenths": 30,
         "cooldownTicks": 10,
         "immunityTicks": 30,
         "duelImmunityTicks": 15,
@@ -91,7 +91,7 @@
         "counts": [
           {"from": 2, "count": 1}
         ],
-        "rangeTenths": 25,
+        "rangeTenths": 30,
         "cooldownTicks": 10,
         "immunityTicks": 30,
         "duelImmunityTicks": 15,
@@ -113,7 +113,7 @@
         "counts": [
           {"from": 2, "count": 1}
         ],
-        "rangeTenths": 25,
+        "rangeTenths": 30,
         "cooldownTicks": 10,
         "immunityTicks": 30,
         "duelImmunityTicks": 15,

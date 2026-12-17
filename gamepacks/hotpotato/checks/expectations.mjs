@@ -9,7 +9,7 @@ assert.equal(manifest.max, 16)
 assert.equal(manifest.grace, 0)
 assert.equal(manifest.id, 'hotpotato')
 assert.equal(manifest.alias, manifest.id)
-assert.equal(manifest.version, '1.1.0')
+assert.equal(manifest.version, '1.1.1')
 const modes = ['classic', 'mystery', 'multiple', 'speed', 'buffered']
 const rules=read('rules')
 assert.deepEqual(rules.modes.map(m=>m.id),modes)
@@ -44,12 +44,13 @@ assert.deepEqual(limits('mystery',1),[300,400])
 assert.deepEqual(limits('mystery',8),[120,120])
 assert.deepEqual(limits('speed',8),[100,100])
 for (const mode of modes) {
+  for (const d of [2.51,3,3.001]) assert.equal(scenario(3,mode).pass(1,0,1,d),d<=3)
   const spec=rules.modes.find(m=>m.id===mode).ownership
   assert.deepEqual(spec,{
     startTicks:mode==='speed'?240:400, decreaseTicks:mode==='speed'?20:40,
     minTicks:mode==='speed'?100:120, randomMinPercent:mode==='mystery'?75:100,
     hidden:mode==='mystery', counts:mode==='multiple'?[{from:2,count:1},{from:6,count:2},{from:11,count:3}]:[{from:2,count:1}],
-    rangeTenths:25, cooldownTicks:mode==='classic'?0:10, immunityTicks:30, duelImmunityTicks:15,
+    rangeTenths:30, cooldownTicks:mode==='classic'?0:10, immunityTicks:30, duelImmunityTicks:15,
     speedPercent:10, item:'minecraft:baked_potato', warningTicks:[100,40]
   })
   for (let n=2; n<=16; n++) {
@@ -79,11 +80,11 @@ function scenario(n, mode='classic') {
   const owners=new Set([...live].slice(0,count(mode,n)))
   const protect=new Map(), ready=new Map(), attempted=new Map()
   const deadline=limits(mode,1)[1]
-  function pass(t,a,b,range=2.5,clear=true,separated=true) {
+  function pass(t,a,b,range=3,clear=true,separated=true) {
     if(attempted.get(a)===t)return false
     attempted.set(a,t)
     if(t>=deadline || live.size<2 || !live.has(a) || !live.has(b) || !owners.has(a) || owners.has(b)
-      || !(range>=0 && range<=2.5) || !clear || !separated || t<(ready.get(a)??0) || t<(protect.get(b)??0))return false
+      || !(range>=0 && range<=3) || !clear || !separated || t<(ready.get(a)??0) || t<(protect.get(b)??0))return false
     owners.delete(a)
     owners.add(b)
     protect.set(a,t+(live.size===2?15:30))
@@ -119,7 +120,7 @@ function scenario(n, mode='classic') {
   assert.equal(instant.pass(31,2,0),false)
   assert.ok(instant.pass(32,2,0))
   const a=scenario(3,'buffered'), b=scenario(3)
-  assert.equal(a.pass(0,0,1,2.501),false)
+  assert.equal(a.pass(0,0,1,3.001),false)
   assert.equal(a.pass(1,0,1,2,false),false)
   assert.equal(a.pass(1,0,2),false)
   assert.equal(a.pass(2,0,1),true)

@@ -9,6 +9,7 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 
 public class Positive {
     static Pack pack;
+    static int range=25;
     static final Effects fx=new Effects(){
         public void block(Pos p,String b){throw new AssertionError("terrain changed");}
         public void particle(Pos p){throw new AssertionError("unexpected floor effect");}
@@ -24,7 +25,7 @@ public class Positive {
         var state=g.ownership();
         boolean hidden=mode.id().equals("mystery"),fast=mode.id().equals("speed");
         ok(g.board().radius()==Math.min(12,5+n/2)&&state.hidden()==hidden,"arena/mode");
-        ok(state.speedPercent()==10&&state.rangeTenths()==25&&state.item().equals("minecraft:baked_potato"),"holder");
+        ok(state.speedPercent()==10&&state.rangeTenths()==range&&state.item().equals("minecraft:baked_potato"),"holder");
         int tick=180,alive=n;
         for(int round=1;alive>1;round++){
             int count=mode.id().equals("multiple")?(alive>=11?3:alive>=6?2:1):1;
@@ -109,16 +110,16 @@ public class Positive {
         ok(game.done()&&game.winner()==null,"draw");
         var eye=new Vec3(0,1.6,0);
         var dir=new Vec3(1,0,0);
-        var ray=new Contact.Ray(eye,dir,25,Double.POSITIVE_INFINITY);
-        ray.consider(1,new AABB(2.5000005,0,-0.3,3.1,1.8,0.3));
+        var ray=new Contact.Ray(eye,dir,range,Double.POSITIVE_INFINITY);
+        ray.consider(1,new AABB(range/10.0+.001,0,-0.3,3.1,1.8,0.3));
         ok(!ray.matches(1),"over range");
-        var edge=new AABB(2.5,0,-0.3,3.1,1.8,0.3);
+        var edge=new AABB(range/10.0,0,-0.3,3.1,1.8,0.3);
         ray.consider(2,edge);
         ray.consider(3,edge);
         ok(ray.matches(2),"inclusive range and tie");
         ray.consider(4,new AABB(1,0,-0.3,1.6,1.8,0.3));
         ok(ray.matches(4),"first hit");
-        var wall=new Contact.Ray(eye,dir,25,4);
+        var wall=new Contact.Ray(eye,dir,range,4);
         wall.consider(2,edge);
         ok(!wall.matches(2),"wall");
     }
@@ -135,11 +136,13 @@ public class Positive {
         ok(!contact.handoff(s,c,a,30,false)&&contact.handoff(s,c,a,31,false)&&game.deadline()==due,"immunity");
     }
     public static void main(String[] args)throws Exception{
+        boolean reach=args.length==3;
+        if(reach)range=30;
         var loader=new Packs(Path.of("."));
         String result=loader.reload();
         pack=loader.all().get("hotpotato");
-        ok(loader.all().size()==4&&pack!=null&&pack.hash().equalsIgnoreCase("06DDAB830D37649D232542FFE8DFB7C36415468C452925031BA9B936DC780ABD"),result);
-        boolean candidate=args.length==2;
+        ok(loader.all().size()==4&&pack!=null&&pack.hash().equalsIgnoreCase(reach?"A8E22AC545B88FFBDBF6FC1B1E9BE3B7C4AD839195BE468ED41DD7F99E3AE7CD":"06DDAB830D37649D232542FFE8DFB7C36415468C452925031BA9B936DC780ABD"),result);
+        boolean candidate=args.length>=2;
         var path=Path.of("packs/hotpotato.zip");
         var oldGame=new Game(pack,seats(3),0,1);
         String prior=pack.hash();
@@ -147,13 +150,20 @@ public class Positive {
             Files.copy(Path.of(args[0]),path,StandardCopyOption.REPLACE_EXISTING);
             String response=loader.reload();
             pack=loader.all().get("hotpotato");
-            ok(loader.all().size()==4&&pack.hash().equalsIgnoreCase("A8E22AC545B88FFBDBF6FC1B1E9BE3B7C4AD839195BE468ED41DD7F99E3AE7CD"),response);
+            ok(loader.all().size()==4&&pack.hash().equalsIgnoreCase(reach?"448FA17211D7194643E8E04562FF780311410CB78A242EDFD3BA6A50E1D8B8C5":"A8E22AC545B88FFBDBF6FC1B1E9BE3B7C4AD839195BE468ED41DD7F99E3AE7CD"),response);
         }
-        delay(oldGame,false);
+        delay(oldGame,reach);
+        ok(oldGame.ownership().rangeTenths()==25,"old range");
         delay(new Game(pack,seats(3),0,1),candidate);
         var modes=Room.modes(pack);
         ok(modes.stream().map(Room.Mode::id).toList().equals(candidate?List.of("classic","mystery","multiple","speed","buffered"):List.of("classic","mystery","multiple","speed")),"modes");
         for(var mode:modes){
+            var owner=new Game(pack,seats(3),0,1,mode).ownership();
+            for(double d:new double[]{2.5,2.51,3,3.001}){
+                var ray=new Contact.Ray(new Vec3(0,1.6,0),new Vec3(1,0,0),owner.rangeTenths(),Double.POSITIVE_INFINITY);
+                ray.consider(1,new AABB(d,0,-.3,d+.6,1.8,.3));
+                ok(ray.matches(1)==(d<=range/10.0),mode.id()+" reach "+d);
+            }
             for(int seed=0;seed<64;seed++)
                 delay(new Game(pack,seats(3),0,seed,mode),candidate&&mode.id().equals("classic"));
             for(int n=2;n<=16;n++)for(int seed=0;seed<8;seed++)run(mode,n,seed);
@@ -170,7 +180,8 @@ public class Positive {
             var restored=loader.all().get("hotpotato");
             ok(loader.all().size()==4&&prior.equals(restored.hash()),"restore");
             delay(running,true);
-            delay(new Game(restored,seats(3),0,1),false);
+            delay(new Game(restored,seats(3),0,1),reach);
+            ok(running.ownership().rangeTenths()==range&&new Game(restored,seats(3),0,1).ownership().rangeTenths()==25,"range rollback");
             System.out.println("PASS reload, old/new match isolation and rollback");
         }
         System.out.println("PASS four ZIPs, handoff, overlap, expiry, leave, duel, isolation");

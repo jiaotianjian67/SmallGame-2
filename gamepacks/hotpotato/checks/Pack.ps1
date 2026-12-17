@@ -35,7 +35,7 @@ try {
     }
     if($entries.Count){throw 'Missing entry'}
 }finally{$read.Dispose()}
-$dir="$base/releases/1.1.0/$Candidate"
+$dir="$base/releases/1.1.1/$Candidate"
 [void][IO.Directory]::CreateDirectory($dir)
 function Save-Immutable([string]$Path,[byte[]]$Bytes){
     if([IO.File]::Exists($Path)){
