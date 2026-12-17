@@ -1,0 +1,69 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.nio.file.*;
+import java.util.*;
+
+final class CandidateCheck {
+    static void start(Api.Pack pack,String mode,int n){
+        Room room=new Room(pack,1);
+        UUID lead=new UUID(113,1);
+        room.add(lead,"T1",pack);
+        assert !room.pvp() && room.selectedMode().id().equals("classic");
+        room.selectMode(lead,mode);
+        boolean team=mode.equals("team"), solo=mode.equals("solo");
+        assert room.minimum()==(team?2:1) && room.maximum()==(solo?1:16);
+        for(int i=2;i<=n;i++)room.add(new UUID(113,i),"T"+i,pack);
+        for(var id:room.members.keySet())room.ready(id,true,1);
+        assert room.countdown==101;
+        room.begin(room.countdown);
+        var m=room.game.targets;
+        var spec=m.settings;
+        assert m.seats.size()==n && room.game.board().cells().size()==1313;
+        assert spec.perSeat()==4 && spec.duration()==1800 && spec.cooldown()==6;
+        assert spec.interval()==20 && spec.rushTicks()==300 && spec.rushInterval()==10;
+        assert spec.grouping().equals(team?"pairs":solo?"solo":"individual");
+        boolean party=mode.equals("party"), gold=mode.equals("gold");
+        assert spec.events().size()==(party?7:0);
+        var names=spec.templates().stream().map(TargetMatch.Template::name).toList();
+        assert names.equals(gold?List.of("黄金 NChacker"):EffectsCheck.labels.subList(0,party?9:4));
+        int[] points=party?new int[]{1,2,3,10,2,0,2,0,2}:gold?new int[]{10}:new int[]{1,2,3,10};
+        for(int i=0;i<points.length;i++)assert spec.templates().get(i).points()==points[i];
+        assert room.game.fields(lead).stream().anyMatch(f->f.id().equals("points"));
+        room.finish();
+    }
+    public static void main(String[] args)throws Exception{
+        if(!CandidateCheck.class.desiredAssertionStatus())throw new AssertionError();
+        var loader=new Packs(Path.of("."));
+        String report=loader.reload();
+        var old=Map.copyOf(loader.all());
+        assert old.size()==5 && !old.containsKey("doghunt"):report;
+        var dest=Path.of("packs/doghunt.zip");
+        Files.copy(Path.of("town.zip"),dest);
+        report=loader.reload();
+        if(args[0].equals("rc40")){
+            assert report.contains("arena:enclosure") && loader.all().equals(old):report;
+            System.out.println("OFFLINE rc.40 refuses candidate, five retained");
+            return;
+        }
+        var pack=loader.all().get("doghunt");
+        assert pack!=null && loader.all().size()==6:report;
+        assert pack.hash().equalsIgnoreCase(args[1]) && pack.version().equals("1.0.0");
+        assert pack.alias().equals("doghunt") && pack.min()==1 && pack.max()==16;
+        int runs=0;
+        for(String mode:List.of("classic","party","team","gold","solo")){
+            for(int n=1;n<=16;n++){
+                if(mode.equals("team") && n==1 || mode.equals("solo") && n>1) continue;
+                start(pack,mode,n);
+                runs++;
+            }
+        }
+        assert runs==64;
+        Files.writeString(dest,"invalid");
+        report=loader.reload();
+        assert report.contains("失败 1") && loader.all().get("doghunt").hash().equals(pack.hash());
+        Files.delete(dest);
+        loader.reload();
+        assert old.equals(loader.all());
+        System.out.println("OFFLINE 64 Room activations, hash lock and rollback PASS");
+    }
+}

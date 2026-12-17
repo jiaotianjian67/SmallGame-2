@@ -51,11 +51,11 @@ def write(path, bad=None):
     if classic:
         with zipfile.ZipFile(path,"w") as z:
             for part in ("manifest","arena","rules","views"):
-                raw=(src/(part+".json")).read_text("utf8")
-                if not effects:
-                    archive=here/"fixtures/modes-01/doghunt.zip" if modes else legacy_zip
-                    with zipfile.ZipFile(archive) as previous:
-                        raw=previous.read(part+".json").decode()
+                archive=here/"fixtures/modes-01/doghunt.zip" if modes else legacy_zip
+                if effects:
+                    archive=here/"fixtures/effects-01/doghunt.zip"
+                with zipfile.ZipFile(archive) as previous:
+                    raw=previous.read(part+".json").decode()
                 if bad is not None and part=="rules":
                     rules=json.loads(raw)
                     spec=rules["targets"]

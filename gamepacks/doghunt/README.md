@@ -1,6 +1,6 @@
 # 疯狂抓狗 Dog Hunt 1.0.0
 
-跟踪 #113。ID 和 alias 均为 doghunt。当前为五模式实验源稿，**尚无可部署版本**。src 四份 L1 文件已在 3c33d51 离线验证。最新范围见文末 effects-01。tests/fixtures 下三份 ZIP 仅供复验，不放入运行服。实际加载器测试在临时目录生成平面及街巷生存夹具，既不作为玩法实现也不进交付。严禁把 tests 放入包内。
+跟踪 #113。ID 与 alias 均为 doghunt。[1.0.0 candidate-01 交付说明](releases/1.0.0/candidate-01/NOTES.md)列出当前包、摘要、兼容核心、安装回退与未测项。仅由主对话部署验收。rc.40 不兼容。下文保留历史开发记录，tests/fixtures 下的 ZIP 均不可用于部署。
 
 ## 已确认玩法（目标范围，当前实现见文末）
 
