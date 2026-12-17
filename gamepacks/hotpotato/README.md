@@ -2,9 +2,9 @@
 
 [玩法 #22](https://github.com/jiaotianjian67/SmallGame-2/issues/22) · [迭代 #139](https://github.com/jiaotianjian67/SmallGame-2/issues/139) · 1.1.1 · L1 · 2～16 人
 
-**[1.1.1 候选 02](releases/1.1.1/candidate-02/NOTES.md)** 五模式使用 4 格传递距离和成功交接声光。需要 [#143](https://github.com/jiaotianjian67/SmallGame-2/issues/143) 与 [#25](https://github.com/jiaotianjian67/SmallGame-2/issues/25)。[旧候选 01](releases/1.1.1/candidate-01/NOTES.md) 仅 3 格，勿混用。详见[验证记录](checks/记录.md)。
+**[1.1.1 候选 02](releases/1.1.1/candidate-02/NOTES.md)** 已在 rc.43 原服保留。五模式使用 4 格传递距离和成功交接声光。需要 [#143](https://github.com/jiaotianjian67/SmallGame-2/issues/143) 与 [#25](https://github.com/jiaotianjian67/SmallGame-2/issues/25)。[旧候选 01](releases/1.1.1/candidate-01/NOTES.md) 仅 3 格，勿混用。详见[验证记录](checks/记录.md)。
 
-**1.1.0 已在 rc.37 固定服热加载并保留，五模式双端双人到期结算通过。** [1.1.0 候选](releases/1.1.0/candidate-01/NOTES.md) 依赖 [#89](https://github.com/jiaotianjian67/SmallGame-2/issues/89)。原 1.0.0 四模式 ZIP 保留。详见[原服验收范围](checks/记录.md#原服验收范围)。
+**历史版本 1.1.0 曾在 rc.37 固定服验收，五模式双端双人到期结算通过。** [1.1.0 候选](releases/1.1.0/candidate-01/NOTES.md) 依赖 [#89](https://github.com/jiaotianjian67/SmallGame-2/issues/89)。原 1.0.0 四模式 ZIP 保留。详见[原服验收范围](checks/记录.md#原服验收范围)。
 
 ## 怎么玩
 
