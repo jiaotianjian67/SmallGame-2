@@ -1,0 +1,11 @@
+{
+  "title": "幸运之柱", "goal": "搭桥抢礼物，躲开上涨的虚空",
+  "fields": [
+    {"id":"target","label":"目标"},
+    {"id":"alive","label":"存活"},
+    {"id":"time","label":"生存时间"},
+    {"id":"reason","label":"淘汰原因","visible":"eliminated"}
+  ],
+  "buttons": [{"label":"房间","action":"room","icon":"minecraft:compass"},
+              {"label":"退出","action":"leave","icon":"minecraft:barrier"}]
+}

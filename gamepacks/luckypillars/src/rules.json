@@ -1,0 +1,11 @@
+{
+  "modes": [
+    {"id":"classic","label":"经典","description":"独立补给，搭建防御，争夺中央礼物。"},
+    {"id":"speed","label":"极速","description":"补给和虚空上涨加快，两分钟进入加时。"},
+    {"id":"sync","label":"同步随机","description":"基础补给全场相同，中央礼物与遗物自由争夺。"},
+    {"id":"build","label":"纯建筑","description":"免直接伤害，允许击退和拆桥，避开虚空。"}
+  ],
+  "variables": {},
+  "events": [{"on":"fall","actions":[{"op":"eliminate"}]}],
+  "end": {"type":"survivalGoal","soloTicks":4800}, "tie":"none"
+}
