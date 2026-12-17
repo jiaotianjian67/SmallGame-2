@@ -4,6 +4,17 @@ import {catalog} from './draw.mjs'
 const extra=['offhand','helmet','chestplate','leggings','boots','cursor']
 const storage=i=>Number.isInteger(i)&&i>=0&&i<35
 const valid=i=>storage(i)||extra.includes(i)
+// MatchStorage e884d03 reserves index 8 for the menu.
+export function coreSlot(slot){
+  if(!valid(slot))throw RangeError('invalid model slot')
+  if(storage(slot))return slot<8?slot:slot+1
+  return 36+extra.indexOf(slot)
+}
+export function localSlot(slot){
+  if(!Number.isInteger(slot)||slot<0||slot===8||slot>41)throw RangeError('invalid core slot')
+  if(slot>=36)return extra[slot-36]
+  return slot<8?slot:slot-1
+}
 export function cap(key){
   if(['snowball','egg','ender_pearl'].includes(key))return 16
   if(/_(helmet|chestplate|leggings|boots|sword)$/.test(key)||
