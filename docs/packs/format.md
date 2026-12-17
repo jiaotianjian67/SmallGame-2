@@ -356,3 +356,10 @@ rules.json 示例
 - rules:survival_curve 配 survival 和 survivalGoal。damage 控制比赛武器和跌落伤害，push 可显式开启独立击退，普通 PvP 继续沿用房间设置。protection、duration、overtime 使用 tick，finalRadius 为加时最终半径。curve 为 2–8 个 tick 和 height 节点，首点 (0,−24)，末点在加时结束，高度单调且不超过 16。先合并危险再结算，挂起位置随虚空判定。
 - items:rewards 配 rewards=true。能力和效果 ID 见 SupplyPlan.powers、effects，必须带 label。额外奖励不触发连抽，救援在加时禁用。骰子重抽副手，主手右键使用道具。恢复物资按局内生命结算，弓弩即时消耗箭，弹道每房最多 32 条、最长 40 tick，珍珠只接受安全顶面。装饰品不开放原版交互。
 - 视图可声明 stage、center、void_line、preview，含原字段最多 8 项。局内计时和短卡复用已有通道，个人战报保留五档物资和搭拆、使用、中央、遗物与救援次数。
+
+### rc.43 可选能力
+
+- `arena:size_steps` 限单层方形稀疏图案。size 为密度基数，sizeSteps 含 1–9 个 {from,size}，from 自 1 严格递增至多 128，边长为严格递增奇数 9–25。开局按实到人数锁定。各阶段安全格按面积比四舍五入，夹在 ceil(边长/5) 的平方与面积除颜色数向下取整之间。
+- `arena:large_cover` 仅单层 radiusSteps 采集圆面允许半径 51，最多 8173 列。cover.relief 布尔值启用更密的起伏。沿用全服每 tick 1024 写入预算和分批恢复。
+- `effects:zone_materials` 允许 zones.materials 替代 material。每项 material 不重复，支持 sand、stone、gravel、anvil、pointed_dripstone，weight 为 1–100 的整数且总和 100。按种子、落点时钟和格坐标独立选择，同房重连共用模型。落地每格 6 粒碎屑，同音同 tick 合并。原单材质包保留原反馈。
+- 房内真实目标在仲裁后逐 tick 移动。空手近距离无遮挡瞄准每只最多每 40 tick 尝试一次，四分之一概率加速 5 tick，狗粮和定身优先。归属转交成功时同房接收点 8 粒，同房同 tick 最多一声。羽毛竖直初速 0.776125。均无新增必填项。

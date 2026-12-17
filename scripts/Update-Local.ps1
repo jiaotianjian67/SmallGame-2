@@ -1,6 +1,6 @@
 #requires -Version 7.2
 # 由 Deliver.ps1 传入已检查的候选。仅限本机原服，保留全部在用 ZIP。
-param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games)
+param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.1\.0-rc\.[0-9]+$')][string]$FromVersion)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $root=(Resolve-Path '.local/server').Path
@@ -42,6 +42,22 @@ $properties=Get-Content "$root/server.properties" -Raw
 foreach($setting in 'server-ip=127.0.0.1','server-port=25585','level-name=world'){
     if($properties -notmatch ('(?m)^'+[regex]::Escape($setting)+'\s*$')){throw '原服配置不符'}
 }
+# Only opt in to replacement with an explicit, archived baseline and exact disk match.
+$nextHashes=$Hashes
+$changed=@()
+if($FromVersion -and (File-Hash $serverJar) -ne $target){
+    Assert-Baseline $serverJar $FromVersion
+    $Hashes=@{}
+    foreach($line in Get-Content "dist/$FromVersion/SHA256SUMS.txt"){
+        if($line -match '^([a-f0-9]{64})\s+\*?(.+)$'){$Hashes[$Matches[2]]=$Matches[1]}
+    }
+    foreach($name in $Games.Values){
+        if($name -notmatch '^[a-z0-9_-]+\.zip$' -or !$Hashes[$name] -or
+            (File-Hash "dist/$FromVersion/$name") -ne $Hashes[$name] -or
+            (File-Hash "dist/$Version/$name") -ne $nextHashes[$name]){throw '游戏包基线或目标摘要不符'}
+        if($Hashes[$name] -ne $nextHashes[$name]){$changed+=$name}
+    }
+}
 Assert-Packs
 $ctl=Get-Controller
 if((File-Hash $serverJar) -eq $target){
@@ -76,6 +92,17 @@ Assert-Baseline $serverJar $current
 if(netstat -ano -p tcp|Select-String ':25585\s+.*LISTENING'){throw '端口已被占用'}
 Copy-Item -LiteralPath $Jar -Destination "$root/mods/smallgame.stage"
 if((File-Hash "$root/mods/smallgame.stage") -ne $target){throw '核心暂存失败'}
+foreach($name in $changed){
+    Copy-Item -LiteralPath "dist/$Version/$name" -Destination "$backup/$name.next"
+    if((File-Hash "$backup/$name.next") -ne $nextHashes[$name]){throw '游戏包暂存不符'}
+}
+Assert-Packs
+foreach($name in $changed){
+    [IO.File]::Move("$backup/$name.next","$packs/$name",$true)
+    "已升级 $name"
+}
+$Hashes=$nextHashes
+Assert-Packs
 [IO.File]::Move("$root/mods/smallgame.stage",$serverJar,$true)
 $process=Start-Process -FilePath $node -ArgumentList @('.local/fixed14.mjs',$next) -WindowStyle Hidden -PassThru
 for($i=0;$i -lt 120;$i++){

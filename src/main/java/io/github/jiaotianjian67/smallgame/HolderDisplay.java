@@ -47,8 +47,6 @@ final class HolderDisplay {
         for(var holder:state.holders())
             fields.add(new Field("sg_holder"+(++i),"持有者 "+i,r.members.getOrDefault(holder,"已离场"),state.item(),"right"));
     }
-    private long transferTick=-1;
-    private final Set<UUID> heard=new HashSet<>();
     boolean sync(Room r,long now){return sync(r,now,null);}
     boolean sync(Room r,long now,ServerPlayer receiver){
         var state=r.game.ownership();
@@ -66,8 +64,8 @@ final class HolderDisplay {
             if(p!=null&&p.level()==r.matchLevel&&!p.hasDisconnected())viewers.add(p);
         }
         if(receiver!=null&&owners.contains(receiver.getUUID())){
-            if(transferTick!=now){transferTick=now;heard.clear();}
-            boolean sound=heard.add(receiver.getUUID());
+            boolean sound=soundTick!=now;
+            soundTick=now;
             for(var viewer:viewers){
                 viewer.connection.send(new ClientboundLevelParticlesPacket(ParticleTypes.CRIT,false,false,
                     receiver.getX(),receiver.getY()+1.25,receiver.getZ(),.24f,.25f,.24f,.12f,8));
