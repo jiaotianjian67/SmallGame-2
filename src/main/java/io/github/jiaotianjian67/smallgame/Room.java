@@ -127,6 +127,7 @@ final class Room {
         };
     }
     Mode nextMode(){
+        if(selected==null || modes.size()<2)return null;
         int at=modes.indexOf(selected);
         for(int offset=1;offset<modes.size();offset++){
             var next=modes.get((at+offset)%modes.size());
