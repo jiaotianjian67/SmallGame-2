@@ -123,12 +123,12 @@ class Rules(unittest.TestCase):
         for n in range(1,17):
             r=Round(n)
             r.players=dict.fromkeys(range(n),(1,0))
-            for tick in range(0,n*7,7):
+            for tick in range(0,n*12,6):
                 r.tick=tick
                 key=r.spawn(0,(0,0))
                 r.resolve([click(key,i) for i in reversed(range(n))])
-                self.assertEqual(r.ready[tick%n],tick+6)
-                self.assertEqual(sum(r.score.values()),tick//7+1)
+                self.assertEqual(r.ready[(tick//6)%n],tick+6)
+                self.assertEqual(sum(r.score.values()),tick//6+1)
             if n==1:
                 self.assertFalse(r.winners())
 

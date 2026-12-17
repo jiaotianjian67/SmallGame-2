@@ -48,6 +48,7 @@ class Round:
         self.ready, self.double, self.slow, self.push, self.items = {}, {}, {}, {}, {}
         self.tick = 0
         self.serial = 0
+        self.priority = 0
         self.closed = False
         self.buffs = {}
         self.frozen = {}
@@ -140,16 +141,19 @@ class Round:
                 continue
             target = self.targets[key]
             d = dist(self.players[p], target[1])
-            if button in ("L","R") and empty and visible and d <= (3 if net or self.active(p,1) else 2) and self.tick < target[2]:
-                candidates.append((d, (p-self.tick) % len(self.team), key[1], p, key))
+            if self.tick >= self.ready.get(p,0) and button in ("L","R") and empty and visible and d <= (3 if net or self.active(p,1) else 2) and self.tick < target[2]:
+                candidates.append((d, (p-self.priority) % len(self.team), key[1], p, key))
         delta = Counter()
         accepted = set()
-        for _, _, _, p, key in sorted(candidates):
+        for distance, _, _, p, key in sorted(candidates):
             if key not in self.targets or (self.tick < self.ready.get(p, 0) and not (net and p in accepted)):
                 continue
             kind, pos, _, hits = self.targets[key]
             if self.tick in hits:
                 continue
+            if any(q != p and q not in accepted and k == key and d == distance
+                   for d, _, _, q, k in candidates):
+                self.priority = (p+1) % len(self.team)
             accepted.add(p)
             hits.add(self.tick)
             if kind != 8 or len(hits) == 5:

@@ -10,7 +10,7 @@ final class HuntCheck {
     static UUID id(int i) { return new UUID(113,i); }
     static Request hit(int p,int i,double d) { return new Request(p,id(i),ATTACK,true,true,d); }
 
-    static void crowd(int n) {
+    static void crowd(int n, boolean fixed) {
         var round = new CaptureRound(n,1800,6,2);
         var seats = new HashSet<Integer>();
         var live = new HashSet<UUID>();
@@ -25,7 +25,7 @@ final class HuntCheck {
             for(int p=n-1;p>=0;p--) for(var button:List.of(INTERACT_AT,ATTACK,INTERACT))
                 inputs.add(new Request(p,id(t),button,true,true,2));
             var events=round.step(tick,seats,inputs,live::remove);
-            assert events.size()==1 && events.getFirst().seat()==tick%n;
+            assert events.size()==1 && events.getFirst().seat()==(fixed?t:tick)%n;
             assert events.getFirst().complete() && !live.contains(id(t));
             assert round.step(tick+1,seats,inputs,u->{throw new AssertionError();}).isEmpty();
         }
@@ -105,7 +105,7 @@ final class HuntCheck {
 
     public static void main(String[] args) {
         if(!HuntCheck.class.desiredAssertionStatus()) throw new AssertionError("use -ea");
-        for(int n=1;n<=16;n++) crowd(n);
+        for(int n=1;n<=16;n++) crowd(n,args[0].equals("fixed"));
         limits();
         giant();
         streets();
