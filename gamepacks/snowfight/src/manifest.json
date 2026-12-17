@@ -14,7 +14,7 @@
   "level": "L1",
   "requires": [
     "core:1", "room:large", "arena:circle", "arena:radius_steps", "arena:large_cover",
-    "arena:underlay", "arena:cover", "arena:segmented_cover", "room:modes",
+    "arena:underlay", "arena:cover", "arena:segmented_cover", "arena:harvest_base", "room:modes",
     "items:loadout", "items:knockback_snowball"
   ],
   "optional": [],

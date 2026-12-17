@@ -72,7 +72,11 @@ public final class LargeSnowCheck {
             Path zip=Path.of("releases/1.3.0/candidate-01/snowfight.zip");
             byte[] candidate=Files.readAllBytes(zip);
             check(digest(candidate).equals("a2df633620862accac73084a7d44d8f9731e3e9f341081b2dfdb75aa15d518c0"),"candidate changed");
-            try(var archive=new ZipFile(zip.toFile())){
+            load(loader,file,candidate,OLD);
+            Path second=zip.resolveSibling("../candidate-02/snowfight.zip").normalize();
+            candidate=Files.readAllBytes(second);
+            check(digest(candidate).equals("016f3e6e70a6e85548b475758589f31d0b300f7764da412115ea7aa449d1a3cc"),"candidate 02 changed");
+            try(var archive=new ZipFile(second.toFile())){
                 check(archive.size()==4,"count");
                 for(String name:List.of("manifest.json","arena.json","rules.json","views.json")){
                     try(var in=archive.getInputStream(archive.getEntry(name))){
