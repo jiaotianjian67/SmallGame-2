@@ -1,13 +1,19 @@
-param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME)
+param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[ValidateSet(39,42)][int]$Rc=42)
 $ErrorActionPreference='Stop'
 $base=(Resolve-Path $Core).Path
-$dist="$base/dist/0.1.0-rc.39"
-$jar="$dist/smallgame-0.1.0-rc.39.jar"
-$geometry="$base/.local/checks/enclosure-116/enclosure-116.jar"
-if((Get-FileHash $jar).Hash -ne '36A5B17D6C135A711944C180A63516C1FC9E61A909BC8D1F2B2E4E5177A8FF0A'){throw 'rc.39 摘要错误'}
-if((Get-FileHash $geometry).Hash -ne 'DF802BC3911DFD2BD055E8A8FCDCAB6005C0C4CC3AD3720E7AFA92299701F445'){throw '#116 摘要错误'}
+$dist="$base/dist/0.1.0-rc.$Rc"
+$jar="$dist/smallgame-0.1.0-rc.$Rc.jar"
+$cp=$jar
+$count=7
+if($Rc -eq 42){
+    if((Get-FileHash $jar).Hash -ne '0504E8B820CD49239BCDEE91E567D1FD76B62601ED0BC97C28F3B9B4380F9C18'){throw 'rc.42 摘要错误'}
+}else{
+    $count=5
+    if((Get-FileHash $jar).Hash -ne '36A5B17D6C135A711944C180A63516C1FC9E61A909BC8D1F2B2E4E5177A8FF0A'){throw 'rc.39 摘要错误'}
+
+}
 $deps=((Get-Content "$base/.local/server.cp" -Raw).Trim().Split(';') | Where-Object {$_ -like '*.jar'}) -join ';'
-$cp="$jar;$geometry;$deps"
+$cp="$cp;$deps"
 $tmp=New-Item -ItemType Directory "$PSScriptRoot/../.local/$([guid]::NewGuid())"
 Push-Location $tmp.FullName
 try {
@@ -15,8 +21,15 @@ try {
     Copy-Item "$dist/*.zip" packs
     & node "$PSScriptRoot/check.mjs" $tmp.FullName
     if($LASTEXITCODE){throw '模型失败'}
-    & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -cp $cp -d . "$PSScriptRoot/Probe.java"
+    $extra=@()
+    if($Rc -eq 39) {
+        $source=git -C $base show 1194c81275e13906e6dd685055dd711872be6922:src/main/java/io/github/jiaotianjian67/smallgame/EnclosedLayout.java
+        if($LASTEXITCODE){throw '缺少 #116 原始提交'}
+        $source | Set-Content EnclosedLayout.java -Encoding utf8NoBOM
+        $extra=@('EnclosedLayout.java')
+    }
+    & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -cp $cp -d . "$PSScriptRoot/Probe.java" @extra
     if($LASTEXITCODE){throw '编译失败'}
-    & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.Probe "$PSScriptRoot/../src/manifest.json"
+    & "$JavaHome/bin/java.exe" "-Dstdout.encoding=UTF-8" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.Probe "$PSScriptRoot/../src/manifest.json" $count
     if($LASTEXITCODE){throw '核心验证失败'}
 } finally {Pop-Location}

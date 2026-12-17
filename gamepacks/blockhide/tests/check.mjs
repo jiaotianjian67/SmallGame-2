@@ -19,6 +19,18 @@ for(const n of [2,6]){
     const [x,z]=k.split(',').map(Number)
     assert([[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>m.roads.has([x+a,z+b].join())))
   }
+  if(process.argv[2]){
+    const arena={size:m.r*2+3,layers:1,spacing:4,palette:{stone:'路',glass:'墙'},
+      enclosure:{wall:4,floor:'stone',barrier:'glass',
+        obstacles:m.rects.map(([x0,z0,x1,z1,height])=>({x0,z0,x1,z1,height})),
+        starts:m.starts.map(([x,z])=>({x,z}))}}
+    writeFileSync(process.argv[2]+'/'+arena.size+'.json',JSON.stringify(arena))
+    if(n===2){
+      arena.size=25
+      arena.enclosure.obstacles=arena.enclosure.obstacles.filter(o=>Math.abs(o.x0)<=6&&Math.abs(o.z0)<=6)
+      writeFileSync(process.argv[2]+'/25.json',JSON.stringify(arena))
+    }
+  }
   if(process.argv[2])writeFileSync(process.argv[2]+'/'+n+'.txt',[m.r,m.rects.length,...m.rects.flat(),...m.starts.flat()].join(' '))
   console.log(n,m.cells.size,m.hides.length)
 }
