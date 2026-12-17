@@ -119,6 +119,21 @@ final class Room {
         for(UUID id:members.keySet())if(!offline.containsKey(id))return id;
         return null;
     }
+    boolean supports(Mode mode){
+        return switch(grouping(mode)){
+            case "solo"->members.size()<=1;
+            case "pairs"->maximum>=2;
+            default->true;
+        };
+    }
+    Mode nextMode(){
+        int at=modes.indexOf(selected);
+        for(int offset=1;offset<modes.size();offset++){
+            var next=modes.get((at+offset)%modes.size());
+            if(supports(next))return next;
+        }
+        return null;
+    }
     void selectMode(UUID id,String mode){
         if(game!=null||building||finished)throw new IllegalStateException("开局后不能更改模式");
         if(!id.equals(leader()))throw new IllegalStateException("只有首位在线成员可以更改模式");
@@ -206,7 +221,7 @@ final class Room {
         if(opening!=null)return opening.hovering()?"等待释放":"地图预览中";
         if(building)return "建场中";
         if(game!=null)return "比赛中";
-        if(members.size()>=maximum)return "已满";
+        if(members.size()>=maximum())return "已满";
         return "";
     }
     void add(UUID id,String name,Pack current){

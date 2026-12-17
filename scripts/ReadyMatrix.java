@@ -8,11 +8,15 @@ class ReadyMatrix {
   var packs=new Packs(Path.of("fixture"));packs.reload();assert packs.all().size()==Integer.parseInt(args[0]);
   int cases=0;
   for(var pack:packs.all().values()){
-      for(int n:new int[]{1,17,64,128}){
+      boolean limited=pack.data().getAsJsonObject("arena").has("enclosure");
+      for(int n:limited?new int[]{1,2,8,16}:new int[]{1,17,64,128}){
     var b=new Room(pack,1);
     var lead=new UUID(1,1);
     b.add(lead,"T1",pack);
-    b.limits(lead,1,128,0);
+    if(limited){
+        try{b.limits(lead,1,17,0);throw new AssertionError();}catch(IllegalArgumentException expected){}
+    }
+    b.limits(lead,1,limited?16:128,0);
     for(int i=2;i<=n;i++)b.add(new UUID(1,i),"T"+i,pack);
     for(var id:b.members.keySet())b.ready(id,true,1);
     var f=new ArrayList<Field>();var btn=new ArrayList<Button>();Pages.preparation(b,lead,f,btn,true);
@@ -26,7 +30,7 @@ class ReadyMatrix {
     b.game.tick(b.start+1,Map.of(),null);
     assert !b.game.done()&&b.game.winner()==null;
    }
-   System.out.println(pack.id()+" 1/17/64/128 ready/frame/start/spawn/tick PASS");
+   System.out.println(pack.id()+(limited?" 1/2/8/16 and rejection at 17":" 1/17/64/128")+" ready/frame/start/spawn/tick PASS");
    for(int size=pack.min();size<=pack.max();size++){
     var r=new Room(pack,1);
     for(int i=1;i<=size;i++)r.add(new UUID(0,i),"Test"+i,pack);
@@ -34,7 +38,16 @@ class ReadyMatrix {
     var modes=new ArrayList<>(r.modes);
     if(modes.isEmpty())modes.add(null);
     for(var mode:modes){
+     if(mode!=null && !r.supports(mode)){
+         try{r.selectMode(leader,mode.id());throw new AssertionError();}catch(IllegalArgumentException expected){}
+         continue;
+     }
      if(mode!=null)r.selectMode(leader,mode.id());
+     if(size<r.minimum()){
+         for(var id:r.members.keySet())r.ready(id,true,1);
+         assert r.countdown==0;
+         continue;
+     }
      for(var id:r.members.keySet())r.ready(id,true,1);
      assert r.countdown>0;
      Frames.State state=null;List<Button> prior=null;
@@ -59,7 +72,7 @@ class ReadyMatrix {
       }
       var saved=Set.copyOf(r.ready);long timer=r.countdown;
       if(mode!=null){
-       for(var m:r.modes)r.selectMode(leader,m.id());
+       for(var m:r.modes)if(r.supports(m))r.selectMode(leader,m.id());
        r.selectMode(leader,mode.id());
        assert r.ready.equals(saved)&&r.countdown==timer;
       }
@@ -79,7 +92,7 @@ class ReadyMatrix {
       if(yes)prior=actions;else assert prior.equals(actions);
       assert compact.size()==size+1;
       String seconds=java.math.BigDecimal.valueOf(pack.soloTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString();
-      String victory=pack.soloTicks()==0?Pages.WIN:"单人坚持"+seconds+"秒，多人活到最后";
+      String victory=pack.capture()?"积分最高，同分先达者胜":pack.soloTicks()==0?Pages.WIN:"单人坚持"+seconds+"秒，多人活到最后";
       assert compact.getFirst().id().equals("rules")&&compact.getFirst().value().equals(victory);
       assert compact.getFirst().label().length()<=16;
       assert actions.stream().allMatch(b->b.action().startsWith("mode ")||b.action().equals("pvp on")||b.action().equals("leave"));

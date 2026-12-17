@@ -13,6 +13,7 @@ final class Pages {
     static final String WIN="活到最后";
     static String wording(String text){return text.replace("最后存活者获胜",WIN);}
     static String victory(Pack pack){
+        if(pack.capture())return "积分最高，同分先达者胜";
         int ticks=pack.soloTicks();
         if(ticks==0)return WIN;
         return "单人坚持"+(ticks%20==0?Integer.toString(ticks/20):Double.toString(ticks/20.0))+"秒，多人活到最后";
@@ -262,8 +263,8 @@ final class Pages {
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
             fields.add(f("rules",goal(r.pack),victory(r.pack)));
         }
-        if(r.modes.size()>1&&id.equals(r.leader())){
-            var next=r.modes.get((r.modes.indexOf(r.selectedMode())+1)%r.modes.size());
+        var next=r.nextMode();
+        if(next!=null&&id.equals(r.leader())){
             String label="切换至 "+next.label();
             if(!enhanced)label="模式 · "+r.modeLabel()+" → "+label+"\n"+wording(r.selectedMode().description())
                 +"\n下一项 · "+next.label()+"\n"+wording(next.description());
