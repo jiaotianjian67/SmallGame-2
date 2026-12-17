@@ -14,7 +14,8 @@ src = here.parent / "src"
 root = Path(sys.argv[1]).resolve()
 dist = root / "dist/0.1.0-rc.39"
 old = dist / "smallgame-0.1.0-rc.39.jar"
-effects = "--effects" in sys.argv[2:]
+bell = "--bell" in sys.argv[2:]
+effects = bell or "--effects" in sys.argv[2:]
 modes = effects or "--modes" in sys.argv[2:]
 classic = modes or "--classic" in sys.argv[2:]
 legacy_zip = here/"fixtures/classic-01/doghunt.zip"
@@ -34,6 +35,10 @@ if classic:
         new=root/".local/checks/targets-114d/targets-114d.jar"
         if sha256(new.read_bytes()).hexdigest()!="b88a3cec7bf54b4b7166a2a1e588b24d5f3803fd80abb6111b6914e7555f0c3a":
             raise ValueError("unexpected effects JAR")
+        if bell:
+            new=root/".local/checks/targets-114e/targets-114e.jar"
+            if sha256(new.read_bytes()).hexdigest()!="eb84745efc734fc607e264eac9ef076ef4ff211dfb45ee6a89b29f43e39392bb":
+                raise ValueError("unexpected bell JAR")
 elif sha256(new.read_bytes()).hexdigest() != "c565e404b3fe5f8e74f261265a8f96be4e3fc4d07f75ac459580c163977360df":
     raise ValueError("unexpected enclosure JAR")
 if sha256(old.read_bytes()).hexdigest() != "36a5b17d6c135a711944c180a63516c1fc9e61a909bc8d1f2b2e4e5177a8ff0a":
@@ -120,6 +125,8 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
         extra.append(here/"DogModesCheck.java")
     if effects:
         extra.append(here/"EffectsCheck.java")
+    if bell:
+        extra.append(here/"BellCheck.java")
     subprocess.run([java/"javac.exe","-encoding","UTF-8","-proc:none","-cp",cp,"-d",tmp,
                     here/"TownCheck.java",here/"PackCheck.java",*extra],cwd=tmp,check=True)
     versions=[("new",new),("old",old)]
@@ -152,6 +159,10 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
         subprocess.run([java/"java.exe","-ea","-Dstdout.encoding=UTF-8","-cp",
                         os.pathsep.join([str(jar),gson,tmp]),"io.github.jiaotianjian67.smallgame."+entry,
                         version],cwd=work,check=True)
+        if bell and version=="new":
+            shutil.copyfile(work/"town.zip",work/"packs/doghunt.zip")
+            subprocess.run([java/"java.exe","-ea","-cp",cp,
+                            "io.github.jiaotianjian67.smallgame.BellCheck"],cwd=work,check=True)
     if classic and "--export" in sys.argv[2:]:
         data=(Path(tmp)/"new/town.zip").read_bytes()
         out=here/"fixtures/modes-01/doghunt.zip" if modes else legacy_zip
