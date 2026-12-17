@@ -2,7 +2,7 @@
 
 [05 网络通信与同步](INDEX.md) · [验收状态](../../HANDOFF.md)
 
-协议 1.0 的入口在 [Wire.java](../../src/main/java/io/github/jiaotianjian67/smallgame/Wire.java)，帧布局见 [Frames.java](../../src/main/java/io/github/jiaotianjian67/smallgame/Frames.java)。专服只加载公共类型。原版端不必声明通道，未协商时走原生菜单和侧栏。
+协议 1.0 的入口在 [Wire.java](../../src/main/java/io/github/jiaotianjian67/smallgame/Wire.java)，帧布局见 [Frames.java](../../src/main/java/io/github/jiaotianjian67/smallgame/Frames.java)。专服只加载公共类型。rc.40 客户端在 HELLO 末字节追加能力位 4，支持准备面板六项设置和 128 个席位，组件上限 134。未声明时准备面板仍发五项设置，侧栏和操作保留，ACK 不变。原版端不必声明通道，未协商时走原生菜单和侧栏。
 
 增强端在进入 Play 后探测 smallgame:in_v1，约 5 秒内每 10 个客户端 tick 重试一次。首个包为 Hello（5、主版本 1、次版本 0、能力掩码 3）。服务端确认能发往 smallgame:out_v1、主版本一致且模板与差分两位能力均可用，返回 Ack（4、1、0、3）并重建当前视图。多余能力位忽略。未达成协商时维持原版行为。
 

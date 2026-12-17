@@ -103,7 +103,7 @@ function join(name) {
     function hello(){
         enhanced.add(name);
         send(22,utf('minecraft:register'),Buffer.from('smallgame:out_v1'));
-        upload(Buffer.from([5,1,0,3]));
+        upload(Buffer.from([5,1,0,7]));
     }
     function request(op,key,action){
         const h=Buffer.alloc(5);h[0]=op;h.writeInt32BE(++seq,1);

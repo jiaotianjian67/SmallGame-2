@@ -8,14 +8,21 @@ import io.github.jiaotianjian67.smallgame.Api.*;
 final class Frames {
     static final int FULL=1, DELTA=2, CLEAR=3, ACK=4;
     static final int HELLO=5, ACTION=6, CLOSED=7, RESYNC=8;
-    static final int MAX=60_000, MAX_UP=1024, LIMIT=133;
-    static final byte[] OFFER={HELLO,1,0,3}; // protocol 1.0, templates + delta
+    static final int MAX=60_000, MAX_UP=1024, LIMIT=134;
+    static final int ROOM_PVP=4;
+    static final byte[] OFFER={HELLO,1,0,3|ROOM_PVP}; // optional sixth room setting
     static final byte[] ACCEPT={ACK,1,0,3};
     static final byte[] ERASE={CLEAR};
     static final byte[] RESET={RESYNC};
 
     static boolean hello(byte[] data){
         return data.length==4&&data[0]==HELLO&&data[1]==1&&(data[3]&3)==3;
+    }
+    static List<Field> compatibleFields(View v,boolean roomPvp){
+        // Old panels count members by subtracting exactly five fields. Keep the sword
+        // action and sidebar while leaving their room roster and limits intact.
+        if(roomPvp||!v.page().equals("room"))return v.fields();
+        return v.fields().stream().filter(f->!f.id().equals("pvp")).toList();
     }
     static int retryDelay(int attempts){return attempts<10?10:100;}
 

@@ -109,6 +109,10 @@ public final class LargeCheck {
             Pages.preparation(big,host,fields,buttons,true);
             var v=new View("k","room","",fields,buttons,0,0,0);
             assert Frames.decode(null,Frames.encode(null,v,true)).view().equals(v);
+            assert Frames.compatibleFields(v,true).size()==size+6;
+            var legacy=Frames.compatibleFields(v,false);
+            assert legacy.size()==size+5 && legacy.stream().noneMatch(f->f.id().equals("pvp"));
+            assert legacy.stream().filter(f->f.id().matches("p[0-9]+")).count()==size;
             assert !Frames.permits(v,"limits 1 "+(size-1));
             big.begin(100);
             var board=big.game.board();

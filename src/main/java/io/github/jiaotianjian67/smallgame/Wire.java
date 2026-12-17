@@ -34,6 +34,8 @@ public final class Wire {
         Frames.State base;
         int lastRequest, window, count;
         boolean resend,hidden;
+        final boolean roomPvp;
+        Session(byte[] hello){roomPvp=(hello[3]&Frames.ROOM_PVP)!=0;}
     }
 
     private static void count(byte[] bytes) {
@@ -67,7 +69,7 @@ public final class Wire {
         Session session=sessions.get(p.connection);
         if(session==null) {
             if(!Frames.hello(data))return;
-            sessions.put(p.connection,new Session());
+            sessions.put(p.connection,new Session(data));
             send(p,Frames.ACCEPT);
             SmallGame.refresh(p);
             return;
@@ -118,7 +120,7 @@ public final class Wire {
     public static void show(ServerPlayer p,View view) {
         Session session=sessions.get(p.connection);
         if(session==null || !enhanced(p)) return;
-        var fields=view.fields().stream().map(f->view.started()>0 && "time".equals(f.id())
+        var fields=Frames.compatibleFields(view,session.roomPvp).stream().map(f->view.started()>0 && "time".equals(f.id())
             ?new Field(f.id(),f.label(),"",f.icon(),f.region()):f).toList();
         var v=new View(view.key(),view.page(),view.title(),fields,List.copyOf(view.buttons()),
             view.now(),view.deadline(),view.started());
