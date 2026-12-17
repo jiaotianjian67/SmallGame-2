@@ -4,6 +4,31 @@ const safe=()=>true
 function until(s,t){
   while(s.tick<t){assert(!s.finished);s.advance(new Map(),safe)}
 }
+for(const reason of ['远程命中','对抗','跌落','虚空','退出','超时']){
+  const s=new Session('cause','classic',3,12)
+  until(s,1)
+  s.advance(new Map([[0,reason]]),safe)
+  assert.equal(s.drops.size,['退出','超时'].includes(reason)?0:1,reason)
+  assert.equal(s.players[0].reason,reason)
+  s.cancel()
+}
+for(const [key,hp] of Object.entries({carrot:2,apple:4,bread:5,baked_potato:4,cooked_chicken:5,golden_apple:8})){
+  const s=new Session('eat','classic',2,24)
+  until(s,201)
+  const p=s.players[0]
+  p.pack.put(4,{key,amount:1})
+  assert(!s.effect(0,4))
+  p.health=4
+  assert(s.effect(0,4))
+  assert.equal(p.health,4+hp,key)
+  assert(!p.pack.at(4))
+  p.pack.put(4,{key,amount:1})
+  until(s,220)
+  assert(!s.effect(0,4))
+  until(s,221)
+  assert(s.effect(0,4))
+  assert.equal(p.health,Math.min(20,4+hp*2))
+}
 const a=new Session('A','sync',10,37)
 until(a,0)
 const [p,q]=a.players

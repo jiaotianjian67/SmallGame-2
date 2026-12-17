@@ -1,8 +1,8 @@
 param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate)
 $ErrorActionPreference='Stop'
-$jar=(Resolve-Path "$Core/.local/checks/seven-87/seven-87.jar").Path
-if((Get-FileHash $jar).Hash -ne '165438FB7E01D34DB7827F143495D2B3B207F1DE10E9354E631415185D745B9C'){
-  throw 'unexpected seven-pack test JAR'
+$jar=(Resolve-Path "$Core/.local/checks/relic-107/relic-107.jar").Path
+if((Get-FileHash $jar).Hash -ne 'A09AE9A36E2E22C510063841539DE88180F8C5B93377214B0DA26E35035938AF'){
+  throw 'unexpected relic test JAR'
 }
 $pack=(Resolve-Path "$PSScriptRoot/..").Path
 $dist=(Resolve-Path "$Core/dist/0.1.0-rc.41").Path
@@ -16,7 +16,7 @@ try {
     & node "$PSScriptRoot/$name.mjs"
     if($LASTEXITCODE){throw "$name failed"}
   }
-  & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp $cp "$PSScriptRoot/CoreProbe.java" "$PSScriptRoot/IslandProbe.java" "$PSScriptRoot/FoundationProbe.java" "$PSScriptRoot/SupplyProbe.java" "$PSScriptRoot/ClockProbe.java" "$PSScriptRoot/BuildProbe.java" "$PSScriptRoot/SurvivalProbe.java" "$PSScriptRoot/RewardProbe.java" "$PSScriptRoot/ViewProbe.java"
+  & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp $cp "$PSScriptRoot/CoreProbe.java" "$PSScriptRoot/IslandProbe.java" "$PSScriptRoot/FoundationProbe.java" "$PSScriptRoot/SupplyProbe.java" "$PSScriptRoot/ClockProbe.java" "$PSScriptRoot/BuildProbe.java" "$PSScriptRoot/SurvivalProbe.java" "$PSScriptRoot/RewardProbe.java" "$PSScriptRoot/ViewProbe.java" "$PSScriptRoot/ActionProbe.java"
   if($LASTEXITCODE){throw 'compile failed'}
   & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.IslandProbe $pack $dist
   if($LASTEXITCODE){throw 'island test failed'}

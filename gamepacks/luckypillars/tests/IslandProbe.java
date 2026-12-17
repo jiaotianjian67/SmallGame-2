@@ -40,6 +40,7 @@ public final class IslandProbe {
         int builds=0,games=0,spawns=0,checked=0;
         int grants=0,forced=0,locked=0,overflow=0;
         for(var mode:Room.modes(pack)){
+            ActionProbe.relics(pack,mode,fx);
             ViewProbe.check(pack,mode,fx);
             SurvivalProbe.check(pack,mode,fx);
             var probe=new ClockProbe(pack,mode);
@@ -51,6 +52,7 @@ public final class IslandProbe {
                 var game=new Game(pack,ids,0,19,mode);
                 var b=game.board();
                 ArenaGeometry.validate(b);
+                ActionProbe.check(game);
                 builds+=BuildProbe.check(game,ids);
                 var a=Arrays.stream(centers.get(n-1).split(" ")).mapToInt(Integer::parseInt).toArray();
                 assert b.starts().size()==n && b.islandBoundary()==a[0]+12;

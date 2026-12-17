@@ -142,7 +142,7 @@ export class Session {
         p.reason=reason
         p.out=t
         p.effects.clear()
-        if(['生命','虚空'].includes(reason)){
+        if(['生命','虚空','对抗','跌落','远程命中'].includes(reason)){
           const at=[...p.history.values()].reverse().find(q=>this.inBounds(q)&&safe(q,p.id))
           const groups=[]
           const held=p.pack.groups()
@@ -196,8 +196,10 @@ export class Session {
     const hostile=key==='slow'||key==='repel'
     if(hostile?(id===target||this.state.protected||!contact(id,target)):id!==target)return false
     if(def.category==='恢复'){
-      if(p.health<=0||p.health===20)return false
-      p.health=Math.min(20,p.health+[2,4,6,8,10][def.tier])
+      const hp={carrot:2,apple:4,baked_potato:4,bread:5,cooked_chicken:5,golden_apple:8}[key]
+      if(!hp||p.health<=0||p.health===20||this.tick<(p.foodReady??0))return false
+      p.health=Math.min(20,p.health+hp)
+      p.foodReady=this.tick+20
     }else{
       const duration={sprint:60,spring:60,drift:80,glide:20,air_step:20,dash:10,slow:30,repel:5}[key]
       if(!duration||q.effects.has(key))return false
