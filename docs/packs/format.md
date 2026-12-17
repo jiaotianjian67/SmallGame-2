@@ -322,7 +322,7 @@ rules.json 示例
 | startTicks / decreaseTicks / minTicks | 首轮 1–72000，每轮扣 0–72000，最低 1 至首轮值。先扣减再应用下限得本轮上限。 |
 | randomMinPercent / hidden | 1–100。取上限乘百分比向上取整与 minTicks 的较大值作下限，在闭区间均匀抽取整数。布尔 hidden 为 true 时不向客户端提供本轮截止时刻。 |
 | counts | 1–15 档，from 从 2 严格递增至不超过包人数上限。count 为 1 至 min(4, from−1)。按轮初存活数选档，无放回抽取。 |
-| rangeTenths | 1–30，十分之一格，服务端视线首个有效目标。 |
+| rangeTenths | 1–30，十分之一格，服务端视线首个有效目标。rc.43 声明 `rules:holder_reach` 后上限 40，仅持有期间临时扩展实体触及距离，失去标记即撤销。 |
 | cooldownTicks / immunityTicks / duelImmunityTicks | 各 0–100。交接后冷却、传出者免接、仅余两人时的免接。即使冷却为零，同一枚同 tick 也不能再次转移。 |
 | speedPercent | 0–30，省略为 0，显式配置需 items:holder_speed。 |
 | item | minecraft:baked_potato、minecraft:amethyst_shard 或 minecraft:blaze_powder，虚拟副手标记。 |

@@ -9,6 +9,11 @@ public final class ContactCheck {
         var eye=new Vec3(512.5,162.62,.5);
         var direction=new Vec3(0,0,1);
         var edge=new AABB(512.2,161,3,512.8,162.8,3.6);
+        var extended=new Contact.Ray(eye,direction,40,Double.POSITIVE_INFINITY);
+        extended.consider(8,edge.move(0,0,1.501));
+        assert !extended.matches(8);
+        extended.consider(9,edge.move(0,0,1.5));
+        assert extended.matches(9);
         var ray=new Contact.Ray(eye,direction,25,Double.POSITIVE_INFINITY);
         ray.consider(1,edge.move(0,0,.0000001));
         ray.consider(2,edge.move(1,0,-1));

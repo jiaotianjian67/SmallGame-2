@@ -12,6 +12,7 @@ import static io.github.jiaotianjian67.smallgame.Api.Field;
 /** Changes to room roles drive presentation; no token or deadline in an inventory. */
 final class HolderDisplay {
     private static final Identifier SPEED=Identifier.parse("smallgame:holder_speed");
+    private static final Identifier REACH=Identifier.parse("smallgame:holder_reach");
     private final Map<UUID,ServerPlayer> boosted=new HashMap<>();
     private final Set<UUID> seenExpired=new HashSet<>();
     private Set<UUID> last=Set.of();
@@ -24,9 +25,20 @@ final class HolderDisplay {
         if(percent>0)attribute.addTransientModifier(new AttributeModifier(SPEED,percent/100.0,
             AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
     }
+    static void reach(AttributeInstance attribute,int tenths){
+        if(attribute==null)return;
+        attribute.removeModifier(REACH);
+        if(tenths<=30)return;
+        // Vanilla uses strict < at the edge. Contact.Ray still enforces the exact pack limit.
+        double extra=Math.nextUp(tenths/10.0)-attribute.getValue();
+        if(extra>0)attribute.addTransientModifier(new AttributeModifier(REACH,extra,AttributeModifier.Operation.ADD_VALUE));
+    }
     void remove(UUID id){
         var player=boosted.remove(id);
-        if(player!=null)speed(player.getAttribute(Attributes.MOVEMENT_SPEED),0);
+        if(player!=null){
+            speed(player.getAttribute(Attributes.MOVEMENT_SPEED),0);
+            reach(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE),0);
+        }
     }
     void clear(){
         for(var id:List.copyOf(boosted.keySet()))remove(id);
@@ -78,8 +90,10 @@ final class HolderDisplay {
         for(var p:viewers){
             UUID id=p.getUUID();
             if(owners.contains(id)){
-                if(!last.contains(id)&&state.speedPercent()>0){
+                if(boosted.get(id)!=p&&(state.speedPercent()>0||state.rangeTenths()>30)){
+                    remove(id);
                     boosted.put(id,p);
+                    reach(p.getAttribute(Attributes.ENTITY_INTERACTION_RANGE),state.rangeTenths());
                     speed(p.getAttribute(Attributes.MOVEMENT_SPEED),state.speedPercent());
                 }
                 if(changed&&(!last.contains(id)||round!=state.round()||danger!=level))

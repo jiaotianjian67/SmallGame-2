@@ -125,7 +125,7 @@ final class Schema {
                 "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
-                "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","items:holder_speed",
+                "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
                 "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
@@ -366,7 +366,7 @@ final class Schema {
             exact(c,"decreaseTicks",0,72000);
             exact(c,"randomMinPercent",1,100);
             check(c.has("hidden")&&c.get("hidden").isJsonPrimitive()&&c.getAsJsonPrimitive("hidden").isBoolean(),"hidden 须为布尔");
-            exact(c,"rangeTenths",1,30);
+            exact(c,"rangeTenths",1,required.contains("rules:holder_reach")?40:30);
             for(String k:List.of("cooldownTicks","immunityTicks","duelImmunityTicks"))exact(c,k,0,100);
             if(c.has("speedPercent")){
                 check(required.contains("items:holder_speed"),"缺少 items:holder_speed");

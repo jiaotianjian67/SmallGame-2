@@ -86,8 +86,15 @@ public final class RelayCheck {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         var speed=new AttributeInstance(Attributes.MOVEMENT_SPEED,attr->{});
+        var reach=new AttributeInstance(Attributes.ENTITY_INTERACTION_RANGE,attr->{});
+        reach.setBaseValue(3);
         speed.setBaseValue(.1);
         for(int i=0;i<100;i++){
+            HolderDisplay.reach(reach,40);
+            HolderDisplay.reach(reach,40);
+            assert reach.getValue()==Math.nextUp(4.0)&&reach.getPermanentModifiers().isEmpty();
+            HolderDisplay.reach(reach,0);
+            assert reach.getValue()==3;
             HolderDisplay.speed(speed,10);
             HolderDisplay.speed(speed,10);
             assert Math.abs(speed.getValue()-.11)<1e-8;
