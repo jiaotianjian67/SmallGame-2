@@ -102,6 +102,20 @@ public final class SmallGame implements ModInitializer {
     public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
         if(live!=null)live.use(p,hand,sequence);
     }
+    public static boolean capture(ServerPlayer player,int entityId,boolean attack,boolean mainHand){
+        if(live==null)return false;
+        Room r=live.seats.get(player.getUUID());
+        if(r==null || r.wolves==null)return false;
+        var entity=player.level().getEntity(entityId);
+        if(entity==null || !r.wolves.present(entity.getUUID()))return false;
+        if(mainHand && r.game.alive(player.getUUID()) && !r.game.done()){
+            var targets=r.game.targets;
+            int seat=targets.seats.indexOf(player.getUUID());
+            if(seat>=0)targets.offer(r.wolves.aim(seat,player,entity.getUUID(),
+                    attack?CaptureRound.Button.ATTACK:CaptureRound.Button.INTERACT));
+        }
+        return true;
+    }
     public static void attack(ServerPlayer p,int targetEntityId){
         if(live!=null)live.attack(p,targetEntityId);
     }
@@ -306,6 +320,11 @@ final class Platform {
             return;
         }
         if(playing && p.getInventory().getSelectedSlot()!=8){
+            if(r.wolves!=null && r.game.targets!=null && p.getInventory().getSelectedSlot()==7){
+                if(sequence>=0 && hand==net.minecraft.world.InteractionHand.MAIN_HAND && p.containerMenu==p.inventoryMenu
+                        && r.game.alive(p.getUUID()))r.game.targets.tools.use(r.game.targets.seats.indexOf(p.getUUID()));
+                return;
+            }
             if(r.hasLoadout()){
                 if(sequence<0 || hand!=net.minecraft.world.InteractionHand.MAIN_HAND ||
                     p.containerMenu!=p.inventoryMenu || (!s.page.isEmpty()&&!s.page.equals("hud")) ||
@@ -559,6 +578,7 @@ final class Platform {
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定模式");
                 var previous=r.selectedMode();
                 r.selectMode(id,a[1]);
+                r.evaluate(now);
                 if(previous!=r.selectedMode())announce(r,"模式已切换为 "+r.modeLabel());
                 open(p,"room");update(r);
             }
@@ -731,6 +751,7 @@ final class Platform {
         if(r.opening!=null)r.opening.detach(p);
         var view=r.spectators.remove(id);
         if(view!=null)view.detach(p);
+        if(p!=null && r.wolves!=null)r.wolves.reset(p);
         cancelDig(id);seats.remove(id);r.items.remove(id);r.holders.remove(id);
         r.remove(id,r.game!=null&&r.game.ownership()!=null?now+1:now);
         try{
@@ -770,6 +791,7 @@ final class Platform {
         cancelDig(p.getUUID());
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
+            if(r!=null && r.wolves!=null)r.wolves.reset(p);
             if(r!=null&&r.projection!=null)r.projection.disconnect(id);
             if(r!=null){r.items.remove(id);r.offlineItems(id);}
             if(r!=null&&r.returnAt==0&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
@@ -816,6 +838,27 @@ final class Platform {
         }
         long took=System.nanoTime()-t;maxNanos=Math.max(maxNanos,took);totalNanos+=took;samples++;
     }
+    private void advanceTargets(Room r){
+        var targets=r.game.targets;
+        var online=new HashSet<Integer>();
+        var players=new ArrayList<ServerPlayer>();
+        for(int i=0;i<targets.seats.size();i++){
+            var id=targets.seats.get(i);
+            var p=player(id);
+            if(p!=null && seats.get(id)==r && r.game.alive(id) && !p.isSpectator() && p.level()==r.matchLevel){
+                online.add(i);
+                players.add(p);
+            }
+        }
+        r.wolves.prepare(targets,Math.toIntExact(now-r.start),players);
+        targets.tick(Math.toIntExact(now-r.start),online,r.wolves);
+        r.wolves.moveTargets(players);
+        String notice=targets.notice(Math.toIntExact(now-r.start));
+        if(!notice.isEmpty())announce(r,notice,true);
+    }
+    private static void closeTargets(Room r){
+        if(r.wolves!=null){r.wolves.close();r.wolves=null;}
+    }
     private void advance(Room r){
         if(r.returnAt!=0){
             if(now>=r.returnAt)finish(r,true);
@@ -839,6 +882,10 @@ final class Platform {
                 r.opening=null;
                 r.countdown=0;
                 r.game.rebase(now);r.start=now;r.building=false;
+                if(r.game.targets!=null){
+                    r.wolves=arenas.createTargets(r.pack.id(),r.slot,r.game.targets);
+                    advanceTargets(r);
+                }
                 if(r.game.zones!=null){
                     r.projection=new ZoneDisplay(r);
                     r.game.project(r.projection);
@@ -857,6 +904,7 @@ final class Platform {
             var p=player(id);
             if(p!=null)feet.put(id,arenas.foot(p,r.pack.id(),r.slot));
         }
+        if(r.wolves!=null)advanceTargets(r);
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
         boolean roleChanged=false;
         if(r.game.ownership()!=null){
@@ -873,6 +921,7 @@ final class Platform {
             }
         }
         if(r.game.done()){
+            closeTargets(r);
             r.returnAt=now+SpectatorView.DURATION;
             r.items.clear();
             var shot=shot(r);
@@ -968,9 +1017,10 @@ final class Platform {
         if(r.finished)return;
         for(UUID id:r.members.keySet())cancelDig(id);
         r.holders.clear();
+        closeTargets(r);
         if(!r.finish())return;
         rooms.remove(r.key);
-        SmallGame.LOG.info("Finish {} {} {} tick={}",r.key,r.match,!success?"中止":r.game.winner()==null?"无人获胜":"有冠军",now);
+        SmallGame.LOG.info("Finish {} {} {} tick={}",r.key,r.match,!success?"中止":r.game.winner()==null && r.game.champions.isEmpty()?"无人获胜":"有冠军",now);
         for(UUID id:r.members.keySet()){
             seats.remove(id);
             ServerPlayer p=player(id);

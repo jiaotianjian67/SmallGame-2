@@ -10,15 +10,29 @@ import net.minecraft.sounds.*;
 
 /** A single player's immutable receipt. Never retain a room, world or player here. */
 record MatchReport(String ticket,long expires,String room,String title,String outcome,
-                   String place,String survival,String personal,Result result) {
+                   String place,String survival,String personal,Result result,List<String> breakdown) {
     enum Result {
-        WIN("胜利",ChatFormatting.GOLD),LOSS("失败",ChatFormatting.RED),DRAW("无人获胜",ChatFormatting.AQUA);
+        SOLO("个人成绩",ChatFormatting.AQUA),WIN("胜利",ChatFormatting.GOLD),LOSS("失败",ChatFormatting.RED),DRAW("无人获胜",ChatFormatting.AQUA);
         final String label;
         final ChatFormatting color;
         Result(String label,ChatFormatting color){this.label=label;this.color=color;}
     }
     static MatchReport create(Room r,UUID id,long now){
         var game=r.game;
+        if(game.targets!=null){
+            var targets=game.targets;
+            var winners=game.champions;
+            String outcome=targets.seats.size()==1?"个人挑战":winners.isEmpty()?"无人获胜":
+                    (winners.size()==1?"冠军":"并列冠军")+" · "+String.join("、",winners.stream().map(r.members::get).toList());
+            String place=targets.seats.size()==1?"个人挑战":"第 "+game.rank(id)+" 名";
+            int seat=targets.seats.indexOf(id);
+            if(targets.teams()&&!winners.isEmpty())outcome=winners.size()==targets.seats.size()?"两队并列":"第 "+(targets.team(targets.seats.indexOf(winners.getFirst()))+1)+" 队获胜";
+            String personal=(targets.teams()?"第 "+(targets.team(seat)+1)+" 队 "+targets.points(id)+" 分 · ":"")
+                    +targets.personal[seat]+" 分 · 捕捉 "+targets.captures[seat]+" 次 · 贡献 "+targets.contributions[seat]+" 次";
+            return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
+                    outcome,place,game.score(id)/20.0+" 秒",personal,
+                    targets.seats.size()==1?Result.SOLO:winners.isEmpty()?Result.DRAW:winners.contains(id)?Result.WIN:Result.LOSS,targets.breakdown(seat));
+        }
         UUID winner=game.winner();
         Result result=winner==null?(game.soloGoal()?Result.LOSS:Result.DRAW):winner.equals(id)?Result.WIN:Result.LOSS;
         long time=game.score(id);
@@ -28,7 +42,7 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
         if(game.soloGoal()&&winner!=null)personal="限时挑战成功";
         if(game.ownership()!=null&&game.ownership().expired(id))personal="持有到期";
         return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
-            winner==null?"无人获胜":"冠军 · "+r.members.getOrDefault(winner,r.lockedWinnerName),place,time/20.0+" 秒",personal,result);
+            winner==null?"无人获胜":"冠军 · "+r.members.getOrDefault(winner,r.lockedWinnerName),place,time/20.0+" 秒",personal,result,List.of());
     }
     boolean valid(long now,String token){return now<expires&&ticket.equals(token);}
     String summary(){return place+" · 生存 "+survival;}
@@ -53,14 +67,14 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
         var tone=switch(result){
             case WIN->SoundEvents.NOTE_BLOCK_PLING;
             case LOSS->SoundEvents.NOTE_BLOCK_BASS;
-            case DRAW->SoundEvents.NOTE_BLOCK_CHIME;
+            case DRAW,SOLO->SoundEvents.NOTE_BLOCK_CHIME;
         };
         c.send(new ClientboundSoundPacket(tone,SoundSource.PLAYERS,p.getX(),p.getY(),p.getZ(),
             .85f,result==Result.WIN?1.5f:result==Result.LOSS?.7f:1f,p.getRandom().nextLong()));
         var particles=switch(result){
             case WIN->ParticleTypes.TOTEM_OF_UNDYING;
             case LOSS->ParticleTypes.SMOKE;
-            case DRAW->ParticleTypes.END_ROD;
+            case DRAW,SOLO->ParticleTypes.END_ROD;
         };
         var center=p.getEyePosition().add(p.getLookAngle().scale(1.7));
         c.send(new ClientboundLevelParticlesPacket(particles,true,true,center.x,center.y,center.z,.68f,.43f,.42f,.045f,32));
@@ -69,6 +83,7 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
         p.sendSystemMessage(Component.literal("◆ "+title+"  ·  "+result.label).withStyle(result.color)
             .append(Component.literal(result==Result.DRAW?"":"  "+outcome).withStyle(ChatFormatting.WHITE)));
         p.sendSystemMessage(Component.literal("排名 "+place+"  ·  生存 "+survival+"  ·  个人成绩 "+personal));
+        for(String line:breakdown)p.sendSystemMessage(Component.literal(line));
         p.sendSystemMessage(Component.empty().append(link("再来一局","again",ChatFormatting.GREEN)).append("  ")
             .append(link("详细战报","detail",ChatFormatting.AQUA)).append("  ")
             .append(link("游戏大厅","lobby",ChatFormatting.YELLOW)));

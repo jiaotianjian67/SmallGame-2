@@ -125,7 +125,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","items:holder_speed",
-                "arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","arena:enclosure","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -157,7 +157,13 @@ final class Schema {
             }else number(a,"radius",4,16);
             if(a.has("outerMargin"))number(a,"outerMargin",0,6);
         }else{
-            keys(a,"size layers spacing palette underlay cover materialStages");
+            if(a.has("enclosure")){
+                keys(a,"size layers spacing palette enclosure");
+                check(required.contains("arena:enclosure") && exact(a,"layers",1,1)==1 && max<=16,
+                        "封闭场地需 arena:enclosure、单层、最多16人");
+                check(!data.getAsJsonObject("rules").has("zones"),"封闭场地禁止区域陷阱");
+                enclosure(a,max);
+            }else keys(a,"size layers spacing palette underlay cover materialStages");
             int size=number(a,"size",9,25);
             check(size%2==1,"arena.size 需要奇数");
         }
@@ -197,7 +203,7 @@ final class Schema {
                 check(required.contains("arena:inner_margin")&&radius>=6&&layers==1&&!backed&&!covered
                     &&exact(a,"outerMargin",0,0)==0,"安全内界要求声明能力、实心单层圆场、半径至少 6、外扩 0");
                 ArenaGeometry.validateSpawns(size,n,exact(a,"innerMargin",1,2));
-            }else ArenaGeometry.validateSpawns(size,n);
+            }else if(!a.has("enclosure"))ArenaGeometry.validateSpawns(size,n);
             cells=Math.max(cells,layers*(radius==0?size*size:ArenaGeometry.count(radius)));
         }
         JsonObject palette = a.getAsJsonObject("palette");
@@ -231,7 +237,7 @@ final class Schema {
             if (row.has("region")) check(Set.of("left","right").contains(str(row,"region")),
                 "views.fields.region 应为 left 或 right");
             String key=str(row,"id");
-            check(fields.add(key) && (Set.of("alive","time","target").contains(key)||variables.contains(key)), "非法或重复字段 "+key);
+            check(fields.add(key) && (Set.of("alive","time","target").contains(key)||variables.contains(key)||data.getAsJsonObject("rules").has("targets")&&key.equals("points")), "非法或重复字段 "+key);
             str(row,"label");
         }
         check(fields.containsAll(Set.of("target","alive","time")) && fields.size()<=8, "HUD 必须有 target, alive, time，总数不超过 8");
@@ -273,6 +279,29 @@ final class Schema {
         }
     }
 
+    static EnclosedLayout enclosure(JsonObject arena,int max){
+        var spec=arena.getAsJsonObject("enclosure");
+        keys(spec,"wall obstacles starts floor barrier");
+        int radius=exact(arena,"size",9,25)/2-1;
+        var palette=arena.getAsJsonObject("palette");
+        for(String key:List.of("floor","barrier"))
+            check(palette.has(str(spec,key)) && BLOCKS.contains(str(spec,key)),"封闭场地材质必须在调色板内");
+        var rects=new ArrayList<EnclosedLayout.Rect>();
+        var starts=new ArrayList<Api.Pos>();
+        for(var value:spec.getAsJsonArray("obstacles")){
+            var r=value.getAsJsonObject();
+            keys(r,"x0 z0 x1 z1 height");
+            rects.add(new EnclosedLayout.Rect(exact(r,"x0",-radius,radius),exact(r,"z0",-radius,radius),
+                    exact(r,"x1",-radius,radius),exact(r,"z1",-radius,radius),exact(r,"height",2,6)));
+        }
+        for(var value:spec.getAsJsonArray("starts")){
+            var p=value.getAsJsonObject();
+            keys(p,"x z");
+            starts.add(new Api.Pos(exact(p,"x",-radius,radius),0,exact(p,"z",-radius,radius)));
+        }
+        check(starts.size()>=max,"封闭场地出生点不足");
+        return new EnclosedLayout(radius,exact(spec,"wall",2,6),rects,starts);
+    }
     static int exact(JsonObject obj,String key,int min,int max){
         int n=number(obj,key,min,max);
         check(obj.get(key).getAsBigDecimal().compareTo(java.math.BigDecimal.valueOf(n))==0,key+" 须为整数");
@@ -327,6 +356,11 @@ final class Schema {
             }
         }
     }
+    private static void targetCapabilities(TargetMatch.Settings settings,Set<String> required){
+        if(!settings.events().isEmpty())check(required.contains("targets:events"),"缺少 targets:events");
+        if(settings.templates().stream().anyMatch(t->!t.effect().equals("none")||t.scale()!=100||!t.tag().equals("normal")))
+            check(required.contains("targets:effects"),"缺少 targets:effects");
+    }
     private static boolean modes(JsonObject rules,Set<String> required,JsonObject arena){
         if(!rules.has("modes")){
             check(!arena.has("cover"),"覆盖层必须配置工具模式");
@@ -339,7 +373,12 @@ final class Schema {
         boolean grants=false;
         for(var raw:modes){
             var mode=raw.getAsJsonObject();
-            keys(mode,"id label description grant sparseStages loadout ownership");
+            keys(mode,"id label description grant sparseStages loadout ownership targets");
+            if(mode.has("targets")){
+                check(rules.has("targets"),"模式目标需基础 targets");
+                targetCapabilities(TargetMatch.parse(rules,mode.getAsJsonObject("targets")),required);
+            }
+            if(rules.has("targets"))check(!mode.has("grant")&&!mode.has("ownership")&&!mode.has("sparseStages"),"捕捉模式不支持地板或持有配置");
             if(mode.has("description"))text(mode.get("description"),160,"description");
             check(mode.has("loadout")==arena.has("cover"),"每种模式的 loadout 与 cover 须成对配置");
             if(mode.has("loadout")){
@@ -420,7 +459,13 @@ final class Schema {
     }
 
     private static Set<String> rules(JsonObject r,int cells,Set<String> required,JsonObject arena) {
-        keys(r,"variables events end tie modes zones");
+        keys(r,"variables events end tie modes zones targets");
+        if(r.has("targets")){
+            check(arena.has("enclosure") && required.containsAll(Set.of("targets:wolf","targets:capture","scores:events"))
+                    ,"捕捉需封闭场地与目标、捕捉和计分能力");
+            targetCapabilities(TargetMatch.parse(r),required);
+            check(!r.getAsJsonObject("variables").has("points"),"捕捉积分占用 points");
+        }
         boolean grants=modes(r,required,arena);
         boolean staged=r.has("modes")&&r.getAsJsonArray("modes").asList().stream()
             .anyMatch(m->m.getAsJsonObject().has("sparseStages"));
@@ -465,6 +510,7 @@ final class Schema {
                 check(++cost<=64, "动作超过 64");
                 JsonObject action=item.getAsJsonObject();
                 String op=str(action,"op");
+                check(!arena.has("enclosure")||!Set.of("erase","choose","removeOthers","restore").contains(op),"封闭场地不能改写街巷");
                 check(!arena.has("cover")||!Set.of("choose","removeOthers","restore").contains(op),"覆盖层禁止换图或回填");
                 if(Set.of("step","fall").contains(on)) {
                     check((on.equals("step") && Set.of("erase","particle","sound").contains(op))

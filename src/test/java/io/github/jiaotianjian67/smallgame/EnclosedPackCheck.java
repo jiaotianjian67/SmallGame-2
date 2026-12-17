@@ -1,0 +1,247 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+public final class EnclosedPackCheck {
+    static void write(Path path,String arena,String capability,boolean erase) throws Exception {
+        write(path,arena,capability,erase,null);
+    }
+    static void write(Path path,String arena,String capability,boolean erase,String targets) throws Exception {
+        try(var zip=new ZipOutputStream(Files.newOutputStream(path))){
+            for(String part:Schema.PARTS){
+                String json=Files.readString(Path.of("examples/TNTRun",part+".json"))
+                        .replace("arena:underlay",capability).replace("\"max\": 8","\"max\": 16");
+                if(part.equals("arena"))json=arena;
+                if(part.equals("rules")&&!erase)json="""
+                    {"variables":{},"events":[{"on":"fall","actions":[{"op":"eliminate"}]}],
+                     "end":{"type":"survival","timeout":1800},"tie":"none"}
+                    """;
+                if(targets!=null){
+                    if(part.equals("manifest"))json=json.replace("\"arena:enclosure\"",
+                            "\"arena:enclosure\",\"targets:wolf\",\"targets:capture\",\"scores:events\"");
+                    if(part.equals("rules"))json=json.replace("\"variables\":","\"targets\":"+targets+",\"variables\":");
+                    if(part.equals("views"))json=json.replace("\"fields\": [","\"fields\": [{\"id\":\"points\",\"label\":\"积分\"},");
+                }
+                zip.putNextEntry(new ZipEntry(part+".json"));
+                zip.write(json.getBytes(UTF_8));
+                zip.closeEntry();
+            }
+        }
+    }
+    static void capture(Packs packs,Path path,String arena) throws Exception {
+        String targets="""
+            {"entity":"minecraft:wolf","perSeat":4,"interval":5,"cooldown":6,
+             "templates":[{"name":"示例","weight":1,"life":200,"hits":1,"points":3,"baby":false}]}
+            """;
+        write(path,arena,"arena:enclosure",false,targets);
+        var report=packs.reload();
+        var pack=packs.all().values().iterator().next();
+        assert pack.data().getAsJsonObject("rules").has("targets"):report;
+        var live=new LinkedHashMap<UUID,Integer>();
+        var world=new CaptureRound.World(){
+            public void begin(int now){live.values().removeIf(t->t<=now);}
+            public boolean present(UUID id){return live.containsKey(id);}
+            public boolean remove(UUID id){return live.remove(id)!=null;}
+            public UUID spawn(CaptureRound.Spawn s,int expiry){
+                UUID id=UUID.randomUUID();
+                live.put(id,expiry);
+                return id;
+            }
+        };
+        var players=List.of(UUID.randomUUID(),UUID.randomUUID());
+        for(int delay:new int[]{0,6}){
+            var game=new Game(pack,players,0,17);
+            var match=game.targets;
+            for(int tick=0;tick<=1800;tick++){
+                if(tick==1 || tick==1+delay || tick==1800){
+                    var ids=new ArrayList<>(live.keySet());
+                    for(int seat=0;seat<2;seat++)if(tick==1+delay*seat || tick==1800)
+                        for(var button:CaptureRound.Button.values())
+                            match.offer(new CaptureRound.Request(seat,ids.get(seat),button,true,true,2));
+                }
+                match.tick(tick,Set.of(0,1),world);
+                assert live.size()<=8;
+            }
+            assert live.isEmpty();
+            game.tick(1800,Map.of(),new PacksCheck.Stub());
+            assert game.done() && game.champions.equals(players.subList(0,delay==0?2:1));
+            for(var id:players)assert game.fields(id).stream().anyMatch(f->f.id().equals("points")&&f.value().equals("3"));
+            assert game.rank(players.get(1))==(delay==0?1:2);
+        }
+        var data=pack.data();
+        data.getAsJsonObject("manifest").getAsJsonArray("requires").add("room:modes");
+        String giant=targets.replace("\"hits\":1","\"speedPercent\":150,\"rare\":true,\"perHit\":true,\"hits\":5")
+                .replace("\"points\":3","\"points\":2")
+                .replace("\"perSeat\":4","\"grouping\":\"pairs\",\"rushTicks\":300,\"rushInterval\":10,\"perSeat\":4");
+        data.getAsJsonObject("rules").add("modes",Schema.parse("""
+            [{"id":"basic","label":"基础"},{"id":"teams","label":"团队","targets":%s},
+            {"id":"solo","label":"单人","targets":%s}]
+            """.formatted(giant,giant.replace("pairs","solo"))));
+        var modesPack=Schema.validate(data,"modes");
+        var four=List.of(players.getFirst(),players.getLast(),UUID.randomUUID(),UUID.randomUUID());
+        var teamGame=new Game(modesPack,four,0,17,Room.modes(modesPack).get(1));
+        var teams=teamGame.targets;
+        var online=Set.of(0,1,2,3);
+        teams.tick(0,online,world);
+        assert teams.notice(0).contains("稀有") && teams.settings.templates().getFirst().speed()==150;
+        UUID giantId=live.keySet().iterator().next();
+        for(int n=0;n<5;n++){
+            teams.offer(new CaptureRound.Request(n%2,giantId,CaptureRound.Button.ATTACK,true,true,1));
+            teams.tick(1+6*n,online,world);
+        }
+        assert !live.containsKey(giantId) && Arrays.equals(teams.personal,new int[]{6,4,0,0});
+        assert teams.points(four.get(2))==6 && teams.points(four.get(3))==4;
+        teams.tick(1500,online,world);
+        assert teams.notice(1500).contains("末段狂欢");
+        teams.tick(1800,online,world);
+        teamGame.tick(1800,Map.of(),new PacksCheck.Stub());
+        assert teamGame.champions.equals(List.of(four.get(0),four.get(2))) && live.isEmpty();
+        assert teamGame.rank(four.get(1))==2;
+        var soloMode=Room.modes(modesPack).get(2);
+        try {new Game(modesPack,players,0,1,soloMode);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        assert new Game(modesPack,players.subList(0,1),0,1,soloMode).targets.seats.size()==1;
+        var rules=data.getAsJsonObject("rules");
+        rules.remove("modes");
+        var requires=data.getAsJsonObject("manifest").getAsJsonArray("requires");
+        requires.add("targets:effects");
+        requires.add("targets:events");
+        var spec=rules.getAsJsonObject("targets");
+        spec.addProperty("grouping","pairs");
+        spec.addProperty("eventInterval",400);
+        spec.addProperty("eventTicks",120);
+        spec.addProperty("rushTicks",300);
+        spec.addProperty("rushInterval",10);
+        spec.add("events",Schema.parse("[\"giant\"]"));
+        var regular=spec.getAsJsonArray("templates").get(0).getAsJsonObject();
+        regular.addProperty("effect","blast");
+        var big=regular.deepCopy();
+        big.addProperty("tag","giant");
+        big.addProperty("name","巨型");
+        big.addProperty("scalePercent",180);
+        big.addProperty("hits",5);
+        spec.getAsJsonArray("templates").add(big);
+        var party=new Game(Schema.validate(data,"party"),four,0,17).targets;
+        var pushed=new HashSet<Integer>();
+        var frozen=new HashSet<UUID>();
+        var blasts=new HashSet<UUID>();
+        var tools=party.tools;
+        tools.area=new CaptureTools.Area(){
+            public List<CaptureRound.Request> near(int seat){
+                return live.keySet().stream().map(id->new CaptureRound.Request(seat,id,CaptureRound.Button.NET,true,true,2)).toList();
+            }
+            public Set<Integer> victims(UUID id){return Set.of(0,1,2,3);}
+            public void burst(UUID id){assert blasts.add(id);}
+            public void push(UUID id,int seat){assert pushed.add(seat);}
+            public void freeze(UUID id,int until){frozen.add(id);}
+        };
+        tools.held[0]=CaptureTools.Item.NET;
+        tools.use(0);
+        party.tick(0,online,world);
+        assert tools.held[0]==CaptureTools.Item.NET;
+        for(int tick=1;tick<=3;tick++)party.tick(tick,online,world);
+        assert live.size()==16;
+        tools.use(0);
+        tools.use(0);
+        UUID same=live.keySet().iterator().next();
+        party.offer(new CaptureRound.Request(0,same,CaptureRound.Button.ATTACK,true,true,1));
+        party.offer(new CaptureRound.Request(2,same,CaptureRound.Button.INTERACT,true,true,1));
+        tools.held[1]=CaptureTools.Item.FREEZE;
+        tools.use(1);
+        party.tick(4,online,world);
+        assert party.captures[0]>=4 && party.captures[0]<=5 && party.captures[2]==1 && live.size()==16-party.captures[0]-1;
+        assert party.breakdown(0).getFirst().contains("连击 "+party.captures[0]);
+        assert party.breakdown(0).getLast().endsWith("× "+party.captures[0]);
+        assert blasts.size()==16-live.size();
+        assert pushed.equals(Set.of(1,3)) && frozen.size()==16 && tools.held[0]==null;
+        assert party.points(four.get(1))==0 && party.points(four.get(0))==3*(16-live.size());
+        for(var item:CaptureTools.Item.values()){
+            if(item==CaptureTools.Item.NET || item==CaptureTools.Item.FREEZE)continue;
+            tools.held[0]=item;
+            tools.use(0);
+            party.tick(10+item.ordinal(),online,world);
+            assert tools.active(0,item,10+item.ordinal());
+        }
+        assert tools.highlight(0,14,true,64) && tools.highlight(0,113,true,0);
+        assert !tools.highlight(0,114,true,1) && !tools.highlight(0,14,true,64.01);
+        assert !tools.highlight(1,14,true,1) && !tools.highlight(0,14,false,1);
+        var lucky=new TargetMatch.Template("test",1,200,1,2,false,100,false,false,100,"lucky","normal");
+        var noDrop=new Random(1){@Override public boolean nextBoolean(){return false;}};
+        tools.reward(party,20,new CaptureRound.Contribution(0,same,1,true),lucky,online,new int[4],noDrop);
+        assert tools.held[0]==null;
+        tools.event="double";
+        var hit=new CaptureRound.Contribution(0,same,1,true);
+        var penalty=new int[4];
+        for(String effect:List.of("double","slow","lucky")){
+            var template=new TargetMatch.Template("test",1,200,1,2,false,100,false,false,100,effect,"normal");
+            assert tools.reward(party,20,hit,template,online,penalty,new Random(1))==4;
+        }
+        assert tools.slow[1]==40 && tools.slow[3]==40 && tools.slow[2]==0;
+        assert tools.held[0]!=null && !tools.active(0,CaptureTools.Item.DOUBLE,140);
+        party.tick(400,online,world);
+        assert party.notice(400).contains("巨型");
+        party.tick(1500,online,world);
+        assert tools.event.isEmpty();
+        party.tick(1800,online,world);
+        assert live.isEmpty();
+        System.out.println("OFFLINE net, 7 items, 4 effects, ally exclusion, giant and rush");
+        System.out.println("OFFLINE modes, 6/4 contribution, team rank and rush");
+        for(String invalid:List.of(targets.replace("wolf","pig"),targets.replace("200","1801"),targets.replace("hits\":1","hits\":17"))){
+            write(path,arena,"arena:enclosure",false,invalid);
+            packs.reload();
+            assert packs.all().get(pack.id()).hash().equals(pack.hash());
+        }
+        System.out.println("OFFLINE capture loader, duplicate input, cutoff, tied and first-to-score winners");
+    }
+    public static void main(String[] args) throws Exception {
+        if(!EnclosedPackCheck.class.desiredAssertionStatus())throw new AssertionError();
+        var root=Files.createTempDirectory("sg-enclosed");
+        var packs=new Packs(root);
+        packs.reload();
+        var path=root.resolve("packs/test.zip");
+        var starts=new StringJoiner(",");
+        for(int i=-8;i<8;i++)starts.add("{\"x\":"+i+",\"z\":0}");
+        var houses=new StringJoiner(",");
+        for(int x:List.of(-7,3))for(int z:List.of(-7,3))
+            houses.add("""
+                {"x0":%d,"z0":%d,"x1":%d,"z1":%d,"height":4}
+                """.formatted(x,z,x+4,z+4));
+        String arena="""
+            {"size":25,"layers":1,"spacing":4,"palette":{"stone":"路","glass":"墙"},
+             "enclosure":{"floor":"stone","barrier":"glass","wall":3,"obstacles":[%s],"starts":[%s]}}
+            """.formatted(houses,starts);
+        write(path,arena,"arena:enclosure",false);
+        var report=packs.reload();
+        assert packs.all().size()==1:report;
+        var pack=packs.all().values().iterator().next();
+        assert pack.max()==16;
+        var ids=new ArrayList<UUID>();
+        for(int n=1;n<=16;n++){
+            ids.add(UUID.randomUUID());
+            var b=new Game(pack,ids,0,17).board();
+            ArenaGeometry.validate(b);
+            assert b.cells().size()==1313;
+            assert b.cells().keySet().stream().allMatch(p->ArenaGeometry.contains(b,p));
+            var used=new HashSet<Api.Pos>();
+            for(int i=0;i<n;i++){
+                var p=ArenaGeometry.spawn(b,i,n);
+                assert used.add(p)&&p.z()==0&&b.cells().get(p).equals("minecraft:stone");
+            }
+        }
+        for(int i=0;i<5;i++){
+            String bad=switch(i){
+                case 0->arena.replace(":-8,",":-7,");
+                case 1->arena.replace("height\":4","height\":7");
+                case 2->arena.replace("wall\":3","wall\":3.5");
+                default->arena;
+            };
+            write(path,bad,i==3?"arena:underlay":"arena:enclosure",i==4);
+            packs.reload();
+            assert packs.all().get(pack.id()).hash().equals(pack.hash()):i;
+        }
+        capture(packs,path,arena);
+        System.out.println("OFFLINE enclosure ZIP, 136 starts, 1313 blocks and 5 rejections");
+    }
+}

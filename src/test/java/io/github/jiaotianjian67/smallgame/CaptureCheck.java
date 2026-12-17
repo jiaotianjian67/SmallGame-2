@@ -1,0 +1,123 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import static io.github.jiaotianjian67.smallgame.Api.Pos;
+import static io.github.jiaotianjian67.smallgame.CaptureRound.*;
+import static io.github.jiaotianjian67.smallgame.EventScores.Event;
+
+public final class CaptureCheck {
+    static void targets() {
+        var b=new TargetRules.Budget();
+        for(int i=0;i<4;i++) b.reserve(64);
+        try { b.reserve(1); throw new AssertionError(); } catch(IllegalStateException expected) {}
+        b.release(64);
+        b.reserve(64);
+        var layout=new EnclosedLayout(11,3,List.of(new EnclosedLayout.Rect(3,3,7,7,4)),List.of(new Pos(0,0,0)));
+        assert TargetRules.escape(layout,new Pos(0,0,0),Set.of(),List.of(new Pos(-1,0,0))).equals(new Pos(1,0,0));
+        var g=new CaptureRound(2,1800,6,2);
+        UUID id=UUID.randomUUID();
+        g.register(id,5,1800);
+        var a=new Request(0,id,Button.ATTACK,true,true,2);
+        var other=new Request(1,id,Button.INTERACT,true,true,1);
+        var both=Set.of(0,1);
+        assert g.step(0,both,List.of(new Request(0,id,Button.ATTACK,true,false,1),
+                new Request(1,id,Button.INTERACT_AT,true,true,2.0001),
+                new Request(0,id,Button.INTERACT,false,true,1)),i->true).isEmpty();
+        assert g.step(1,Set.of(),List.of(a),i->true).isEmpty();
+        var removed=new HashSet<UUID>();
+        for(int i=0;i<5;i++) {
+            var events=g.step(2+i*6,both,List.of(a,other,other),removed::add);
+            assert events.size()==1 && events.getFirst().seat()==1 && events.getFirst().ordinal()==i+1;
+            assert events.getFirst().complete()==(i==4);
+            assert g.step(3+i*6,both,List.of(other),removed::add).isEmpty();
+        }
+        assert removed.equals(Set.of(id));
+        assert g.step(40,both,List.of(a),removed::add).isEmpty();
+        assert g.step(1800,both,List.of(a),removed::add).isEmpty();
+    }
+    static void fairness() {
+        for(int seats=2;seats<=16;seats++) for(int interval:new int[]{6,7}) {
+            var g=new CaptureRound(seats,1800,6,2);
+            var present=new HashSet<Integer>();
+            var wins=new int[seats];
+            for(int i=0;i<seats;i++) present.add(i);
+            for(int n=0;n<15*seats;n++){
+                UUID id=UUID.randomUUID();
+                g.register(id,1,1800);
+                var inputs=new ArrayList<Request>();
+                for(int i=0;i<seats;i++) inputs.add(new Request(i,id,Button.ATTACK,true,true,2));
+                var events=g.step(n*interval,present,n%2==0?inputs:inputs.reversed(),x->true);
+                assert events.size()==1;
+                wins[events.getFirst().seat()]++;
+            }
+            for(int value:wins) assert value==15;
+        }
+    }
+    static void refill() {
+        var live=new LinkedHashMap<UUID,Integer>();
+        var world=new World(){
+            public void begin(int now){live.values().removeIf(t->t<=now);}
+            public boolean present(UUID id){return live.containsKey(id);}
+            public boolean remove(UUID id){return live.remove(id)!=null;}
+            public UUID spawn(Spawn s,int expiry){
+                UUID id=UUID.randomUUID();
+                live.put(id,expiry);
+                return id;
+            }
+        };
+        var g=new CaptureRound(16,1800,6,2);
+        var spawn=new Spawn(new Pos(0,0,0),"test",false,200,1);
+        int replacements=0;
+        for(int tick=0;tick<1800;tick++) {
+            var stale=live.keySet().stream().limit(1).map(id->new Request(0,id,Button.ATTACK,true,true,1)).toList();
+            boolean batch=tick%200<16;
+            var events=g.advance(tick,Set.of(0),batch&&tick>=200?stale:List.of(),world,
+                    batch?Collections.nCopies(4,spawn):List.of());
+            assert events.isEmpty() && live.size()==Math.min(64,4*(tick+1)) && g.count()==live.size();
+            if(batch && tick>=200)replacements+=4;
+            if(tick>=1600)assert live.values().stream().allMatch(t->t<=1800);
+        }
+        assert replacements==512;
+        g.advance(1800,Set.of(),List.of(),world,List.of(spawn));
+        assert g.count()==0 && live.isEmpty();
+
+        // Inject a conflicting registration during spawn to exercise rollback.
+        var conflict=new CaptureRound(2,1800,6,2);
+        var failing=new World(){
+            public void begin(int tick){world.begin(tick);}
+            public boolean present(UUID id){return world.present(id);}
+            public boolean remove(UUID id){return world.remove(id);}
+            public UUID spawn(Spawn s,int expiry){
+                UUID id=world.spawn(s,expiry);
+                conflict.register(id,1,expiry);
+                return id;
+            }
+        };
+        try {
+            conflict.advance(0,Set.of(),List.of(),failing,List.of(spawn));
+            throw new AssertionError("duplicate target accepted");
+        } catch(IllegalArgumentException expected) {
+            assert live.isEmpty() && conflict.count()==0;
+        }
+    }
+    static void scores() {
+        var s=new EventScores(2,1800);
+        var both=Set.of(0,1);
+        var first=new Event(1,0,2);
+        assert s.step(5,List.of(first,first)) && s.points(0)==2;
+        assert s.step(6,List.of(first,new Event(2,1,2),new Event(3,0,-1)));
+        assert s.winners(both).equals(List.of(1));
+        assert s.step(7,List.of(new Event(4,0,1))) && s.winners(both).equals(List.of(0));
+        assert s.step(8,List.of(new Event(5,0,-7),new Event(6,1,-5)));
+        assert s.points(0)==0 && s.winners(both).equals(List.of(0,1));
+        assert !s.step(1800,List.of(first));
+    }
+    public static void main(String[] args) {
+        if(!CaptureCheck.class.desiredAssertionStatus()) throw new AssertionError("需要 -ea");
+        targets();
+        scores();
+        fairness();
+        refill();
+        System.out.println("OFFLINE budget, flight, capture and scores passed");
+    }
+}

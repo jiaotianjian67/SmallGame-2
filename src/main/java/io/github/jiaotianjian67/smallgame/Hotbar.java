@@ -22,6 +22,7 @@ public final class Hotbar {
     private boolean locked, playing, spectating, preparing, ready;
     private String target="";
     private ServerPlayer owner;
+    private CaptureTools.Item shownReward;
     private ItemStack offhand;
     private String item="";
     private Loadout.Belt belt;
@@ -106,15 +107,21 @@ public final class Hotbar {
         boolean watching=room!=null && ((room.opening!=null&&!hovering)||room.spectators.containsKey(p.getUUID()));
         boolean match=!watching && room!=null && room.game!=null && !room.building;
         String next=match?room.game.hotbarTarget():"";
+        CaptureTools.Item reward=null;
+        if(active&&match&&room.game.targets!=null){
+            var targets=room.game.targets;
+            int index=targets.seats.indexOf(p.getUUID());
+            if(index>=0)reward=targets.tools.held[index];
+        }
         boolean fresh=owner!=p;
         var nextBelt=active&&match?room.belt(p.getUUID()):null;
-        boolean sameBelt=nextBelt==belt && (belt==null || belt.revision()==revision);
+        boolean sameBelt=reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
         boolean marked=waiting&&room.ready.contains(p.getUUID());
         if(!fresh && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
-        preparing=waiting;ready=marked;
+        shownReward=reward;preparing=waiting;ready=marked;
         spectating=watching;
         if(fresh || locked!=active)InventoryLock.sync(p,active);
         belt=nextBelt;revision=belt==null?0:belt.revision();
@@ -134,6 +141,10 @@ public final class Hotbar {
         for(int slot=0;slot<9;slot++){
             ItemStack before=overlay[slot];
             ItemStack after=!active||watching?null:slot==((match||hovering)?8:0)?compass:preview;
+            if(reward!=null&&slot==7){
+                after=new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(reward.icon)));
+                after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+reward.label+" · 右键使用"));
+            }
             if(waiting&&(slot==4||slot==8)){
                 after=new ItemStack(slot==8?Items.BARRIER:marked?Items.ORANGE_DYE:Items.LIME_DYE);
                 after.set(DataComponents.CUSTOM_NAME,Component.literal(slot==8?"§c离开房间":marked?"§6取消准备":"§a准备"));

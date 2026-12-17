@@ -20,6 +20,7 @@ final class Room {
     private int lastRound;
     net.minecraft.server.level.ServerLevel matchLevel;
     ZoneDisplay projection;
+    WolfTargets wolves;
     final Contact contact=new Contact();
     final HolderDisplay holders=new HolderDisplay();
     final MatchItems items=new MatchItems();
@@ -55,15 +56,25 @@ final class Room {
             throw new IllegalStateException("仅首位在线成员可在建场前调整 PvP");
         pvp=enabled;
     }
-    int minimum(){return minimum;}
-    int maximum(){return maximum;}
+    private final com.google.gson.JsonObject targetRules;
+    private String grouping(Mode mode){
+        var rules=targetRules;
+        if(rules==null||!rules.has("targets"))return "individual";
+        var spec=TargetMatch.spec(rules,mode==null?null:mode.id());
+        return spec.has("grouping")?spec.get("grouping").getAsString():"individual";
+    }
+    int minimum(){return switch(grouping(selected)){case "pairs"->Math.max(2,minimum);case "solo"->1;default->minimum;};}
+    int maximum(){return grouping(selected).equals("solo")?1:maximum;}
     void limits(UUID id,int min,int max,long now){
         if(game!=null||building||finished||!id.equals(leader()))
             throw new IllegalStateException("仅首位在线成员可在建场前调整人数");
         if(min<1||max>128||min>max||max<members.size())
             throw new IllegalArgumentException("人数须在 1–128 内，上限不能低于最低人数或已占席位");
+        var arena=pack.data().getAsJsonObject("arena");
+        if(arena.has("enclosure") && max>arena.getAsJsonObject("enclosure").getAsJsonArray("starts").size())
+            throw new IllegalArgumentException("封闭场地出生点不足，请降低上限");
+        if(grouping(selected).equals("pairs")&&max<2)throw new IllegalArgumentException("两队模式至少需要两人");
         if(max>pack.max()&&max>16){
-            var arena=pack.data().getAsJsonObject("arena");
             int radius=ArenaGeometry.radius(arena,pack.max());
             if(radius==0)radius=arena.get("size").getAsInt()/2;
             int margin=arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0;
@@ -74,7 +85,7 @@ final class Room {
         evaluate(now);
     }
     Room(Pack pack,int slot){
-        this.pack=pack;minimum=pack.min();maximum=pack.max();this.slot=slot;key=pack.id()+":"+slot;
+        this.pack=pack;targetRules=pack.data().getAsJsonObject("rules");minimum=pack.min();maximum=pack.max();this.slot=slot;key=pack.id()+":"+slot;
         modes=modes(pack);
         selected=modes.isEmpty()?null:modes.getFirst();
     }
@@ -114,6 +125,8 @@ final class Room {
         Mode next=modes.stream().filter(m->m.id().equals(mode)).findFirst()
             .orElseThrow(()->new IllegalArgumentException("当前房间没有这个模式"));
         if(selected==next)return;
+        if(grouping(next).equals("solo")&&members.size()>1)throw new IllegalArgumentException("单人模式仅允许一人");
+        if(grouping(next).equals("pairs")&&maximum<2)throw new IllegalArgumentException("两队模式至少需要两人");
         selected=next;
     }
     void grantItems(){grantItems(start);}
@@ -208,7 +221,7 @@ final class Room {
         evaluate(now);
     }
     void evaluate(long now){
-        if(members.size()<minimum||ready.size()!=members.size()||!offline.isEmpty())countdown=0;
+        if(members.size()<minimum()||members.size()>maximum()||ready.size()!=members.size()||!offline.isEmpty())countdown=0;
         else if(countdown==0)countdown=now+20L*pack.countdown();
     }
     void remove(UUID id,long now){

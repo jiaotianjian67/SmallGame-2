@@ -499,6 +499,13 @@ public final class Arenas {
         return buildStep(game,slot,board,null,Set.of(),budget);
     }
 
+    private final TargetRules.Budget targetBudget=new TargetRules.Budget();
+    WolfTargets createTargets(String game,int slot,TargetMatch match){
+        var field=games.get(new Room(game,slot));
+        if(field==null || !field.live || !field.built)throw new IllegalStateException("场地未就绪");
+        return new WolfTargets(field.world,field.center,match.layout,targetBudget,match.seats.size(),match.settings.perSeat());
+    }
+
     boolean buildStep(String game,int slot,Game match,int budget) {
         return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget);
     }

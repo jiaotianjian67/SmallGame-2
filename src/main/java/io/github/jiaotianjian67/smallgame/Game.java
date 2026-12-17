@@ -27,6 +27,8 @@ public final class Game {
     private String timer, target;
     private boolean done;
     private UUID winner;
+    final TargetMatch targets;
+    List<UUID> champions=List.of();
     private final Ownership ownership;
     final Zones zones;
     private Zones.Sink projection;
@@ -92,7 +94,16 @@ public final class Game {
         materials=arena.has("materialStages")?new RoundMaterials(arena,seed):null;
         var floor=new LinkedHashMap<Pos,String>();
         var colors=new ArrayList<>(names.keySet());
-        for (int l=0;l<depth;l++) {
+        var starts=List.<Pos>of();
+        var layout=arena.has("enclosure")?Schema.enclosure(arena,pack.max()):null;
+        targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
+        if(arena.has("enclosure")){
+            var town=layout;
+            starts=town.spawns;
+            check(players.size()<=starts.size(),"封闭场地出生点不足");
+            var spec=arena.getAsJsonObject("enclosure");
+            for(Pos pos:town.blocks)floor.put(pos,"minecraft:"+str(spec,pos.y()==0?"floor":"barrier"));
+        }else for (int l=0;l<depth;l++) {
             List<String> layer=new ArrayList<>();
             for(int i=0;i<area;i++) layer.add(colors.get(i%colors.size()));
             Collections.shuffle(layer,random);
@@ -104,7 +115,7 @@ public final class Game {
         }
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
-                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0);
+                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts);
         zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
         emit("start",null,null,null,Map.of());
@@ -134,6 +145,12 @@ public final class Game {
     }
     public long score(UUID id) {return Math.max(0,eliminated.getOrDefault(id,now)-start);}
     int rank(UUID id){
+        if(targets!=null&&targets.teams()){
+            int team=targets.team(targets.seats.indexOf(id));
+            return targets.scores.ahead(1-team,team)?2:1;
+        }
+        if(targets!=null)return 1+(int)roster.stream().filter(other->alive(other)!=alive(id)?alive(other):
+                targets.ahead(other,id)).count();
         long time=score(id);
         return 1+(int)roster.stream().filter(other->alive(other)!=alive(id)?alive(other):score(other)>time).count();
     }
@@ -329,10 +346,16 @@ public final class Game {
         int survivors=roster.size()-eliminated.size();
         // Resolve only after all eliminations for this tick. A duel can have a winner
         // before it ends; later falls never revoke the result.
-        if(roster.size()>1&&survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
+        if(targets==null&&roster.size()>1&&survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
         if(soloGoal()&&survivors==1&&now>=limit)winner=roster.iterator().next();
-        if(survivors==0 || (survivors==1 && roster.size()>1 && (goal||ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
+        if(survivors==0 || (targets==null && survivors==1 && roster.size()>1 && (goal||ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
             done=true;
+            if(targets!=null){
+                var eligible=new HashSet<>(roster);
+                eligible.removeAll(eliminated.keySet());
+                champions=targets.winners(eligible);
+                if(champions.size()==1)winner=champions.getFirst();
+            }
             clearZones();
             if(ownership!=null)ownership.finish();
             timer=null;
@@ -353,10 +376,13 @@ public final class Game {
                 case "target" -> target==null?str(views,"goal"):(materials==null?names:materials.names).get(target);
                 case "alive" -> (roster.size()-eliminated.size())+" / "+roster.size();
                 case "time" -> String.format(Locale.ROOT,"%02d:%02d",score(player)/1200,score(player)/20%60);
+                case "points" -> Integer.toString(targets==null?variables.get(id):targets.points(player));
                 case "phase" -> zones==null?Integer.toString(variables.get(id)):zones.phase();
                 case "reason" -> !goal&&zones==null?Integer.toString(variables.get(id)): reason(player).isEmpty()?"—":reason(player);
                 default -> Integer.toString(variables.get(id));
             };
+            if(id.equals("points")&&targets!=null&&targets.teams())
+                value="第 "+(targets.team(targets.seats.indexOf(player))+1)+" 队 · "+value;
             String icon=f.has("icon")?str(f,"icon"):"";
             if(id.equals("target") && target!=null) icon=target;
             out.add(new Field(id,str(f,"label"),value,icon,f.has("region")?str(f,"region"):"right"));

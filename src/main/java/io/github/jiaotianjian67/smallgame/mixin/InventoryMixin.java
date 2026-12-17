@@ -97,7 +97,8 @@ abstract class InventoryMixin {
     @Inject(method="handleInteract",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$interact(ServerboundInteractPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
-        SmallGame.use(player,packet.hand(),-1);
+        if(!SmallGame.capture(player,packet.entityId(),false,packet.hand()==net.minecraft.world.InteractionHand.MAIN_HAND))
+            SmallGame.use(player,packet.hand(),-1);
         ci.cancel();
     }
 
@@ -105,7 +106,7 @@ abstract class InventoryMixin {
     private void smallgame$attack(ServerboundAttackPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
         ci.cancel();
-        SmallGame.attack(player,packet.entityId());
+        if(!SmallGame.capture(player,packet.entityId(),true,true))SmallGame.attack(player,packet.entityId());
     }
 
     // Edit requests are filtered asynchronously. Check at commit time on the server thread.

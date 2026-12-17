@@ -48,6 +48,10 @@ final class ArenaGeometry {
         return new Foot(x,Math.max(1,y),z,y<=1);
     }
     static Pos spawn(Board board,int index,int total) {
+        if(!board.starts().isEmpty()){
+            if(total>board.starts().size())throw new IllegalArgumentException("封闭场地出生点不足");
+            return board.starts().get(index*board.starts().size()/total);
+        }
         return spawn(board.size(),index,total,board.innerMargin());
     }
     private static Pos spawn(int size,int index,int total,int innerMargin){
@@ -85,6 +89,14 @@ final class ArenaGeometry {
     }
     static void validate(Board board) {
         validateHeight(board.radius()!=0,board.layers(),board.spacing());
+        if(!board.starts().isEmpty()){
+            if(board.layers()!=1 || board.size()<9 || board.size()>25 || board.size()%2==0
+                    || board.radius()!=0 || board.outerMargin()!=0 || board.innerMargin()!=0 || !board.underlay().isEmpty()
+                    || board.cells().size()>3200 || board.starts().size()>16
+                    || !board.cells().keySet().containsAll(board.starts()))
+                throw new IllegalArgumentException("封闭场地规模越界");
+            return;
+        }
         boolean circle=board.radius()!=0;
         if(board.innerMargin()!=0 && (board.innerMargin()<1 || board.innerMargin()>2 || board.radius()<6
                 || board.outerMargin()!=0 || board.layers()!=1))
@@ -98,6 +110,8 @@ final class ArenaGeometry {
     }
     static boolean contains(Board board,Pos p) {
         int half=board.size()/2;
+        if(!board.starts().isEmpty())return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
+                && p.y()>=0 && p.y()<=6 && board.cells().containsKey(p);
         return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
             && p.y()<=0 && p.y()>=-(board.layers()-1)*board.spacing() && p.y()%board.spacing()==0
             && (board.radius()==0 || tile(p.x(),p.z(),board.radius()));

@@ -217,6 +217,11 @@ final class Pages {
                 fields.add(f("rank","排名",report.place()));
                 fields.add(new Field("time","生存时间",report.survival(),"minecraft:clock"));
                 fields.add(f("score","个人成绩",report.personal()));
+                int index=0;
+                for(String line:report.breakdown()){
+                    fields.add(f("capture"+index,index==0?"连击":"捕捉",line));
+                    index++;
+                }
                 buttons.add(b("再来一局","again","slime_ball"));
                 buttons.add(b("游戏大厅","detail "+report.room().split(":")[0],"compass"));
             }
