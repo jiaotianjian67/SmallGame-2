@@ -9,6 +9,20 @@ public final class Check {
     static final UUID A=new UUID(0,1), B=new UUID(0,2);
     static final String[] LABEL={"热身","加速","密集","极限","决胜"};
     static final int[] FROM={0,400,900,1500,2400,3600};
+    // Per-cell material rolls must not change danger timing, positions or coverage.
+    static final java.security.MessageDigest schedule=digest();
+    static java.security.MessageDigest digest(){
+        try{return java.security.MessageDigest.getInstance("SHA-256");}
+        catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
+    }
+    static void recordBatch(int n,int seed,Zones.Batch b){
+        var bytes=java.nio.ByteBuffer.allocate(32+8*b.cells().size());
+        bytes.putInt(n).putInt(seed).putLong(b.start()).putLong(b.due()).putInt(b.descent()).putInt(b.cells().size());
+        b.cells().stream().sorted(Comparator.comparingInt(Pos::x).thenComparingInt(Pos::z))
+            .forEach(p->bytes.putInt(p.x()).putInt(p.z()));
+        schedule.update(bytes.array());
+    }
+    static int duplicateCells;
     static final int SEEDS=12;
     static final int[][] coverage=new int[4][5];
     static int peak, skipped, batches, pairs, longest;
@@ -18,6 +32,7 @@ public final class Check {
         return i;
     }
     static final class Probe implements Zones.Sink {
+        final Map<Long,Integer> reserved=new HashMap<>();
         final Map<Long,Set<Pos>> expected=new TreeMap<>();
         final Map<Pos,Long> seen=new HashMap<>();
         final Board board;
@@ -30,6 +45,7 @@ public final class Check {
             if(!accept)return false;
             assert b.cells().size()<=32 && b.due()-b.start()>=16;
             assert !b.red(b.due()-b.descent()-1)&&b.red(b.due()-b.descent());
+            reserved.merge(b.due(),b.cells().size(),Integer::sum);
             expected.computeIfAbsent(b.due(),k->new HashSet<>()).addAll(b.cells());
             for(var p:b.cells()){
                 assert board.cells().containsKey(p);
@@ -43,6 +59,7 @@ public final class Check {
             var due=expected.remove(t);
             assert landed.equals(due==null?Set.of():due);
             if(due!=null){
+                duplicateCells+=reserved.remove(t)-landed.size();
                 assert t-previous>=8;
                 previous=t;
                 for(var p:landed){
@@ -64,7 +81,7 @@ public final class Check {
         }
         public boolean shown(UUID id,long start){return B.equals(id)||start>=visibleFrom;}
         long visibleFrom;
-        public void clear(){clears++;active=List.of();expected.clear();}
+        public void clear(){clears++;active=List.of();expected.clear();reserved.clear();}
         Foot target(long due,double y){
             var p=expected.get(due).stream().filter(q->ArenaGeometry.inside(board,q.x()+.5,q.z()+.5)).findFirst().orElseThrow();
             return new Foot(p.x()+.5,y,p.z()+.5,y==1);
@@ -116,6 +133,7 @@ public final class Check {
             for(var b:s.active){
                 if(b.start()==t){
                     if(n>1)coverage[(n-1)/4][phase(t)]+=b.cells().size();
+                    recordBatch(n,seed,b);
                     batches++;
                 }
                 if(b.due()==2416)same++;
@@ -214,6 +232,10 @@ public final class Check {
             cases(pack);
             for(int n=1;n<=16;n++)for(int seed=0;seed<SEEDS;seed++)endurance(pack,n,seed);
             assert pairs>0;
+            String trace=HexFormat.of().formatHex(schedule.digest());
+            assert trace.equals("4a938068095451d20812e2088a689af8f3107e012931254fe3b8afcde033854b"):"candidate-01 schedule changed: "+trace;
+            assert duplicateCells>0;
+            System.out.println("schedule SHA256 "+trace+" duplicate cells="+duplicateCells);
             for(var row:coverage)for(int i=1;i<5;i++)
                 assert row[i]*(FROM[i]-FROM[i-1])>row[i-1]*(FROM[i+1]-FROM[i]):Arrays.toString(row);
             System.out.println("PASS "+pack.hash()+" batches="+batches+" peak="+peak+" skipped="+skipped+
