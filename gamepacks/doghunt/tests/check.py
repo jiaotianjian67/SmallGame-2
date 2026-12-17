@@ -119,6 +119,19 @@ class Rules(unittest.TestCase):
                     self.assertTrue(all(t[0]==3 for t in r.targets.values()))
             self.assertTrue(r.closed and not r.targets)
 
+    def test_rotation_and_solo(self):
+        for n in range(1,17):
+            r=Round(n)
+            r.players=dict.fromkeys(range(n),(1,0))
+            for tick in range(0,n*7,7):
+                r.tick=tick
+                key=r.spawn(0,(0,0))
+                r.resolve([click(key,i) for i in reversed(range(n))])
+                self.assertEqual(r.ready[tick%n],tick+6)
+                self.assertEqual(sum(r.score.values()),tick//7+1)
+            if n==1:
+                self.assertFalse(r.winners())
+
     def test_pool(self):
         rng=Random(113)
         for weights in WEIGHTS.values():

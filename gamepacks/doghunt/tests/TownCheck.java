@@ -5,7 +5,7 @@ import io.github.jiaotianjian67.smallgame.EnclosedLayout.Rect;
 import java.util.*;
 
 final class TownCheck {
-    private static final List<Rect> HOUSES = List.of(
+    static final List<Rect> HOUSES = List.of(
         new Rect(-7,-7,-3,-3,4), new Rect(-7,3,-3,7,4),
         new Rect(3,-7,7,-3,4), new Rect(3,3,7,7,4));
 

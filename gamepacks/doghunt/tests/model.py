@@ -141,7 +141,7 @@ class Round:
             target = self.targets[key]
             d = dist(self.players[p], target[1])
             if button in ("L","R") and empty and visible and d <= (3 if net or self.active(p,1) else 2) and self.tick < target[2]:
-                candidates.append((d, (p-self.tick) % 16, key[1], p, key))
+                candidates.append((d, (p-self.tick) % len(self.team), key[1], p, key))
         delta = Counter()
         accepted = set()
         for _, _, _, p, key in sorted(candidates):
@@ -178,6 +178,8 @@ class Round:
             self.first.setdefault((k, self.score[k]), self.tick)
 
     def winners(self):
+        if len(self.team) == 1:
+            return set()
         active = {self.team[p] for p in self.players}
         def order(k):
             return -self.score[k], self.first[k, self.score[k]]
