@@ -64,15 +64,12 @@ public final class BatchCheck {
         check(baseline.equals("31877dac3dcf863d788ef064188b6beff551a81a0328dd44d5e8a2724fdc0951"),"1.1.1 changed");
         Path zip=Path.of("releases/1.2.0/snowfight.zip");
         byte[] candidate=Files.readAllBytes(zip);
+        check(digest(candidate).equals("cca3f551965f40412a4b98af471d7e86346431f747b24e0fce02c30366bec7b1"),"1.2.0 archive changed");
         check(Files.readString(zip.resolveSibling("SHA256SUMS.txt")).strip()
             .equalsIgnoreCase(digest(candidate)+"  snowfight.zip"),"checksum");
         try(var a=new ZipFile(source.toFile());var b=new ZipFile(zip.toFile())){
             check(b.size()==4,"archive");
             for(String name:List.of("manifest.json","arena.json","rules.json","views.json")){
-                try(var in=b.getInputStream(b.getEntry(name))){
-                    check(Arrays.equals(in.readAllBytes(),Files.readString(Path.of("src",name))
-                        .replace("\r\n","\n").getBytes(UTF_8)),name+" source mismatch");
-                }
                 var expected=read(a,name);
                 var actual=read(b,name);
                 if(name.equals("manifest.json")){

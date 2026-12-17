@@ -1,4 +1,5 @@
 # PowerShell 7，使用 LF 归一化源码，固定压缩包顺序及时间。只创建新版本。
+param([ValidateRange(1,99)][int]$Candidate)
 $ErrorActionPreference = 'Stop'
 $base = Split-Path $PSScriptRoot
 $src = Join-Path $base 'src'
@@ -16,6 +17,9 @@ foreach ($name in $names) {
 $m = ConvertFrom-Json -InputObject $utf8.GetString($data['manifest.json'])
 if ($m.id -cne 'snowfight' -or $m.version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw '清单错误' }
 $out = Join-Path $base "releases/$($m.version)"
+if ($PSBoundParameters.ContainsKey('Candidate')) {
+    $out = Join-Path $out ('candidate-{0:D2}' -f $Candidate)
+}
 if (Test-Path -LiteralPath $out) { throw '禁止覆盖既有版本' }
 $null = New-Item -ItemType Directory -Path $out
 $path = Join-Path $out 'snowfight.zip'
