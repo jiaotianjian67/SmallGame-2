@@ -1,7 +1,19 @@
 {
   "variables": {},
-  "events": [{"on":"fall","actions":[{"op":"eliminate"}]}],
-  "end": {"type":"survival","timeout":1800},
+  "events": [
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": {
+    "type": "survival",
+    "timeout": 1800
+  },
   "tie": "none",
   "targets": {
     "entity": "minecraft:wolf",
@@ -9,10 +21,92 @@
     "interval": 20,
     "cooldown": 6,
     "templates": [
-      {"name":"NChacker","weight":70,"life":1800,"hits":1,"points":1,"baby":false},
-      {"name":"幼年 NChacker","weight":18,"life":1800,"hits":1,"points":2,"baby":true},
-      {"name":"极速 NChacker","weight":10,"life":1800,"hits":1,"points":3,"baby":false},
-      {"name":"黄金 NChacker","weight":2,"life":200,"hits":1,"points":10,"baby":false}
-    ]
-  }
+      {"name": "NChacker", "weight": 70, "life": 1800, "hits": 1, "points": 1, "baby": false},
+      {"name": "幼年 NChacker", "weight": 18, "life": 1800, "hits": 1, "points": 2, "baby": true},
+      {"name": "极速 NChacker", "weight": 10, "life": 1800, "hits": 1, "points": 3, "baby": false, "speedPercent": 150},
+      {"name": "黄金 NChacker", "weight": 2, "life": 200, "hits": 1, "points": 10, "baby": false, "rare": true}
+    ],
+    "rushTicks": 300,
+    "rushInterval": 10
+  },
+  "modes": [
+    {
+      "id": "classic",
+      "label": "经典"
+    },
+    {
+      "id": "party",
+      "label": "派对",
+      "targets": {
+        "entity": "minecraft:wolf",
+        "perSeat": 4,
+        "interval": 20,
+        "cooldown": 6,
+        "templates": [
+          {"name": "NChacker", "weight": 69, "life": 1800, "hits": 1, "points": 1, "baby": false},
+          {"name": "幼年 NChacker", "weight": 18, "life": 1800, "hits": 1, "points": 2, "baby": true},
+          {"name": "极速 NChacker", "weight": 10, "life": 1800, "hits": 1, "points": 3, "baby": false, "speedPercent": 150},
+          {"name": "黄金 NChacker", "weight": 2, "life": 200, "hits": 1, "points": 10, "baby": false, "rare": true},
+          {"name": "巨型 NChacker", "weight": 1, "life": 1800, "hits": 5, "points": 2, "baby": false, "rare": true, "perHit": true}
+        ],
+        "rushTicks": 300,
+        "rushInterval": 10,
+        "grouping": "individual"
+      }
+    },
+    {
+      "id": "team",
+      "label": "团队",
+      "targets": {
+        "entity": "minecraft:wolf",
+        "perSeat": 4,
+        "interval": 20,
+        "cooldown": 6,
+        "templates": [
+          {"name": "NChacker", "weight": 70, "life": 1800, "hits": 1, "points": 1, "baby": false},
+          {"name": "幼年 NChacker", "weight": 18, "life": 1800, "hits": 1, "points": 2, "baby": true},
+          {"name": "极速 NChacker", "weight": 10, "life": 1800, "hits": 1, "points": 3, "baby": false, "speedPercent": 150},
+          {"name": "黄金 NChacker", "weight": 2, "life": 200, "hits": 1, "points": 10, "baby": false, "rare": true}
+        ],
+        "rushTicks": 300,
+        "rushInterval": 10,
+        "grouping": "pairs"
+      }
+    },
+    {
+      "id": "gold",
+      "label": "黄金追逐",
+      "targets": {
+        "entity": "minecraft:wolf",
+        "perSeat": 4,
+        "interval": 20,
+        "cooldown": 6,
+        "templates": [
+          {"name": "黄金 NChacker", "weight": 1, "life": 200, "hits": 1, "points": 10, "baby": false, "rare": false}
+        ],
+        "rushTicks": 300,
+        "rushInterval": 10,
+        "grouping": "individual"
+      }
+    },
+    {
+      "id": "solo",
+      "label": "单人挑战",
+      "targets": {
+        "entity": "minecraft:wolf",
+        "perSeat": 4,
+        "interval": 20,
+        "cooldown": 6,
+        "templates": [
+          {"name": "NChacker", "weight": 70, "life": 1800, "hits": 1, "points": 1, "baby": false},
+          {"name": "幼年 NChacker", "weight": 18, "life": 1800, "hits": 1, "points": 2, "baby": true},
+          {"name": "极速 NChacker", "weight": 10, "life": 1800, "hits": 1, "points": 3, "baby": false, "speedPercent": 150},
+          {"name": "黄金 NChacker", "weight": 2, "life": 200, "hits": 1, "points": 10, "baby": false, "rare": true}
+        ],
+        "rushTicks": 300,
+        "rushInterval": 10,
+        "grouping": "solo"
+      }
+    }
+  ]
 }

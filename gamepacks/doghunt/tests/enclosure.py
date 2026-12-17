@@ -14,13 +14,20 @@ src = here.parent / "src"
 root = Path(sys.argv[1]).resolve()
 dist = root / "dist/0.1.0-rc.39"
 old = dist / "smallgame-0.1.0-rc.39.jar"
-classic = "--classic" in sys.argv[2:]
+modes = "--modes" in sys.argv[2:]
+classic = modes or "--classic" in sys.argv[2:]
+legacy_zip = here/"fixtures/classic-01/doghunt.zip"
 new = root / ".local/checks/enclosure-116/enclosure-116.jar"
 java = Path(os.environ["APPDATA"]) / ".minecraft/runtime/java-runtime-epsilon/bin"
 if classic:
     new = root / ".local/checks/targets-114b/targets-114b.jar"
     if sha256(new.read_bytes()).hexdigest() != "ed98109da1ed509669c6c57f2833e7424c7962829a1a8370d52a56a5e6fa987b":
         raise ValueError("unexpected targets JAR")
+    legacy = new
+    if modes:
+        new=root/".local/checks/targets-114c/targets-114c.jar"
+        if sha256(new.read_bytes()).hexdigest()!="37daf8a04af1b25814ca33484e53085e59ff9bad80a42a423fdfad62ba17bb19":
+            raise ValueError("unexpected modes JAR")
 elif sha256(new.read_bytes()).hexdigest() != "c565e404b3fe5f8e74f261265a8f96be4e3fc4d07f75ac459580c163977360df":
     raise ValueError("unexpected enclosure JAR")
 if sha256(old.read_bytes()).hexdigest() != "36a5b17d6c135a711944c180a63516c1fc9e61a909bc8d1f2b2e4e5177a8ff0a":
@@ -34,10 +41,22 @@ def write(path, bad=None):
         with zipfile.ZipFile(path,"w") as z:
             for part in ("manifest","arena","rules","views"):
                 raw=(src/(part+".json")).read_text("utf8")
+                if not modes:
+                    with zipfile.ZipFile(legacy_zip) as previous:
+                        raw=previous.read(part+".json").decode()
                 if bad is not None and part=="rules":
                     rules=json.loads(raw)
                     spec=rules["targets"]
-                    if bad==0:
+                    if modes:
+                        override=rules["modes"][1]["targets"]
+                        if bad==0:
+                            override["grouping"]="invalid"
+                        elif bad==1:
+                            del override["rushInterval"]
+                        else:
+                            key,value=[("speedPercent",201),("rare","yes"),("perHit",1),("speedPercent",49)][bad-2]
+                            override["templates"][0][key]=value
+                    elif bad==0:
                         spec["entity"]="minecraft:pig"
                     elif bad==1:
                         spec["cooldown"]=41
@@ -75,14 +94,19 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
     cp = os.pathsep.join([str(new),gson,tmp])
     subprocess.run([java/"java.exe","-ea","-Djava.io.tmpdir="+tmp,"-cp",cp,
                     "io.github.jiaotianjian67.smallgame.EnclosedPackCheck"],cwd=root,check=True)
+    extra=[here/"ClassicCheck.java"] if classic else []
+    if modes:
+        extra.append(here/"DogModesCheck.java")
     subprocess.run([java/"javac.exe","-encoding","UTF-8","-proc:none","-cp",cp,"-d",tmp,
-                    here/"TownCheck.java",here/"PackCheck.java",*([here/"ClassicCheck.java"] if classic else [])],cwd=tmp,check=True)
+                    here/"TownCheck.java",here/"PackCheck.java",*extra],cwd=tmp,check=True)
     versions=[("new",new),("old",old)]
     if classic:
         layout=root / ".local/checks/enclosure-116/enclosure-116.jar"
         if sha256(layout.read_bytes()).hexdigest()!="c565e404b3fe5f8e74f261265a8f96be4e3fc4d07f75ac459580c163977360df":
             raise ValueError("unexpected enclosure JAR")
         versions.append(("layout",layout))
+    if modes:
+        versions.append(("single",legacy))
     for version,jar in versions:
         work=Path(tmp)/version
         (work/"packs").mkdir(parents=True)
@@ -94,12 +118,15 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
             for i in range(6):
                 write(work/f"bad{i}.zip",i)
         entry="ClassicCheck" if classic and version=="new" else "PackCheck"
+        if modes and version in ("new","single"):
+            entry="DogModesCheck"
+            shutil.copyfile(legacy_zip,work/"legacy.zip")
         subprocess.run([java/"java.exe","-ea","-Dstdout.encoding=UTF-8","-cp",
                         os.pathsep.join([str(jar),gson,tmp]),"io.github.jiaotianjian67.smallgame."+entry,
                         version],cwd=work,check=True)
     if classic and "--export" in sys.argv[2:]:
         data=(Path(tmp)/"new/town.zip").read_bytes()
-        out=here/"fixtures/classic-01/doghunt.zip"
+        out=here/"fixtures/modes-01/doghunt.zip" if modes else legacy_zip
         out.parent.mkdir(parents=True,exist_ok=True)
         if out.exists():
             if out.read_bytes()!=data:

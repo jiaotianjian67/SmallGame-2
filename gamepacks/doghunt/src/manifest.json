@@ -17,7 +17,8 @@
     "arena:enclosure",
     "targets:wolf",
     "targets:capture",
-    "scores:events"
+    "scores:events",
+    "room:modes"
   ],
   "optional": [],
   "depends": []
