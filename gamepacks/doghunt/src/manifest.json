@@ -18,7 +18,9 @@
     "targets:wolf",
     "targets:capture",
     "scores:events",
-    "room:modes"
+    "room:modes",
+    "targets:effects",
+    "targets:events"
   ],
   "optional": [],
   "depends": []

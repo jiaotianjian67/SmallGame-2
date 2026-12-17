@@ -14,7 +14,8 @@ src = here.parent / "src"
 root = Path(sys.argv[1]).resolve()
 dist = root / "dist/0.1.0-rc.39"
 old = dist / "smallgame-0.1.0-rc.39.jar"
-modes = "--modes" in sys.argv[2:]
+effects = "--effects" in sys.argv[2:]
+modes = effects or "--modes" in sys.argv[2:]
 classic = modes or "--classic" in sys.argv[2:]
 legacy_zip = here/"fixtures/classic-01/doghunt.zip"
 new = root / ".local/checks/enclosure-116/enclosure-116.jar"
@@ -28,6 +29,11 @@ if classic:
         new=root/".local/checks/targets-114c/targets-114c.jar"
         if sha256(new.read_bytes()).hexdigest()!="37daf8a04af1b25814ca33484e53085e59ff9bad80a42a423fdfad62ba17bb19":
             raise ValueError("unexpected modes JAR")
+    if effects:
+        previous_jar=new
+        new=root/".local/checks/targets-114d/targets-114d.jar"
+        if sha256(new.read_bytes()).hexdigest()!="b88a3cec7bf54b4b7166a2a1e588b24d5f3803fd80abb6111b6914e7555f0c3a":
+            raise ValueError("unexpected effects JAR")
 elif sha256(new.read_bytes()).hexdigest() != "c565e404b3fe5f8e74f261265a8f96be4e3fc4d07f75ac459580c163977360df":
     raise ValueError("unexpected enclosure JAR")
 if sha256(old.read_bytes()).hexdigest() != "36a5b17d6c135a711944c180a63516c1fc9e61a909bc8d1f2b2e4e5177a8ff0a":
@@ -41,13 +47,28 @@ def write(path, bad=None):
         with zipfile.ZipFile(path,"w") as z:
             for part in ("manifest","arena","rules","views"):
                 raw=(src/(part+".json")).read_text("utf8")
-                if not modes:
-                    with zipfile.ZipFile(legacy_zip) as previous:
+                if not effects:
+                    archive=here/"fixtures/modes-01/doghunt.zip" if modes else legacy_zip
+                    with zipfile.ZipFile(archive) as previous:
                         raw=previous.read(part+".json").decode()
                 if bad is not None and part=="rules":
                     rules=json.loads(raw)
                     spec=rules["targets"]
-                    if modes:
+                    if effects:
+                        party=rules["modes"][1]["targets"]
+                        if bad==0:
+                            party["events"].append("giant")
+                        elif bad==1:
+                            del party["eventTicks"]
+                        elif bad==2:
+                            party["templates"][-1]["tag"]="normal"
+                        elif bad==3:
+                            party["templates"][0]["effect"]="unknown"
+                        elif bad==4:
+                            party["templates"][-1]["scalePercent"]=201
+                        else:
+                            party["eventInterval"]=39
+                    elif modes:
                         override=rules["modes"][1]["targets"]
                         if bad==0:
                             override["grouping"]="invalid"
@@ -97,6 +118,8 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
     extra=[here/"ClassicCheck.java"] if classic else []
     if modes:
         extra.append(here/"DogModesCheck.java")
+    if effects:
+        extra.append(here/"EffectsCheck.java")
     subprocess.run([java/"javac.exe","-encoding","UTF-8","-proc:none","-cp",cp,"-d",tmp,
                     here/"TownCheck.java",here/"PackCheck.java",*extra],cwd=tmp,check=True)
     versions=[("new",new),("old",old)]
@@ -107,6 +130,8 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
         versions.append(("layout",layout))
     if modes:
         versions.append(("single",legacy))
+    if effects:
+        versions.append(("previous",previous_jar))
     for version,jar in versions:
         work=Path(tmp)/version
         (work/"packs").mkdir(parents=True)
@@ -121,12 +146,17 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
         if modes and version in ("new","single"):
             entry="DogModesCheck"
             shutil.copyfile(legacy_zip,work/"legacy.zip")
+        if effects and version in ("new","previous"):
+            entry="EffectsCheck" if version=="new" else "DogModesCheck"
+            shutil.copyfile(here/"fixtures/modes-01/doghunt.zip",work/"legacy.zip")
         subprocess.run([java/"java.exe","-ea","-Dstdout.encoding=UTF-8","-cp",
                         os.pathsep.join([str(jar),gson,tmp]),"io.github.jiaotianjian67.smallgame."+entry,
                         version],cwd=work,check=True)
     if classic and "--export" in sys.argv[2:]:
         data=(Path(tmp)/"new/town.zip").read_bytes()
         out=here/"fixtures/modes-01/doghunt.zip" if modes else legacy_zip
+        if effects:
+            out=here/"fixtures/effects-01/doghunt.zip"
         out.parent.mkdir(parents=True,exist_ok=True)
         if out.exists():
             if out.read_bytes()!=data:

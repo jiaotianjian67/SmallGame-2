@@ -136,9 +136,9 @@ final class DogModesCheck {
         Files.copy(Path.of("town.zip"),path,StandardCopyOption.REPLACE_EXISTING);
         status=loader.reload();
         var pack=loader.all().get("doghunt");
-        if(args[0].equals("single")){
+        if(args[0].equals("single") || args[0].equals("previous")){
             assert status.contains("失败 1") && pack.hash().equals(old.hash()):status;
-            System.out.println("OFFLINE single-mode core retained classic-01");
+            System.out.println("OFFLINE "+args[0]+" retained previous revision");
             return;
         }
         assert !pack.hash().equals(old.hash()) && loader.all().size()==6:status;

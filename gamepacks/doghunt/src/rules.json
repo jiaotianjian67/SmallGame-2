@@ -43,15 +43,30 @@
         "interval": 20,
         "cooldown": 6,
         "templates": [
-          {"name": "NChacker", "weight": 69, "life": 1800, "hits": 1, "points": 1, "baby": false},
-          {"name": "幼年 NChacker", "weight": 18, "life": 1800, "hits": 1, "points": 2, "baby": true},
+          {"name": "NChacker", "weight": 55, "life": 1800, "hits": 1, "points": 1, "baby": false},
+          {"name": "幼年 NChacker", "weight": 15, "life": 1800, "hits": 1, "points": 2, "baby": true, "tag": "baby"},
           {"name": "极速 NChacker", "weight": 10, "life": 1800, "hits": 1, "points": 3, "baby": false, "speedPercent": 150},
-          {"name": "黄金 NChacker", "weight": 2, "life": 200, "hits": 1, "points": 10, "baby": false, "rare": true},
-          {"name": "巨型 NChacker", "weight": 1, "life": 1800, "hits": 5, "points": 2, "baby": false, "rare": true, "perHit": true}
+          {"name": "黄金 NChacker", "weight": 3, "life": 200, "hits": 1, "points": 10, "baby": false, "rare": true, "tag": "gold"},
+          {"name": "彩虹 NChacker", "weight": 1, "life": 1800, "hits": 1, "points": 2, "baby": false, "effect": "double", "rare": true},
+          {"name": "幸运 NChacker", "weight": 6, "life": 1800, "hits": 1, "points": 0, "baby": false, "effect": "lucky", "rare": false},
+          {"name": "冰冻 NChacker", "weight": 5, "life": 1800, "hits": 1, "points": 2, "baby": false, "effect": "slow", "rare": false},
+          {"name": "炸弹 NChacker", "weight": 5, "life": 1800, "hits": 1, "points": 0, "baby": false, "effect": "blast", "rare": false},
+          {"name": "巨型 NChacker", "weight": 1, "life": 1800, "hits": 5, "points": 2, "baby": false, "rare": true, "perHit": true, "tag": "giant", "scalePercent": 175}
         ],
         "rushTicks": 300,
         "rushInterval": 10,
-        "grouping": "individual"
+        "grouping": "individual",
+        "eventInterval": 400,
+        "eventTicks": 120,
+        "events": [
+          "fast",
+          "gold",
+          "baby",
+          "double",
+          "gather",
+          "speed",
+          "giant"
+        ]
       }
     },
     {
