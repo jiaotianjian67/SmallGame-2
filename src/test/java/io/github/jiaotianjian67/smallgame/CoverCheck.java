@@ -105,6 +105,16 @@ public final class CoverCheck {
             count++;
         }
         assert count==(start+9)/2&&belt.total()==8+2*(start+8);
+        config.addProperty("baseLayers",8);
+        var deep=new Cover(board,config,7);
+        assert deep.layers(cell)==start+16;
+        while(deep.layers(cell)>8)assert deep.harvest(cell,writes::add);
+        for(int left=8;left>0;left-=2){
+            assert deep.layers(cell)==left&&deep.targetY(cell)==-2;
+            assert deep.upper(left)==0&&deep.lower(left)==0&&deep.base(left)==left;
+            assert deep.harvest(cell,writes::add);
+        }
+        assert deep.layers(cell)==0&&!deep.harvest(cell,writes::add);
         assert batch.layers(adjacent)==start+8&&!batch.harvest(cell,writes::add);
     }
 }

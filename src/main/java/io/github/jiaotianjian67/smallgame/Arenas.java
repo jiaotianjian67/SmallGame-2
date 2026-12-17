@@ -438,7 +438,11 @@ public final class Arenas {
                 default -> bases.get(p);
             };
             if(depth==0)return snow(cover.upper(remaining));
-            if(depth==1 && cover.lower(remaining)>0)return snow(cover.lower(remaining));
+            if(depth==1){
+                if(cover.base(remaining)>0)return Blocks.AIR.defaultBlockState();
+                if(cover.lower(remaining)>0)return snow(cover.lower(remaining));
+            }
+            if(depth==2&&cover.base(remaining)>0)return snow(cover.base(remaining));
             return support;
         }
         boolean harvest(Pos p) {
@@ -514,7 +518,7 @@ public final class Arenas {
     }
 
     boolean protectedSnow(ServerLevel level,BlockPos pos) {
-        if(pos.getY()!=160 && pos.getY()!=159)return false;
+        if(pos.getY()<158||pos.getY()>160)return false;
         for(FieldState field:games.values()) {
             if(field.world!=level || field.cover==null)continue;
             Pos p=new Pos(pos.getX()-field.center.getX(),0,pos.getZ()-field.center.getZ());

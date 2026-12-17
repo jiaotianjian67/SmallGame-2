@@ -363,3 +363,4 @@ rules.json 示例
 - `arena:large_cover` 仅单层 radiusSteps 采集圆面允许半径 51，最多 8173 列。cover.relief 布尔值启用更密的起伏。沿用全服每 tick 1024 写入预算和分批恢复。
 - `effects:zone_materials` 允许 zones.materials 替代 material。每项 material 不重复，支持 sand、stone、gravel、anvil、pointed_dripstone，weight 为 1–100 的整数且总和 100。按种子、落点时钟和格坐标独立选择，同房重连共用模型。落地每格 6 粒碎屑，同音同 tick 合并。原单材质包保留原反馈。
 - 房内真实目标在仲裁后逐 tick 移动。空手近距离无遮挡瞄准每只最多每 40 tick 尝试一次，四分之一概率加速 5 tick，狗粮和定身优先。归属转交成功时同房接收点 8 粒，同房同 tick 最多一声。羽毛竖直初速 0.776125。均无新增必填项。
+- `arena:harvest_base` 允许 cover.baseLayers=8，要求分段采集且 layersPerHarvest=2。中段挖完才暴露底雪，底雪按 8、6、4、2、空转换，不额外增加支撑或改变淘汰线。

@@ -126,7 +126,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","items:holder_speed",
-                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","effects:zone_materials","arena:islands","arena:enclosure","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -203,7 +203,9 @@ final class Schema {
             check(required.contains("arena:cover")&&backed,"覆盖层需声明 arena:cover 并设置支撑");
             check(a.get("cover").isJsonObject(),"cover 须为对象");
             var cover=a.getAsJsonObject("cover");
-            keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest relief");
+            keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest relief baseLayers");
+            if(cover.has("baseLayers"))check(required.contains("arena:harvest_base")&&exact(cover,"baseLayers",8,8)==8
+                    &&exact(cover,"layersPerHarvest",2,2)==2,"底雪需声明能力且每次采集两片");
             if(cover.has("relief"))check(required.contains("arena:large_cover")&&stepped&&cover.get("relief").isJsonPrimitive()&&cover.getAsJsonPrimitive("relief").isBoolean(),"起伏需声明扩展覆盖层");
             check(str(cover,"material").equals("minecraft:snow"),"覆盖材质仅支持 minecraft:snow");
             number(cover,"max",number(cover,"min",1,8),8);
