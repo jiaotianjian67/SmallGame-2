@@ -16,6 +16,7 @@ public final class Game {
     private final Random random;
     private Board board;
     private final Cover cover;
+    private final int reference;
     Cover cover(){return cover;}
     private final JsonObject views;
     private final List<Button> buttons;
@@ -88,12 +89,13 @@ public final class Game {
         rules.getAsJsonObject("variables").entrySet().forEach(e -> variables.put(e.getKey(),e.getValue().getAsInt()));
         for(var e:rules.getAsJsonArray("events")) events.put(str(e.getAsJsonObject(),"on"),e.getAsJsonObject());
         var arena=data.getAsJsonObject("arena");
+        reference=arena.has("sizeSteps")?arena.get("size").getAsInt():0;
         // Outside the pack's initial range keep terrain inside its validated budgets.
         int terrainPlayers=Math.clamp(players.size(),pack.min(),pack.max());
         IslandPlan islands=arena.has("islands")?IslandPlan.read(arena,players.size()):null;
         int circle=ArenaGeometry.radius(arena,terrainPlayers);
         int margin=arena.has("outerMargin")?arena.get("outerMargin").getAsInt():(circle>0?3:0);
-        int size=islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:arena.get("size").getAsInt(), spacing=arena.get("spacing").getAsInt();
+        int size=islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:ArenaGeometry.side(arena,players.size()), spacing=arena.get("spacing").getAsInt();
         int depth=effectiveLayers(arena,terrainPlayers), radius=size/2;
         int area=circle>0?ArenaGeometry.count(circle):size*size;
         arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
@@ -228,7 +230,7 @@ public final class Game {
             var palette=List.copyOf(names.keySet());
             var stage=stageAt(round);
             var cells=stages.isEmpty()?RoundLayouts.build(board.size(),palette,pattern,logical,sparse,random)
-                :RoundLayouts.build(board.size(),palette,pattern,logical,stage==null?-1:stage.safeCells(),random);
+                :RoundLayouts.build(board.size(),palette,pattern,logical,stage==null?-1:ArenaGeometry.safeCount(stage.safeCells(),reference,board.size(),palette.size()),random);
             int requested=stage==null?0:stage.minDistanceTenths();
             var players=distanceOrder.isEmpty()?List.<Foot>of():distanceOrder.stream().filter(this::alive)
                 .map(feet::get).filter(Objects::nonNull).toList();

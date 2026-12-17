@@ -126,7 +126,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","items:holder_speed",
-                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:islands","arena:enclosure","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","effects:zone_materials","arena:islands","arena:enclosure","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -153,7 +153,7 @@ final class Schema {
                     var step=raw.getAsJsonObject();
                     keys(step,"from radius");
                     last=number(step,"from",last==0?min:last+1,last==0?min:max);
-                    radius=number(step,"radius",radius,17);
+                    radius=number(step,"radius",radius,covered&&required.contains("arena:large_cover")?51:17);
                 }
             }else number(a,"radius",4,16);
             if(a.has("outerMargin"))number(a,"outerMargin",0,6);
@@ -179,16 +179,32 @@ final class Schema {
                         "封闭场地需 arena:enclosure、单层、最多16人");
                 check(!data.getAsJsonObject("rules").has("zones"),"封闭场地禁止区域陷阱");
                 enclosure(a,max);
-            }else keys(a,"size layers spacing palette underlay cover materialStages");
+            }else keys(a,"size sizeSteps layers spacing palette underlay cover materialStages");
             int size=a.has("islands")?9:number(a,"size",9,25);
             check(size%2==1,"arena.size 需要奇数");
+            if(a.has("sizeSteps")){
+                check(required.contains("arena:size_steps")&&required.contains("room:sparse_stages")
+                    &&exact(a,"layers",1,1)==1&&!covered&&!a.has("underlay"),"人数边长仅限单层稀疏图案");
+                var steps=a.getAsJsonArray("sizeSteps");
+                check(!steps.isEmpty()&&steps.size()<=9,"边长档位 1–9");
+                int last=0,side=7;
+                for(var raw:steps){
+                    var step=raw.getAsJsonObject();
+                    keys(step,"from size");
+                    last=exact(step,"from",last+1,last==0?1:128);
+                    side=exact(step,"size",side+2,25);
+                    check(side%2==1&&side>=a.getAsJsonObject("palette").size()*2-2,"边长或调色板不匹配");
+                    ArenaGeometry.validateSpawns(side,last);
+                }
+            }
         }
         boolean backed=a.has("underlay");
         if(covered){
             check(required.contains("arena:cover")&&backed,"覆盖层需声明 arena:cover 并设置支撑");
             check(a.get("cover").isJsonObject(),"cover 须为对象");
             var cover=a.getAsJsonObject("cover");
-            keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest");
+            keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest relief");
+            if(cover.has("relief"))check(required.contains("arena:large_cover")&&stepped&&cover.get("relief").isJsonPrimitive()&&cover.getAsJsonPrimitive("relief").isBoolean(),"起伏需声明扩展覆盖层");
             check(str(cover,"material").equals("minecraft:snow"),"覆盖材质仅支持 minecraft:snow");
             number(cover,"max",number(cover,"min",1,8),8);
             if(cover.has("lowerLayers")||cover.has("holdTicks")||cover.has("layersPerHarvest")){
@@ -626,6 +642,7 @@ final class Schema {
                 &&arena.get("layers").getAsJsonPrimitive().isNumber()&&exact(arena,"layers",1,1)==1
                 &&events.size()==1&&!grants&&!staged,"rules.zones 仅支持静态单层、fall 淘汰且不发道具");
             Zones.parse(r.get("zones"));
+            check(!r.getAsJsonObject("zones").has("materials")||required.contains("effects:zone_materials"),"缺少 effects:zone_materials");
             check(fields.add("phase"),"rules.zones 占用 phase");
         }
         if(r.has("supply"))for(String name:List.of("stage","center","void_line","preview"))

@@ -8,7 +8,7 @@ import static io.github.jiaotianjian67.smallgame.Schema.*;
 /** Relative match ticks. Never consult player positions while sampling a warning. */
 final class Zones {
     record Stage(int from,String label,int interval,int warning,int descent,int percent,List<String> patterns){}
-    record Config(int height,int heightTenths,String material,String reason,List<Stage> stages){}
+    record Config(int height,int heightTenths,String material,String reason,List<Stage> stages,List<String> pool){}
     record Batch(long start,long due,int descent,Set<Pos> cells){
         boolean red(long tick){return tick>=due-descent;}
     }
@@ -32,10 +32,23 @@ final class Zones {
         try{
             check(value.isJsonObject(),"须为对象");
             var o=value.getAsJsonObject();
-            keys(o,"height heightTenths material reason stages");
+            keys(o,"height heightTenths material materials reason stages");
             int height=o.has("height")?exact(o,"height",3,12):8;
             int reach=o.has("heightTenths")?exact(o,"heightTenths",1,20):0;
             String material=o.has("material")?str(o,"material"):"sand";
+            var pool=new ArrayList<String>();
+            if(o.has("materials")){
+                check(!o.has("material"),"material 与 materials 互斥");
+                var used=new HashSet<String>();
+                for(var raw:o.getAsJsonArray("materials")){
+                    var row=raw.getAsJsonObject();
+                    keys(row,"material weight");
+                    String name=str(row,"material");
+                    check(Set.of("anvil","pointed_dripstone","stone","sand","gravel").contains(name)&&used.add(name),"撞击材质未知或重复");
+                    pool.addAll(Collections.nCopies(exact(row,"weight",1,100),name));
+                }
+                check(pool.size()==100,"材质权重之和须为 100");
+            }
             check(Set.of("sand","stone","gravel").contains(material),"material 不受支持");
             String reason=label(o,"reason");
             check(o.has("stages")&&o.get("stages").isJsonArray(),"stages 缺少数组");
@@ -65,12 +78,18 @@ final class Zones {
                 stages.add(new Stage(from,label(s,"label"),exact(s,"intervalTicks",6,200),warning,
                     descent,exact(s,"percent",1,100),List.copyOf(patterns)));
             }
-            return new Config(height,reach,material,reason,List.copyOf(stages));
+            return new Config(height,reach,material,reason,List.copyOf(stages),List.copyOf(pool));
         }catch(IllegalArgumentException e){throw new IllegalArgumentException(path+" "+e.getMessage(),e);}
     }
 
     final Config config;
     private final Board board;
+    private final long materialSeed;
+    String material(long due,Pos p){
+        if(config.pool.isEmpty())return config.material;
+        long key=materialSeed^(due*0x9e3779b97f4a7c15L)^(p.x()*0xbf58476d1ce4e5b9L)^(p.z()*0x94d049bb133111ebL);
+        return config.pool.get(new SplittableRandom(key).nextInt(config.pool.size()));
+    }
     private final Random random;
     private final List<Pos> floor=new ArrayList<>();
     private final Map<Pos,List<Pos>> exits=new HashMap<>();
@@ -80,7 +99,7 @@ final class Zones {
     private int stage,sweep;
     int skipped;
     Zones(Config config,Board board,long seed){
-        this.config=config;this.board=board;random=new Random(seed);
+        this.config=config;this.board=board;materialSeed=seed;random=new Random(seed);
         for(Pos p:board.cells().keySet()){
             if(board.radius()>0&&Math.hypot(Math.max(0,Math.abs(p.x())-.5),Math.max(0,Math.abs(p.z())-.5))
                     >ArenaGeometry.limit(board))continue;

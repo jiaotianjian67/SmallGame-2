@@ -33,16 +33,22 @@ final class ZoneDisplay implements Zones.Sink {
         var p=room.matchLevel.getServer().getPlayerList().getPlayer(id);
         return p!=null&&p.level()==room.matchLevel?p:null;
     }
+    private net.minecraft.world.level.block.state.BlockState block(long due,Pos cell){
+        return switch(room.game.zones.material(due,cell)){
+            case "anvil" -> Blocks.ANVIL.defaultBlockState();
+            case "pointed_dripstone" -> Blocks.POINTED_DRIPSTONE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.PointedDripstoneBlock.TIP_DIRECTION,net.minecraft.core.Direction.DOWN);
+            case "stone" -> Blocks.STONE.defaultBlockState();
+            case "gravel" -> Blocks.GRAVEL.defaultBlockState();
+            default -> Blocks.SAND.defaultBlockState();
+        };
+    }
     @Override public boolean reserve(Zones.Batch batch){
         var blocks=new ArrayList<Display.BlockDisplay>();
         for(var cell:batch.cells()){
             var entity=EntityType.BLOCK_DISPLAY.create(room.matchLevel,EntitySpawnReason.COMMAND);
             if(entity==null)return false;
-            entity.setBlockState((switch(config.material()){
-                case "stone" -> Blocks.STONE;
-                case "gravel" -> Blocks.GRAVEL;
-                default -> Blocks.SAND;
-            }).defaultBlockState());
+            entity.setBlockState(block(batch.due(),cell));
             entity.setPosRotInterpolationDuration(batch.descent());
             var pos=floor(cell);
             entity.snapTo(pos.getX(),pos.getY()+1+config.height(),pos.getZ(),0,0);
@@ -81,9 +87,11 @@ final class ZoneDisplay implements Zones.Sink {
             else if(!p.connection.hasClientLoaded()||p.isChangingDimension())detach(id);
         }
         var delta=new ArrayList<Packet<? super ClientGamePacketListener>>();
+        var due=new HashMap<Pos,Long>();
         for(var it=models.entrySet().iterator();it.hasNext();){
             var entry=it.next();
             if(entry.getKey().due()>tick)continue;
+            for(var p:entry.getKey().cells())due.put(p,entry.getKey().due());
             delta.add(new ClientboundRemoveEntitiesPacket(entry.getValue().stream().mapToInt(Entity::getId).toArray()));
             descending.remove(entry.getKey());
             it.remove();
@@ -97,14 +105,25 @@ final class ZoneDisplay implements Zones.Sink {
         for(var p:colors.keySet())if(!next.containsKey(p))delta.add(new ClientboundBlockUpdatePacket(room.matchLevel,floor(p)));
         next.forEach((p,red)->{if(!red.equals(colors.get(p)))delta.add(tint(p,red));});
         colors.clear();colors.putAll(next);
+        var sounded=new HashSet<SoundEvent>();
         for(var p:landed){
             var pos=floor(p);
+            if(!config.pool().isEmpty()){
+                var state=block(due.getOrDefault(p,tick),p);
+                var tone=state.is(Blocks.ANVIL)?SoundEvents.ANVIL_LAND:state.is(Blocks.POINTED_DRIPSTONE)?
+                    SoundEvents.POINTED_DRIPSTONE_LAND:state.getSoundType().getBreakSound();
+                if(sounded.add(tone))delta.add(new ClientboundSoundPacket(net.minecraft.core.Holder.direct(tone),
+                    SoundSource.BLOCKS,pos.getX()+.5,pos.getY()+1,pos.getZ()+.5,2f,1f,tick));
+                delta.add(new ClientboundLevelParticlesPacket(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK,state),
+                    false,false,pos.getX()+.5,pos.getY()+1.15,pos.getZ()+.5,.22f,.12f,.22f,.08f,6));
+                continue;
+            }
             delta.add(new ClientboundLevelParticlesPacket(ParticleTypes.END_ROD,false,false,
                 pos.getX()+.5,pos.getY()+1.2,pos.getZ()+.5,.16f,.3f,.16f,0f,2));
         }
         boolean warn=active.stream().anyMatch(b->b.start()==tick);
         if(warn)delta.add(sound(false,tick));
-        if(!landed.isEmpty())delta.add(sound(true,tick));
+        if(config.pool().isEmpty()&&!landed.isEmpty())delta.add(sound(true,tick));
         var packet=delta.isEmpty()?null:new ClientboundBundlePacket(delta);
         for(UUID id:room.members.keySet()){
             var p=viewer(id);

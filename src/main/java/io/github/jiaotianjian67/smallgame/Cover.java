@@ -18,9 +18,11 @@ final class Cover {
         int min=config.get("min").getAsInt(),max=config.get("max").getAsInt();
         var random=new Random(seed);
         double a=random.nextDouble()*Math.TAU,b=random.nextDouble()*Math.TAU;
-        // Even diagonal neighbours differ by <= 2 after rounding (7/4 * 2 * .52).
+        boolean relief=config.has("relief")&&config.get("relief").getAsBoolean();
+        // Bound cardinal steps to two layers, even at maximum relief.
         for(Pos p:board.cells().keySet()) {
-            double h=(2+Math.sin(.52*p.x()+a)+Math.cos(.52*p.z()+b))/4;
+            double frequency=relief?.97:.52;
+            double h=(2+Math.sin(frequency*p.x()+a)+Math.cos(frequency*p.z()+b))/4;
             thickness.put(p,lowerLayers+min+(int)Math.round((max-min)*h));
         }
     }

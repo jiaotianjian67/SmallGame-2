@@ -13,6 +13,18 @@ public final class CaptureCheck {
         b.release(64);
         b.reserve(64);
         var layout=new EnclosedLayout(11,3,List.of(new EnclosedLayout.Rect(3,3,7,7,4)),List.of(new Pos(0,0,0)));
+        var walk=new TargetRules.Walk(42);
+        var cell=new Pos(0,0,0);
+        var visited=new java.util.HashSet<Pos>();
+        int dodges=0;
+        for(int i=0;i<128;i++){
+            cell=walk.choose(layout.roads,cell,Set.of(),List.of(new Pos(0,0,0)),null);
+            assert layout.roads.contains(cell);
+            if(i>=96)visited.add(cell);
+            if(walk.dodge(i*40,true))dodges++;
+            assert !walk.dodge(i*40+1,true);
+        }
+        assert visited.size()>2&&dodges>0&&dodges<128;
         assert TargetRules.escape(layout,new Pos(0,0,0),Set.of(),List.of(new Pos(-1,0,0))).equals(new Pos(1,0,0));
         var g=new CaptureRound(2,1800,6,2);
         UUID id=UUID.randomUUID();

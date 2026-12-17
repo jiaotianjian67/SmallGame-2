@@ -47,7 +47,10 @@ final class HolderDisplay {
         for(var holder:state.holders())
             fields.add(new Field("sg_holder"+(++i),"持有者 "+i,r.members.getOrDefault(holder,"已离场"),state.item(),"right"));
     }
-    boolean sync(Room r,long now){
+    private long transferTick=-1;
+    private final Set<UUID> heard=new HashSet<>();
+    boolean sync(Room r,long now){return sync(r,now,null);}
+    boolean sync(Room r,long now,ServerPlayer receiver){
         var state=r.game.ownership();
         if(state==null)return false;
         var owners=state.holders();
@@ -62,6 +65,16 @@ final class HolderDisplay {
             var p=server.getPlayer(id);
             if(p!=null&&p.level()==r.matchLevel&&!p.hasDisconnected())viewers.add(p);
         }
+        if(receiver!=null&&owners.contains(receiver.getUUID())){
+            if(transferTick!=now){transferTick=now;heard.clear();}
+            boolean sound=heard.add(receiver.getUUID());
+            for(var viewer:viewers){
+                viewer.connection.send(new ClientboundLevelParticlesPacket(ParticleTypes.CRIT,false,false,
+                    receiver.getX(),receiver.getY()+1.25,receiver.getZ(),.24f,.25f,.24f,.12f,8));
+                if(sound)viewer.connection.send(new ClientboundSoundPacket(SoundEvents.NOTE_BLOCK_CHIME,
+                    SoundSource.PLAYERS,receiver.getX(),receiver.getY()+1,receiver.getZ(),1f,1.45f,now));
+            }
+        }
         for(var id:last)if(!owners.contains(id))remove(id);
         boolean expired=false;
         for(var p:viewers){
@@ -73,13 +86,13 @@ final class HolderDisplay {
                 }
                 if(changed&&(!last.contains(id)||round!=state.round()||danger!=level))
                     Platform.tell(p,"你正持有标记 · 左键点中其他玩家传出 · "+status(state,id,now));
-                if(pulse)particles(viewers,p,false,level);
+                if(pulse&&p!=receiver)particles(viewers,p,false,level);
             }else if(state.expired(id)&&seenExpired.add(id)){
                 expired=true;
                 particles(viewers,p,true,level);
             }
         }
-        if((expired||changed)&&soundTick!=now){
+        if((expired||changed&&receiver==null)&&soundTick!=now){
             soundTick=now;
             var tone=expired?SoundEvents.NOTE_BLOCK_BASS:level>0?SoundEvents.NOTE_BLOCK_BELL:SoundEvents.NOTE_BLOCK_PLING;
             for(var p:viewers)p.connection.send(new ClientboundSoundPacket(tone,SoundSource.PLAYERS,

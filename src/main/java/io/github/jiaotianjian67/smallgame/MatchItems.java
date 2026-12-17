@@ -68,6 +68,7 @@ final class MatchItems {
         return !p.level().noCollision(p,p.getBoundingBox().move(0,-.01,0));
     }
 
+    static final double FEATHER_SPEED=.776125;
     boolean jump(Room r,UUID id,long now,boolean airborne){
         if(!airborne||jumped.contains(id)||!r.item(id).equals("double_jump_feather")||!r.consumeItem(id,now))return false;
         jumped.add(id);
@@ -84,7 +85,7 @@ final class MatchItems {
         if(r.item(id).equals("double_jump_feather")){
             if(!jump(r,id,now,!p.onGround()&&!supported(p)))return false;
             var motion=p.getKnownMovement();
-            p.setDeltaMovement(motion.x,.42,motion.z);
+            p.setDeltaMovement(motion.x,FEATHER_SPEED,motion.z);
             p.hurtMarked=true;
             return true;
         }

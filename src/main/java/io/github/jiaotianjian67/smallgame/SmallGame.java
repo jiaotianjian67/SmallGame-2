@@ -357,7 +357,7 @@ final class Platform {
         try{
             if(!r.contact.attack(r,p,targetEntityId,now+1))return;
             tell(p,"已传出标记");
-            r.holders.sync(r,now+1);
+            r.holders.sync(r,now+1,(ServerPlayer)p.level().getEntity(targetEntityId));
             update(r);
         }catch(RuntimeException e){
             SmallGame.LOG.error("Contact aborted "+r.key,e);

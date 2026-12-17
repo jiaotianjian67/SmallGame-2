@@ -147,7 +147,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
             }
         });
     }
-    private int cursor;
+
     void moveTargets(Collection<ServerPlayer> players){
         thread();
         syncSpeed();
@@ -157,10 +157,11 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         if(owned.isEmpty())return;
         var threats=players.stream().map(p->p.blockPosition().subtract(base))
                 .map(p->new Pos(p.getX(),0,p.getZ())).toList();
-        var ids=List.copyOf(owned.keySet());
-        for(int i=0;i<Math.min(ids.size(),8);i++)flee(ids.get(cursor++%ids.size()),threats);
+        var busy=new HashSet<>(threats);
+        for(var o:owned.values())busy.add(local(o.entity));
+        for(var o:owned.values())if(!frozen.containsKey(o.entity.getUUID()))walk(o,busy,threats);
     }
-    private record Owned(TemporaryWolf entity,int until,double speed) {}
+    private record Owned(TemporaryWolf entity,int until,double speed,TargetRules.Walk path) {}
     private final Map<UUID,Owned> owned=new LinkedHashMap<>();
     private final ServerLevel level;
     private final BlockPos base;
@@ -168,7 +169,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     private final TargetRules.Budget budget;
     private final int limit;
     private boolean closed;
-    private int tick=-1,spawned,moved;
+    private int tick=-1,spawned;
 
     WolfTargets(ServerLevel level, BlockPos base, EnclosedLayout layout, TargetRules.Budget budget,int players,int perSeat) {
         this.level=Objects.requireNonNull(level);
@@ -191,7 +192,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         thread();
         if(closed || now<=tick) throw new IllegalStateException("目标时钟无效");
         tick=now;
-        spawned=moved=0;
+        spawned=0;
         owned.values().removeIf(o->{
             TemporaryWolf w=o.entity;
             if(o.until>now && w.isAlive() && w.level()==level && layout.roads.contains(local(w))) return false;
@@ -222,35 +223,55 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         w.setPos(p.getX()+0.5,p.getY(),p.getZ()+0.5);
         if(!level.noCollision(w) || !level.getEntities(w,w.getBoundingBox()).isEmpty()) return null;
         if(!level.addFreshEntity(w)) return null;
-        owned.put(w.getUUID(),new Owned(w,expiry,0.16*request.speedPercent()/100.0));
+        owned.put(w.getUUID(),new Owned(w,expiry,0.16*request.speedPercent()/100.0,new TargetRules.Walk(w.getUUID().getLeastSignificantBits())));
         spawned++;
         return w.getUUID();
     }
-    boolean flee(UUID id,List<Pos> threats) {
-        thread();
-        Owned o=owned.get(id);
-        if(o==null || frozen.containsKey(id) || moved>=8 || threats.size()>16) return false;
-        Wolf w=o.entity;
-        Pos here=local(w);
-        var busy=new HashSet<>(threats);
-        for(Owned other:owned.values()) busy.add(local(other.entity));
-        Pos dest=TargetRules.escape(layout,here,busy,threats);
-        moved++;
-        if(dest.equals(here)) return false;
-        BlockPos to=base.offset(dest.x(),1,dest.z());
-        if(!level.hasChunkAt(to)) return false;
-        double x=to.getX()+0.5-w.getX(), z=to.getZ()+0.5-w.getZ();
-        double length=Math.hypot(x,z);
-        if(match!=null)for(var entry:online.entrySet()){
-            Vec3 delta=entry.getValue().position().subtract(w.position());
-            if(match.tools.active(entry.getKey(),CaptureTools.Item.FOOD,now) && delta.lengthSqr()<=36){
-                x=delta.x;z=delta.z;length=Math.hypot(x,z);break;
+    // CaptureRound has already accepted this tick's requests. Only survivors move.
+    private void walk(Owned o,Set<Pos> busy,List<Pos> threats){
+        var w=o.entity;
+        var path=o.path;
+        var here=local(w);
+        w.setDeltaMovement(Vec3.ZERO);
+        Pos lure=null;
+        boolean near=false,aimed=false;
+        for(var entry:online.entrySet()){
+            var p=entry.getValue();
+            double d2=p.distanceToSqr(w);
+            if(d2>36)continue;
+            if(match.tools.active(entry.getKey(),CaptureTools.Item.FOOD,now)){
+                lure=new Pos(p.getBlockX()-base.getX(),0,p.getBlockZ()-base.getZ());break;
+            }
+            near=true;
+            if(d2<=10&&!aimed&&now>=path.nextRoll){
+                var ray=aim(entry.getKey(),p,w.getUUID(),CaptureRound.Button.ATTACK);
+                aimed=ray!=null&&ray.visible();
             }
         }
-        double speed=match!=null&&match.tools.event.equals("fast")?o.speed*1.5:o.speed;
-        if(length==0) return false;
-        w.setDeltaMovement(x/length*speed,w.getDeltaMovement().y,z/length*speed);
-        return true;
+        if(lure!=null){path.boost=0;if(here.equals(lure))return;}
+        else path.dodge(now,aimed);
+        if(path.goal==null||now>=path.until||lure!=null){
+            path.choose(w.getBbWidth()>1?layout.wide:layout.roads,here,busy,threats,lure);
+            path.until=now+18;
+        }
+        var goal=path.goal;
+        if(!level.hasChunkAt(base.offset(goal.x(),1,goal.z())))return;
+        double dx=base.getX()+goal.x()+.5-w.getX(),dz=base.getZ()+goal.z()+.5-w.getZ();
+        double length=Math.hypot(dx,dz);
+        if(length<.001){path.goal=null;return;}
+        double speed=o.speed*(match.tools.event.equals("fast")?1.5:1);
+        double step=Math.min(length,Math.min(.42,speed*(now<path.boost?1.85:near||lure!=null?1:.6)));
+        var delta=new Vec3(dx*step/length,0,dz*step/length);
+        var box=w.getBoundingBox().move(delta);
+        if(!level.noCollision(w,box)||level.noCollision(w,box.move(0,-.05,0))){
+            path.blocked=goal;path.goal=null;return;
+        }
+        float yaw=(float)Math.toDegrees(Math.atan2(-dx,dz));
+        w.setYRot(net.minecraft.util.Mth.approachDegrees(w.getYRot(),yaw,40));
+        w.setYHeadRot(w.getYRot());w.setYBodyRot(w.getYRot());
+        w.move(net.minecraft.world.entity.MoverType.SELF,delta);
+        busy.add(goal);
+        if(step>=length)path.goal=null;
     }
     CaptureRound.Request aim(int seat,ServerPlayer player,UUID id,CaptureRound.Button button) {
         thread();

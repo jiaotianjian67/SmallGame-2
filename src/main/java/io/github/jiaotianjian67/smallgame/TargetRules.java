@@ -12,6 +12,42 @@ final class TargetRules {
         }
         void release(int count) { reserved-=count; }
     }
+    static final class Walk {
+        final Random random;
+        Pos goal,previous,blocked;
+        int until,boost,nextRoll;
+        Walk(long seed){random=new Random(seed);}
+        boolean dodge(int tick,boolean aimed){
+            if(!aimed||tick<nextRoll)return false;
+            nextRoll=tick+40;
+            if(random.nextInt(4)!=0)return false;
+            boost=tick+5;
+            return true;
+        }
+        Pos choose(Set<Pos> roads,Pos here,Set<Pos> busy,List<Pos> threats,Pos lure){
+            double best=-Double.MAX_VALUE;
+            Pos result=here;
+            for(int i=0;i<4;i++){
+                var q=new Pos(here.x()+(i==0?1:i==1?-1:0),0,here.z()+(i==2?1:i==3?-1:0));
+                if(!roads.contains(q))continue;
+                double score=random.nextDouble()*1.6;
+                if(q.equals(blocked))score-=30;
+                if(busy.contains(q))score-=10;
+                if(lure!=null)score-=4*distance(q,lure);
+                else{
+                    double nearest=7;
+                    for(var p:threats)nearest=Math.min(nearest,distance(p,q));
+                    score+=nearest*2;
+                    if(q.equals(previous))score-=6;
+                    else if(previous!=null&&distance(previous,q)>1.9)score+=.6;
+                }
+                if(score>best){best=score;result=q;}
+            }
+            previous=here;blocked=null;
+            return goal=result;
+        }
+        static double distance(Pos a,Pos b){return Math.hypot(a.x()-b.x(),a.z()-b.z());}
+    }
     static Pos escape(EnclosedLayout layout,Pos here,Set<Pos> busy,List<Pos> threats) {
         Pos best=here;
         double score=-1;

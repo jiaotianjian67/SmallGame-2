@@ -7,6 +7,20 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 final class ArenaGeometry {
     private ArenaGeometry(){}
 
+    static int side(JsonObject arena,int players){
+        int side=arena.get("size").getAsInt();
+        if(arena.has("sizeSteps"))for(var raw:arena.getAsJsonArray("sizeSteps")){
+            var step=raw.getAsJsonObject();
+            if(players<step.get("from").getAsInt())break;
+            side=step.get("size").getAsInt();
+        }
+        return side;
+    }
+    static int safeCount(int cells,int reference,int side,int colors){
+        if(reference==0||reference==side)return cells;
+        int tiles=(side+4)/5;
+        return Math.clamp(Math.round((double)cells*side*side/(reference*reference)),tiles*tiles,side*side/colors);
+    }
     static int radius(JsonObject arena,int total){
         if(!arena.has("radiusSteps"))return arena.has("radius")?arena.get("radius").getAsInt():0;
         int result=0;
@@ -111,7 +125,7 @@ final class ArenaGeometry {
                 || board.outerMargin()!=0 || board.layers()!=1))
             throw new IllegalArgumentException("内界仅支持半径至少 6 的单层无外扩圆场");
         if (board.size()<9 || board.size()%2==0 || board.layers()<1
-                || (circle ? board.radius()<4 || board.radius()>(board.layers()==1?17:16) || board.size()!=2*board.radius()+1
+                || (circle ? board.radius()<4 || board.radius()>(board.layers()==1?("minecraft:snow_block".equals(board.underlay())?51:17):16) || board.size()!=2*board.radius()+1
                         || board.outerMargin()<0 || board.outerMargin()>6 || board.layers()>20
                         : board.size()>25 || board.layers()>16 || board.outerMargin()!=0)
                 || board.cells().size()!=(circle?count(board.radius()):board.size()*board.size())*board.layers())

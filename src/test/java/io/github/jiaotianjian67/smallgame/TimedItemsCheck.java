@@ -55,7 +55,9 @@ public final class TimedItemsCheck {
         return r;
     }
 
+    static double rise(double v){double y=0;while(v>0){y+=v;v=(v-.08)*.98;}return y;}
     public static void main(String[] args){
+        assert Math.abs(rise(.42)*3-rise(MatchItems.FEATHER_SPEED))<.001;
         declarations();
         var r=fixture(FEATHER,SNOW);
         long s=r.start;

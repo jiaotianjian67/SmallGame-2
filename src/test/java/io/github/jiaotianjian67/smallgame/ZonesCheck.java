@@ -52,6 +52,11 @@ public final class ZonesCheck {
         }
     }
     public static void main(String[] args)throws Exception{
+        assert ArenaGeometry.count(51)==8173;
+        assert ArenaGeometry.safeCount(48,17,19,6)==60;
+        assert ArenaGeometry.safeCount(16,17,21,6)==25;
+        assert ArenaGeometry.safeCount(16,17,23,6)==29;
+        assert ArenaGeometry.safeCount(48,17,25,6)==104;
         reject(d->stage(d).addProperty("intervalTicks",5));
         reject(d->stage(d).addProperty("descentTicks",41));
         reject(d->stage(d).addProperty("descentTicks",36));
