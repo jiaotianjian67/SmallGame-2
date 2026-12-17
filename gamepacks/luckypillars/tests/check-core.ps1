@@ -18,7 +18,7 @@ try {
   if($LASTEXITCODE){throw 'probe failed'}
 } finally {Pop-Location}
 if($All){
-  foreach($test in 'check','session','actions','rounds'){
+  foreach($test in 'check','session','actions','rounds','batch'){
     & node "$PSScriptRoot/$test.mjs" "$($dir.FullName)/limits.json"
     if($LASTEXITCODE){throw "$test failed"}
   }

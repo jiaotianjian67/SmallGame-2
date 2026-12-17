@@ -50,6 +50,8 @@ export class Rewards {
     this.mode=mode
     this.allowed=new Set(catalog(mode).map(v=>v.key))
     this.seen=new Set()
+    this.lastSerial=-1
+    this.notify=()=>true // Standalone simulation accepts delivery synchronously.
     this.slots=[]
     this.gear=new Map()
     this.pending=[]
@@ -58,16 +60,37 @@ export class Rewards {
     this.alive=true
     this.revision=0
   }
-  issue(room,serial,groups,queue=true){
-    if(!this.alive||this.room!==room||this.seen.has(serial))return false
+  oldest(){return this.pending[0]?.serial??-1}
+  issueBatch(room,serial,groups,notified=-1){
+    if(!this.alive||!this.online||this.room!==room||
+       !Number.isSafeInteger(serial)||serial<=this.lastSerial)return 'REJECTED'
     if(!Array.isArray(groups)||!groups.length||groups.length>3||
-       groups.some(g=>!this.allowed.has(g?.key)||!Number.isInteger(g.amount)||g.amount<1||g.amount>cap(g.key)))return false
-    if(!this.online){this.seen.add(serial);return false}
-    if(!queue&&(this.pending.length||!insert(this.slots,groups)))return false
-    this.seen.add(serial)
+       groups.some(g=>!this.allowed.has(g?.key)||!Number.isInteger(g.amount)||g.amount<1||g.amount>cap(g.key)))return 'REJECTED'
+    if(this.pending.length===3){
+      if(notified!==this.oldest())return 'NOTICE_REQUIRED'
+      this.expired.push(this.pending.shift().serial)
+    }
+    this.lastSerial=serial
     this.pending.push({serial,groups:structuredClone(groups)})
     this.flush()
-    if(this.pending.length>3)this.expired.push(this.pending.shift().serial)
+    return this.pending.length?'QUEUED':'APPLIED'
+  }
+  // Source event keys remain distinct from the per-player numeric award sequence.
+  issue(room,event,groups,queue=true){
+    if(!this.alive||this.room!==room||this.seen.has(event))return false
+    if(!this.online){this.seen.add(event);return false}
+    if(!queue&&this.pending.length)return false
+    const serial=typeof event==='number'?event:this.lastSerial+1
+    if(!queue&&(!Array.isArray(groups)||!groups.length||groups.length>3||
+      groups.some(g=>!this.allowed.has(g?.key))||!insert(this.slots,groups)))return false
+    let status=this.issueBatch(room,serial,groups)
+    if(status==='NOTICE_REQUIRED'){
+      const oldest=this.oldest()
+      if(!this.notify(oldest))return false
+      status=this.issueBatch(room,serial,groups,oldest)
+    }
+    if(status!=='APPLIED'&&status!=='QUEUED')return false
+    this.seen.add(event)
     return true
   }
   flush(){
@@ -120,6 +143,7 @@ export class Rewards {
     this.slots.length=this.pending.length=0
     this.gear.clear()
     this.seen.clear()
+    this.expired.length=0
     this.revision++
   }
 }

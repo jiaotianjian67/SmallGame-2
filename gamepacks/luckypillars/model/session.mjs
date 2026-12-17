@@ -21,6 +21,10 @@ export class Session {
       ...loadout(mode,mode==='sync'?seed:seed+id),until:null,
       reason:null,rescued:false,history:new Map(),gifts:new Set()
     }))
+    for(const p of this.players)p.pack.notify=serial=>{
+      p.overflow={serial,until:this.tick+40}
+      return true
+    }
     this.tick=-1
     this.finished=null
     this.drops=new Map()
@@ -42,6 +46,7 @@ export class Session {
       center:clock(this.mode,center).center?center-t:null,
       next:p.reason||p.due>=(this.players.length===1?this.state.soloEnd:this.state.end)?null:p.due-t,
       preview:p.reason?null:p.preview?.tier??null,
+      overflow:p.overflow?.until>t?p.overflow.serial:null,
       notice:p.notice?.until>t?p.notice:null}
   }
   disconnect(id){
@@ -260,7 +265,7 @@ export class Session {
   cancel(){
     this.finished??='取消'
     for(const p of this.players){
-      p.pack.clear();p.history.clear();p.effects.clear();p.preview=p.notice=null
+      p.pack.clear();p.history.clear();p.effects.clear();p.preview=p.notice=p.overflow=null
     }
     this.terrain=new Terrain(this.board)
     this.alerts.length=0
