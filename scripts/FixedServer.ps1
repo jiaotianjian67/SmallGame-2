@@ -38,6 +38,12 @@ function Get-Reply($ctl,[string[]]$commands,[string]$pattern){
 }
 function Assert-Running($ctl,$expected,[switch]$Idle){
     $log=Get-Content -LiteralPath $ctl.Log -Encoding utf8 -Raw
+    # 本机离线服仍可能异步拉取 Mojang 公钥。仅豁免已核实的公开密钥读取超时。
+    $properties=Get-Content -LiteralPath '.local/server/server.properties' -Raw
+    if($properties -match '(?m)^server-ip=127\.0\.0\.1\r?$' -and $properties -match '(?m)^online-mode=false\r?$' -and
+        $properties -match '(?m)^enforce-secure-profile=false\r?$'){
+        $log=$log -replace '(?m)^\[\d\d:\d\d:\d\d\] \[Yggdrasil Key Fetcher/ERROR\]: Failed to request yggdrasil public key\r?\n(?=com\.mojang\.authlib\.exceptions\.MinecraftClientException: Failed to read from https://api\.minecraftservices\.com/publickeys due to Connect timed out\r?$)',''
+    }
     if($log -notmatch ('(?m)- smallgame '+[regex]::Escape($expected)+'\s*$') -or $log -notmatch 'Done \(' -or $log -match '/ERROR|/FATAL'){
         throw '运行版本不符、未就绪或启动日志异常'
     }
