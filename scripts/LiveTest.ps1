@@ -92,9 +92,10 @@ try{
         $output=$proc.StandardOutput.ReadToEndAsync()
     }
     foreach($n in $names){Wait-Event "\b$n joined the game" 100}
-    Wait-Event 'SmallGame handshake: accepted' 25
     $null=Check-Players 0
     for($i=0;$i -lt $names.Count;$i++){Send-Test $names[$i] "join $($Game):$(1+[math]::Floor($i/2))"}
+    # 协商结果由服务端首次渲染页面时记录。主城空闲时没有页面。
+    Wait-Event 'SmallGame handshake: accepted' 25
     Start-Sleep -Seconds 2
     $state=Check-Players $names.Count
     if($Scene -eq 'MultiRoom' -and $state -notmatch "\b$($Game):2\b"){throw '缺少第二房间'}
