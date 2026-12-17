@@ -13,9 +13,9 @@ final class PackCheck {
         assert original.size()==5 && !original.containsKey("doghunt"):report;
         Files.copy(Path.of("town.zip"),path);
         report=packs.reload();
-        if (args[0].equals("old")) {
-            assert report.contains("arena:enclosure") && packs.all().equals(original):report;
-            System.out.println("OFFLINE rc.39 rejects enclosure, original five intact");
+        if (!args[0].equals("new")) {
+            assert report.contains(args[0].equals("old")?"arena:enclosure":"targets:wolf") && packs.all().equals(original):report;
+            System.out.println("OFFLINE "+args[0]+" rejects missing capability, original five intact");
             return;
         }
         var pack=packs.all().get("doghunt");

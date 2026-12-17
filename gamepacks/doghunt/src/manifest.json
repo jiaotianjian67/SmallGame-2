@@ -14,7 +14,10 @@
   "grace": 5,
   "requires": [
     "core:1",
-    "arena:enclosure"
+    "arena:enclosure",
+    "targets:wolf",
+    "targets:capture",
+    "scores:events"
   ],
   "optional": [],
   "depends": []

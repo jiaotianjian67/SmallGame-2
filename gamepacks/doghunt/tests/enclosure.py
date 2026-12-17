@@ -14,9 +14,14 @@ src = here.parent / "src"
 root = Path(sys.argv[1]).resolve()
 dist = root / "dist/0.1.0-rc.39"
 old = dist / "smallgame-0.1.0-rc.39.jar"
+classic = "--classic" in sys.argv[2:]
 new = root / ".local/checks/enclosure-116/enclosure-116.jar"
 java = Path(os.environ["APPDATA"]) / ".minecraft/runtime/java-runtime-epsilon/bin"
-if sha256(new.read_bytes()).hexdigest() != "c565e404b3fe5f8e74f261265a8f96be4e3fc4d07f75ac459580c163977360df":
+if classic:
+    new = root / ".local/checks/targets-114b/targets-114b.jar"
+    if sha256(new.read_bytes()).hexdigest() != "ed98109da1ed509669c6c57f2833e7424c7962829a1a8370d52a56a5e6fa987b":
+        raise ValueError("unexpected targets JAR")
+elif sha256(new.read_bytes()).hexdigest() != "c565e404b3fe5f8e74f261265a8f96be4e3fc4d07f75ac459580c163977360df":
     raise ValueError("unexpected enclosure JAR")
 if sha256(old.read_bytes()).hexdigest() != "36a5b17d6c135a711944c180a63516c1fc9e61a909bc8d1f2b2e4e5177a8ff0a":
     raise ValueError("unexpected rc.39")
@@ -25,7 +30,26 @@ gson = next(p for p in deps if Path(p).name.startswith("gson-") and p.endswith("
 
 
 def write(path, bad=None):
+    if classic:
+        with zipfile.ZipFile(path,"w") as z:
+            for part in ("manifest","arena","rules","views"):
+                raw=(src/(part+".json")).read_text("utf8")
+                if bad is not None and part=="rules":
+                    rules=json.loads(raw)
+                    spec=rules["targets"]
+                    if bad==0:
+                        spec["entity"]="minecraft:pig"
+                    elif bad==1:
+                        spec["cooldown"]=41
+                    else:
+                        key,value=[("name","§aNChacker"),("life",1801),("weight",0),("points",101)][bad-2]
+                        spec["templates"][0][key]=value
+                    raw=json.dumps(rules,ensure_ascii=False)
+                z.writestr(zipfile.ZipInfo(part+".json"),raw)
+        return
     parts = {k:json.loads((src/(k+".json")).read_text("utf8")) for k in ("manifest","arena","views")}
+    parts["manifest"]["requires"] = ["core:1","arena:enclosure"]
+    parts["views"]["fields"] = [f for f in parts["views"]["fields"] if f["id"]!="points"]
     parts["rules"] = dict(variables={}, events=[dict(on="fall",actions=[dict(op="eliminate")])],
                           end=dict(type="survival",timeout=1800), tie="none")
     spec = parts["arena"]["enclosure"]
@@ -43,7 +67,7 @@ def write(path, bad=None):
         parts["rules"]["events"].append(dict(on="step",actions=[dict(op="erase",delay=1)]))
     with zipfile.ZipFile(path,"w") as z:
         for k,v in parts.items():
-            data = (src/(k+".json")).read_text("utf8") if bad is None and k!="rules" else json.dumps(v,ensure_ascii=False)
+            data = (src/(k+".json")).read_text("utf8") if bad is None and k=="arena" else json.dumps(v,ensure_ascii=False)
             z.writestr(zipfile.ZipInfo(k+".json"),data)
 
 
@@ -52,8 +76,14 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
     subprocess.run([java/"java.exe","-ea","-Djava.io.tmpdir="+tmp,"-cp",cp,
                     "io.github.jiaotianjian67.smallgame.EnclosedPackCheck"],cwd=root,check=True)
     subprocess.run([java/"javac.exe","-encoding","UTF-8","-proc:none","-cp",cp,"-d",tmp,
-                    here/"TownCheck.java",here/"PackCheck.java"],cwd=tmp,check=True)
-    for version,jar in [("new",new),("old",old)]:
+                    here/"TownCheck.java",here/"PackCheck.java",*([here/"ClassicCheck.java"] if classic else [])],cwd=tmp,check=True)
+    versions=[("new",new),("old",old)]
+    if classic:
+        layout=root / ".local/checks/enclosure-116/enclosure-116.jar"
+        if sha256(layout.read_bytes()).hexdigest()!="c565e404b3fe5f8e74f261265a8f96be4e3fc4d07f75ac459580c163977360df":
+            raise ValueError("unexpected enclosure JAR")
+        versions.append(("layout",layout))
+    for version,jar in versions:
         work=Path(tmp)/version
         (work/"packs").mkdir(parents=True)
         for source in dist.glob("*.zip"):
@@ -63,6 +93,17 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
             print("fixture only",sha256((work/"town.zip").read_bytes()).hexdigest(),flush=True)
             for i in range(6):
                 write(work/f"bad{i}.zip",i)
+        entry="ClassicCheck" if classic and version=="new" else "PackCheck"
         subprocess.run([java/"java.exe","-ea","-Dstdout.encoding=UTF-8","-cp",
-                        os.pathsep.join([str(jar),gson,tmp]),"io.github.jiaotianjian67.smallgame.PackCheck",
+                        os.pathsep.join([str(jar),gson,tmp]),"io.github.jiaotianjian67.smallgame."+entry,
                         version],cwd=work,check=True)
+    if classic and "--export" in sys.argv[2:]:
+        data=(Path(tmp)/"new/town.zip").read_bytes()
+        out=here/"fixtures/classic-01/doghunt.zip"
+        out.parent.mkdir(parents=True,exist_ok=True)
+        if out.exists():
+            if out.read_bytes()!=data:
+                raise ValueError("fixture changed, use a new revision")
+        else:
+            with out.open("xb") as f:
+                f.write(data)

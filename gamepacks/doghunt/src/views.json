@@ -2,6 +2,7 @@
   "title": "疯狂抓狗",
   "goal": "空手瞄准两格内的狗，左右键捕捉得分",
   "fields": [
+    {"id":"points","label":"积分"},
     {"id":"time","label":"时间"},
     {"id":"alive","label":"在场"},
     {"id":"target","label":"目标"}

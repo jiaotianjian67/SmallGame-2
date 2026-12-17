@@ -26,9 +26,11 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
     for name in ["fixture", "invalid"]:
         with zipfile.ZipFile(work / (name + ".zip"), "w") as z:
             manifest = json.loads((here.parent/"src/manifest.json").read_text("utf8"))
-            manifest["requires"].remove("arena:enclosure")
+            manifest["requires"] = ["core:1"]
             z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
-            z.write(here.parent / "src/views.json", "views.json")
+            views=json.loads((here.parent/"src/views.json").read_text("utf8"))
+            views["fields"]=[f for f in views["fields"] if f["id"]!="points"]
+            z.writestr("views.json",json.dumps(views,ensure_ascii=False))
             z.writestr("arena.json", json.dumps(dict(size=25, layers=1, spacing=4, palette={"stone":"石头"})))
             # Deliberate negative control, never a proposed capability.
             end = dict(type="survival" if name == "fixture" else "invalid", timeout=1800)

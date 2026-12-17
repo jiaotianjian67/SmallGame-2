@@ -1,0 +1,18 @@
+{
+  "variables": {},
+  "events": [{"on":"fall","actions":[{"op":"eliminate"}]}],
+  "end": {"type":"survival","timeout":1800},
+  "tie": "none",
+  "targets": {
+    "entity": "minecraft:wolf",
+    "perSeat": 4,
+    "interval": 20,
+    "cooldown": 6,
+    "templates": [
+      {"name":"NChacker","weight":70,"life":1800,"hits":1,"points":1,"baby":false},
+      {"name":"幼年 NChacker","weight":18,"life":1800,"hits":1,"points":2,"baby":true},
+      {"name":"极速 NChacker","weight":10,"life":1800,"hits":1,"points":3,"baby":false},
+      {"name":"黄金 NChacker","weight":2,"life":200,"hits":1,"points":10,"baby":false}
+    ]
+  }
+}
