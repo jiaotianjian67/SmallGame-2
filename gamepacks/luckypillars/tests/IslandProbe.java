@@ -16,13 +16,13 @@ public final class IslandProbe {
         var loader=new Packs(root);
         loader.reload();
         var old=Set.copyOf(loader.all().keySet());
-        assert old.size()==5 && !old.contains("luckypillars");
+        assert old.size()==6 && !old.contains("luckypillars");
         var file=dir.resolve("luckypillars.zip");
         byte[] data=CoreProbe.archive(src);
         Files.write(file,data);
         String status=loader.reload();
         var pack=Objects.requireNonNull(loader.all().get("luckypillars"),status);
-        assert loader.all().size()==6 && loader.all().keySet().containsAll(old);
+        assert loader.all().size()==7 && loader.all().keySet().containsAll(old);
         var centers=Files.readAllLines(Path.of("centers.txt"));
         var cells=Files.readAllLines(Path.of("cells.txt"));
         var tops=com.google.gson.JsonParser.parseString(Files.readString(src.resolve("arena.json")))
@@ -31,14 +31,19 @@ public final class IslandProbe {
             public void block(Pos p,String id){throw new AssertionError("unexpected terrain edit");}
             public void particle(Pos p){}
         };
-        int games=0,spawns=0,checked=0;
+        int builds=0,games=0,spawns=0,checked=0;
+        int grants=0,forced=0,locked=0,overflow=0;
         for(var mode:Room.modes(pack)){
+            var probe=new ClockProbe(pack,mode);
+            probe.run();
+            grants+=probe.grants;forced+=probe.forced;locked+=probe.locked;overflow+=probe.overflow;
             var ids=new ArrayList<UUID>();
             for(int n=1;n<=16;n++){
                 ids.add(new UUID(0,n));
                 var game=new Game(pack,ids,0,19,mode);
                 var b=game.board();
                 ArenaGeometry.validate(b);
+                builds+=BuildProbe.check(game,ids);
                 var a=Arrays.stream(centers.get(n-1).split(" ")).mapToInt(Integer::parseInt).toArray();
                 assert b.starts().size()==n && b.islandBoundary()==a[0]+12;
                 var expected=new HashMap<Pos,String>();
@@ -73,7 +78,8 @@ public final class IslandProbe {
             try{new Game(pack,ids,0,19,mode);throw new AssertionError("17 seats");}
             catch(IllegalArgumentException e){assert e.getMessage().contains("16"):e;}
         }
-        assert games==64 && spawns==544 && checked==101696;
+        System.out.println("PASS core clocks "+grants+" grants, "+forced+" guarantees, "+locked+" preview checks, "+overflow+" notices");
+        assert builds==544 && games==64 && spawns==544 && checked==101696;
         String views=Files.readString(src.resolve("views.json"));
         var arena=com.google.gson.JsonParser.parseString(Files.readString(src.resolve("arena.json"))).getAsJsonObject();
         arena.getAsJsonArray("islands").get(15).getAsJsonObject().getAsJsonArray("seats").remove(0);
@@ -93,6 +99,6 @@ public final class IslandProbe {
         Files.delete(file);
         loader.reload();
         assert loader.all().keySet().equals(old);
-        System.out.println("PASS island L1 64 games, 544 spawns, 101696 cells, void, 17 refused, 5 legacy and rollback");
+        System.out.println("PASS island L1 64 games, 544 spawns and builds, 101696 cells, void, 17 refused, 6 legacy and rollback");
     }
 }

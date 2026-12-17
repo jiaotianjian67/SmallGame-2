@@ -1,11 +1,266 @@
 {
   "modes": [
-    {"id":"classic","label":"经典","description":"独立补给，搭建防御，争夺中央礼物。"},
-    {"id":"speed","label":"极速","description":"补给和虚空上涨加快，两分钟进入加时。"},
-    {"id":"sync","label":"同步随机","description":"基础补给全场相同，中央礼物与遗物自由争夺。"},
-    {"id":"build","label":"纯建筑","description":"免直接伤害，允许击退和拆桥，避开虚空。"}
+    {
+      "id": "classic",
+      "label": "经典",
+      "description": "独立补给，搭建防御，争夺中央礼物。"
+    },
+    {
+      "id": "speed",
+      "label": "极速",
+      "description": "补给和虚空上涨加快，两分钟进入加时。",
+      "supply": {
+        "buildReduction": 4,
+        "phases": [
+          {
+            "from": 0,
+            "interval": 50,
+            "weights": [
+              60,
+              25,
+              12,
+              3,
+              0
+            ]
+          },
+          {
+            "from": 300,
+            "interval": 50,
+            "weights": [
+              38,
+              30,
+              20,
+              10,
+              2
+            ]
+          },
+          {
+            "from": 1200,
+            "interval": 40,
+            "weights": [
+              35,
+              28,
+              22,
+              12,
+              3
+            ]
+          },
+          {
+            "from": 1800,
+            "interval": 30,
+            "weights": [
+              35,
+              28,
+              22,
+              12,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sync",
+      "label": "同步随机",
+      "description": "基础补给全场相同，中央礼物与遗物自由争夺。",
+      "supply": {
+        "shared": true
+      }
+    },
+    {
+      "id": "build",
+      "label": "纯建筑",
+      "description": "免直接伤害，允许击退和拆桥，避开虚空。"
+    }
   ],
   "variables": {},
-  "events": [{"on":"fall","actions":[{"op":"eliminate"}]}],
-  "end": {"type":"survivalGoal","soloTicks":4800}, "tie":"none"
+  "events": [
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": {
+    "type": "survivalGoal",
+    "soloTicks": 4800
+  },
+  "tie": "none",
+  "supply": {
+    "shared": false,
+    "building": true,
+    "initial": [
+      {
+        "bySeat": [
+          "white_concrete",
+          "orange_concrete",
+          "magenta_concrete",
+          "light_blue_concrete",
+          "yellow_concrete",
+          "lime_concrete",
+          "pink_concrete",
+          "gray_concrete",
+          "light_gray_concrete",
+          "cyan_concrete",
+          "purple_concrete",
+          "blue_concrete",
+          "brown_concrete",
+          "green_concrete",
+          "red_concrete",
+          "black_concrete"
+        ],
+        "count": 16
+      }
+    ],
+    "phases": [
+      {
+        "from": 0,
+        "interval": 100,
+        "weights": [
+          60,
+          25,
+          12,
+          3,
+          0
+        ]
+      },
+      {
+        "from": 600,
+        "interval": 100,
+        "weights": [
+          50,
+          25,
+          15,
+          8,
+          2
+        ]
+      },
+      {
+        "from": 2400,
+        "interval": 60,
+        "weights": [
+          35,
+          28,
+          22,
+          12,
+          3
+        ]
+      },
+      {
+        "from": 3600,
+        "interval": 40,
+        "weights": [
+          35,
+          28,
+          22,
+          12,
+          3
+        ]
+      }
+    ],
+    "pool": [
+      {"id":"white_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"orange_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"magenta_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"light_blue_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"yellow_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"lime_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"pink_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"gray_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"light_gray_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"cyan_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"purple_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"blue_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"brown_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"green_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"red_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"black_wool","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"white_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"orange_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"magenta_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"light_blue_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"yellow_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"lime_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"pink_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"gray_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"light_gray_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"cyan_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"purple_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"blue_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"brown_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"green_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"red_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"black_concrete","category":"build","tier":0,"min":8,"max":16,"weight":1},
+      {"id":"stone","category":"build","tier":0,"min":8,"max":16,"weight":4},
+      {"id":"cobblestone","category":"build","tier":0,"min":8,"max":16,"weight":4},
+      {"id":"oak_planks","category":"build","tier":0,"min":8,"max":16,"weight":4},
+      {"id":"spruce_planks","category":"build","tier":0,"min":8,"max":16,"weight":4},
+      {"id":"birch_planks","category":"build","tier":0,"min":8,"max":16,"weight":4},
+      {"id":"dirt","category":"build","tier":0,"min":8,"max":16,"weight":4},
+      {"id":"glass","category":"build","tier":0,"min":8,"max":16,"weight":4},
+      {"id":"snow_block","category":"build","tier":0,"min":8,"max":16,"weight":4},
+      {"id":"stone_bricks","category":"build","tier":1,"min":6,"max":12,"weight":4},
+      {"id":"polished_andesite","category":"build","tier":1,"min":6,"max":12,"weight":4},
+      {"id":"quartz_block","category":"build","tier":1,"min":6,"max":12,"weight":4},
+      {"id":"bricks","category":"build","tier":1,"min":6,"max":12,"weight":4},
+      {"id":"calcite","category":"build","tier":1,"min":6,"max":12,"weight":4},
+      {"id":"ladder","category":"utility","tier":1,"min":2,"max":6,"weight":4},
+      {"id":"hay_block","category":"utility","tier":1,"min":2,"max":6,"weight":4},
+      {"id":"oak_leaves","category":"utility","tier":1,"min":2,"max":6,"weight":4},
+      {"id":"cherry_leaves","category":"utility","tier":1,"min":2,"max":6,"weight":4},
+      {"id":"moss_block","category":"utility","tier":1,"min":2,"max":6,"weight":4},
+      {"id":"pumpkin","category":"utility","tier":1,"min":2,"max":6,"weight":4},
+      {"id":"slime_block","category":"utility","tier":2,"min":2,"max":4,"weight":3},
+      {"id":"honey_block","category":"utility","tier":2,"min":2,"max":4,"weight":3},
+      {"id":"packed_ice","category":"utility","tier":2,"min":2,"max":4,"weight":3},
+      {"id":"ice","category":"utility","tier":2,"min":2,"max":4,"weight":3},
+      {"id":"cobweb","category":"utility","tier":2,"min":2,"max":4,"weight":3},
+      {"id":"water_bucket","category":"utility","tier":3,"min":1,"max":1,"weight":2,"after":400,"modes":["classic","sync","build"]},
+      {"id":"ender_pearl","category":"move","tier":2,"min":1,"max":2,"weight":4},
+      {"id":"wind_charge","category":"move","tier":2,"min":1,"max":2,"weight":4,"after":400},
+      {"id":"snowball","category":"combat","tier":0,"min":2,"max":5,"weight":6},
+      {"id":"egg","category":"combat","tier":0,"min":2,"max":5,"weight":6},
+      {"id":"wooden_sword","category":"combat","tier":1,"min":1,"max":1,"weight":3,"modes":["classic","speed","sync"]},
+      {"id":"stone_sword","category":"combat","tier":1,"min":1,"max":1,"weight":3,"modes":["classic","speed","sync"]},
+      {"id":"bow","category":"combat","tier":1,"min":1,"max":1,"weight":3,"modes":["classic","speed","sync"]},
+      {"id":"arrow","category":"combat","tier":0,"min":2,"max":5,"weight":5,"modes":["classic","speed","sync"]},
+      {"id":"iron_sword","category":"combat","tier":2,"min":1,"max":1,"weight":2,"after":400,"modes":["classic","sync"]},
+      {"id":"crossbow","category":"combat","tier":2,"min":1,"max":1,"weight":2,"after":400,"modes":["classic","sync"]},
+      {"id":"shield","category":"combat","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","sync"]},
+      {"id":"apple","category":"heal","tier":0,"min":1,"max":3,"weight":5,"modes":["classic","speed","sync"]},
+      {"id":"bread","category":"heal","tier":0,"min":1,"max":3,"weight":5,"modes":["classic","speed","sync"]},
+      {"id":"carrot","category":"heal","tier":0,"min":1,"max":3,"weight":5,"modes":["classic","speed","sync"]},
+      {"id":"baked_potato","category":"heal","tier":1,"min":1,"max":3,"weight":4,"modes":["classic","speed","sync"]},
+      {"id":"cooked_chicken","category":"heal","tier":1,"min":1,"max":3,"weight":4,"modes":["classic","speed","sync"]},
+      {"id":"golden_apple","category":"heal","tier":3,"min":1,"max":1,"weight":3,"modes":["classic","speed","sync"]},
+      {"id":"leather_helmet","category":"armor","tier":1,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"leather_chestplate","category":"armor","tier":1,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"leather_leggings","category":"armor","tier":1,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"leather_boots","category":"armor","tier":1,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"chainmail_helmet","category":"armor","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"chainmail_chestplate","category":"armor","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"chainmail_leggings","category":"armor","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"chainmail_boots","category":"armor","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"iron_chestplate","category":"armor","tier":3,"min":1,"max":1,"weight":2,"modes":["classic","sync"]},
+      {"id":"iron_boots","category":"armor","tier":3,"min":1,"max":1,"weight":2,"modes":["classic","sync"]},
+      {"id":"poppy","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"dandelion","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"blue_orchid","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"allium","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"azure_bluet","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"red_tulip","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"white_tulip","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"pink_tulip","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"oxeye_daisy","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"cornflower","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"lily_of_the_valley","category":"fun","tier":0,"min":1,"max":4,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"clock","category":"fun","tier":1,"min":1,"max":1,"weight":1,"modes":["classic","build"]},
+      {"id":"carved_pumpkin","category":"fun","tier":1,"min":1,"max":1,"weight":1,"modes":["classic","build"]},
+      {"id":"cake","category":"fun","tier":1,"min":1,"max":1,"weight":1,"modes":["classic","build"]},
+      {"id":"note_block","category":"fun","tier":1,"min":1,"max":1,"weight":1,"modes":["classic","build"]}
+    ]
+  }
 }
