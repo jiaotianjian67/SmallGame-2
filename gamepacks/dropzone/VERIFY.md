@@ -14,3 +14,17 @@
 - 在本目录运行 `node tests/check.mjs`。3 模式 × 1–16 人共 48 局，逐局封完 121 格。边界、抢格、顺序、重试、超时、全灭及截止刻断言通过。模型按每玩家每刻一个权威动作输入，穿面插值独立验证，不模拟完整运动和网络。
 - Java 25 下执行 `java -cp "<rc.39 JAR>;<Gson 2.13.2 JAR>" tests/Probe.java "<rc.39 交付目录>"`。核心 111d020，JAR SHA256 36a5b17d6c135a711944c180a63516c1fc9e61a909bc8d1f2b2e4e5177a8ff0a。真实 Packs 核对旧五包，只有清单时拒绝且旧目录不变，临时平面正对照共六包加载通过。
 - 未测真实跳水规则加载、四边可达性、回台、实际生命与背包、重连、清理、线路、双端反馈和战报。未部署。
+
+## #119–121 离线契约第一批
+
+rc.39 基线 ed3ea860ec955452e653a52fcbd0879ed0fae4e4，独立测试 JAR landing-119.jar 的 SHA-256 为 A602B4EA2FDF5CA1D097D9AA68F2F9EA26DE3166572F1EE6573ADDEFE987680D。仅供测试，不放入 mods 或交付包。
+
+在本目录用 Java 25，将 $jar 指向核准 JAR，$out 指向独立空编译目录，PowerShell 执行以下命令。
+
+```powershell
+java -ea -cp $jar io.github.jiaotianjian67.smallgame.LandingCheck
+javac -cp $jar -d $out tests/DropCheck.java
+java -ea -cp "$jar;$out" io.github.jiaotianjian67.smallgame.DropCheck
+```
+
+核心自测和包侧独立断言通过。实际调用 LandingRound，三模式各 1–16 人耗尽共 48 局、5808 次封格。最后一格同时覆盖等距得分、较远者保留连中、空中不罚。核对贴边、跨格、瞬移、旧尝试、全灭、封格失败、换边超时、竞速扣分与第 1800 tick。LandingArena 使用内存 Site，核对 121 格池、四座 3×2 台、分批建撤、中断清理和回台调用去重。未接入实际玩家、世界或 Packs，上一节实机未测项不变。
