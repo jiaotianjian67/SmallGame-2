@@ -2,13 +2,13 @@
 
 [玩法 #22](https://github.com/jiaotianjian67/SmallGame-2/issues/22) · [迭代 #139](https://github.com/jiaotianjian67/SmallGame-2/issues/139) · 1.1.1 · L1 · 2～16 人
 
-**[1.1.1 候选](releases/1.1.1/candidate-01/NOTES.md)** 将五模式传递距离设为原版默认实体交互距离 3 格。专属音效和即时粒子依赖 [#25](https://github.com/jiaotianjian67/SmallGame-2/issues/25)，待核心实现与双端验收。尚未部署。
+**[1.1.1 候选 02](releases/1.1.1/candidate-02/NOTES.md)** 五模式使用 4 格传递距离和成功交接声光。需要 [#143](https://github.com/jiaotianjian67/SmallGame-2/issues/143) 与 [#25](https://github.com/jiaotianjian67/SmallGame-2/issues/25)。[旧候选 01](releases/1.1.1/candidate-01/NOTES.md) 仅 3 格，勿混用。详见[验证记录](checks/记录.md)。
 
 **1.1.0 已在 rc.37 固定服热加载并保留，五模式双端双人到期结算通过。** [1.1.0 候选](releases/1.1.0/candidate-01/NOTES.md) 依赖 [#89](https://github.com/jiaotianjian67/SmallGame-2/issues/89)。原 1.0.0 四模式 ZIP 保留。详见[原服验收范围](checks/记录.md#原服验收范围)。
 
 ## 怎么玩
 
-选择房间，由首位在线玩家选择模式。准备倒计时 5 秒。开局随机抽持有者，持有者移速提高 10%。瞄准 3 格内另一位存活玩家，左键点中就传出山芋。单纯靠近不会传递。传递不造成伤害，也不增加剩余时间。玩家不可把山芋丢在地上。
+选择房间，由首位在线玩家选择模式。准备倒计时 5 秒。开局随机抽持有者，持有者移速提高 10%。瞄准 4 格内另一位存活玩家，左键点中就传出山芋。单纯靠近不会传递。传递不造成伤害，也不增加剩余时间。玩家不可把山芋丢在地上。
 
 默认经典模式没有额外传递冷却，接到后下一 tick 即可传给第三人。其他模式每次传出后等待 0.5 秒。传出者在 1.5 秒内不接受任何玩家回传，双人决赛缩短为 0.75 秒。持有者可以追近假装要传，接近到期时再出手，但最后一刻以服务端为准。
 
@@ -60,12 +60,14 @@ node gamepacks/hotpotato/checks/expectations.mjs
 ./gamepacks/hotpotato/checks/Positive.ps1 -CoreRoot <主工程> -Cooldown 36
 ./gamepacks/hotpotato/checks/Positive.ps1 -CoreRoot <主工程> -Cooldown 37
 ./gamepacks/hotpotato/checks/Positive.ps1 -CoreRoot <主工程> -Reach
+./gamepacks/hotpotato/checks/Positive.ps1 -CoreRoot <主工程> -Four
+./gamepacks/hotpotato/checks/Positive.ps1 -CoreRoot <主工程> -Four -TestJar <验证核心> -Digest <对应SHA256>
 ```
 
 Positive.ps1 以 Java 25 编译包外测试，在隔离目录内直接使用 rc.14 的运行 JAR 和三款原包，不启动服务器。详见[测试记录](checks/记录.md)。预检使用无传递的临时计时器验证旧版基础功能。预检只在内存中为临时夹具去掉新增能力和内界，再用候选原件验证旧核心拒绝与同名恢复。打包使用 PowerShell 7.4+ 和 Node.js 20+，重复运行比对字节，候选有变化时用 -Candidate candidate-02 等新编号。
 
 ## 安装、升级与回退计划
 
-待交接声光就绪，由主对话协调验收，原件位于 releases/1.1.1/candidate-01/hotpotato.zip，尚无正式发行版。按 SHA256SUMS.txt 核验摘要，确认支持核心和可用维度，备份原目录、检查编辑草稿。由主对话在原服协调同名安装，执行 /sg reload、/sg status、/sg game hotpotato，检查五模式和新房 Started 摘要。不得用不同文件名并存相同 ID。
+由主对话协调验收，原件位于 releases/1.1.1/candidate-02/hotpotato.zip，尚无正式发行版。按 SHA256SUMS.txt 核验摘要，确认支持核心和可用维度，备份原目录、检查编辑草稿。由主对话在原服协调同名安装，执行 /sg reload、/sg status、/sg game hotpotato，检查五模式和新房 Started 摘要。不得用不同文件名并存相同 ID。
 
 升级时先在加载目录外留存原件，旧房锁定原修订。需回退时恢复已核验旧 ZIP 再重载，并用新房核对摘要。首次安装没有旧版时，将包移出扫描目录再重载，等待旧局清场，保留维度绑定。回退核心前先撤下依赖新能力的包。未授权旁路部署。

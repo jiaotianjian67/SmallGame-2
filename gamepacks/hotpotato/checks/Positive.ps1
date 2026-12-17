@@ -1,10 +1,12 @@
-param([Parameter(Mandatory)][string]$CoreRoot,[ValidateSet("35","36","37")][string]$Cooldown,[switch]$Reach)
+param([Parameter(Mandatory)][string]$CoreRoot,[ValidateSet("35","36","37")][string]$Cooldown,[switch]$Reach,[switch]$Four,[string]$TestJar,[string]$Digest)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $CoreRoot).Path
 $dist="$root/dist/0.1.0-rc.14"
 $jar="$dist/smallgame-0.1.0-rc.14.jar"
 $zip="$PSScriptRoot/../releases/1.0.0/candidate-01/hotpotato.zip"
 if((Get-FileHash $zip).Hash -ne '06DDAB830D37649D232542FFE8DFB7C36415468C452925031BA9B936DC780ABD'){throw 'Unexpected ZIP'}
+if($TestJar -and (!$Four -or $Digest -notmatch '^[0-9a-f]{64}$')){throw 'Use -Four with the verified JAR SHA-256'}
+if($Four){$Reach=$true}
 if($Reach){
     if($Cooldown){throw 'Run -Reach separately'}
     $dist="$root/dist/0.1.0-rc.42"
@@ -13,6 +15,14 @@ if($Reach){
     $zip="$PSScriptRoot/../releases/1.1.0/candidate-01/hotpotato.zip"
     $new="$PSScriptRoot/../releases/1.1.1/candidate-01/hotpotato.zip"
     if((Get-FileHash $new).Hash -ne '448FA17211D7194643E8E04562FF780311410CB78A242EDFD3BA6A50E1D8B8C5'){throw 'Unexpected reach candidate'}
+    if($Four){
+        $new="$PSScriptRoot/../releases/1.1.1/candidate-02/hotpotato.zip"
+        if((Get-FileHash $new).Hash -ne 'D72F8616839F47167738F94DAB013DB76AED3FCABD6BEF2BC86B29EE577C0AA4'){throw 'Unexpected 4-block candidate'}
+        if($TestJar){
+            $jar=(Resolve-Path -LiteralPath $TestJar).Path
+            $expected=$Digest
+        }
+    }
 }elseif($Cooldown){
     $dist="$root/dist/0.1.0-rc.$Cooldown"
     $jar="$dist/smallgame-0.1.0-rc.$Cooldown.jar"
@@ -34,7 +44,8 @@ try {
     Copy-Item $zip ./packs
     & "$($bin)javac" -proc:none -encoding UTF-8 -cp $cp -d . "$PSScriptRoot/$class.java"
     if($LASTEXITCODE){throw "javac $LASTEXITCODE"}
-    $inputs=if($Reach){@($new,$zip,'reach')}elseif($Cooldown){@($new,$zip)}else{@()}
+    $kind=if(!$Four){'reach'}elseif($TestJar){'four'}else{'unsupported'}
+    $inputs=if($Reach){@($new,$zip,$kind)}elseif($Cooldown){@($new,$zip)}else{@()}
     & "$($bin)java" '-Dstdout.encoding=UTF-8' -cp $cp "io.github.jiaotianjian67.smallgame.$class" @inputs
     if($LASTEXITCODE){throw "java $LASTEXITCODE"}
 }finally{

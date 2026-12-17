@@ -1,4 +1,4 @@
-param([ValidatePattern('^candidate-[0-9]{2}$')][string]$Candidate='candidate-01')
+param([ValidatePattern('^candidate-[0-9]{2}$')][string]$Candidate='candidate-02')
 $ErrorActionPreference='Stop'
 $base=Split-Path $PSScriptRoot
 & node "$PSScriptRoot/expectations.mjs"

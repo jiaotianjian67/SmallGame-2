@@ -111,9 +111,9 @@ public class Positive {
         var eye=new Vec3(0,1.6,0);
         var dir=new Vec3(1,0,0);
         var ray=new Contact.Ray(eye,dir,range,Double.POSITIVE_INFINITY);
-        ray.consider(1,new AABB(range/10.0+.001,0,-0.3,3.1,1.8,0.3));
+        ray.consider(1,new AABB(range/10.0+.001,0,-0.3,range/10.0+.6,1.8,0.3));
         ok(!ray.matches(1),"over range");
-        var edge=new AABB(range/10.0,0,-0.3,3.1,1.8,0.3);
+        var edge=new AABB(range/10.0,0,-0.3,range/10.0+.6,1.8,0.3);
         ray.consider(2,edge);
         ray.consider(3,edge);
         ok(ray.matches(2),"inclusive range and tie");
@@ -137,7 +137,7 @@ public class Positive {
     }
     public static void main(String[] args)throws Exception{
         boolean reach=args.length==3;
-        if(reach)range=30;
+        if(reach)range=args[2].equals("reach")?30:40;
         var loader=new Packs(Path.of("."));
         String result=loader.reload();
         pack=loader.all().get("hotpotato");
@@ -150,7 +150,15 @@ public class Positive {
             Files.copy(Path.of(args[0]),path,StandardCopyOption.REPLACE_EXISTING);
             String response=loader.reload();
             pack=loader.all().get("hotpotato");
-            ok(loader.all().size()==4&&pack.hash().equalsIgnoreCase(reach?"448FA17211D7194643E8E04562FF780311410CB78A242EDFD3BA6A50E1D8B8C5":"A8E22AC545B88FFBDBF6FC1B1E9BE3B7C4AD839195BE468ED41DD7F99E3AE7CD"),response);
+            if(reach&&args[2].equals("unsupported")){
+                ok(response.contains("rules:holder_reach")&&pack.hash().equals(prior),response);
+                Files.copy(Path.of(args[1]),path,StandardCopyOption.REPLACE_EXISTING);
+                loader.reload();
+                ok(loader.all().size()==4&&loader.all().get("hotpotato").hash().equals(prior),"restore");
+                System.out.println("PASS old core rejected rules:holder_reach and retained 1.1.0");
+                return;
+            }
+            ok(loader.all().size()==4&&pack.hash().equalsIgnoreCase(range==40?"D72F8616839F47167738F94DAB013DB76AED3FCABD6BEF2BC86B29EE577C0AA4":reach?"448FA17211D7194643E8E04562FF780311410CB78A242EDFD3BA6A50E1D8B8C5":"A8E22AC545B88FFBDBF6FC1B1E9BE3B7C4AD839195BE468ED41DD7F99E3AE7CD"),response);
         }
         delay(oldGame,reach);
         ok(oldGame.ownership().rangeTenths()==25,"old range");
@@ -159,7 +167,7 @@ public class Positive {
         ok(modes.stream().map(Room.Mode::id).toList().equals(candidate?List.of("classic","mystery","multiple","speed","buffered"):List.of("classic","mystery","multiple","speed")),"modes");
         for(var mode:modes){
             var owner=new Game(pack,seats(3),0,1,mode).ownership();
-            for(double d:new double[]{2.5,2.51,3,3.001}){
+            for(double d:new double[]{2.5,2.51,3,3.001,3.01,3.99,4,4.001}){
                 var ray=new Contact.Ray(new Vec3(0,1.6,0),new Vec3(1,0,0),owner.rangeTenths(),Double.POSITIVE_INFINITY);
                 ray.consider(1,new AABB(d,0,-.3,d+.6,1.8,.3));
                 ok(ray.matches(1)==(d<=range/10.0),mode.id()+" reach "+d);
