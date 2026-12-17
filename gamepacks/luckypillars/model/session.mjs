@@ -66,7 +66,7 @@ export class Session {
   }
   inBounds([x,y,z]){
     const state=clock(this.mode,this.tick)
-    return y>=state.bottom&&Math.hypot(x,z)<=limits(this.board,state).move
+    return y>=state.bottom&&Math.hypot(x,z)<=limits(this.board,state).move+1e-6
   }
   valid(p){return !!p&&this.tick>=0&&!this.finished&&p.pack.online&&!p.reason}
   returnTo(id,rescue,safe){
@@ -133,7 +133,7 @@ export class Session {
       if(p.reason)continue
       for(const [effect,end] of p.effects)if(t>=end)p.effects.delete(effect)
       let reason=deaths.get(p.id)??(p.until!==null&&t>=p.until?'超时':
-        p.health<=0?'生命':!this.inBounds(p.position)?'虚空':null)
+        p.health<=0?'生命':p.position[1]<state.bottom?'虚空':!this.inBounds(p.position)?'越界':null)
       if(reason==='虚空'){
         const slot=p.pack.at('offhand')?.key==='rescue'?'offhand':p.pack.slots.findIndex(v=>v?.key==='rescue')
         if(slot!==-1&&use(this,p.id,slot,{safe,automatic:true}))reason=null

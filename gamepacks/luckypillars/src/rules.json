@@ -56,7 +56,44 @@
               3
             ]
           }
-        ]
+        ],
+        "survival": {
+          "damage": true,
+          "protection": 100,
+          "duration": 2400,
+          "overtime": 300,
+          "finalRadius": 2,
+          "curve": [
+            {
+              "tick": 0,
+              "height": -24
+            },
+            {
+              "tick": 1200,
+              "height": -24
+            },
+            {
+              "tick": 1500,
+              "height": -12
+            },
+            {
+              "tick": 1800,
+              "height": -4
+            },
+            {
+              "tick": 2100,
+              "height": 0
+            },
+            {
+              "tick": 2400,
+              "height": 10
+            },
+            {
+              "tick": 2700,
+              "height": 16
+            }
+          ]
+        }
       }
     },
     {
@@ -70,7 +107,46 @@
     {
       "id": "build",
       "label": "纯建筑",
-      "description": "免直接伤害，允许击退和拆桥，避开虚空。"
+      "description": "免直接伤害，允许击退和拆桥，避开虚空。",
+      "supply": {
+        "survival": {
+          "damage": false,
+          "protection": 200,
+          "duration": 4800,
+          "overtime": 600,
+          "finalRadius": 2,
+          "curve": [
+            {
+              "tick": 0,
+              "height": -24
+            },
+            {
+              "tick": 2400,
+              "height": -24
+            },
+            {
+              "tick": 3000,
+              "height": -12
+            },
+            {
+              "tick": 3600,
+              "height": -4
+            },
+            {
+              "tick": 4200,
+              "height": 0
+            },
+            {
+              "tick": 4800,
+              "height": 10
+            },
+            {
+              "tick": 5400,
+              "height": 16
+            }
+          ]
+        }
+      }
     }
   ],
   "variables": {},
@@ -92,6 +168,43 @@
   "supply": {
     "shared": false,
     "building": true,
+    "survival": {
+      "damage": true,
+      "protection": 200,
+      "duration": 4800,
+      "overtime": 600,
+      "finalRadius": 2,
+      "curve": [
+        {
+          "tick": 0,
+          "height": -24
+        },
+        {
+          "tick": 2400,
+          "height": -24
+        },
+        {
+          "tick": 3000,
+          "height": -12
+        },
+        {
+          "tick": 3600,
+          "height": -4
+        },
+        {
+          "tick": 4200,
+          "height": 0
+        },
+        {
+          "tick": 4800,
+          "height": 10
+        },
+        {
+          "tick": 5400,
+          "height": 16
+        }
+      ]
+    },
     "initial": [
       {
         "bySeat": [

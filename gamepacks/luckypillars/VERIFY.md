@@ -13,9 +13,17 @@
 
 #66、#84、#85、#95、#97、#98 为复用候选，不能假定已经提供。本阶段未生成 1.0.0 候选。新能力仅开发分支可用，Draft 不可合并。
 
-## #102–104 开发版接入
+## #105–106 生存与终局
 
-当前 tests/check-islands.ps1 使用 0.1.0-dev.2 分支提交 0b82f3e2c0f075107106b47a53bf407bfd20ba13 的 .local/checks/building-104/building-104.jar，SHA-256 41C9B521D47BCE97553B31D7DCD4DEFF4D5144A7A1AF558357DF5C8F576BBC14。此前在 9991dfe 上已验证统一初始组和四档时钟，当前改用按席发放及极速减量。下列命令在包目录运行，均须 Java 25。
+当前 tests/check-islands.ps1 使用 c31bcf04761b5575925615bf5aeea374b883220b 的 .local/checks/survival-106/survival-106.jar，SHA-256 679A0F1D92660B9DB8EFDB3734D411922958712C882146AFA9A682A34A2535A1。命令与下方一致。四种模式重新通过 #101–104 回归，另验：
+
+- 实际 SurvivalPlan 全程逐 tick 对照七节点插值、同高保留、低 0.001 淘汰、预警与保护期。Game 使用非零开局时刻，单人截止通过和先跌落失败、加时多人存活平局、越界后唯一胜者、同刻虚空与越界无人胜出均通过。
+- 实际 MatchStorage 以测试耐久上限 2 验证剑与护甲消耗、旧修订拒绝、损坏移除，纯建筑拒绝剑和护甲。未模拟真实攻击、自然落地与盔甲减伤。
+- node tests/session.mjs 首次新增横向出界用例退出 1，原模型将所有出界都记作虚空。现按实际核心优先判断脚底高度，再判断水平半径及其容差。纯建筑击退仍受房间 PvP 开关约束。
+
+## #102–104 开发版接入（历史）
+
+该轮 tests/check-islands.ps1 使用 0.1.0-dev.2 分支提交 0b82f3e2c0f075107106b47a53bf407bfd20ba13 的 .local/checks/building-104/building-104.jar，SHA-256 41C9B521D47BCE97553B31D7DCD4DEFF4D5144A7A1AF558357DF5C8F576BBC14。此前在 9991dfe 上已验证统一初始组和四档时钟，当前改用按席发放及极速减量。下列命令在包目录运行，均须 Java 25。
 
 ```powershell
 ./tests/check-islands.ps1 -Core $Core -JavaHome $JavaHome

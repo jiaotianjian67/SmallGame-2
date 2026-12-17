@@ -86,7 +86,7 @@ public final class CoreProbe {
             Files.copy(src.resolve(name),staging.resolve(name));
         var manifest=staging.resolve("manifest.json");
         var json=com.google.gson.JsonParser.parseString(Files.readString(manifest)).getAsJsonObject();
-        for(String cap:List.of("arena:islands","items:storage","items:supply","items:building"))
+        for(String cap:List.of("arena:islands","items:storage","items:supply","items:building","rules:survival_curve"))
             assert json.getAsJsonArray("requires").remove(new com.google.gson.JsonPrimitive(cap));
         var rulesFile=staging.resolve("rules.json");
         var rules=com.google.gson.JsonParser.parseString(Files.readString(rulesFile)).getAsJsonObject();

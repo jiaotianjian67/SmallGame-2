@@ -34,6 +34,7 @@ public final class IslandProbe {
         int builds=0,games=0,spawns=0,checked=0;
         int grants=0,forced=0,locked=0,overflow=0;
         for(var mode:Room.modes(pack)){
+            SurvivalProbe.check(pack,mode,fx);
             var probe=new ClockProbe(pack,mode);
             probe.run();
             grants+=probe.grants;forced+=probe.forced;locked+=probe.locked;overflow+=probe.overflow;
@@ -99,6 +100,6 @@ public final class IslandProbe {
         Files.delete(file);
         loader.reload();
         assert loader.all().keySet().equals(old);
-        System.out.println("PASS island L1 64 games, 544 spawns and builds, 101696 cells, void, 17 refused, 6 legacy and rollback");
+        System.out.println("PASS curves and overtime, island L1 64 games, 544 spawns and builds, 101696 cells, void, 17 refused, 6 legacy and rollback");
     }
 }

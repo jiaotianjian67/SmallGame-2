@@ -24,8 +24,18 @@ function phases(mode){
 }
 const bySeat=pool.filter(x=>x.key.endsWith('_concrete')).map(x=>x.key)
 assert.equal(bySeat.length,16)
-const supply={shared:false,building:true,initial:[{bySeat,count:16}],phases:phases('classic'),pool:entries}
-const overrides={speed:{buildReduction:4,phases:phases('speed')},sync:{shared:true}}
+function survival(mode){
+  const scale=mode==='speed'?2:1
+  const {soloEnd,end}=clock(mode,0)
+  const curve=[0,2400,3000,3600,4200,4800,5400].map(t=>{
+    const tick=t/scale
+    return {tick,height:clock(mode,tick).bottom}
+  })
+  return {damage:mode!=='build',protection:200/scale,duration:soloEnd,overtime:end-soloEnd,finalRadius:2,curve}
+}
+const supply={shared:false,building:true,survival:survival('classic'),initial:[{bySeat,count:16}],phases:phases('classic'),pool:entries}
+const overrides={speed:{buildReduction:4,phases:phases('speed'),survival:survival('speed')},
+  sync:{shared:true},build:{survival:survival('build')}}
 if(process.argv.includes('--generate')){
   rules.supply=supply
   for(const m of rules.modes)m.supply=overrides[m.id]
@@ -37,5 +47,5 @@ assert.deepEqual(rules.supply,supply)
 for(const m of rules.modes)assert.deepEqual(m.supply,overrides[m.id])
 assert.equal(entries.length,99)
 const manifest=JSON.parse(readFileSync(new URL('manifest.json',root),'utf8'))
-for(const cap of ['items:storage','items:supply','items:building'])assert(manifest.requires.includes(cap))
+for(const cap of ['items:storage','items:supply','items:building','rules:survival_curve'])assert(manifest.requires.includes(cap))
 console.log('PASS supply pool by mode',modes.map(m=>entries.filter(e=>!e.modes||e.modes.includes(m)).length))

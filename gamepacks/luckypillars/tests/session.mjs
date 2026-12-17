@@ -65,6 +65,10 @@ assert(!b.returnTo(0,true,safe))
 y.position=[1,-25,2]
 b.advance()
 assert.equal(b.finished,'无人获胜')
+const outside=new Session('edge','classic',2,13)
+outside.players[1].position=[21,0,0]
+outside.advance()
+assert.equal(outside.players[1].reason,'越界')
 const c=new Session('C','classic',2,77)
 until(c,4199)
 c.players[0].position[1]=12
