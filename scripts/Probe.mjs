@@ -81,7 +81,11 @@ const labels={17:'close',18:'content',20:'slot',32:'disconnect',59:'menu',79:'re
 const peers=new Map();
 const pending=new Set();
 function join(name) {
-    const log=(...items)=>console.log(new Date().toISOString(),name,...items);
+    const log=(...items)=>{
+        if(process.env.SG_SCENE){
+            if(['PLAY','ACK','FULL','DELTA'].includes(items[0]))console.log(names.indexOf(name),items[0]);
+        }else console.log(new Date().toISOString(),name,...items);
+    };
     let mode='login', threshold=-1, tail=Buffer.alloc(0),window=0,loaded=false;
     let state=0,view=null,seq=0,last=null,acked=false,reconnect=false;
     let up=0,down=0,tx=0,rx=0;
@@ -139,6 +143,11 @@ function join(name) {
         } else if(!peers.size&&!pending.size)process.exit(0);
     });
     s.on('data',chunk=>{
+        if(process.env.SG_SCENE==='Network'&&enhanced.has(name))setTimeout(()=>consume(chunk),250);
+        else consume(chunk);
+    });
+    function consume(chunk){
+        if(s.destroyed)return;
         tail=cat(tail,chunk);
         try {
             while(tail.length){
@@ -155,7 +164,7 @@ function join(name) {
                 packet(id,b.subarray(start));
             }
         } catch(e){log(e.stack);s.destroy()}
-    });
+    }
     function packet(id,b){
         if(mode==='login'){
             if(id===3)threshold=read(b)[0];

@@ -17,8 +17,7 @@
 
 ```text
 在当前 SmallGame-2 项目中，只开发一款独立 L1 小游戏 ZIP，兼容主对话指定的目标平台版本。
-读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md、API_REGISTRY.md、
-docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
+读 AGENTS.md、AI_CONTEXT.md、当前 HANDOFF.md。按需定位接口注册表、包格式和规则对应段落。
 游戏名「限时地板」，id 和 alias 为 timed_floor，玩法版本 1.0.0。
 2～8 人，单层，踩过 12 tick 后方块消失。最后一人存活即获胜。
 60 秒时仍有多人存活则无人获胜。原版和增强端都要显示目标、人数、时间。
@@ -31,8 +30,8 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 
 以目标版本的 API_REGISTRY.md、docs/packs/format.md 和实际加载器为准。若 origin/main 仍为旧版，
 只在独立分支提交本包，使用本地主工程的目标版本只读校验，PR 写明依赖，禁止夹带核心提交。
-测试统一协调原服 127.0.0.1:25585，不另开服、不自行部署。交付中文功能图解和实机截图，
-未获测试时段或未能取图就标未测并列出复测步骤。
+测试统一协调原服 127.0.0.1:25585，不另开服、不自行部署。不截图、不分析图片、不制作图文报告。
+只交回变更、摘要、断言、脱敏结果及未测项。缺实测时列复测步骤。
 
 我明确授权你在 jiaotianjian67/SmallGame-2 查重并创建本任务的 GitHub Issue，已有同一任务则复用。
 我明确授权 SmallGame 项目主对话与各旁路对话双向同步，接口开发完成后直接通知对应旁路继续开发，旁路完成后直接通知主对话验收，以后不用我手动转发或逐次确认。
@@ -51,7 +50,7 @@ docs/packs/format.md、docs/game/rules.md，并核对 examples/TNTRun。
 
 ```text
 继续维护 SmallGame 游戏 timed_floor。仅允许写 gamepacks/timed_floor/。
-先读 AGENTS.md、HANDOFF.md、GAMEPACK_GUIDE.md 和 API_REGISTRY.md。
+先读 AGENTS.md、AI_CONTEXT.md 和当前 HANDOFF.md，按需查相关接口与原包差异。
 平台版本以主对话指定的交付物为准，当前实际运行包为
 gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 先核对旧包哈希、源文件和现有验收记录。保留旧包，不覆盖任何历史交付。
@@ -64,8 +63,8 @@ gamepacks/timed_floor/releases/1.0.0/timed_floor.zip。
 
 以目标版本的 API_REGISTRY.md、docs/packs/format.md 和实际加载器为准。若 origin/main 仍为旧版，
 只在独立分支提交本包，使用本地主工程的目标版本只读校验，PR 写明依赖，禁止夹带核心提交。
-测试统一协调原服 127.0.0.1:25585，不另开服、不自行部署。交付中文功能图解和实机截图，
-未获测试时段或未能取图就标未测并列出复测步骤。
+测试统一协调原服 127.0.0.1:25585，不另开服、不自行部署。不截图、不分析图片、不制作图文报告。
+只交回变更、摘要、断言、脱敏结果及未测项。缺实测时列复测步骤。
 
 我明确授权你在 jiaotianjian67/SmallGame-2 查重并创建本任务的 GitHub Issue，已有同一任务则复用。
 我明确授权 SmallGame 项目主对话与各旁路对话双向同步，接口开发完成后直接通知对应旁路继续开发，旁路完成后直接通知主对话验收，以后不用我手动转发或逐次确认。

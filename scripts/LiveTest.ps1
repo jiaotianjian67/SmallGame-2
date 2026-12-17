@@ -1,0 +1,153 @@
+#requires -Version 7.2
+# 主工作区独立测试角色。默认只输出计划，-Replay 纯离线。
+param(
+ [ValidateSet('Lobby','Opening','Match','Recovery','HotReload','Network','MultiRoom','Compatibility')]
+ [string]$Scene='Opening',
+ [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Game,
+ [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Mode,
+ [string]$Replay,[switch]$Run,[ValidateRange(30,3900)][int]$Timeout=240)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+Set-Location "$PSScriptRoot/.."
+. "$PSScriptRoot/FixedServer.ps1"
+function Test-Phases([string]$text,[string]$room,[string]$revision){
+    $key=[regex]::Escape($room)
+    $start=[regex]::Match($text,"Preview $key .*? tick=(\d+) startAt=(\d+)")
+    $hold=[regex]::Match($text,"Hover $key tick=(\d+) releaseAt=(\d+)")
+    $play=[regex]::Match($text,"Started $key .*? revision (?i:$revision) layers \d+ tick=(\d+)")
+    if(!$start.Success -or !$hold.Success -or !$play.Success -or $hold.Index -le $start.Index -or $play.Index -le $hold.Index){throw '阶段或开局修订不符'}
+    $t=[long]$start.Groups[1].Value
+    if([long]$hold.Groups[1].Value -ne ($t+120) -or [long]$hold.Groups[2].Value -ne ($t+180) -or
+       [long]$play.Groups[1].Value -ne ($t+180) -or [long]$start.Groups[2].Value -ne ($t+180)){throw '阶段时钟不符'}
+    if($Scene -eq 'Match'){
+        $end=[regex]::Match($text,"Settlement $key tick=(\d+) returnAt=(\d+)")
+        if(!$end.Success -or $end.Index -le $play.Index -or $text -notmatch "Finish $key .* (有冠军|无人获胜) tick=$($end.Groups[2].Value)\b"){throw '未确认正常结算'}
+    }
+}
+if(!$Run -and !$Replay){"PLAN $Scene $Game 不连接服务器。确认时段后指定 -Run";return}
+if(!$Game){throw '需要 -Game 指定游戏 ID'}
+if($Replay -and $Run){throw '回放不能启动实机'}
+$root=(Resolve-Path .local/server).Path
+$packs="$root/world/smallgame/packs"
+$Games=@{};$Hashes=@{}
+foreach($f in Get-ChildItem "$packs/*.zip"){
+    $zip=[IO.Compression.ZipFile]::OpenRead($f.FullName)
+    try{
+        $reader=[IO.StreamReader]::new($zip.GetEntry('manifest.json').Open())
+        try{$id=($reader.ReadToEnd()|ConvertFrom-Json).id}finally{$reader.Dispose()}
+        $Games.Add($id,$f.Name);$Hashes[$f.Name]=File-Hash $f.FullName
+    }finally{$zip.Dispose()}
+}
+$revision=$Hashes[$Games[$Game]].ToLowerInvariant()
+if($Replay){
+    if($Scene -notin 'Opening','Match'){throw '仅支持开场或结算日志回放'}
+    Test-Phases (Get-Content -LiteralPath $Replay -Raw -Encoding utf8) "$($Game):1" $revision
+    "OFFLINE $Scene 历史时序及磁盘修订匹配，不计作新实测";return
+}
+$version=[regex]::Match((Get-Content build.gradle -Raw),"(?m)^version\s*=\s*'([^']+)'").Groups[1].Value
+if((File-Hash "$root/mods/smallgame.jar") -ne (File-Hash "dist/$version/smallgame-$version.jar")){throw '运行核心与交付摘要不同'}
+$ctl=Get-Controller
+Assert-Running $ctl $version -Idle
+$base=(New-Item -ItemType Directory ".local/live/$([guid]::NewGuid())").FullName
+$offset=(Get-Item $ctl.Log).Length
+function Recent {
+    $s=[IO.File]::Open($ctl.Log,'Open','Read','ReadWrite')
+    $reader=[IO.StreamReader]::new($s)
+    try{$s.Position=$offset;$text=$reader.ReadToEnd()}finally{$reader.Dispose()}
+    if($text -match '/ERROR|/FATAL|恢复失败|被隔离'){throw '服务端异常，核对现场'}
+    return $text
+}
+function Wait-Event($pattern,[int]$seconds){
+    $until=[DateTime]::UtcNow.AddSeconds($seconds)
+    do {
+        if((Recent) -match $pattern){return}
+        Start-Sleep -Milliseconds 250
+    }while([DateTime]::UtcNow -lt $until)
+    throw "未观察到 $pattern"
+}
+function Check-Players([int]$seats){
+    $reply=Get-Reply $ctl @('list','sg status') '已加载 .* 隔离 \['
+    if($reply -notmatch "There are $($names.Count) of a max" -or $reply -notmatch "席位 $seats 隔离 \[\]"){throw '玩家数、席位或隔离异常'}
+    foreach($n in $names){if($reply -notmatch "\b$n\b"){throw '测试角色不符'}}
+    if($seats -and $reply -notmatch "\b$($Game):1\b"){throw '房间不符'}
+    return $reply
+}
+function Send-Test($role,$cmd){Add-Content $ctl.Commands "execute as $role at @s run sg $cmd" -Encoding ascii}
+$native=$Scene -in 'Opening','Match','Lobby'
+$names=if($native){'SGVanilla','SGEnhanced'}elseif($Scene -eq 'MultiRoom'){'SGV1','SGE1','SGV2','SGE2'}else{'SGV1','SGE1'}
+$clients=@();$proc=$null
+$kind=if($native){'CLIENT'}else{'PROTOCOL'}
+try{
+    if($native){
+        if((File-Hash "build/libs/smallgame-$version.jar") -ne (File-Hash "$root/mods/smallgame.jar")){throw '测试客户端构建不符'}
+        foreach($type in 'Vanilla','Enhanced'){$clients+=& "$PSScriptRoot/Clients.ps1" -Mode $type}
+    }else{
+        $io="$base/input.txt";New-Item -ItemType File $io|Out-Null
+        $info=[Diagnostics.ProcessStartInfo]::new((Get-Command node.exe).Source)
+        $info.UseShellExecute=$false;$info.CreateNoWindow=$true;$info.RedirectStandardOutput=$true
+        $info.Environment['SG_SCENE']=$Scene;$info.Environment['PROBE_INPUT']=$io;$info.Environment['PROBE_PORT']='25585'
+        $info.ArgumentList.Add('scripts/Probe.mjs')
+        foreach($n in $names){if($n.StartsWith('SGE')){$info.ArgumentList.Add("+$n")}else{$info.ArgumentList.Add($n)}}
+        $proc=[Diagnostics.Process]::Start($info)
+        $output=$proc.StandardOutput.ReadToEndAsync()
+    }
+    foreach($n in $names){Wait-Event "\b$n joined the game" 100}
+    Wait-Event 'SmallGame handshake: accepted' 25
+    $null=Check-Players 0
+    for($i=0;$i -lt $names.Count;$i++){Send-Test $names[$i] "join $($Game):$(1+[math]::Floor($i/2))"}
+    Start-Sleep -Seconds 2
+    $state=Check-Players $names.Count
+    if($Scene -eq 'MultiRoom' -and $state -notmatch "\b$($Game):2\b"){throw '缺少第二房间'}
+    if($Mode){
+        if(!$native){throw '切换模式需客户端确认'}
+        Send-Test $names[0] "mode $Mode"
+        Start-Sleep -Seconds 1
+        if(!(Select-String -LiteralPath "$($clients[0].Directory)/logs/latest.log" -Pattern '模式已切换')){throw '模式未确认'}
+    }
+    switch($Scene){
+        Recovery {
+            Add-Content $io 'SGV1 reconnect' -Encoding ascii
+            Wait-Event '(?s)SGV1 left the game.*SGV1 joined the game' 20
+            $null=Check-Players 2
+        }
+        HotReload {
+            $null=Get-Reply $ctl @('sg reload') '目录 \d+ 个游戏，加载成功'
+            Assert-Running $ctl $version
+            $null=Check-Players 2
+        }
+        {$_ -in 'Opening','Match'} {
+            foreach($n in $names){Send-Test $n 'ready'}
+            foreach($phase in 'Preview','Hover','Started'){
+                Wait-Event " $phase $($Game):1 " 60
+                $gm=if($phase -eq 'Preview'){'spectator'}else{'adventure'}
+                foreach($n in $names){
+                    $null=Get-Reply $ctl @("execute if entity @a[name=$n,gamemode=$gm] run time query gametime") 'The game time is'
+                }
+            }
+            foreach($type in 'vanilla','enhanced'){Wait-Event "View $type hud " 5}
+            if($Scene -eq 'Match'){
+                Wait-Event " Finish $($Game):1 " $Timeout
+                foreach($c in $clients){
+                    if(!(Select-String -LiteralPath "$($c.Directory)/logs/latest.log" -Pattern '◆ ')){throw '未找到客户端战报'}
+                }
+            }
+            Test-Phases (Recent) "$($Game):1" $revision
+        }
+    }
+}finally{
+    if($proc){
+        Add-Content $io '* quit' -Encoding ascii
+        if(!$proc.WaitForExit(5000)){Add-Content $io 'stop' -Encoding ascii}
+        if(!$proc.WaitForExit(5000)){throw '协议角色未退出'}
+        $summary=$output.Result
+        $protocolOK=(!$proc.ExitCode -and $summary -match '1 ACK' -and $summary -match '1 FULL')
+    }
+    foreach($c in $clients){
+        $p=Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
+        if($p -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)").CommandLine -match '@game.args'){$null=$p.CloseMainWindow()}
+    }
+    Start-Sleep -Seconds 5
+    Assert-Running $ctl $version -Idle
+    if($proc -and !$protocolOK){throw '增强握手或面板缺失'}
+}
+"$kind $Scene $version $Game $revision PASS；仅所列自动断言，真人观感未测"|Tee-Object "$base/assertions.txt"

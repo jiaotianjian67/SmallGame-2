@@ -1,0 +1,117 @@
+#requires -Version 7.2
+# 只读取已验收的版本目录，禁止从运行服或工作树收集远程包内容。
+[CmdletBinding()]
+param([switch]$PackageOnly)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+Set-Location "$PSScriptRoot/.."
+function Digest([string]$Path){ (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Read-Entry($Zip,[string]$Name){
+    $item=$Zip.GetEntry($Name)
+    if(!$item -or $item.Length -gt 1048576){throw "无效清单 $Name"}
+    $reader=[IO.StreamReader]::new($item.Open())
+    try { $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+}
+function Entry-Hash($Entry){
+    $stream=$Entry.Open()
+    try { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant() }
+    finally { $stream.Dispose() }
+}
+function Check-Archive($File,$Expected){
+    $zip=[IO.Compression.ZipFile]::OpenRead($File)
+    try {
+        $seen=@{}
+        foreach($entry in $zip.Entries){
+            $key=$entry.FullName
+            if($seen.ContainsKey($key) -or !$Expected.Contains($key) -or (Entry-Hash $entry) -ne $Expected[$key]){
+                throw "更新包内文件不符 $key"
+            }
+            $seen[$key]=$true
+        }
+        if($seen.Count -ne $Expected.Count){throw '更新包缺文件'}
+    } finally { $zip.Dispose() }
+}
+if((Get-Content build.gradle -Raw) -notmatch "(?m)^version\s*=\s*'(0\.1\.0-rc\.[1-9]\d*)'"){throw '仅支持 0.1.0 候选版'}
+$version=$Matches[1]
+$dir=(Resolve-Path "dist/$version").Path
+$stem="$PWD/dist/SmallGame-$version"
+$archive="$stem-update.zip"
+$notes="$stem-更新说明.md"
+$jar="smallgame-$version.jar"
+$manifest=@{}
+foreach($line in Get-Content "$dir/SHA256SUMS.txt"){
+    if($line -notmatch '^([a-f0-9]{64})\s+\*?([^/\\:]+)$'){throw '无效摘要行'}
+    $value=$Matches[1]; $file=$Matches[2]
+    if($manifest.ContainsKey($file) -or (Digest "$dir/$file") -ne $value){throw "摘要错误 $file"}
+    $manifest[$file]=$value
+}
+$binaries=@(Get-ChildItem $dir -File -Force | Where-Object Extension -in '.jar','.zip')
+if(@($binaries | Where-Object Extension -eq '.jar').Count -ne 1 -or !$manifest.ContainsKey($jar)){throw '核心数量或版本不符'}
+$inputs=[ordered]@{}
+$hashes=[ordered]@{}
+$ids=@{}
+$lines=@()
+foreach($f in $binaries | Sort-Object Name){
+    if($f.Name -cnotmatch '^[a-zA-Z0-9._-]+\.(jar|zip)$' -or !$manifest.ContainsKey($f.Name) -or $f.LinkType){throw "非交付文件 $f"}
+    $zip=[IO.Compression.ZipFile]::OpenRead($f.FullName)
+    try {
+        if($f.Name -ceq $jar){
+            $mod=Read-Entry $zip 'fabric.mod.json'
+            if($mod.id -cne 'smallgame' -or $mod.version -cne $version){throw '核心内置版本不符'}
+            $path="mods/$jar"
+        } else {
+            $pack=Read-Entry $zip 'manifest.json'
+            if($pack.id -cnotmatch '^[a-z0-9_-]+$' -or $ids.ContainsKey($pack.id)){throw '游戏 ID 错误或重复'}
+            $ids[$pack.id]=$f.Name
+            $path="world/smallgame/packs/$($f.Name)"
+            $lines+="- $($pack.name) $($pack.version)  $($f.Name)  SHA-256 $($manifest[$f.Name])"
+        }
+    } finally { $zip.Dispose() }
+    $inputs[$path]=$f.FullName
+    $hashes[$path]=$manifest[$f.Name]
+}
+if(!$ids.Count){throw '缺少游戏包'}
+$changes=(Get-Content CHANGELOG.md -Raw) -split '(?m)^## ' | Where-Object { $_.StartsWith("$version ") }
+if(@($changes).Count -ne 1){throw '缺少唯一的本版 CHANGELOG 章节'}
+$body=($changes -split "\n",2)[1].Trim()
+if(!$body){throw '缺少更新说明'}
+$description=@(
+    "# SmallGame $version 更新说明",'',$body,'',
+    '## 远程服升级','',
+    '适用于已安装雪城的 Minecraft 26.1.2 Fabric 服务器。只更新核心与游戏包，不含主城地图、世界区块、维度绑定、出生点、玩家数据、其他模组或服务器配置。','',
+    '1. 确认无人、无活动房间和未保存编辑。执行 save-all flush，正常停服并完整备份。',
+    '2. 将旧 SmallGame JAR 移出 mods，保留 Fabric API 与其他模组。检查下列同名游戏包，有自定义编辑时先比对，避免覆盖。',
+    '3. 默认存档名为 world 时将更新包解压到服务器根目录。其他存档名请先在临时目录解压，将 world 下的内容放入实际存档。未安装雪城的服请跳过 winter-hub.enabled。',
+    '4. 确认 mods 中仅有一个 SmallGame，启动后用 /sg status 核对游戏及隔离状态。增强客户端只换同版 JAR，原版无需操作。失败时正常停服，移出新版并恢复升级前备份。','',
+    '## 随包文件','',
+    "- 核心 $jar  SHA-256 $($manifest[$jar])",
+    "- 随附 $($ids.Count) 个游戏包，以下为可用版本，具体改动见上方更新内容。"
+)+$lines
+$utf8=[Text.UTF8Encoding]::new($false)
+$extra=@{'world/smallgame/winter-hub.enabled'='';'更新说明.md'=($description -join [Environment]::NewLine)+[Environment]::NewLine}
+foreach($key in $extra.Keys){
+    $hashes[$key]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($extra[$key]))).ToLowerInvariant()
+}
+if((Test-Path $notes) -and (Digest $notes) -ne $hashes['更新说明.md']){throw '已有同版说明不同，禁止覆盖'}
+if(!(Test-Path $archive)){
+    $tmp="$archive.$([guid]::NewGuid()).tmp"
+    try {
+        $zip=[IO.Compression.ZipFile]::Open($tmp,'Create')
+        try {
+            foreach($key in $inputs.Keys){
+                [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$inputs[$key],$key,'NoCompression') | Out-Null
+            }
+            foreach($key in $extra.Keys){
+                $stream=$zip.CreateEntry($key).Open()
+                try { $stream.Write($utf8.GetBytes($extra[$key])) } finally { $stream.Dispose() }
+            }
+        } finally { $zip.Dispose() }
+        Check-Archive $tmp $hashes
+        [IO.File]::Move($tmp,$archive)
+    } finally { if(Test-Path -LiteralPath $tmp){Remove-Item -LiteralPath $tmp} }
+}
+Check-Archive $archive $hashes
+if(!(Test-Path $notes)){[IO.File]::WriteAllText($notes,$extra['更新说明.md'],$utf8)}
+"$version 远程包 $archive  SHA256 $(Digest $archive)"
+"核心 $dir/$jar  游戏包 $($ids.Count) 个  说明 $notes"
+if(!$PackageOnly){ & "$PSScriptRoot/Update-Local.ps1" -Version $version -Jar "$dir/$jar" -Hashes $manifest -Games $ids }
