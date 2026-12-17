@@ -19,6 +19,12 @@ public final class IslandProbe {
         assert old.size()==6 && !old.contains("luckypillars");
         var file=dir.resolve("luckypillars.zip");
         byte[] data=CoreProbe.archive(src);
+        var candidate=src.getParent().resolve("releases/1.0.0/candidate-01/luckypillars.zip");
+        if(Files.exists(candidate)){
+            byte[] archived=Files.readAllBytes(candidate);
+            assert Arrays.equals(archived,data):"candidate differs from tested source";
+            data=archived;
+        }
         Files.write(file,data);
         String status=loader.reload();
         var pack=Objects.requireNonNull(loader.all().get("luckypillars"),status);
@@ -34,6 +40,7 @@ public final class IslandProbe {
         int builds=0,games=0,spawns=0,checked=0;
         int grants=0,forced=0,locked=0,overflow=0;
         for(var mode:Room.modes(pack)){
+            ViewProbe.check(pack,mode,fx);
             SurvivalProbe.check(pack,mode,fx);
             var probe=new ClockProbe(pack,mode);
             probe.run();
@@ -100,6 +107,7 @@ public final class IslandProbe {
         Files.delete(file);
         loader.reload();
         assert loader.all().keySet().equals(old);
-        System.out.println("PASS curves and overtime, island L1 64 games, 544 spawns and builds, 101696 cells, void, 17 refused, 6 legacy and rollback");
+        Files.write(Path.of("verified.zip"),data,StandardOpenOption.CREATE_NEW);
+        System.out.println("PASS views, reports, curves and overtime, island L1 64 games, 544 spawns and builds, 101696 cells, void, 17 refused, 6 legacy and rollback");
     }
 }

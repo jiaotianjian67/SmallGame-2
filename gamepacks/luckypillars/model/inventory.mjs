@@ -1,4 +1,4 @@
-import {catalog} from './draw.mjs'
+import {catalog,pool} from './draw.mjs'
 
 // Slots 0..7 are hotbar, 8..34 are storage. No numeric address for the menu.
 const extra=['offhand','helmet','chestplate','leggings','boots','cursor']
@@ -15,7 +15,9 @@ export function localSlot(slot){
   if(slot>=36)return extra[slot-36]
   return slot<8?slot:slot-1
 }
+const virtualLimits=new Map(pool.filter(v=>v.kind!=='原版').map(v=>[v.key,v.kind==='效果'?2:1]))
 export function cap(key){
+  if(virtualLimits.has(key))return virtualLimits.get(key)
   if(['snowball','egg','ender_pearl'].includes(key))return 16
   if(/_(helmet|chestplate|leggings|boots|sword)$/.test(key)||
     ['water_bucket','cake','bow','crossbow','shield'].includes(key))return 1

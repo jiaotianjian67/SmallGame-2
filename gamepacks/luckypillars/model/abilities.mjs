@@ -66,7 +66,7 @@ function construct(s,p,key,dir,blocked){
 }
 
 // Observer supplies server geometry predicates. Missing collision/landing checks fail closed.
-export function use(s,id,slot,{target,dir,safe=()=>false,blocked=()=>true,automatic=false}={}){
+export function use(s,id,slot,{dir,safe=()=>false,blocked=()=>true,automatic=false}={}){
   const p=s.players[id]
   if(!p||!s.valid(p)||p.lastUse===s.tick||slot==='cursor')return false
   const key=p.pack.at(slot)?.key
@@ -77,8 +77,9 @@ export function use(s,id,slot,{target,dir,safe=()=>false,blocked=()=>true,automa
     case 'kit':groups=[extra(s,{building:true})];break
     case 'box':groups=Array.from({length:3},()=>extra(s));break
     case 'dice':{
+      const target='offhand'
       const current=p.pack.at(target)
-      if(!Number.isInteger(target)||target===slot||!current||chain.has(current.key))return false
+      if(target===slot||!current||chain.has(current.key))return false
       groups=[extra(s,{exclude:current.key})]
       if(!groups[0])return false
       p.pack.take(target,current.amount)

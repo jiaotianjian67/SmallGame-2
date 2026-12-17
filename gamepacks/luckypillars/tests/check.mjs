@@ -64,7 +64,7 @@ assert(!world.place(7,0,15,0,clock('classic',5400)))
 assert.equal(limits(layout(16),clock('classic',5400)).move,2)
 for(const mode of modes){
   const items=catalog(mode)
-  if(mode==='sync')assert(!items.some(x=>['coin','star','dice','hourglass','box'].includes(x.key)))
+  if(mode==='sync')assert(!items.some(x=>['coin','star','dice','hourglass','box','kit'].includes(x.key)))
   if(mode==='build')assert(!items.some(x=>['防御','恢复'].includes(x.category)||x.key.endsWith('sword')))
   const {soloEnd,end}=clock(mode,0)
   assert.equal(result(1,['A'],clock(mode,soloEnd-1)),null)

@@ -35,6 +35,7 @@ final class SurvivalProbe {
         var solo=new Game(pack,List.of(A),start,17,mode);
         equipment(solo.supply);
         var plan=solo.supply.survival;
+        assert plan.push()==mode.id().equals("build");
         assert plan.damage()!=mode.id().equals("build") && plan.protection()==200/scale;
         assert plan.duration()==duration && plan.overtime()==end-duration && plan.finalRadius()==2;
         assert plan.warning(2400/scale-100) && plan.warning(duration-100);

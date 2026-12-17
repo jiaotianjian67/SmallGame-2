@@ -54,6 +54,10 @@ for(const {key} of lucky){
     assert(!use(s,0,6,{target:0,dir:[1,0]}))
     assert.equal(p.pack.at(6).key,key)
   }
+  if(key==='dice'){
+    assert(!use(s,0,6,options))
+    assert(p.pack.move('a',p.pack.revision,0,'offhand',p.pack.at(0).amount))
+  }
   if(key==='rescue'){
     assert(!use(s,0,6,options))
     p.position=[0,-30,0]
@@ -67,7 +71,7 @@ for(const {key} of lucky){
     case 'rescue':assert(p.rescued&&p.stats.rescues===1);break
     case 'swap':assert.notEqual(p.position[0],7);break
     case 'hourglass':assert.equal(p.due,280);break
-    case 'dice':assert(!p.pack.groups().some(x=>x.key==='white_concrete'));break
+    case 'dice':assert(!p.pack.at('offhand'));assert(!p.pack.groups().some(x=>x.key==='white_concrete'));break
     case 'guard':assert(!s.damage(0,5,1));advance(s,320);assert(s.damage(0,5,1));break
     case 'magnet':assert.equal(s.drops.size,0);break
     case 'feather':assert(p.effects.has('feather'));break

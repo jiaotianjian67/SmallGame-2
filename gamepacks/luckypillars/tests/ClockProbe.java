@@ -27,8 +27,9 @@ final class ClockProbe implements SupplyClock.Sink {
         shared=mode.id().equals("sync");
         assert plan.shared==shared && plan.buildReduction==(speed?4:0);
         for(var e:plan.entries)entries.put(e.key(),e);
-        assert entries.size()==Map.of("classic",99,"speed",78,"sync",95,"build",76).get(mode.id());
+        assert entries.size()==Map.of("classic",122,"speed",100,"sync",112,"build",97).get(mode.id());
         for(int i=0;i<16;i++)concrete.put(seats.get(i),plan.initial(i).getFirst().key());
+        RewardProbe.check(plan);
         bags=new MatchStorage(plan.allowed,new FoundationProbe.Snapshot());
         for(var id:seats)assert bags.enter(id);
         clock=new SupplyClock(plan,seats,game.supplySeed);
