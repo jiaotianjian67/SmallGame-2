@@ -4,7 +4,7 @@
   "name": "色盲派对",
   "version": "1.0.2",
   "mode": "淘汰",
-  "description": "站到与提示颜色、材质都一致的方块上。第1–5轮羊毛，6–10轮混凝土，11–15轮陶瓦，16轮起三种混铺，仅剩16格。经典无道具，派对从第11轮起补给击退雪球。选第1至8格右键投掷，第9格打开控制中心。",
+  "description": "站到与提示颜色、材质都一致的方块上。第1–5轮羊毛，6–10轮混凝土，11–15轮陶瓦，16轮起三种混铺，按开局人数保留20至35格。经典无道具，派对从第11轮起补给击退雪球。选第1至8格右键投掷，第9格打开控制中心。",
   "icon": "minecraft:blue_wool",
   "alias": "colorparty",
   "min": 2,
@@ -23,7 +23,8 @@
     "items:repeat_from",
     "room:sparse_stages",
     "room:target_distance",
-    "arena:material_stages"
+    "arena:material_stages",
+    "arena:size_steps"
   ],
   "optional": [],
   "depends": []
