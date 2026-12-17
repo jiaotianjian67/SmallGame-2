@@ -114,4 +114,47 @@ Check-Archive $archive $hashes
 if(!(Test-Path $notes)){[IO.File]::WriteAllText($notes,$extra['更新说明.md'],$utf8)}
 "$version 远程包 $archive  SHA256 $(Digest $archive)"
 "核心 $dir/$jar  游戏包 $($ids.Count) 个  说明 $notes"
+# 仅接受冰面出生点已验证的原始地图。禁止从活动世界复制区块或玩家数据。
+if(Test-Path -LiteralPath '.local/winter28'){
+    $regions=@{
+        'entities/r.-1.0.mca'='F43BFBC4C11CFFCF75608B602EE1AAFF184DBED9F0094EF56DD2FABE550FFBAE'
+        'region/r.-1.-1.mca'='23AA7ADAE64ADCA460AA91220AC5DFB905BBAB4D1812C08E986EF1BD4551671B'
+        'region/r.-1.0.mca'='4D6533283BECF46380257A5D7381ADE98F5484B9B3AA2B3F423698CE3CE5E623'
+        'region/r.0.-1.mca'='6A3F8CEDBED964F60AA9BD9E90E304CE1E051BC9F21D187F3673BBB937C609E5'
+        'region/r.0.0.mca'='C1AA63B54322FB51008562E873721F79198CE17FFE5EEEE5492A84EF3EA068DF'
+    }
+    $winter="$stem-full-winter-hub.zip"
+    $spawn="x=-53.5`ny=-54.0`nz=23.5`nyaw=-114`npitch=0`n"
+    $expected=@{}
+    foreach($key in $inputs.Keys){$expected[$key]=$hashes[$key]}
+    foreach($file in $regions.Keys){
+        $key="world/dimensions/smallgame/winter_hub/$file"
+        $inputs[$key]="$PWD/.local/winter28/$file"
+        $expected[$key]=$regions[$file]
+        if((Digest $inputs[$key]) -ne $expected[$key]){throw "雪城原件不符 $file"}
+    }
+    $meta=@{'world/smallgame/winter-hub.enabled'='';'world/smallgame/hub.properties'=$spawn}
+    foreach($key in $meta.Keys){
+        $expected[$key]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($meta[$key])))
+    }
+    if(!(Test-Path -LiteralPath $winter)){
+        $tmp="$winter.$([guid]::NewGuid()).tmp"
+        try {
+            $zip=[IO.Compression.ZipFile]::Open($tmp,'Create')
+            try {
+                foreach($key in $inputs.Keys){
+                    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$inputs[$key],$key,'Optimal') | Out-Null
+                }
+                foreach($key in $meta.Keys){
+                    $stream=$zip.CreateEntry($key).Open()
+                    try {$stream.Write($utf8.GetBytes($meta[$key]))} finally {$stream.Dispose()}
+                }
+            } finally {$zip.Dispose()}
+            Check-Archive $tmp $expected
+            [IO.File]::Move($tmp,$winter)
+        } finally {if(Test-Path -LiteralPath $tmp){Remove-Item -LiteralPath $tmp}}
+    }
+    Check-Archive $winter $expected
+    "含圣诞小镇 $winter  SHA256 $(Digest $winter)"
+}else{Write-Warning '缺少经核验的雪城原件，仅生成已有地图使用的增量包'}
 if(!$PackageOnly){ & "$PSScriptRoot/Update-Local.ps1" -Version $version -Jar "$dir/$jar" -Hashes $manifest -Games $ids }
