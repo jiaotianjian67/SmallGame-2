@@ -6,6 +6,8 @@ import static io.github.jiaotianjian67.smallgame.MatchReport.Result.*;
 
 public final class ReportCheck {
     public static void main(String[] args)throws Exception{
+        var seen=EnumSet.noneOf(CameraPath.class);
+        for(int i=0;i<CameraPath.values().length;i++)assert seen.add(CameraPath.next());
         var loader=new Packs(Path.of("build"));loader.reload();
         UUID a=UUID.randomUUID(),b=UUID.randomUUID();
         for(var pack:loader.all().values())for(boolean tie:List.of(false,true)){
@@ -15,16 +17,31 @@ public final class ReportCheck {
             var view=new SpectatorView(10,SpectatorView.overview(r,161));
             assert view.held(69)&&!view.held(70);
             var board=r.game.board();
-            var first=OpeningCamera.orbit(board,1,0);
-            assert first.eye().distanceTo(OpeningCamera.orbit(board,1,1).eye())<1e-6;
-            for(int step=0;step<=60;step++){
-                var shot=OpeningCamera.orbit(board,1,step/60.0);
-                double angle=Math.toRadians(shot.yaw());
-                double dx=shot.eye().x-512.5,dz=shot.eye().z-.5;
-                assert shot.eye().y>166&&Math.hypot(dx,dz)>=board.size()*.8;
-                assert Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<1e-4;
-                assert dx*Math.sin(angle)-dz*Math.cos(angle)>0;
+            assert CameraPath.values().length>=20;
+            var paths=new HashSet<List<SpectatorView.Shot>>();
+            for(var path:CameraPath.values()){
+                var samples=new ArrayList<SpectatorView.Shot>();
+                for(int step=0;step<=OpeningCamera.ORBIT;step++){
+                    var shot=path.sample(board,1,step/(double)OpeningCamera.ORBIT);
+                    assert shot.eye().y>166&&shot.eye().y<260;
+                    assert shot.pitch()>0&&shot.pitch()<=90;
+                    double angle=Math.toRadians(shot.yaw());
+                    double dx=shot.eye().x-512.5,dz=shot.eye().z-.5;
+                    assert Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<1e-4;
+                    assert dx*Math.sin(angle)-dz*Math.cos(angle)>=-1e-6;
+                    if(step>0){
+                        var prev=samples.getLast();
+                        assert Math.abs(shot.yaw()-prev.yaw())<2:path;
+                        assert Math.abs(shot.pitch()-prev.pitch())<2.5:path;
+                        assert shot.eye().distanceTo(prev.eye())<Math.max(18,board.size())*.045:path;
+                    }
+                    samples.add(shot);
+                }
+                assert paths.add(samples);
+                assert samples.getFirst().eye().distanceTo(samples.get(1).eye())<.03;
+                assert samples.getLast().eye().distanceTo(samples.get(119).eye())<.03;
             }
+            assert CameraPath.PULLBACK.sample(board,1,0).pitch()==90;
             assert OpeningCamera.LIFT>=8&&OpeningCamera.LIFT<=9;
             assert OpeningCamera.HOLD==60&&OpeningCamera.ORBIT==120;
             var here=new net.minecraft.world.phys.Vec3(512.5,161,.5);

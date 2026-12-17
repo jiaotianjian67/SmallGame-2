@@ -102,7 +102,8 @@ public final class Hotbar {
     }
 
     private void updateOverlay(ServerPlayer p,boolean active,Room room){
-        boolean watching=room!=null && (room.opening!=null||room.spectators.containsKey(p.getUUID()));
+        boolean hovering=room!=null&&room.opening!=null&&room.opening.hovering();
+        boolean watching=room!=null && ((room.opening!=null&&!hovering)||room.spectators.containsKey(p.getUUID()));
         boolean match=!watching && room!=null && room.game!=null && !room.building;
         String next=match?room.game.hotbarTarget():"";
         boolean fresh=owner!=p;
@@ -132,7 +133,7 @@ public final class Hotbar {
         ItemStack preview=next.isEmpty()?null:new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(next)));
         for(int slot=0;slot<9;slot++){
             ItemStack before=overlay[slot];
-            ItemStack after=!active||watching?null:slot==(match?8:0)?compass:preview;
+            ItemStack after=!active||watching?null:slot==((match||hovering)?8:0)?compass:preview;
             if(waiting&&(slot==4||slot==8)){
                 after=new ItemStack(slot==8?Items.BARRIER:marked?Items.ORANGE_DYE:Items.LIME_DYE);
                 after.set(DataComponents.CUSTOM_NAME,Component.literal(slot==8?"§c离开房间":marked?"§6取消准备":"§a准备"));

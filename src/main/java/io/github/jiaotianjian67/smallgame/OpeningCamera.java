@@ -21,11 +21,11 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 
-/** One shared trajectory, visible only to this room. The orbit never moves a player or adds a world entity. */
+/** One shared shot per match, visible only to this room. The orbit never moves a player or adds a world entity. */
 final class OpeningCamera {
     static final int ORBIT=120,HOLD=60;
     static final double LIFT=8.5;
-    private static final int STEP=2;
+    private final CameraPath path=CameraPath.next();
     private final Map<ServerPlayer,Vec3> spawns=new HashMap<>();
     private final Map<ServerPlayer,Abilities.Packed> abilities=new HashMap<>();
     private boolean hover;
@@ -40,22 +40,12 @@ final class OpeningCamera {
         viewers=List.copyOf(players);
         for(var p:viewers)spawns.put(p,p.position());
         anchor=Objects.requireNonNull(EntityType.BLOCK_DISPLAY.create(r.matchLevel,EntitySpawnReason.COMMAND));
-        anchor.setPosRotInterpolationDuration(STEP);
+        anchor.setPosRotInterpolationDuration(3);
         position(r,0);
     }
 
-    static SpectatorView.Shot orbit(Api.Board board,int slot,double fraction){
-        double t=Math.clamp(fraction,0,1);
-        double angle=2*Math.PI*t;
-        double size=board.size();
-        double radius=Math.max(10,size*.88);
-        double rise=Math.max(7,size*(.66+.12*Math.cos(angle)));
-        double aim=Math.min((board.layers()-1)*board.spacing()*.3,size*.27);
-        var eye=new Vec3(512*slot+.5+radius*Math.sin(angle),161+rise,.5-radius*Math.cos(angle));
-        return new SpectatorView.Shot(eye,(float)(360*t),(float)Math.toDegrees(Math.atan2(rise+aim,radius)));
-    }
     private void position(Room r,double t){
-        var shot=orbit(r.game.board(),r.slot,t);
+        var shot=path.sample(r.game.board(),r.slot,t);
         anchor.snapTo(shot.eye().x,shot.eye().y,shot.eye().z,shot.yaw(),shot.pitch());
     }
     void attach(){
@@ -83,19 +73,24 @@ final class OpeningCamera {
         if(now>=end)return true;
         long elapsed=now-start;
         if(elapsed<ORBIT){
-            if(elapsed%STEP==0){
-                position(r,(double)(elapsed+STEP)/ORBIT);
-                var packet=ClientboundEntityPositionSyncPacket.of(anchor);
-                for(var p:viewers)p.connection.send(packet);
-            }
+            // Continuously feed the display interpolator. Lead by its two ticks of lag.
+            position(r,(elapsed+2.0)/ORBIT);
+            var packet=ClientboundEntityPositionSyncPacket.of(anchor);
+            for(var p:viewers)p.connection.send(packet);
             return false;
         }
         if(!hovering()){
             for(var p:viewers){
                 detach(p);
+                p.setGameMode(GameType.ADVENTURE);
+                if(p.gameMode()!=GameType.ADVENTURE)throw new IllegalStateException("无法退出开场旁观");
                 var at=spawns.get(p);
                 float yaw=(float)Math.toDegrees(Math.atan2(at.x-(512*r.slot+.5),.5-at.z));
-                p.getAbilities().setFlyingSpeed(0);
+                var held=p.getAbilities();
+                held.apply(abilities.get(p));
+                held.mayfly=true;
+                held.flying=true;
+                held.setFlyingSpeed(0);
                 p.onUpdateAbilities();
                 if(!p.teleportTo(r.matchLevel,at.x,at.y+LIFT,at.z,Set.of(),yaw,42,false))
                     throw new IllegalStateException("悬停传送失败");
@@ -104,7 +99,9 @@ final class OpeningCamera {
                 p.connection.send(new ClientboundSetTitlesAnimationPacket(0,13,6));
             }
             hover=true;
-            SmallGame.LOG.info("Hover {} tick={} releaseAt={}",r.key,now,end);
+            // Rebuild the pairs hidden by PreviewMixin only after all viewers have switched.
+            for(var p:viewers)p.level().getChunkSource().move(p);
+            SmallGame.LOG.info("Hover {} tick={} releaseAt={} path={} players={}",r.key,now,end,path,viewers.size());
         }
         if((end-now)%20==0){
             var title=new ClientboundSetTitleTextPacket(Component.literal("§e§l"+(end-now)/20));
@@ -118,7 +115,7 @@ final class OpeningCamera {
             if(p.isSpectator())throw new IllegalStateException("无法退出开场旁观");
             p.getAbilities().apply(abilities.get(p));
             p.onUpdateAbilities();
-            // Discard queued spectator movement until the client acknowledges its release position.
+            // Discard queued hover movement until the client acknowledges its release position.
             var at=spawns.get(p);
             Arenas.teleport(p,p.level(),at.x,at.y+LIFT,at.z,p.getYRot(),p.getXRot());
         }

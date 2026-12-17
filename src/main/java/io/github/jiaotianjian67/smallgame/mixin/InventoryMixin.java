@@ -20,7 +20,7 @@ abstract class InventoryMixin {
     // Clear only that stale sample. Vanilla resets its own counter on the same tick.
     @Inject(method="tickPlayer",at=@At("HEAD"))
     private void smallgame$lockedCamera(CallbackInfoReturnable<Boolean> ci){
-        if(clientIsFloating&&player.isSpectator()&&SmallGame.watching(player,true))clientIsFloating=false;
+        if(clientIsFloating&&SmallGame.watching(player,true))clientIsFloating=false;
     }
 
     private static final String THREAD="Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
@@ -28,6 +28,14 @@ abstract class InventoryMixin {
     @Inject(method="handleAcceptPlayerLoad",at=@At("RETURN"))
     private void smallgame$levelLoaded(CallbackInfo ci){
         SmallGame.levelLoaded(player);
+    }
+
+    @Inject(method="handlePlayerAbilities",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$holdFlight(CallbackInfo ci){
+        if(SmallGame.hovering(player)){
+            player.onUpdateAbilities();
+            ci.cancel();
+        }
     }
 
     @Inject(method="handleMovePlayer",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)

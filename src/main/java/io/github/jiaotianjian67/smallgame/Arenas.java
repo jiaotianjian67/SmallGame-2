@@ -778,7 +778,7 @@ public final class Arenas {
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null) continue;
             // A manual mode change must not carry building or flight into a managed area.
-            if(SmallGame.watching(p,false)){
+            if(SmallGame.watching(p,false)&&!SmallGame.hovering(p)){
                 if(!p.isSpectator())p.setGameMode(GameType.SPECTATOR);
             }else if(p.gameMode()!=GameType.ADVENTURE)adventure(p);
             if (changed && p.level()==level(e.getValue().room.game)) clearSky(p);
