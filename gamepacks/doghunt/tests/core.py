@@ -25,8 +25,10 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
         shutil.copyfile(source, work / "packs" / source.name)
     for name in ["fixture", "invalid"]:
         with zipfile.ZipFile(work / (name + ".zip"), "w") as z:
-            for part in ["manifest", "views"]:
-                z.write(here.parent / "src" / (part + ".json"), part + ".json")
+            manifest = json.loads((here.parent/"src/manifest.json").read_text("utf8"))
+            manifest["requires"].remove("arena:enclosure")
+            z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
+            z.write(here.parent / "src/views.json", "views.json")
             z.writestr("arena.json", json.dumps(dict(size=25, layers=1, spacing=4, palette={"stone":"石头"})))
             # Deliberate negative control, never a proposed capability.
             end = dict(type="survival" if name == "fixture" else "invalid", timeout=1800)

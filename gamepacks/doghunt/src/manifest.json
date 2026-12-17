@@ -13,7 +13,8 @@
   "countdown": 5,
   "grace": 5,
   "requires": [
-    "core:1"
+    "core:1",
+    "arena:enclosure"
   ],
   "optional": [],
   "depends": []

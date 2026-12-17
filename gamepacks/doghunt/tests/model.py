@@ -19,7 +19,7 @@ ROAD = {(x, z) for x in range(-11, 12) for z in range(-11, 12)
 
 def starts(n):
     for i in range(n):
-        side, offset = divmod((10 + 80*i//n) % 80, 20)
+        side, offset = divmod((10 + 5*(16*i//n)) % 80, 20)
         u = offset - 10
         yield ((u,-10),(10,u),(-u,10),(-10,-u))[side]
 

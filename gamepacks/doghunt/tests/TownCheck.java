@@ -44,7 +44,7 @@ final class TownCheck {
         assert roads.size()==429 && wide.size()==245 && blocks.size()==1313;
         for (int n=1; n<=16; n++) {
             List<Pos> starts = new ArrayList<>();
-            for (int i=0; i<n; i++) starts.add(point((10 + (80*i)/n) % 80));
+            for (int i=0; i<n; i++) starts.add(point((10 + 5*(16*i/n)) % 80));
             EnclosedLayout town = new EnclosedLayout(11,3,HOUSES,starts);
             assert town.roads.equals(roads) && town.wide.equals(wide);
             assert town.blocks.size()==blocks.size() && blocks.equals(new HashSet<>(town.blocks));
