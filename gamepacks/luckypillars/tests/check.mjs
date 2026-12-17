@@ -1,6 +1,7 @@
+import {Rewards} from '../model/inventory.mjs'
 import assert from 'node:assert/strict'
 import {layout,modes,clock,result,Terrain,limits} from '../model/arena.mjs'
-import {pool,catalog,schedule,Rewards,weights} from '../model/draw.mjs'
+import {pool,catalog,schedule,weights} from '../model/draw.mjs'
 import {readFileSync} from 'node:fs'
 
 const rules=JSON.parse(readFileSync(new URL('../src/rules.json',import.meta.url)))
@@ -103,17 +104,20 @@ for(const mode of modes){
   console.log(mode,items.length,'entries',draws,'draws',guarantees,'guarantees',tiers)
 }
 const r=new Rewards('R','P')
-for(let i=0;i<39;i++)assert(r.issue('R',i,[i]))
+for(let i=0;i<39;i++)assert(r.issue('R',i,[{key:'stone',amount:64}]))
 assert.deepEqual(r.expired,[35])
-assert(!r.issue('S',40,[40]))
+const validGrant=[{key:'stone',amount:1}]
+assert(!r.issue('R',40,[{key:'command_block',amount:1}]))
+assert(!new Rewards('R','P','build').issue('R',1,[{key:'wooden_sword',amount:1}]))
+assert(!r.issue('S',40,validGrant))
 r.online=false
-assert(!r.issue('R',40,[40]))
+assert(!r.issue('R',40,validGrant))
 r.online=true
-assert(!r.issue('R',40,[40]))
+assert(!r.issue('R',40,validGrant))
 r.slots.pop();r.flush()
-assert.equal(r.slots.at(-1),36)
-assert(!r.issue('R',36,[36]))
+assert.equal(r.slots.at(-1).amount,64)
+assert(!r.issue('R',36,validGrant))
 r.clear()
-assert(!r.issue('R',41,[41]))
+assert(!r.issue('R',41,validGrant))
 assert.equal(r.pending.length+r.slots.length,0)
 console.log('boundaries, results, queue and replay PASS')

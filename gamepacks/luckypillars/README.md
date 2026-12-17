@@ -33,4 +33,6 @@
 
 ## 交付和维护
 
+离线复核入口为 tests/check-core.ps1 -All，参数见 VERIFY.md。model/arena.mjs 定义空间、时钟和预算，draw.mjs 管理基础序列，inventory.mjs 管理虚拟物品和状态快照，abilities.mjs 管理道具与预告，session.mjs 将其组合成单房模拟。更新物品时同步检查 pool.csv、各模式可用集合、堆叠上限与效果断言。所有模拟均不接入服务器。
+
 从 main 384977e 分出，只写本目录。分期和测试见[验收记录](VERIFY.md)。每项接口到位先核提交、JAR 摘要与实际加载器契约，再迁移模型，补齐四份 JSON。候选放 releases/1.0.0/candidate-NN/，只含一个独立 luckypillars.zip 及摘要、说明、证据。正式版本不可覆盖。未来安装先核对依赖和 SHA-256，交主对话在固定服空闲窗口备份后放入世界 smallgame/packs 并重载，换核需重启；验证新局与旧修订分离。回退先撤候选、恢复上版原包再重载，无前版时撤包，按需停服恢复兼容核心。不得覆盖服内编辑。

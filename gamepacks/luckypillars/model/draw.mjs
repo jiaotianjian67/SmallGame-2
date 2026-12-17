@@ -15,7 +15,7 @@ export function seedRandom(seed){
     return Math.floor(s/4294967296*n)
   }
 }
-function pick(options,weight,rng){
+export function pick(options,weight,rng){
   let ticket=rng(options.reduce((n,v)=>n+weight(v),0))
   for(const item of options)if((ticket-=weight(item))<0)return item
   throw Error('无可用候选')
@@ -40,10 +40,11 @@ export class Deck {
     this.rng=seedRandom(seed)
     this.history=[]
   }
-  draw(t){
+  draw(t,lucky=false){
     const history=this.history, last=history.at(-1), prev=history.at(-2)
     const force=!!prev&&last.category!=='建筑'&&prev.category!=='建筑'
     const weightsAt=weights(this.mode,t)
+    if(lucky)for(const tier of [2,3,4])weightsAt[tier]*=2
     const stage=clock(this.mode,t).stage
     const allowed=this.items.filter(x=>{
       if(force&&x.category!=='建筑')return false
@@ -78,36 +79,4 @@ export function schedule(mode,seed,solo=false){
     }
   }
   return out
-}
-
-export class Rewards {
-  constructor(room,player){
-    this.room=room
-    this.player=player
-    this.seen=new Set()
-    this.slots=[]
-    this.pending=[]
-    this.expired=[]
-    this.online=true
-    this.alive=true
-  }
-  issue(room,serial,groups){
-    if(!this.alive||this.room!==room||this.seen.has(serial))return false
-    if(groups.length<1||groups.length>3)throw RangeError('奖次组数')
-    this.seen.add(serial)
-    if(!this.online)return false
-    this.pending.push({serial,groups:structuredClone(groups)})
-    this.flush()
-    if(this.pending.length>3)this.expired.push(this.pending.shift().serial)
-    return true
-  }
-  flush(){
-    if(!this.online||!this.alive)return
-    while(this.pending.length&&this.slots.length+this.pending[0].groups.length<=35)
-      this.slots.push(...this.pending.shift().groups)
-  }
-  clear(){
-    this.alive=false
-    this.slots.length=this.pending.length=0
-  }
 }

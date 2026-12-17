@@ -61,6 +61,9 @@ export class Terrain {
     this.cells=new Map()
     this.count=new Map()
     this.levels=new Map()
+    this.tokens=new Map()
+    this.serial=0
+    this.timers=new Map()
     this.queue=[]
     this.cut=-24
     for(const key of board.blocks)this.record(key,null)
@@ -70,6 +73,7 @@ export class Terrain {
     if(!this.levels.has(y))this.levels.set(y,new Set())
     this.levels.get(y).add(key)
     this.cells.set(key,id)
+    if(id!==null)this.tokens.set(key,++this.serial)
     if(id!==null)this.count.set(id,(this.count.get(id)||0)+1)
   }
   place(id,x,y,z,state){
@@ -90,18 +94,44 @@ export class Terrain {
     if(id!==null)this.count.set(id,this.count.get(id)-1)
     this.levels.get(+key.split(',')[1]).delete(key)
     this.cells.delete(key)
+    this.tokens.delete(key)
   }
   break(key,heldTicks){
     if(this.cells.get(key)==null||heldTicks<10||+key.split(',')[1]<=this.cut)return false
     this.remove(key)
     return true
   }
+  batch(id,points,state,blocked,expiry){
+    if(!points.length||points.length>25||new Set(points.map(q=>q.join())).size!==points.length||
+      this.total()+points.length>4096||(this.count.get(id)??0)+points.length>512)return false
+    for(const [x,y,z] of points){
+      if(![x,y,z].every(Number.isInteger)||y< -8||y>16||y<state.bottom||
+         Math.hypot(x,z)>limits(this.board,state).build||this.cells.has([x,y,z].join())||
+         blocked([x,y,z]))return false
+    }
+    const changes=[]
+    for(const p of points){
+      const key=p.join()
+      this.record(key,id)
+      changes.push([key,this.tokens.get(key)])
+    }
+    if(expiry!=null)this.timers.set(expiry,[...(this.timers.get(expiry)??[]),...changes])
+    return true
+  }
+  tick(t,state,budget=128){
+    for(const [key,token] of this.timers.get(t)??[])this.queue.push([key,token])
+    this.timers.delete(t)
+    return this.advance(state.bottom,budget)
+  }
   advance(bottom,budget=128){
     for(let y=this.cut+1;y<bottom;y++)
       if(this.levels.has(y))this.queue.push(...this.levels.get(y))
     this.cut=Math.max(this.cut,Math.ceil(bottom)-1)
     const slice=this.queue.splice(0,Math.min(128,budget))
-    for(const key of slice)this.remove(key)
+    for(const entry of slice){
+      if(!Array.isArray(entry))this.remove(entry)
+      else if(this.tokens.get(entry[0])===entry[1])this.remove(entry[0])
+    }
     return slice.length
   }
 }
