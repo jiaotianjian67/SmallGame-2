@@ -1,6 +1,6 @@
 {
   "title": "极限跳水",
-  "goal": "双脚落蓝，避开封格",
+  "goal": "中心落蓝，争取最高分",
   "fields": [
     {
       "id": "target",
@@ -12,7 +12,7 @@
     },
     {
       "id": "lives",
-      "label": "余命"
+      "label": "血量"
     },
     {
       "id": "remaining",

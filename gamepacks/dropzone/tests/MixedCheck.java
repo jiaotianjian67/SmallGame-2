@@ -25,16 +25,30 @@ public final class MixedCheck {
             assert legacy ? hit.error()==Reason.CLOSED : hit.cell()==1 : hit;
         }
         assert r.crossing(at(10.99,.5)).cell()==(legacy?-1:10);
-        r.step(3,List.of(new Input(0,2,new Jump())));
-        var result=r.step(4,List.of(new Input(0,2,at(1.1,.5))));
+        if(!legacy){
+            for(double x:new double[]{.700001,.9,.999999})
+                assert r.crossing(at(x,.5)).error()==Reason.RETRY;
+            assert r.crossing(at(.7,.5)).error()==Reason.CLOSED;
+            assert r.crossing(at(11,.5)).error()==Reason.RETRY;
+            assert r.crossing(at(11.3,.5)).error()==Reason.OUTSIDE;
+            assert r.crossing(at(-.1,.5)).error()==Reason.OUTSIDE;
+            assert r.crossing(at(-.1,1.5)).error()==Reason.RETRY;
+        }
+        int life=r.player(1).lives;
+        r.step(3,List.of(new Input(0,2,new Jump()),new Input(1,1,new Jump())));
+        var result=r.step(4,List.of(new Input(1,1,at(.9,.5)),new Input(0,2,at(1.1,.5))));
         assert result.get(0)==(legacy?Reason.CLOSED:Reason.SUCCESS);
+        assert result.get(1)==(legacy?Reason.CLOSED:Reason.RETRY);
+        assert r.player(1).lives==life;
+        assert r.player(1).failures==(legacy?1:0) && r.player(1).points==0;
+        assert r.player(1).retries==(legacy?0:1) && r.player(1).due==104;
         assert r.remaining()==(legacy?120:119);
         assert r.player(0).points==(legacy?0:2);
         assert r.crossing(at(1.5,.5)).cell()==(legacy?1:-1);
     }
 
-    static void deadline(int scoring,List<Integer> winners) {
-        var r=race();
+    static void deadline(LandingRound r,int scoring,List<Integer> winners) {
+
         for(int tick=1;tick<=1798;tick++) r.step(tick,List.of());
         var jumps=new ArrayList<Input>();
         var landings=new ArrayList<Input>();
@@ -54,11 +68,12 @@ public final class MixedCheck {
 
     public static void main(String[] args) {
         if(!MixedCheck.class.desiredAssertionStatus()) throw new IllegalStateException("use -ea");
-        deadline(0,List.of(0,1,2));
-        deadline(1,List.of(0));
-        deadline(2,List.of(0,1));
-        deadline(3,List.of(0,1,2));
+        deadline(race(),0,List.of(0,1,2));
+        deadline(race(),1,List.of(0));
+        deadline(race(),2,List.of(0,1));
+        deadline(race(),3,List.of(0,1,2));
         System.out.println("PASS deadline: zero tie, sole winner, two leaders, all leaders");
+        // expect-mixed 仅用于重现旧构造器缺少新策略时的反例。新包由 PoolCheck 传入实际模式。
         if(args.length==1 && args[0].equals("expect-mixed")) { mixed(race(),false); return; }
         mixed(race(),true);
         System.out.println("PASS legacy mixed footprint reproduces CLOSED");

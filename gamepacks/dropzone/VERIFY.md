@@ -128,3 +128,23 @@ javac -cp $jar -d $out tests/MixedCheck.java
 java -ea -cp "$jar;$out" io.github.jiaotianjian67.smallgame.MixedCheck
 java -ea -cp "$jar;$out" io.github.jiaotianjian67.smallgame.MixedCheck expect-mixed
 ~~~
+
+## 1.0.2 candidate-01 · #174 #175 #177
+
+- SHA-256 6d23d925fd7763bce8995497a97d570bf2ad554cbafa22c333da30a1ed751ce7。四份 JSON 逐项与源文件核对通过。基线为主线 0.2.0-rc.6 预览 87d23ead7758d7661f4ae89f08f40c5fdf076019，JAR SHA-256 EF3F358D0D2B6621D932A4959F432CD21AFA3ABECC2697BD56E6A41C1AC44405。未升级平台、未部署。
+- 先验反例。node tests/mixed.mjs 退出 1，中心落蓝压到封格返回失败。模型修复后 node tests/check.mjs 退出 1，旧断言把 x=11 脚边压蓝误作出界，已区分 x=11 重跳和 x=11.3 全出界。增加虚拟血量断言时旧模型无 health 退出 1，接入后两套模拟退出 0。首次编译 PoolCheck 退出 1，修正 Api.Pack 限定名，重新编译通过。
+- Java 25，从包目录执行。$out 是新建的空目录，$jar 是上述预览 JAR，$gson 指向 Gson，$old 指向含 1.0.1 原件的 0.2.0-rc.5 目录。更早的 SeatCheck 用 1.0.1 candidate-01 与原 0.1.0-rc.53 十包，仍通过。历史 1.0.1 模拟源码见 7167e0b。
+
+~~~powershell
+$zip='releases/1.0.2/candidate-01/dropzone.zip'
+$pkg='io.github.jiaotianjian67.smallgame'
+javac -cp "$jar;$gson" -d $out tests/PackCheck.java tests/SeatCheck.java tests/MixedCheck.java tests/PoolCheck.java
+java -ea -cp "$jar;$gson;$out" "$pkg.PoolCheck" $out $zip $old
+java -ea -cp "$old/smallgame-0.2.0-rc.5.jar;$gson;$out" "$pkg.PoolCheck" $out $zip $old reject
+node tests/check.mjs
+node tests/mixed.mjs
+~~~
+
+实际 Packs/Game 离线，合成 Foot、内存 Effects。三模式 1–16 人 48 局耗尽、192 次整房换边、同刻先判混合重跳再封格、压边与格线、超时只扣分、截止刻四档并列和独胜、旧十包升级与回退均通过。rc.5 拒绝新包并保留原十包。预览 #175 单接口夹具仅作过渡，不交付。
+
+一命模式验证 20→18→0，踩封格与出界交替扣血，余血不同同分并列，截止刻高分死亡者被排除，同刻全灭无冠军，仅剩一人仍继续到 1800 tick。未测正式核心、真人操作、延迟闪回、双端血量和结算显示、真实背包与生命保护、重连及清场，待主线安排。

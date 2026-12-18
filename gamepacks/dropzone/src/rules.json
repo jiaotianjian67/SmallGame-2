@@ -16,37 +16,39 @@
     {
       "id": "classic",
       "label": "经典",
-      "description": "3 条命，超时扣命。踩封格或出界只扣 1 分。池空比积分再比余命。",
+      "description": "90 秒，纯非水扣 1 分，最低 0 分。池空提前结算，最高分并列获胜。",
       "landing": {
         "window": 100,
-        "lives": 3,
-        "limit": 0,
-        "penalty": 1,
-        "keepLifeOnBadLanding": true
+        "mixedLanding": true,
+        "lives": 0,
+        "limit": 1800,
+        "penalty": 1
       }
     },
     {
       "id": "one",
       "label": "一命",
-      "description": "仅 1 命，超时淘汰。踩封格或出界只扣 1 分。池空比积分。",
+      "description": "90 秒，初始 20 血。纯非水扣 2 血和 1 分，血量归零出局。存活者最高分并列获胜。",
       "landing": {
         "window": 100,
-        "lives": 1,
-        "limit": 0,
-        "penalty": 1,
-        "keepLifeOnBadLanding": true
+        "mixedLanding": true,
+        "lives": 0,
+        "limit": 1800,
+        "health": 20,
+        "damage": 2,
+        "penalty": 1
       }
     },
     {
       "id": "race",
       "label": "积分竞速",
-      "description": "90 秒不限命，失误扣 1 分，最低 0 分。最高分获胜。",
+      "description": "90 秒不限血量，失误扣 1 分，最低 0 分。最高分并列获胜。",
       "landing": {
         "window": 100,
+        "mixedLanding": true,
         "lives": 0,
         "limit": 1800,
-        "penalty": 1,
-        "keepLifeOnBadLanding": true
+        "penalty": 1
       }
     }
   ]
