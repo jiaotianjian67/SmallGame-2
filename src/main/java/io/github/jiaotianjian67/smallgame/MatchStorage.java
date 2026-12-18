@@ -155,6 +155,8 @@ final class MatchStorage {
         return bag.pending.isEmpty() ? Result.APPLIED : Result.QUEUED;
     }
     private void flush(Bag bag) {
+        // An award must not invalidate an in-flight cursor placement.
+        if(bag.slots[CURSOR]!=null)return;
         while (!bag.pending.isEmpty()) {
             Stack[] next=bag.slots.clone();
             for (Stack stack:bag.pending.getFirst().groups()) {

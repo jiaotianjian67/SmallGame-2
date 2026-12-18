@@ -137,7 +137,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         }
         if(result==MatchStorage.Result.REJECTED||result==MatchStorage.Result.NOTICE_REQUIRED)
             throw new IllegalStateException("补给事务失败");
-        if(result==MatchStorage.Result.QUEUED)Platform.tell(p,"背包已满，补给已整份暂存");
+        if(result==MatchStorage.Result.QUEUED)Platform.tell(p,bags.get(id,41)==null?"背包已满，补给已整份暂存":"正在整理，放下手中物品后补发");
         if(tier==-1)return;
         if(tier>=0)room.game.previewTier.remove(id);
         var plan=room.game.supply;

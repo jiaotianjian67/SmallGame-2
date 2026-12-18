@@ -38,7 +38,11 @@ public final class InventoryLock {
         var storage=SupplyRuntime.active(p);
         if(storage!=null&&menu==p.inventoryMenu){
             try{storage.click(p,packet,SmallGame.live.now);}
-            finally{SmallGame.live.display(p);menu.sendAllDataToRemote();}
+            finally{
+                int before=menu.getStateId();
+                SmallGame.live.display(p);
+                if(menu.getStateId()==before)menu.sendAllDataToRemote();
+            }
             return true;
         }
         boolean valid=(platform||menu==p.inventoryMenu)&&packet.containerId()==menu.containerId

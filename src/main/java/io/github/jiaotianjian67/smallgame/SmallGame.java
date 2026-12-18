@@ -147,6 +147,15 @@ public final class SmallGame implements ModInitializer {
         try{
             if(run.rewards==null||!run.rewards.use(p,live.now))run.place(p,packet.getHitResult(),live.now);
             live.display(p);
+            // Reconcile predicted placement even on a rejected write with unchanged inventory.
+            live.sessions.get(p.getUUID()).bar.resendSelected(p);
+            var hit=packet.getHitResult();
+            var base=hit.getBlockPos();
+            if(base.closerToCenterThan(p.getEyePosition(),6)){
+                var adjacent=base.relative(hit.getDirection());
+                if(p.level().hasChunkAt(base))p.connection.send(new ClientboundBlockUpdatePacket(p.level(),base));
+                if(p.level().hasChunkAt(adjacent))p.connection.send(new ClientboundBlockUpdatePacket(p.level(),adjacent));
+            }
         }
         catch(RuntimeException ex){LOG.error("Build aborted",ex);live.finish(run.room,false);}
         return true;
