@@ -36,6 +36,25 @@ public final class LandingCheck {
         return new Sample(new Feet(x,1,z),new Feet(x,-1,z),false);
     }
     static Input jump(int id,int n){return new Input(id,n,new Jump());}
+    static void penalty(){
+        for(int lives:new int[]{0,1,3})for(boolean keep:new boolean[]{false,true}){
+            var g=new LandingRound(11,40,1,100,lives,lives==0?1800:0,c->true,1,keep);
+            g.step(1,List.of(jump(0,1)));
+            assert g.step(2,List.of(new Input(0,1,at(2,2)))).get(0)==SUCCESS;
+            g.step(3,List.of(jump(0,2)));
+            assert g.step(4,List.of(new Input(0,2,at(2,2)))).get(0)==CLOSED;
+            assert g.player(0).points==0;
+            assert g.player(0).lives==(lives==0?-1:keep?lives:lives-1);
+            if(!keep)continue;
+            g.step(5,List.of(jump(0,3)));
+            var fast=new Sample(new Feet(-1,1,2),new Feet(-1,-4,2),false);
+            assert g.step(6,List.of(new Input(0,3,fast))).get(0)==OUTSIDE;
+            assert g.player(0).points==0&&g.player(0).lives==(lives==0?-1:lives);
+            g.step(7,List.of(jump(0,4)));
+            assert g.step(8,List.of(new Input(0,4,new Miss()))).get(0)==MISSED;
+            assert g.player(0).lives==(lives==0?-1:lives-1);
+        }
+    }
     static void contest(boolean reverse) {
         Set<Integer> changes=new HashSet<>();
         var game=new LandingRound(11,40,3,100,3,0,changes::addAll);
@@ -102,6 +121,7 @@ public final class LandingCheck {
         }
         if(!LandingCheck.class.desiredAssertionStatus()) throw new AssertionError("需要 -ea");
         arena();
+        penalty();
         contest(true);
         contest(false);
         clocks();

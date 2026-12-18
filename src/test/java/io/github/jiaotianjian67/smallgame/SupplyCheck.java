@@ -97,6 +97,9 @@ public final class SupplyCheck {
         bag.damage(id,2,10);
         assert bag.grant(id,new Stack("shield",1))&&bag.get(id,2).wear()==1&&bag.get(id,3).wear()==0;
         try{MatchReport.supplies(new int[10]);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        var notice=SupplyRuntime.Notice.merge(null,"第一项",20);
+        assert SupplyRuntime.Notice.merge(notice,"第二项",20).text().equals("第一项 · 第二项");
+        assert SupplyRuntime.Notice.merge(notice,"第二项",21).text().equals("第二项");
         var invalidStats=new int[11];
         invalidStats[10]=-1;
         try{MatchReport.supplies(invalidStats);throw new AssertionError();}catch(IllegalArgumentException expected){}

@@ -19,12 +19,14 @@ final class LandingMatch {
     private final Map<UUID,Feet> previous=new HashMap<>();
     private final Map<UUID,LandingArena.Side> turns=new HashMap<>();
     private final Set<Integer> changed=new TreeSet<>();
-    record Settings(int window,int lives,int limit,int penalty){}
+    record Settings(int window,int lives,int limit,int penalty,boolean keepLifeOnBadLanding){}
     static Settings settings(JsonObject m){
-        keys(m,"window lives limit penalty");
+        keys(m,"window lives limit penalty keepLifeOnBadLanding");
+        var keep=m.get("keepLifeOnBadLanding");
+        check(keep==null||keep.isJsonPrimitive()&&keep.getAsJsonPrimitive().isBoolean(),"keepLifeOnBadLanding 须为布尔");
         int lives=exact(m,"lives",0,16);
         return new Settings(exact(m,"window",20,600),lives,lives==0?exact(m,"limit",20,72000):exact(m,"limit",0,0),
-            m.has("penalty")?exact(m,"penalty",0,100):lives==0?1:0);
+            m.has("penalty")?exact(m,"penalty",0,100):lives==0?1:0,keep!=null&&keep.getAsBoolean());
     }
     static void validate(JsonObject arena){
         int n=exact(arena,"size",9,15);
@@ -64,7 +66,7 @@ final class LandingMatch {
         var m=rules.getAsJsonArray("modes").asList().stream().map(x->x.getAsJsonObject())
             .filter(x->str(x,"id").equals(mode)).findFirst().orElseThrow();
         Settings s=settings(m.getAsJsonObject("landing"));
-        round=new LandingRound(size,height,ids.size(),s.window,s.lives,s.limit,changed::addAll,s.penalty);
+        round=new LandingRound(size,height,ids.size(),s.window,s.lives,s.limit,changed::addAll,s.penalty,s.keepLifeOnBadLanding);
         resets.addAll(ids);
     }
     Player player(UUID id){return round.player(seats.indexOf(id));}
@@ -110,7 +112,7 @@ final class LandingMatch {
                 p.air=false;
                 p.jumps--;
             }else if(p.air){
-                if(b.y()<-3||a==null)event=new Miss();
+                if(a==null||b.y()<-3&&a.y()<=0)event=new Miss();
                 else event=new Sample(a,b,false);
             }else if(!overDeck)event=new Jump();
             else if(f.grounded()&&Math.abs(b.y()-height)<=.01&&turns.containsKey(id)){

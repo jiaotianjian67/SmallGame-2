@@ -173,7 +173,13 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         var busy=new HashSet<>(threats);
         for(var o:owned.values())busy.add(local(o.entity));
         routes=8;
-        for(var o:owned.values()){
+        var order=new java.util.ArrayList<>(owned.values());
+        if(match.settings.wander()&&order.size()>8){
+            routeOffset=Math.floorMod(routeOffset,order.size());
+            java.util.Collections.rotate(order,-routeOffset);
+            routeOffset=(routeOffset+8)%order.size();
+        }
+        for(var o:order){
             boolean held=frozen.containsKey(o.entity.getUUID());
             if(o.flight!=null&&o.flight.airborne){
                 advanceJump(o,held);
@@ -182,7 +188,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
             if(match.settings.pickPercent()>100)boxes.sync(o.entity,match.settings.pickPercent(),players,o.entity.tracking);
         }
     }
-    private int routes;
+    private int routes,routeOffset;
     private static final class Flight {
         final Random jumps;
         int nextHop;
@@ -334,7 +340,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         if(evade&&o.flight!=null)path.goal=null;
         if(path.goal==null||now>=path.until||lure!=null){
             if(match.settings.wander()&&routes==0){
-                if(path.goal==null||lure!=null)return;
+                if(path.goal==null)return;
             }else{
                 routes--;
                 path.choose(w.getBbWidth()>1?layout.wide:layout.roads,here,busy,threats,lure,match.settings.wander());

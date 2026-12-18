@@ -43,7 +43,14 @@ final class SupplyRuntime implements SupplyClock.Sink {
     private record Ground(Vec3 pos,long born,UUID owner){}
     private final Map<UUID,Ground> ground=new LinkedHashMap<>();
     private long serial;
-    private record Notice(String text,long until){}
+    record Notice(String text,long until){
+        static Notice merge(Notice old,String next,long tick){
+            String value=old!=null&&old.until==tick+40?old.text+" · "+next:next;
+            if(value.codePointCount(0,value.length())>96)
+                value=value.substring(0,value.offsetByCodePoints(0,92))+"§r…";
+            return new Notice(value,tick+40);
+        }
+    }
     private final Map<UUID,Notice> notices=new HashMap<>();
     String notice(UUID id,long now){
         var n=notices.get(id);
@@ -143,7 +150,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
             if(level==4)for(var viewer:present.values())Platform.tell(viewer,p.getScoreboardName()+" 获得传说物资 · "+name);
         }
         String label=result==MatchStorage.Result.QUEUED?"暂存 ":"获得 ";
-        notices.put(id,new Notice(label+String.join(" · ",parts),SmallGame.live.now+40));
+        notices.put(id,Notice.merge(notices.get(id),label+String.join(" · ",parts),SmallGame.live.now));
     }
     public void preview(UUID id,int tier,long due){
         room.game.previewTier.put(id,colors.get(tier));

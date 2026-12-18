@@ -43,6 +43,7 @@ final class LandingRound {
     private final int size,height,window,limit;
     final Map<Integer,Integer> owners=new HashMap<>();
     private final int penalty;
+    private final boolean keepLifeOnBadLanding;
     private final Set<Integer> closed=new HashSet<>();
     private final Commit commit;
     private final List<Player> seats=new ArrayList<>();
@@ -56,6 +57,10 @@ final class LandingRound {
         this(size,height,players,window,lives,limit,commit,limit>0?1:0);
     }
     LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit,int penalty) {
+        this(size,height,players,window,lives,limit,commit,penalty,false);
+    }
+    LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit,int penalty,boolean keepLifeOnBadLanding) {
+        this.keepLifeOnBadLanding=keepLifeOnBadLanding;
         if(penalty<0||penalty>100)throw new IllegalArgumentException("landing.penalty 范围 0–100");
         this.penalty=penalty;
         if(size<3 || size>15 || size%2==0 || height<30 || height>50 || players<1 || players>16
@@ -148,9 +153,10 @@ final class LandingRound {
             else {
                 p.failures++;
                 p.streak=0;
-                int loss=reason==Reason.CLOSED||reason==Reason.OUTSIDE?penalty:limit>0?1:0;
+                boolean badLanding=reason==Reason.CLOSED||reason==Reason.OUTSIDE;
+                int loss=badLanding?penalty:limit>0?1:0;
                 p.points=Math.max(0,p.points-loss);
-                if(limit==0)p.lives--;
+                if(limit==0&&!(badLanding&&keepLifeOnBadLanding))p.lives--;
             }
             p.air=false;
             p.attempt++;
