@@ -68,6 +68,35 @@ public final class ZonesCheck {
         CapabilitiesCheck.write(Files.createDirectories(root.resolve("packs")).resolve("zone_test.zip"),fixture());
         var packs=new Packs(root);packs.reload();
         Pack pack=Objects.requireNonNull(packs.all().get("zone_test"),"fixture rejected");
+        for(String type:List.of("raise","collapse")){
+            var json=fixture();
+            json.getAsJsonObject("manifest").getAsJsonArray("requires").add("rules:zone_terrain");
+            json.getAsJsonObject("rules").getAsJsonObject("zones").addProperty("terrain",type);
+            var root2=Files.createTempDirectory("terrain");
+            CapabilitiesCheck.write(Files.createDirectories(root2.resolve("packs")).resolve("zone_test.zip"),json);
+            var registry=new Packs(root2);
+            var report=registry.reload();
+            assert registry.all().size()==1:report;
+            var match=new Game(registry.all().get("zone_test"),List.of(A),0,1);
+            match.project(new Probe());
+            var changed=new HashSet<Pos>();
+            var sink=new Effects(){
+                public void block(Pos p,String id){throw new AssertionError();}
+                public void particle(Pos p){}
+                public boolean terrain(Pos p,boolean raised){
+                    assert raised==type.equals("raise");
+                    assert changed.add(p);
+                    return true;
+                }
+            };
+            for(int i=1;i<600;i++){
+                int before=changed.size();
+                match.tick(i,Map.of(),sink);
+                assert changed.size()-before<=16;
+            }
+            assert !changed.isEmpty()&&changed.size()<=match.board().cells().size();
+            for(Pos p:changed)assert match.zones.height(p)==(type.equals("raise")?1:0);
+        }
         var solo=new Game(pack,List.of(A),0,1);
         var probe=new Probe();
         solo.rebase(100);solo.project(probe);

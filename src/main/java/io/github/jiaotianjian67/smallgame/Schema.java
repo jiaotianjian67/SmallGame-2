@@ -126,7 +126,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:territory","items:floor_tool","rules:territory","items:area_tools","rules:area_events","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:territory","items:floor_tool","rules:territory","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -687,6 +687,9 @@ final class Schema {
                 &&arena.get("layers").getAsJsonPrimitive().isNumber()&&exact(arena,"layers",1,1)==1
                 &&events.size()==1&&!grants&&!staged,"rules.zones 仅支持静态单层、fall 淘汰且不发道具");
             Zones.parse(r.get("zones"));
+            if(r.getAsJsonObject("zones").has("terrain"))
+                check(required.contains("rules:zone_terrain")&&cells<=1024&&r.getAsJsonObject("zones").has("heightTenths"),
+                    "动态落区需 rules:zone_terrain、最多1024格并指定 heightTenths");
             check(!r.getAsJsonObject("zones").has("materials")||required.contains("effects:zone_materials"),"缺少 effects:zone_materials");
             check(fields.add("phase"),"rules.zones 占用 phase");
         }

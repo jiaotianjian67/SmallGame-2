@@ -367,6 +367,26 @@ public final class Arenas {
         void require(Pos p) {
             if (!live || !originals.containsKey(p)) throw new IllegalStateException("无效场地写入");
         }
+        private final Set<Pos> altered=new HashSet<>();
+        @Override public boolean terrain(Pos p,boolean raise){
+            if(!built||!live||p.y()!=0||expected==null||!board.cells().containsKey(p)||altered.contains(p))return false;
+            var base=expected.get(p);
+            if(base==null||base.isAir()||base.hasBlockEntity()||world.getBlockState(at(p))!=base)return false;
+            Pos above=new Pos(p.x(),1,p.z());
+            var b=at(above);
+            if(!world.getBlockState(b).isAir()||!world.getBlockState(b.above()).isAir()
+                ||!world.getBlockState(b.above(2)).isAir()||!world.getEntities(null,new net.minecraft.world.phys.AABB(b)).isEmpty())return false;
+            if(raise){
+                if(originals.containsKey(above))return false;
+                originals.put(above,world.getBlockState(b));
+                placed.addLast(above);
+                expected.put(above,base);
+                altered.add(above);
+                put(world,b,base);
+            }else block(p,"minecraft:air");
+            altered.add(p);
+            return true;
+        }
         @Override public void block(Pos p, String id) {
             require(p);
             BlockPos b = at(p);
@@ -482,8 +502,8 @@ public final class Arenas {
                     && world.getBlockState(b.above(2)).isAir() && world.getWorldBorder().isWithinBounds(b);
         }
         void checkOwned(Pos p,BlockPos b) {
-            if(board.islandBoundary()>0&&built&&expected.containsKey(p)){
-                if(world.getBlockState(b)!=expected.get(p))throw new IllegalStateException("柱群遭修改，隔离 "+b);
+            if((board.islandBoundary()>0||altered.contains(p))&&built&&expected.containsKey(p)){
+                if(world.getBlockState(b)!=expected.get(p))throw new IllegalStateException("临时场地遭修改，隔离 "+b);
                 return;
             }
             if(cover!=null){

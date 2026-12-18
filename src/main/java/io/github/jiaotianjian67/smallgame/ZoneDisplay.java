@@ -27,7 +27,7 @@ final class ZoneDisplay implements Zones.Sink {
         config=room.game.zones.config;
         center=Arenas.center(room.slot);
     }
-    private BlockPos floor(Pos p){return center.offset(p.x(),0,p.z());}
+    private BlockPos floor(Pos p){return center.offset(p.x(),room.game.zones.height(p),p.z());}
     private ServerPlayer viewer(UUID id){
         if(!room.members.containsKey(id)||room.offline.containsKey(id))return null;
         var p=room.matchLevel.getServer().getPlayerList().getPlayer(id);
@@ -60,7 +60,7 @@ final class ZoneDisplay implements Zones.Sink {
     private void spawn(List<Packet<? super ClientGamePacketListener>> out,Zones.Batch b,long tick){
         int remaining=(int)Math.min(b.descent(),b.due()-tick);
         for(var e:models.get(b)){
-            double y=center.getY()+1+config.height()*(double)remaining/b.descent();
+            double y=floor(new Pos((int)e.getX()-center.getX(),0,(int)e.getZ()-center.getZ())).getY()+1+config.height()*(double)remaining/b.descent();
             out.add(new ClientboundAddEntityPacket(e.getId(),e.getUUID(),e.getX(),y,e.getZ(),0,0,e.getType(),0,Vec3.ZERO,0));
             e.setPosRotInterpolationDuration(remaining);
             out.add(new ClientboundSetEntityDataPacket(e.getId(),Objects.requireNonNull(e.getEntityData().getNonDefaultValues())));
@@ -68,7 +68,7 @@ final class ZoneDisplay implements Zones.Sink {
     }
     private void descend(List<Packet<? super ClientGamePacketListener>> out,Zones.Batch b){
         for(var e:models.get(b)){
-            e.snapTo(e.getX(),center.getY()+1,e.getZ(),0,0);
+            e.snapTo(e.getX(),floor(new Pos((int)e.getX()-center.getX(),0,(int)e.getZ()-center.getZ())).getY()+1,e.getZ(),0,0);
             out.add(ClientboundEntityPositionSyncPacket.of(e));
         }
     }

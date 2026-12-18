@@ -143,6 +143,7 @@ public final class Game {
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
                 arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary,territory!=null);
         zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
+        if(zones!=null&&rules.getAsJsonObject("zones").has("terrain"))zones.terrain=str(rules.getAsJsonObject("zones"),"terrain");
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
         emit("start",null,null,null,Map.of());
     }
@@ -377,6 +378,7 @@ public final class Game {
         if(zones!=null){
             for(UUID id:zones.tick(now-start,feet,projection,limit==0||now<limit))
                 eliminate(id,now,zones.config.reason());
+            zones.applyTerrain(feet,effects);
         }
         for(UUID id:roster) {
             Foot f=feet.get(id);

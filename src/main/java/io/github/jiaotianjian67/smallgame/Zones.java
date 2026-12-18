@@ -32,7 +32,8 @@ final class Zones {
         try{
             check(value.isJsonObject(),"须为对象");
             var o=value.getAsJsonObject();
-            keys(o,"height heightTenths material materials reason stages");
+            keys(o,"height heightTenths material materials reason stages terrain");
+            if(o.has("terrain"))check(Set.of("raise","collapse").contains(str(o,"terrain")),"terrain 应为 raise 或 collapse");
             int height=o.has("height")?exact(o,"height",3,12):8;
             int reach=o.has("heightTenths")?exact(o,"heightTenths",1,20):0;
             String material=o.has("material")?str(o,"material"):"sand";
@@ -112,6 +113,48 @@ final class Zones {
             near.removeIf(q->!board.cells().containsKey(q)||!ArenaGeometry.inside(board,q.x()+.5,q.z()+.5));
             exits.put(p,near);
         }
+    }
+    String terrain="";
+    private final Set<Pos> changed=new HashSet<>();
+    private Set<Pos> impacts=Set.of();
+    int height(Pos p){return terrain.equals("raise")&&changed.contains(p)?1:0;}
+    private boolean connectedWithout(Pos skip){
+        if(floor.size()<=2)return false;
+        var todo=new ArrayDeque<Pos>();
+        var seen=new HashSet<Pos>();
+        for(Pos p:floor)if(!p.equals(skip)&&ArenaGeometry.inside(board,p.x()+.5,p.z()+.5)){todo.add(p);break;}
+        while(!todo.isEmpty()){
+            var p=todo.removeFirst();
+            if(!seen.add(p))continue;
+            for(Pos q:exits.get(p))if(!q.equals(skip)&&exits.containsKey(q))todo.addLast(q);
+        }
+        for(Pos p:floor)if(!p.equals(skip)&&!seen.contains(p)&&exits.get(p).stream().noneMatch(seen::contains))return false;
+        return !seen.isEmpty();
+    }
+    void applyTerrain(Map<UUID,Foot> feet,Effects effects){
+        if(terrain.isEmpty()||effects==null)return;
+        var reserved=new HashSet<Pos>();
+        for(var b:active)for(Pos p:b.cells){
+            reserved.add(p);
+            reserved.addAll(exits.get(p));
+        }
+        int checks=0;
+        boolean raise=terrain.equals("raise");
+        for(Pos p:impacts){
+            if(changed.contains(p)||reserved.contains(p)||!exits.containsKey(p))continue;
+            if(++checks>16)break;
+            if(feet.values().stream().anyMatch(f->f.maxX()>p.x()&&f.minX()<p.x()+1
+                &&f.maxZ()>p.z()&&f.minZ()<p.z()+1))continue;
+            if(!raise&&!connectedWithout(p))continue;
+            if(!effects.terrain(p,raise))continue;
+            changed.add(p);
+            if(!raise){
+                floor.remove(p);
+                exits.remove(p);
+                exits.values().forEach(list->list.remove(p));
+            }
+        }
+        impacts=Set.of();
     }
     String phase(){return config.stages.get(stage).label;}
     private Set<Pos> sample(Stage s,int budget){
@@ -197,9 +240,10 @@ final class Zones {
         }
         if(sink==null)return Set.of();
         sink.frame(t,List.copyOf(active),landed.keySet());
+        if(!terrain.isEmpty())impacts=landed.keySet();
         var hits=new HashSet<UUID>();
         if(!landed.isEmpty())feet.forEach((id,f)->{
-            if(!ArenaGeometry.inside(board,f.x(),f.z())||!exposed(f.y(),1,config.heightTenths))return;
+            if(!ArenaGeometry.inside(board,f.x(),f.z())||!exposed(f.y(),1+height(cell(f.x(),f.z())),config.heightTenths))return;
             Long start=landed.get(cell(f.x(),f.z()));
             if(start!=null&&sink.shown(id,start))hits.add(id);
         });
