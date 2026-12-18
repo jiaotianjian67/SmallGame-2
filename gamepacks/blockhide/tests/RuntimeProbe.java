@@ -74,12 +74,23 @@ public final class RuntimeProbe {
     static void copyViews(Api.Pack pack,int n){
         var ids=new ArrayList<UUID>();
         for(int i=0;i<n;i++)ids.add(new UUID(1,i));
-        var m=new Game(pack,ids,0,23).search;
+        var loaded=new Game(pack,ids,0,23);
+        var gameBoard=loaded.board();
+        var m=loaded.search;
         var r=m.round;
         int h=0,s=0;
         while(!r.hiding(h))h++;
         while(!r.seats[s].initialSeeker)s++;
         var source=Map.copyOf(m.decor);
+        var cells=gameBoard.cells();
+        assert cells.keySet().containsAll(source.keySet());
+        var surfaces=new TreeSet<String>();
+        for(var e:cells.entrySet()){
+            if(!source.containsKey(e.getKey()))surfaces.add(e.getValue());
+        }
+        assert surfaces.equals(Set.of("minecraft:white_wool","minecraft:green_wool")):surfaces;
+        for(String type:surfaces)assert source.values().stream().anyMatch(shape->type.equals("minecraft:"+shape.block()));
+        System.out.println("PASS board n="+n+" decor="+source.size()+" base="+(cells.size()-source.size()));
         int tick=0;
         for(var shape:source.values()){
             r.begin(++tick);

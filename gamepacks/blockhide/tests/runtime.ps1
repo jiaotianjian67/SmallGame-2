@@ -1,7 +1,22 @@
-param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[string]$Candidate,[switch]$Rc47)
+param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[string]$Candidate,[switch]$Rc47,[switch]$Rc48)
 $ErrorActionPreference='Stop'
 $base=(Resolve-Path $Core).Path
-if($Rc47){
+if($Rc48){
+    if($Candidate -or $Rc47){throw 'rc.48 仅独立回归'}
+    $jar="$base/dist/0.1.0-rc.48/smallgame-0.1.0-rc.48.jar"
+    if((Get-FileHash $jar).Hash -ne '533B97D0BBF062F606275C3383131442ACF8A5CB3104EF7AB31980A97EA7F1BB'){throw 'rc.48 摘要错误'}
+    $archive=[IO.Compression.ZipFile]::OpenRead($jar)
+    try {
+        foreach($slot in 1,2,3,8){
+            $reader=[IO.StreamReader]::new($archive.GetEntry("assets/smallgame/items/tool_$slot.json").Open())
+            try {$model=($reader.ReadToEnd()|ConvertFrom-Json).model} finally {$reader.Dispose()}
+            if($model.property -ne 'minecraft:display_context' -or $model.cases.Count -ne 1 -or
+                $model.cases[0].when -ne 'gui' -or !$model.cases[0].model.model -or
+                $model.fallback.type -ne 'minecraft:empty'){throw "模型配置错误 $slot"}
+        }
+    } finally {$archive.Dispose()}
+    Write-Output 'PASS 4 GUI-only model definitions'
+}elseif($Rc47){
     if($Candidate){throw '基线回归不能归档'}
     $jar="$base/dist/0.1.0-rc.47/smallgame-0.1.0-rc.47.jar"
     if((Get-FileHash $jar).Hash -ne 'DFF0E49D9B6EEC00CB7834EFE2629A563646A4C81DCE15B9057349DF5BD1CE96'){throw 'rc.47 摘要错误'}
@@ -26,8 +41,9 @@ try {
         & "$JavaHome/bin/java.exe" -ea "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" -cp ".;$cp" "io.github.jiaotianjian67.smallgame.$test" "$PSScriptRoot/../src"
         if($LASTEXITCODE){throw "$test 失败"}
     }
-    if($Rc47){
-        if((Get-FileHash packs/blockhide.zip).Hash -ne (Get-FileHash "$base/dist/0.1.0-rc.47/blockhide.zip").Hash){throw '与 rc.47 交付包不一致'}
+    if($Rc47 -or $Rc48){
+        $folder=Split-Path -Parent $jar
+        if((Get-FileHash packs/blockhide.zip).Hash -ne (Get-FileHash "$folder/blockhide.zip").Hash){throw '与交付包不一致'}
     }
     $old="$base/dist/0.1.0-rc.42/smallgame-0.1.0-rc.42.jar"
     if((Get-FileHash $old).Hash -ne '0504E8B820CD49239BCDEE91E567D1FD76B62601ED0BC97C28F3B9B4380F9C18'){throw 'rc.42 摘要错误'}
