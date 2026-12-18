@@ -15,7 +15,7 @@ final class SupplyPlan {
     final List<Phase> phases=new ArrayList<>();
     final List<Stack> initial=new ArrayList<>();
     final Map<Integer,List<Stack>> bySeat=new HashMap<>();
-    final int buildReduction,guaranteedBuild;
+    final int buildReduction,guaranteedBuild,eventInterval;
     final SurvivalPlan survival;
     final Map<String,Item> allowed=new HashMap<>();
     final boolean shared,building,rewards;
@@ -50,13 +50,17 @@ final class SupplyPlan {
         return a;
     }
     SupplyPlan(JsonObject spec,JsonObject mode,String modeId,Set<String> modes){
-        keys(spec,"pool initial phases shared building survival rewards");
+        keys(spec,"eventInterval pool initial phases shared building survival rewards");
         rewards=spec.has("rewards");
         if(rewards)check(spec.get("rewards") instanceof JsonPrimitive p&&p.isBoolean()&&p.getAsBoolean(),"rewards 须显式为 true");
         building=spec.has("building");
         if(building)check(spec.get("building") instanceof JsonPrimitive b&&b.isBoolean()&&b.getAsBoolean(),"building 只能显式启用");
-        if(mode!=null)keys(mode,"phases shared initial buildReduction survival");
+        if(mode!=null)keys(mode,"eventInterval phases shared initial buildReduction survival");
         if(mode!=null&&mode.has("survival"))check(spec.has("survival"),"模式生存规则需基础 survival");
+        var eventSpec=mode!=null&&mode.has("eventInterval")?mode:spec;
+        eventInterval=eventSpec.has("eventInterval")?exact(eventSpec,"eventInterval",300,72000):0;
+        check(eventInterval==0||spec.has("eventInterval")&&exact(spec,"eventInterval",300,72000)%100==0&&eventInterval%100==0,
+            "事件间隔需基础配置和整百 tick");
         var survivalSpec=mode!=null&&mode.has("survival")?mode:spec;
         survival=survivalSpec.has("survival")?SurvivalPlan.read(survivalSpec.getAsJsonObject("survival")):null;
         if(survival!=null&&survival.risingLava())check(spec.getAsJsonObject("survival").has("risingLava"),"模式熔岩需要基础 risingLava");
@@ -132,6 +136,8 @@ final class SupplyPlan {
                 && base.stream().anyMatch(x->!Set.of("build","fun").contains(x.category)),
                 "rules.supply 每阶段须有常驻低档建筑(≥"+guaranteedBuild+")与非娱乐非建筑候选");
         }
+        if(eventInterval!=0)check(initial.isEmpty()&&guaranteedBuild==1&&!allowed.containsKey("hourglass")
+            &&phases.stream().allMatch(x->x.interval==100),"事件需要空初始、单件池、100 tick 间隔且不含 hourglass");
     }
     static SupplyPlan read(JsonObject rules,String mode){
         var ids=new HashSet<String>();
@@ -179,10 +185,18 @@ final class SupplyPlan {
         final Deque<Entry> history=new ArrayDeque<>();
         Deck(long seed){rng=new Random(seed);}
         int lucky;
+        boolean needsBuild(){
+            return history.size()>=2&&history.stream().limit(2).noneMatch(e->e.category.equals("build"));
+        }
+        Award take(Entry x){
+            history.addFirst(x);
+            if(history.size()>6)history.removeLast();
+            return new Award(new Stack(x.key,1),x.tier);
+        }
         Award draw(long tick){
             var last=history.peekFirst();
             var previous=history.stream().skip(1).findFirst().orElse(null);
-            boolean force=previous!=null&&!last.category.equals("build")&&!previous.category.equals("build");
+            boolean force=needsBuild();
             int[] w=phase(tick).weights.clone(),totals=new int[5];
             if(lucky>0){lucky--;for(int i=2;i<5;i++)w[i]*=2;}
             var eligible=new ArrayList<Entry>();

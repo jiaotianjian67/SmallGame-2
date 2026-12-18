@@ -427,3 +427,7 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 ### 收缩与熔岩面（0.2.0-dev.4）
 
 在 arena:pillars 上声明 rules:rising_lava，在基础和需要的模式 survival 各设 risingLava=true。沿用 curve（局部高度，Y160 为零），从常规半程线性缩至加时末 finalRadius。保护期后每 20 tick 圈外扣 2、脚低于熔岩面扣 4，重叠取高，独立于 PvP 和 damage。跌出玻璃底仍淘汰。房间私有岩浆块展示，不改世界流体。
+
+### 单轮随机补给事件（0.2.0-dev.5）
+
+声明 items:supply_events，基础 supply.eventInterval 为 300–72000 的整百 tick，模式 supply 可覆盖。空初始、全池单件、每阶段间隔 100，不含 hourglass。随机事件不连重，建筑和同物只覆盖本轮低档抽取，保底优先，预告锁定。低重力持续 100 tick，重力减半。同步模式不抽同物。

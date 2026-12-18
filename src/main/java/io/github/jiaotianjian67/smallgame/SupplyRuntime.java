@@ -7,6 +7,8 @@ import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.particles.ParticleTypes;
 import io.github.jiaotianjian67.smallgame.MatchStorage.Stack;
@@ -19,6 +21,22 @@ final class SupplyRuntime implements SupplyClock.Sink {
     final List<UUID> seats;
     final SupplyRewards rewards;
     final SupplyActions actions=new SupplyActions(this);
+    private static final Identifier GRAVITY=Identifier.parse("smallgame:supply_gravity");
+    private long gravityEnd=-1;
+    private static void gravity(ServerPlayer p,boolean enable){
+        var attr=p.getAttribute(Attributes.GRAVITY);
+        if(attr==null||enable==(attr.getModifier(GRAVITY)!=null))return;
+        if(enable)attr.addTransientModifier(new AttributeModifier(GRAVITY,-.5,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        else attr.removeModifier(GRAVITY);
+    }
+    public void event(SupplyClock.Event event,long tick){
+        String label=switch(event){
+            case BUILD -> "本轮事件 · 建筑补给";
+            case SAME -> "本轮事件 · 全员同物";
+            case GRAVITY -> {gravityEnd=tick+100;yield "本轮事件 · 低重力 5 秒";}
+        };
+        for(var p:present.values())Platform.tell(p,label);
+    }
     private int particles;
     boolean particle(){return particles++<16;}
     void count(UUID id,int index){room.game.supplyStats.computeIfAbsent(id,x->new int[11])[index]++;}
@@ -39,6 +57,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
     void disconnect(ServerPlayer player){
         UUID id=player.getUUID();
         if(lava!=null&&room.pvp())disconnectedHP.put(id,player.getHealth());
+        gravity(player,false);
         present.remove(id);
         waterViewsOnDisconnect(id);
     }
@@ -82,7 +101,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
             (BuildLedger.World)arenas.effects(r.pack.id(),r.slot),r.game.board().pillars()):null;
         seats=List.copyOf(r.members.keySet());
         clock=new SupplyClock(plan,seats,r.game.supplySeed);
-        if(!plan.shared){
+        if(!plan.shared&&plan.eventInterval==0){
             var rng=new Random(r.game.supplySeed);
             for(UUID id:seats)clocks.put(id,new SupplyClock(plan,List.of(id),rng.nextLong()));
         }
@@ -261,10 +280,10 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(clear)waterViews.remove(p.getUUID());else waterViews.put(p.getUUID(),Set.copyOf(next));
     }
     void waterViewsOnDisconnect(UUID id){if(lava!=null)lava.detach(id);waterViews.remove(id);mining.remove(id);}
-    void close(){if(lava!=null)lava.close();for(var p:present.values())water(p,true);}
+    void close(){if(lava!=null)lava.close();for(var p:present.values()){gravity(p,false);water(p,true);}}
     void leave(UUID id){
         if(lava!=null)lava.detach(id);
-        if(present.containsKey(id))water(present.get(id),true);
+        if(present.containsKey(id)){gravity(present.get(id),false);water(present.get(id),true);}
         present.remove(id);
         bags.leave(id);
     }
@@ -347,8 +366,13 @@ final class SupplyRuntime implements SupplyClock.Sink {
             if(!room.pvp()&&p.getHealth()!=hp)p.setHealth(hp);
             if(survival.warning(now-room.start))Platform.tell(p,lava!=null?"岩浆即将上涨或安全区缩小，请向中心高处移动":"虚空或边界即将收缩，请向中心高处移动");
         }
+        if(gravityEnd>=0&&now-room.start>=gravityEnd){
+            gravityEnd=-1;
+            for(var p:present.values()){gravity(p,false);Platform.tell(p,"低重力结束");}
+        }
         if(clocks.isEmpty())clock.tick(now-room.start,present.keySet(),this);
         else for(var c:clocks.values())c.tick(now-room.start,present.keySet(),this,seats);
+        if(gravityEnd>=0)for(var p:present.values())gravity(p,true);
         if(rewards!=null){
             rewards.tick(now);
             actions.tick(now);

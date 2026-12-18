@@ -5,7 +5,11 @@ import io.github.jiaotianjian67.smallgame.MatchStorage.Stack;
 
 /** Relative to camera release. Offline seats advance their stream without receiving missed items. */
 final class SupplyClock {
+    enum Event { BUILD, SAME, GRAVITY }
+    private final Random events;
+    private Event pending,previous;
     interface Sink {
+        default void event(Event event,long tick){}
         void issue(UUID id,List<Stack> groups,int tier);
         void preview(UUID id,int tier,long due);
     }
@@ -16,6 +20,7 @@ final class SupplyClock {
     long due,last=-1;
     SupplyClock(SupplyPlan plan,Collection<UUID> seats,long seed){
         this.plan=plan;order=List.copyOf(seats);
+        events=new Random(seed^0xD7A127L);
         var random=new Random(seed);
         var shared=plan.new Deck(seed);
         for(UUID id:seats)decks.put(id,plan.shared?shared:plan.new Deck(random.nextLong()));
@@ -28,6 +33,7 @@ final class SupplyClock {
         last=elapsed;
         if(elapsed>=due){
             lock();
+            if(pending!=null){sink.event(pending,due);previous=pending;pending=null;}
             decks.forEach((id,deck)->{
                 if(!online.contains(id))return;
                 if(due==0&&!plan.initial.isEmpty())sink.issue(id,plan.initial(seats.indexOf(id)),-1);
@@ -50,11 +56,35 @@ final class SupplyClock {
         return true;
     }
     boolean advance(long now,long end){
-        if(plan.shared||due<=now+1||due>=end)return false;
+        if(plan.eventInterval!=0||plan.shared||due<=now+1||due>=end)return false;
         due=now+(due-now+1)/2;
         return true;
     }
     private void lock(){
+        if(!locked.isEmpty())return;
+        if(plan.eventInterval!=0&&due>0&&due%plan.eventInterval==0){
+            var choices=EnumSet.allOf(Event.class);
+            if(plan.shared)choices.remove(Event.SAME);
+            choices.remove(previous);
+            pending=List.copyOf(choices).get(events.nextInt(choices.size()));
+            if(pending!=Event.GRAVITY){
+                var unique=new LinkedHashSet<>(decks.values());
+                boolean build=pending==Event.BUILD||unique.stream().anyMatch(SupplyPlan.Deck::needsBuild);
+                var weights=plan.phase(due).weights();
+                var pool=plan.entries.stream().filter(x->x.tier()<3&&weights[x.tier()]>0
+                    &&x.after()<=due&&due<x.until()&&!x.category().equals("fun")
+                    &&(!build||x.category().equals("build"))).toList();
+                // A common low tier keeps rare cooldowns intact. A one-entry pool may have to repeat.
+                var fresh=pool.stream().filter(x->unique.stream().noneMatch(d->d.history.peekFirst()==x)).toList();
+                var options=fresh.isEmpty()?pool:fresh;
+                var common=options.get(events.nextInt(options.size()));
+                for(var deck:unique){
+                    var item=pending==Event.SAME?common:options.get(events.nextInt(options.size()));
+                    locked.put(deck,deck.take(item));
+                }
+                return;
+            }
+        }
         for(var deck:decks.values())locked.computeIfAbsent(deck,d->d.draw(due));
     }
 }

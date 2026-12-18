@@ -46,6 +46,43 @@ public final class SupplyCheck {
             }
         }
         assert forced>0;
+        for(boolean shared:List.of(false,true)){
+            var eventSpec=single.deepCopy();
+            eventSpec.addProperty("shared",shared);
+            eventSpec.addProperty("eventInterval",300);
+            eventSpec.getAsJsonArray("phases").remove(1);
+            var eventPlan=new SupplyPlan(eventSpec,null,"solo",Set.of());
+            var roster=java.util.stream.Stream.generate(UUID::randomUUID).limit(16).toList();
+            var events=new SupplyClock(eventPlan,roster,1234);
+            var seen=new ArrayList<SupplyClock.Event>();
+            var round=new ArrayList<String>();
+            var previews=new HashMap<UUID,Integer>();
+            var receiver=new SupplyClock.Sink(){
+                public void issue(UUID id,List<MatchStorage.Stack> groups,int tier){
+                    assert groups.size()==1&&groups.getFirst().count()==1;
+                    if(!round.isEmpty()||previews.containsKey(id))assert previews.isEmpty()||previews.get(id)==tier;
+                    round.add(groups.getFirst().key());
+                }
+                public void preview(UUID id,int tier,long due){previews.put(id,tier);}
+                public void event(SupplyClock.Event event,long tick){
+                    assert tick==(seen.size()+1)*300L&&(seen.isEmpty()||event!=seen.getLast());
+                    seen.add(event);
+                }
+            };
+            var online=Set.copyOf(roster);
+            for(int tick=0;tick<=30000;tick++){
+                round.clear();
+                events.tick(tick,online,receiver);
+                events.tick(tick,online,receiver);
+                assert round.size()==(tick%100==0?16:0);
+                if(tick>0&&tick%300==0){
+                    if(seen.getLast()==SupplyClock.Event.BUILD)assert round.stream().allMatch("stone"::equals);
+                    if(shared||seen.getLast()==SupplyClock.Event.SAME)assert new HashSet<>(round).size()==1;
+                }
+            }
+            assert seen.size()==100&&new HashSet<>(seen).size()==(shared?2:3);
+            assert !events.advance(30010,72000);
+        }
         var mixed=single.deepCopy();
         mixed.getAsJsonArray("pool").get(1).getAsJsonObject().addProperty("max",2);
         try{new SupplyPlan(mixed,null,"solo",Set.of("solo"));throw new AssertionError("mixed");}
