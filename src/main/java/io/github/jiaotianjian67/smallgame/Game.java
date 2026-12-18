@@ -214,7 +214,7 @@ public final class Game {
             return 1+(int)roster.stream().filter(other->{
                 var q=landing.player(other);
                 if(alive(other)!=alive(id))return alive(other);
-                return q.points>p.points||q.points==p.points&&q.lives>p.lives;
+                return q.points>p.points||!landing.round.healthMode()&&q.points==p.points&&q.lives>p.lives;
             }).count();
         }
         if(targets!=null&&targets.teams()){
@@ -423,7 +423,7 @@ public final class Game {
         }
         if(landing!=null){
             landing.step(this,Math.toIntExact(now-start),feet,effects);
-            for(UUID id:roster)if(landing.player(id).lives==0)eliminate(id,now,"尝试次数用尽");
+            for(UUID id:roster)if(landing.player(id).lives==0)eliminate(id,now,landing.round.healthMode()?"血量耗尽":"尝试次数用尽");
             done=landing.round.ended();
             if(done){
                 champions=landing.round.winners().stream().map(landing.seats::get).toList();

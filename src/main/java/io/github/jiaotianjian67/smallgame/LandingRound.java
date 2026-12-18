@@ -42,7 +42,8 @@ final class LandingRound {
     private static final long UNIT=1_000_000;
     private final int size,height,window,limit;
     final Map<Integer,Integer> owners=new HashMap<>();
-    private final int penalty;
+    private final int penalty,damage;
+    boolean healthMode(){return damage>0;}
     private final boolean keepLifeOnBadLanding,mixedLanding;
     private final Set<Integer> closed=new HashSet<>();
     private final Commit commit;
@@ -64,6 +65,13 @@ final class LandingRound {
     }
     LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit,int penalty,
                  boolean keepLifeOnBadLanding,boolean mixedLanding) {
+        this(size,height,players,window,lives,limit,commit,penalty,keepLifeOnBadLanding,mixedLanding,0,0);
+    }
+    LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit,int penalty,
+                 boolean keepLifeOnBadLanding,boolean mixedLanding,int health,int damage) {
+        if(health<0||health>100||damage<0||damage>health||health>0&&(lives!=0||keepLifeOnBadLanding||damage==0))
+            throw new IllegalArgumentException("虚拟血量或扣血无效");
+        this.damage=damage;
         this.mixedLanding=mixedLanding;
         this.keepLifeOnBadLanding=keepLifeOnBadLanding;
         if(penalty<0||penalty>100)throw new IllegalArgumentException("landing.penalty 范围 0–100");
@@ -77,7 +85,7 @@ final class LandingRound {
         this.window=window;
         this.limit=limit;
         this.commit=Objects.requireNonNull(commit);
-        for(int i=0;i<players;i++) seats.add(new Player(i,lives==0?-1:lives,window));
+        for(int i=0;i<players;i++) seats.add(new Player(i,health>0?health:lives==0?-1:lives,window));
     }
     Player player(int id){return seats.get(id);}
     int remaining(){return size*size-closed.size();}
@@ -178,6 +186,7 @@ final class LandingRound {
                 boolean badLanding=reason==Reason.CLOSED||reason==Reason.OUTSIDE;
                 int loss=badLanding?penalty:limit>0?1:0;
                 p.points=Math.max(0,p.points-loss);
+                if(badLanding&&healthMode())p.lives=Math.max(0,p.lives-damage);
                 if(limit==0&&!(badLanding&&keepLifeOnBadLanding))p.lives--;
             }
             p.air=false;
@@ -187,9 +196,10 @@ final class LandingRound {
         var live=new ArrayList<Integer>();
         for(int i=0;i<seats.size();i++) if(!departed.get(i)&&player(i).lives!=0) live.add(i);
         ended=live.isEmpty()||remaining()==0 || (limit>0 ? now>=limit : live.isEmpty() || live.size()==1 && seats.size()>1);
-        if(ended && seats.size()>1 && departed.cardinality()<seats.size()) {
+        if(ended && seats.size()>1 && departed.cardinality()<seats.size() && (!healthMode()||!live.isEmpty())) {
             if(live.isEmpty()) for(int i=0;i<seats.size();i++) if(!departed.get(i))live.add(i);
-            var rank=Comparator.<Integer>comparingInt(id->player(id).points).thenComparingInt(id->player(id).lives);
+            var points=Comparator.<Integer>comparingInt(id->player(id).points);
+            var rank=healthMode()?points:points.thenComparingInt(id->player(id).lives);
             int best=Collections.max(live,rank);
             winners=live.stream().filter(id->rank.compare(id,best)==0).toList();
         }

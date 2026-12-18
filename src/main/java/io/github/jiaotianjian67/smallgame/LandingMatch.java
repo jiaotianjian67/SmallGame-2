@@ -19,16 +19,19 @@ final class LandingMatch {
     private final Map<UUID,Feet> previous=new HashMap<>();
     private final Map<UUID,LandingArena.Side> turns=new HashMap<>();
     private final Set<Integer> changed=new TreeSet<>();
-    record Settings(int window,int lives,int limit,int penalty,boolean keepLifeOnBadLanding,boolean mixedLanding){}
+    record Settings(int window,int lives,int limit,int penalty,boolean keepLifeOnBadLanding,boolean mixedLanding,int health,int damage){}
     static Settings settings(JsonObject m){
-        keys(m,"window lives limit penalty keepLifeOnBadLanding mixedLanding");
+        keys(m,"window lives limit penalty keepLifeOnBadLanding mixedLanding health damage");
         var mixed=m.get("mixedLanding");
         check(mixed==null||mixed.isJsonPrimitive()&&mixed.getAsJsonPrimitive().isBoolean(),"mixedLanding 须为布尔");
         var keep=m.get("keepLifeOnBadLanding");
         check(keep==null||keep.isJsonPrimitive()&&keep.getAsJsonPrimitive().isBoolean(),"keepLifeOnBadLanding 须为布尔");
         int lives=exact(m,"lives",0,16);
+        check(m.has("health")==m.has("damage")&&(!m.has("health")||lives==0&&keep==null),
+            "landing.health 与 damage 须同时设置，仅限计时且不与保命选项叠加");
+        int health=m.has("health")?exact(m,"health",1,100):0;
         return new Settings(exact(m,"window",20,600),lives,lives==0?exact(m,"limit",20,72000):exact(m,"limit",0,0),
-            m.has("penalty")?exact(m,"penalty",0,100):lives==0?1:0,keep!=null&&keep.getAsBoolean(),mixed!=null&&mixed.getAsBoolean());
+            m.has("penalty")?exact(m,"penalty",0,100):lives==0?1:0,keep!=null&&keep.getAsBoolean(),mixed!=null&&mixed.getAsBoolean(),health,health==0?0:exact(m,"damage",1,health));
     }
     static void validate(JsonObject arena){
         int n=exact(arena,"size",9,15);
@@ -68,7 +71,7 @@ final class LandingMatch {
         var m=rules.getAsJsonArray("modes").asList().stream().map(x->x.getAsJsonObject())
             .filter(x->str(x,"id").equals(mode)).findFirst().orElseThrow();
         Settings s=settings(m.getAsJsonObject("landing"));
-        round=new LandingRound(size,height,ids.size(),s.window,s.lives,s.limit,changed::addAll,s.penalty,s.keepLifeOnBadLanding,s.mixedLanding);
+        round=new LandingRound(size,height,ids.size(),s.window,s.lives,s.limit,changed::addAll,s.penalty,s.keepLifeOnBadLanding,s.mixedLanding,s.health,s.damage);
         resets.addAll(ids);
     }
     Player player(UUID id){return round.player(seats.indexOf(id));}

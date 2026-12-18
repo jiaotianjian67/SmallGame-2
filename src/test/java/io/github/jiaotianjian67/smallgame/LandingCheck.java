@@ -37,6 +37,24 @@ public final class LandingCheck {
     }
     static Input jump(int id,int n){return new Input(id,n,new Jump());}
     static void penalty(){
+        var timed=new LandingRound(11,40,3,100,0,20,c->true,1,false,true,4,2);
+        timed.step(1,List.of(jump(0,1),jump(1,1)));
+        timed.step(2,List.of(new Input(0,1,at(-1,0)),new Input(1,1,at(-1,0))));
+        assert timed.player(1).lives==2;
+        timed.step(3,List.of(jump(0,2),jump(1,2)));
+        timed.step(4,List.of(new Input(0,2,at(-1,0)),new Input(1,2,at(-.1,.5))));
+        assert timed.player(0).lives==0&&timed.player(1).lives==2;
+        for(int tick=5;tick<20;tick++)timed.step(tick,List.of());
+        assert !timed.ended();
+        timed.step(20,List.of());
+        assert timed.winners().equals(List.of(1,2));
+        var dead=new LandingRound(11,40,2,100,0,20,c->true,1,false,true,2,2);
+        dead.step(1,List.of(jump(0,1)));
+        dead.step(2,List.of(new Input(0,1,at(-1,0))));
+        assert !dead.ended();
+        dead.step(3,List.of(jump(1,1)));
+        dead.step(4,List.of(new Input(1,1,at(-1,0))));
+        assert dead.ended()&&dead.winners().isEmpty();
         var mixed=new LandingRound(11,40,1,100,3,0,c->true,1,false,true);
         mixed.step(1,List.of(jump(0,1)));
         assert mixed.step(2,List.of(new Input(0,1,at(.5,.5)))).get(0)==SUCCESS;
