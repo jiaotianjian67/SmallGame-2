@@ -104,11 +104,16 @@ final class WinterHub {
             return "已恢复全服默认冰面 · "+ICE.description();
         }catch(IOException ex){throw new IllegalStateException("无法写入 hub.properties，原出生点未更改",ex);}
     }
+    static boolean clearIce(int top,int snowLayers){
+        return top==FLOOR+1||top==FLOOR+2&&snowLayers==1;
+    }
     private static boolean safeSpawn(ServerLevel level){
         for(int x=X-1;x<=X+1;x++)for(int z=Z-1;z<=Z+1;z++){
             var floor=level.getBlockState(new BlockPos(x,FLOOR,z));
-            if(!(floor.is(Blocks.ICE)||floor.is(Blocks.PACKED_ICE)||floor.is(Blocks.BLUE_ICE))
-                ||level.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)!=FLOOR+1)return false;
+            if(!(floor.is(Blocks.ICE)||floor.is(Blocks.PACKED_ICE)||floor.is(Blocks.BLUE_ICE)))return false;
+            var cover=level.getBlockState(new BlockPos(x,FLOOR+1,z));
+            int layers=cover.is(Blocks.SNOW)?cover.getValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS):0;
+            if(!clearIce(level.getHeight(Heightmap.Types.WORLD_SURFACE,x,z),layers))return false;
         }
         return true;
     }
