@@ -59,6 +59,7 @@ public final class IslandPackCheck {
                             .replace("arena:underlay","arena:islands\",\"rules:survival_goal")
                             .replace("\"max\": 8","\"max\": 16");
                 };
+                if(part.equals("manifest")&&arena.has("pillars"))value=value.replace("arena:islands","arena:islands\",\"arena:pillars");
                 if(supply!=null){
                     if(part.equals("rules")){
                         var rules=JsonParser.parseString(value).getAsJsonObject();
@@ -79,6 +80,24 @@ public final class IslandPackCheck {
         var packs=new Packs(root);
         packs.reload();
         var path=root.resolve("packs/geometry.zip");
+        var columns=arena();
+        columns.addProperty("pillars",true);
+        for(String key:List.of("body","tops","center"))columns.remove(key);
+        for(var layout:columns.getAsJsonArray("islands"))layout.getAsJsonObject().addProperty("width",0);
+        write(path,columns);
+        var load=packs.reload();
+        assert packs.all().size()==1:load;
+        var roster=new ArrayList<UUID>();
+        for(int n=1;n<=16;n++){
+            roster.add(UUID.randomUUID());
+            var board=new Game(packs.all().values().iterator().next(),roster,0,0).board();
+            ArenaGeometry.validate(board);
+            assert board.pillars()&&board.cells().size()==2821+20*n;
+            assert board.cells().entrySet().stream().allMatch(e->ArenaGeometry.contains(board,e.getKey())
+                &&e.getValue().equals(e.getKey().y()==-25?"minecraft:glass":"minecraft:bedrock"));
+            assert !board.cells().containsKey(new Pos(0,0,0));
+            for(int i=0;i<n;i++)assert board.cells().get(ArenaGeometry.spawn(board,i,n)).equals("minecraft:bedrock");
+        }
         write(path,arena());
         String result=packs.reload();
         assert packs.all().size()==1:result;

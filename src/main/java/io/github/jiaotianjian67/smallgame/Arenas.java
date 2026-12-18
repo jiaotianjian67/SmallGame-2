@@ -800,6 +800,9 @@ public final class Arenas {
                 var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
                 next.area=limit;
                 next.waitingFloor=scenes.rules.waiting(game,slot,key.lobby());
+                if(board.pillars()&&Math.hypot(Math.max(0,Math.abs(next.waitingFloor.getX()-x)-5),
+                        Math.max(0,Math.abs(next.waitingFloor.getZ()-z)-5))<=30)
+                    throw new IllegalArgumentException("柱群侵入等待区");
                 next.border=scenes.border(game,board);
                 if(!next.border.isEmpty())SmallGame.LOG.info("Border {}:{} blocks={} fingerprint={}",
                     game,slot,next.border.size(),ArenaBorder.fingerprint(next.border));

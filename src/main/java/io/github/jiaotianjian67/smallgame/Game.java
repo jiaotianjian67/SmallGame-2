@@ -104,7 +104,7 @@ public final class Game {
         IslandPlan islands=arena.has("islands")?IslandPlan.read(arena,players.size()):null;
         int circle=ArenaGeometry.radius(arena,terrainPlayers);
         int margin=arena.has("outerMargin")?arena.get("outerMargin").getAsInt():(circle>0?3:0);
-        int size=arena.has("territory")?Territory.side(arena.getAsJsonObject("territory"),players.size()):islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:ArenaGeometry.side(arena,players.size()), spacing=arena.get("spacing").getAsInt();
+        int size=arena.has("territory")?Territory.side(arena.getAsJsonObject("territory"),players.size()):arena.has("pillars")?61:islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:ArenaGeometry.side(arena,players.size()), spacing=arena.get("spacing").getAsInt();
         int depth=effectiveLayers(arena,terrainPlayers), radius=size/2;
         String footprint=FloorMask.choose(arena,seed);
         mask=!arena.has("shapePool")?null:new FloorMask(footprint,size,seed);

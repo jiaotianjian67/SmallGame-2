@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:field_pickups","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
+                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -172,18 +172,23 @@ final class Schema {
                     check(a.getAsJsonObject("landing").getAsJsonArray("seatSeals").size()>=max,"seatSeals 不足最大席数");
                 }
             }else if(a.has("islands")){
-                keys(a,"islands center body tops palette layers spacing");
+                if(a.has("pillars")){
+                    keys(a,"islands pillars palette layers spacing");
+                    check(required.contains("arena:pillars")&&new JsonPrimitive(true).equals(a.get("pillars")),"单格柱须声明 arena:pillars 并启用");
+                }else keys(a,"islands center body tops palette layers spacing");
                 check(required.contains("arena:islands")&&max<=16 && exact(a,"layers",1,1)==1,
                         "柱群需声明 arena:islands 且最多16人");
-                var palette=a.getAsJsonObject("palette");
-                check(palette.has(str(a,"center")) && palette.has(str(a,"body")),"柱身或中心材质不在色板");
-                var tops=a.getAsJsonArray("tops");
-                var unique=new HashSet<String>();
-                for(var top:tops){
-                    String key=text(top,32,"tops");
-                    check(palette.has(key)&&unique.add(key),"柱顶材质重复或不在色板");
+                if(!a.has("pillars")){
+                    var palette=a.getAsJsonObject("palette");
+                    check(palette.has(str(a,"center")) && palette.has(str(a,"body")),"柱身或中心材质不在色板");
+                    var tops=a.getAsJsonArray("tops");
+                    var unique=new HashSet<String>();
+                    for(var top:tops){
+                        String key=text(top,32,"tops");
+                        check(palette.has(key)&&unique.add(key),"柱顶材质重复或不在色板");
+                    }
+                    check(tops.size()==16,"柱顶材质需要16种");
                 }
-                check(tops.size()==16,"柱顶材质需要16种");
                 var rules=data.getAsJsonObject("rules");
                 check(!rules.has("zones")&&!rules.has("targets")&&Zones.goal(rules),"柱群需要独立生存终局");
             }else if(a.has("enclosure")){

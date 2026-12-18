@@ -38,7 +38,7 @@ final class MatchItems {
         int x=slot*512, radius=board.size()/2+board.outerMargin();
         if(board.islandBoundary()>0){
             int r=board.islandBoundary();
-            return new AABB(x-r,136,-r,x+r+1,200,r+1);
+            return new AABB(x-r,board.pillars()?135:136,-r,x+r+1,board.pillars()?323:200,r+1);
         }
         int bottom=160-(board.layers()-1)*board.spacing()-2;
         return new AABB(x-radius,bottom,-radius,x+radius+1,board.underlay().equals("minecraft:snow_block")?174:166,radius+1);

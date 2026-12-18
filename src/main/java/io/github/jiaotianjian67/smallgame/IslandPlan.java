@@ -11,15 +11,21 @@ final class IslandPlan {
     final int boundary;
 
     IslandPlan(int players, int radius, int width, List<Pos> centers) {
+        this(players,radius,width,centers,false);
+    }
+    private IslandPlan(int players,int radius,int width,List<Pos> centers,boolean pillars) {
         if (players < 1 || players > 16 || centers.size() != players)
             throw new IllegalArgumentException("arena.islands 出生点须与 1–16 人逐一对应");
-        if (radius < 7 || radius > 25 || width < 5 || width > 9 || width % 2 == 0)
+        if (radius < 7 || radius > 25 || (pillars ? width!=0 : width < 5 || width > 9 || width % 2 == 0))
             throw new IllegalArgumentException("arena.islands 半径 7–25，中心边长 5、7 或 9");
-        boundary = radius + 12;
+        boundary = pillars?30:radius + 12;
         seats = List.copyOf(centers);
         var occupied = new HashSet<Pos>();
         var result = new ArrayList<Cell>();
-        int h = width / 2;
+        int h = pillars?-1:width / 2;
+        if(pillars)for(int x=-30;x<=30;x++)for(int z=-30;z<=30;z++)
+            if(x*x+z*z<=900)result.add(new Cell(new Pos(x,-25,z),-1));
+        int half=pillars?0:1;
         for (int x=-h; x<=h; x++) for (int z=-h; z<=h; z++) {
             var p = new Pos(x,0,z);
             occupied.add(p);
@@ -29,7 +35,7 @@ final class IslandPlan {
             Pos seat = seats.get(i);
             if (seat.y()!=0 || Math.abs(Math.hypot(seat.x(),seat.z())-radius)>Math.sqrt(0.5))
                 throw new IllegalArgumentException("arena.islands.seats["+i+"] 须为柱顶半径内的整数落点");
-            for (int y=-19; y<=0; y++) for (int x=-1; x<=1; x++) for (int z=-1; z<=1; z++) {
+            for (int y=-19; y<=0; y++) for (int x=-half; x<=half; x++) for (int z=-half; z<=half; z++) {
                 Pos p = new Pos(seat.x()+x,y,seat.z()+z);
                 if (!occupied.add(p)) throw new IllegalArgumentException("arena.islands.seats["+i+"] 柱体重叠");
                 result.add(new Cell(p,i+1));
@@ -49,13 +55,13 @@ final class IslandPlan {
             Schema.keys(point,"x z");
             centers.add(new Pos(Schema.exact(point,"x",-25,25),0,Schema.exact(point,"z",-25,25)));
         }
-        return new IslandPlan(n,Schema.exact(config,"radius",7,25),Schema.exact(config,"width",5,9),centers);
+        return new IslandPlan(n,Schema.exact(config,"radius",7,25),Schema.exact(config,"width",0,9),centers,arena.has("pillars"));
     }
     Map<Pos,String> blocks(com.google.gson.JsonObject arena){
         var result=new LinkedHashMap<Pos,String>();
         var tops=arena.getAsJsonArray("tops");
         for(Cell cell:cells){
-            String key=cell.marker==0?Schema.str(arena,"center"):cell.pos.y()<0?Schema.str(arena,"body"):
+            String key=arena.has("pillars")?(cell.marker<0?"glass":"bedrock"):cell.marker==0?Schema.str(arena,"center"):cell.pos.y()<0?Schema.str(arena,"body"):
                     tops.get(cell.marker-1).getAsString();
             result.put(cell.pos,"minecraft:"+key);
         }

@@ -23,6 +23,7 @@ public final class Api {
         public Board(int size,int layers,int spacing,Map<Pos,String> cells,String underlay,int radius,int outerMargin,int innerMargin,List<Pos> starts,int islandBoundary,boolean perimeter){
             this(size,layers,spacing,cells,underlay,radius,outerMargin,innerMargin,starts,islandBoundary,perimeter,radius>0||islandBoundary>0?"circle":"square");
         }
+        boolean pillars(){return islandBoundary==30&&size==61;}
         boolean masked(){return radius==0&&islandBoundary==0&&!footprint.equals("square");}
         public Board(int size,int layers,int spacing,Map<Pos,String> cells,String underlay,int radius,int outerMargin,int innerMargin,List<Pos> starts,int boundary){
             this(size,layers,spacing,cells,underlay,radius,outerMargin,innerMargin,starts,boundary,false);

@@ -419,3 +419,7 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 ## 0.2.0-dev.2 单件补给
 
 沿用 items:supply。按模式过滤后的完整候选池若每条 min=max=1，连续两次非建筑后的下一次仅选建筑且只发一件。仍须每阶段有可用的常驻低档建筑和非娱乐非建筑候选。任何条目允许多件时，保底建筑仍要求上限至少 12，原数量和权重规则不变。initial 可为空，首抽从第 0 tick 开始。此项不改变独立的额外奖励。
+
+### 单格基岩柱（0.2.0-dev.3）
+
+保留 arena:islands 并声明 arena:pillars，arena.pillars=true，每档 width=0，删除 center、body 和 tops，保留 palette 和柱距、座标。半径 30，Y135 玻璃底，Y141–160 基岩柱，可搭至 Y319。等待区重叠时拒建。无中央补给，包侧移除中央倒计时。

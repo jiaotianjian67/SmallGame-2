@@ -65,7 +65,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         var plan=r.game.supply;
         survival=plan.survival;
         build=plan.building?new BuildLedger(r.game.board().islandBoundary(),r.game.board().cells().keySet(),
-            (BuildLedger.World)arenas.effects(r.pack.id(),r.slot)):null;
+            (BuildLedger.World)arenas.effects(r.pack.id(),r.slot),r.game.board().pillars()):null;
         seats=List.copyOf(r.members.keySet());
         clock=new SupplyClock(plan,seats,r.game.supplySeed);
         if(!plan.shared){

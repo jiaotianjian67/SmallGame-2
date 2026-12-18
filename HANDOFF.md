@@ -1,3 +1,7 @@
+# 0.2.0-dev.3 · 单格基岩柱
+
+Refs #101。保留 arena:islands 并声明 arena:pillars，arena.pillars=true，每档 width=0，删除 center、body 和 tops，保留 palette 和柱距、座标。半径 30，Y135 玻璃底，Y141–160 基岩柱，可搭至 Y319。等待区重叠时拒建。无中央补给，包侧移除中央倒计时。 T2 IslandPackCheck、BuildingCheck、SupplyCheck、MatchFoundationCheck 覆盖 1–16 人、边界与旧包。仅独立离线联调，未部署、未做双端实测。
+
 # 0.2.0-dev.2 · 单件补给离线联调
 
 Refs #103。基于 3b5fe30 独立工作树，原服仍为 rc.6，极限跳水另热载 1.0.2。仅在当前模式全池 min=max=1 时将强制建筑保底改为一件。混合池须保留原常驻低档建筑至少 12 的校验。本批仅离线，不部署。T1 SupplyCheck 先复现旧阈值拒载（退出 1），修改后 T2 SupplyCheck、MatchFoundationCheck、IslandPackCheck、BuildingCheck 通过。旁路 RevisionProbe 对照 3024 组中 629 组多件，单件模式 3024 组均为一件。rc.6 交付与当前服包副本 ReadyMatrix 各 501 组。未测试实机和新岛屿。

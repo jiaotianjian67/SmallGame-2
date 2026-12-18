@@ -12,7 +12,7 @@ final class BuildLedger {
         void erase(Pos p);
     }
     record Cell(UUID owner,long expires){}
-    private final int radius;
+    private final int radius,top,base;
     private final Map<UUID,Integer> counts=new HashMap<>();
     private final Map<UUID,Long> last=new HashMap<>();
     final Map<Pos,Cell> cells=new HashMap<>();
@@ -25,12 +25,17 @@ final class BuildLedger {
     private int writes;
     double bottom=-24,limit=Double.POSITIVE_INFINITY;
     BuildLedger(int boundary,Set<Pos> fixed,World world){
-        radius=boundary-4;this.world=world;this.fixed=fixed;
-        for(var p:fixed)at(p).add(p);
+        this(boundary,fixed,world,false);
+    }
+    BuildLedger(int boundary,Set<Pos> fixed,World world,boolean pillars){
+        top=pillars?159:16;
+        base=pillars?-24:-8;
+        radius=pillars?boundary:boundary-4;this.world=world;this.fixed=fixed;
+        if(!pillars)for(var p:fixed)at(p).add(p);
     }
     private Set<Pos> at(Pos p){return heights.computeIfAbsent(p.y(),k->new LinkedHashSet<>());}
     boolean legal(Pos p){
-        return p.y()>=-8&&p.y()<=16&&p.y()>=bottom&&p.x()*1L*p.x()+p.z()*1L*p.z()<=Math.min(radius*radius,limit*limit)
+        return p.y()>=base&&p.y()<=top&&p.y()>=bottom&&p.x()*1L*p.x()+p.z()*1L*p.z()<=Math.min(radius*radius,limit*limit)
             &&!fixed.contains(p)&&!cells.containsKey(p)&&world.empty(p);
     }
     private boolean budget(long now){

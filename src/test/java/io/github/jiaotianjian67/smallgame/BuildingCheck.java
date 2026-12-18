@@ -12,6 +12,10 @@ public final class BuildingCheck {
         };
     }
     public static void main(String[] args){
+        var columns=new BuildLedger(30,Set.of(new Pos(0,-25,0),new Pos(9,0,0)),bWorld(),true);
+        assert columns.legal(new Pos(30,159,0))&&!columns.legal(new Pos(30,159,1));
+        assert !columns.legal(new Pos(0,160,0))&&!columns.legal(new Pos(9,0,0));
+        columns.advance(100,4); // advancing must never erase fixed glass or bedrock
         var cells=new HashSet<Pos>();
         var fixed=new HashSet<Pos>();
         for(int i=0;i<300;i++)fixed.add(new Pos(i%20-10,-6,i/20-7));

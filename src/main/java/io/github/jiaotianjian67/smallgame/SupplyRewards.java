@@ -23,7 +23,7 @@ final class SupplyRewards {
     SupplyRewards(SupplyRuntime run){
         this.run=run;plan=run.room.game.supply;
         rng=new Random(run.room.game.supplySeed^0xBC1FA321L);
-        start=plan.survival.duration()/8;stop=plan.survival.duration()*7/8;
+        start=plan.survival.duration()/8;stop=run.room.game.board().pillars()?0:plan.survival.duration()*7/8;
         next=start;
     }
     boolean valid(ServerPlayer p,Vec3 point,long now){
