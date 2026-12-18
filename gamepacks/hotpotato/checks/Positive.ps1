@@ -1,10 +1,11 @@
-param([Parameter(Mandatory)][string]$CoreRoot,[ValidateSet("35","36","37")][string]$Cooldown,[switch]$Reach,[switch]$Four,[string]$TestJar,[string]$Digest)
+param([Parameter(Mandatory)][string]$CoreRoot,[ValidateSet("35","36","37")][string]$Cooldown,[switch]$Reach,[switch]$Four,[string]$TestJar,[string]$Digest,[switch]$Warning)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $CoreRoot).Path
 $dist="$root/dist/0.1.0-rc.14"
 $jar="$dist/smallgame-0.1.0-rc.14.jar"
 $zip="$PSScriptRoot/../releases/1.0.0/candidate-01/hotpotato.zip"
 if((Get-FileHash $zip).Hash -ne '06DDAB830D37649D232542FFE8DFB7C36415468C452925031BA9B936DC780ABD'){throw 'Unexpected ZIP'}
+if($Warning -and (!$Four -or !$TestJar)){throw 'Warning needs -Four and -TestJar'}
 if($TestJar -and (!$Four -or $Digest -notmatch '^[0-9a-f]{64}$')){throw 'Use -Four with the verified JAR SHA-256'}
 if($Four){$Reach=$true}
 if($Reach){
@@ -48,6 +49,13 @@ try {
     $inputs=if($Reach){@($new,$zip,$kind)}elseif($Cooldown){@($new,$zip)}else{@()}
     & "$($bin)java" '-Dstdout.encoding=UTF-8' -cp $cp "io.github.jiaotianjian67.smallgame.$class" @inputs
     if($LASTEXITCODE){throw "java $LASTEXITCODE"}
+    if($Warning){
+        Copy-Item $new ./packs -Force
+        & "$($bin)javac" -proc:none -encoding UTF-8 -cp $cp -d . "$PSScriptRoot/Warning.java"
+        if($LASTEXITCODE){throw "warning javac $LASTEXITCODE"}
+        & "$($bin)java" -cp $cp io.github.jiaotianjian67.smallgame.Warning
+        if($LASTEXITCODE){throw "warning java $LASTEXITCODE"}
+    }
 }finally{
     Pop-Location
     $resolved=(Resolve-Path -LiteralPath $work).Path
