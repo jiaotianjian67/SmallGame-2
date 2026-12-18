@@ -37,6 +37,18 @@ public final class LandingCheck {
     }
     static Input jump(int id,int n){return new Input(id,n,new Jump());}
     static void penalty(){
+        var mixed=new LandingRound(11,40,1,100,3,0,c->true,1,false,true);
+        mixed.step(1,List.of(jump(0,1)));
+        assert mixed.step(2,List.of(new Input(0,1,at(.5,.5)))).get(0)==SUCCESS;
+        assert mixed.crossing(at(1.1,.5)).cell()==1;
+        assert mixed.crossing(at(10.99,.5)).cell()==10;
+        assert mixed.crossing(at(11.3,.5)).error()==OUTSIDE;
+        assert mixed.crossing(at(11.299999,.5)).error()==RETRY;
+        assert mixed.crossing(at(-.1,1.5)).error()==RETRY;
+        assert mixed.crossing(at(.7,.5)).error()==CLOSED;
+        mixed.step(3,List.of(jump(0,2)));
+        assert mixed.step(4,List.of(new Input(0,2,at(.700001,.5)))).get(0)==RETRY;
+        assert mixed.remaining()==120&&mixed.player(0).points==1&&mixed.player(0).lives==3&&mixed.player(0).retries==1;
         for(int lives:new int[]{0,1,3})for(boolean keep:new boolean[]{false,true}){
             var g=new LandingRound(11,40,1,100,lives,lives==0?1800:0,c->true,1,keep);
             g.step(1,List.of(jump(0,1)));

@@ -66,3 +66,4 @@ rules:finish_on_last_alive,0.2.0-rc.6,限时生存剩一人即终局 #170,snowfi
 arena:shape_pool,0.2.0-rc.6,按局固定图案轮廓 #171,colorparty,
 arena:cover_terrain,0.2.0-rc.6,分层山脊与可碎冰锥 #172,snowfight,
 items:field_pickups,0.2.0-rc.6,动态覆盖层争夺道具 #173,snowfight,
+rules:mixed_landing,0.2.0-rc.6,中心命中与脚印重跳 #175,dropzone,封格仲裁

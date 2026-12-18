@@ -43,7 +43,7 @@ final class LandingRound {
     private final int size,height,window,limit;
     final Map<Integer,Integer> owners=new HashMap<>();
     private final int penalty;
-    private final boolean keepLifeOnBadLanding;
+    private final boolean keepLifeOnBadLanding,mixedLanding;
     private final Set<Integer> closed=new HashSet<>();
     private final Commit commit;
     private final List<Player> seats=new ArrayList<>();
@@ -60,6 +60,11 @@ final class LandingRound {
         this(size,height,players,window,lives,limit,commit,penalty,false);
     }
     LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit,int penalty,boolean keepLifeOnBadLanding) {
+        this(size,height,players,window,lives,limit,commit,penalty,keepLifeOnBadLanding,false);
+    }
+    LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit,int penalty,
+                 boolean keepLifeOnBadLanding,boolean mixedLanding) {
+        this.mixedLanding=mixedLanding;
         this.keepLifeOnBadLanding=keepLifeOnBadLanding;
         if(penalty<0||penalty>100)throw new IllegalArgumentException("landing.penalty 范围 0–100");
         this.penalty=penalty;
@@ -85,6 +90,23 @@ final class LandingRound {
         double t=a.y/(a.y-b.y);
         long x=Math.round((a.x+(b.x-a.x)*t)*UNIT), z=Math.round((a.z+(b.z-a.z)*t)*UNIT);
         long half=300000;
+        if(mixedLanding){
+            boolean outside=x<0||z<0||x>=size*UNIT||z>=size*UNIT;
+            if(!outside){
+                int cell=(int)(x/UNIT+z/UNIT*size);
+                if(!closed.contains(cell)){
+                    long dx=x%UNIT-UNIT/2,dz=z%UNIT-UNIT/2;
+                    return new Hit(cell,dx*dx+dz*dz,null);
+                }
+            }
+            // Half-open fixed point bounds. A tangent edge covers no water.
+            if(x>-half&&z>-half&&x<size*UNIT+half&&z<size*UNIT+half){
+                for(long i=Math.max(0,x-half)/UNIT;i<=Math.min(size-1,(x+half-1)/UNIT);i++)
+                    for(long j=Math.max(0,z-half)/UNIT;j<=Math.min(size-1,(z+half-1)/UNIT);j++)
+                        if(!closed.contains((int)(i+j*size)))return new Hit(-1,0,Reason.RETRY);
+            }
+            return new Hit(-1,0,outside?Reason.OUTSIDE:Reason.CLOSED);
+        }
         if(x<half || z<half || x>size*UNIT-half || z>size*UNIT-half)
             return new Hit(-1,0,Reason.OUTSIDE);
         for(long i=(x-half)/UNIT;i<=(x+half-1)/UNIT;i++)

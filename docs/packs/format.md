@@ -409,3 +409,7 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 ## 0.2.0-rc.6 争夺道具
 
 工具模式可选 pickups 且需 items:field_pickups 与分段底雪。first 20–2400 tick，interval 100–2400 tick，1≤min≤max≤5。开局人数每 4 人向上取整加 1 后夹在 min 与 max 间。items 为不重复的非空白名单，double_jump 为空中二段跳，impact 为 1.5 倍单目标冲击雪球，guard 为 60 tick 减免 80% 雪球击退。每次最多尝试 96 次，远离默认出生环和缺口，按真实雪面重定位，不足跳过。同房显示，触碰唯一领取，每人最多一件，交换副手键使用，条件不足不扣。无真实物品和掉落，离线、离开和结算清除。原工具栏不变。
+
+## 0.2.0-rc.6 混合落点
+
+模式 landing.mixedLanding 为可选布尔，出现须声明 rules:mixed_landing。true 时按穿面中心向下取整，命中水格只参与该格原仲裁。中心封闭或越界时，若脚印与任一有效水格有正面积交集，免费重跳，不加减分、不扣命、不封格。贴边不算。按同刻封格前状态计算。缺省或 false 沿用完整脚印检查。
