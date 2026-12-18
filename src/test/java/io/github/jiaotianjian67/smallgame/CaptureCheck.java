@@ -124,7 +124,34 @@ public final class CaptureCheck {
         assert s.points(0)==0 && s.winners(both).equals(List.of(0,1));
         assert !s.step(1800,List.of(first));
     }
+    static void agility(){
+        for(int count:new int[]{4,8,64}){
+            var paths=new HashSet<List<Double>>();
+            for(int i=0;i<count;i++){
+                var pace=new TargetRules.Pace(i);
+                var replay=new TargetRules.Pace(i);
+                var speeds=new ArrayList<Double>();
+                double last=1;
+                for(int tick=0;tick<1800;tick++){
+                    double speed=pace.scale(tick);
+                    assert speed==replay.scale(tick)&&speed>=.85&&speed<=1.2;
+                    assert Math.abs(speed-last)<.09;
+                    assert pace.next-pace.started>=15&&pace.next-pace.started<=35;
+                    speeds.add(speed);
+                    last=speed;
+                }
+                assert paths.add(speeds);
+            }
+        }
+        assert TargetRules.Pace.height(0)==0&&TargetRules.Pace.height(6)==0;
+        for(int i=1;i<=3;i++){
+            double y=TargetRules.Pace.height(i);
+            assert y>TargetRules.Pace.height(i-1)&&y==TargetRules.Pace.height(6-i);
+        }
+        assert Math.abs(TargetRules.Pace.height(3)-.6)<1e-8;
+    }
     public static void main(String[] args) {
+        agility();
         if(!CaptureCheck.class.desiredAssertionStatus()) throw new AssertionError("需要 -ea");
         targets();
         scores();

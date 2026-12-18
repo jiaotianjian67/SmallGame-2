@@ -159,9 +159,56 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
                 .map(p->new Pos(p.getX(),0,p.getZ())).toList();
         var busy=new HashSet<>(threats);
         for(var o:owned.values())busy.add(local(o.entity));
-        for(var o:owned.values())if(!frozen.containsKey(o.entity.getUUID()))walk(o,busy,threats);
+        for(var o:owned.values()){
+            boolean held=frozen.containsKey(o.entity.getUUID());
+            if(o.flight!=null&&o.flight.airborne){
+                advanceJump(o,held);
+                busy.add(local(o.entity));
+            }else if(!held)walk(o,busy,threats);
+        }
     }
-    private record Owned(TemporaryWolf entity,int until,double speed,TargetRules.Walk path) {}
+    private static final class Flight {
+        final TargetRules.Pace pace;
+        boolean airborne;
+        int start;
+        Vec3 origin,travel;
+        Flight(long seed){pace=new TargetRules.Pace(seed);}
+    }
+    private record Owned(TemporaryWolf entity,int until,double speed,TargetRules.Walk path,Flight flight) {}
+    private boolean jump(Owned o,Vec3 travel){
+        var w=o.entity;
+        var box=w.getBoundingBox();
+        // Check the full swept volume, including clearance for scaled targets.
+        if(!level.noCollision(w,box.expandTowards(travel).expandTowards(0,.6,0))
+            ||level.noCollision(w,box.move(travel).move(0,-.05,0)))return false;
+        var f=o.flight;
+        f.airborne=true;
+        f.start=now;
+        f.origin=w.position();
+        f.travel=travel;
+        w.setNoGravity(true);
+        advanceJump(o,false);
+        return true;
+    }
+    private void advanceJump(Owned o,boolean held){
+        var w=o.entity;
+        var f=o.flight;
+        int age=Math.min(6,now-f.start+1);
+        Vec3 next=f.origin.add(f.travel.scale(age/6.0)).add(0,TargetRules.Pace.height(age),0);
+        Vec3 delta=next.subtract(w.position());
+        if(held||delta.horizontalDistanceSqr()>.42*.42+1e-9||!level.noCollision(w,w.getBoundingBox().expandTowards(delta))){
+            age=6;
+            delta=new Vec3(0,f.origin.y-w.getY(),0);
+        }
+        w.setDeltaMovement(Vec3.ZERO);
+        w.move(net.minecraft.world.entity.MoverType.SELF,delta);
+        if(age==6){
+            f.airborne=false;
+            w.setNoGravity(false);
+            w.resetFallDistance();
+            o.path.goal=null;
+        }
+    }
     private final Map<UUID,Owned> owned=new LinkedHashMap<>();
     private final ServerLevel level;
     private final BlockPos base;
@@ -222,8 +269,17 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         w.setCustomNameVisible(true);
         w.setPos(p.getX()+0.5,p.getY(),p.getZ()+0.5);
         if(!level.noCollision(w) || !level.getEntities(w,w.getBoundingBox()).isEmpty()) return null;
+        if(request.armorColor()>=0){
+            var armor=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WOLF_ARMOR);
+            armor.set(net.minecraft.core.component.DataComponents.DYED_COLOR,
+                new net.minecraft.world.item.component.DyedItemColor(request.armorColor()));
+            var slot=net.minecraft.world.entity.EquipmentSlot.BODY;
+            w.setItemSlot(slot,armor);
+            w.setDropChance(slot,0f);
+        }
         if(!level.addFreshEntity(w)) return null;
-        owned.put(w.getUUID(),new Owned(w,expiry,0.16*request.speedPercent()/100.0,new TargetRules.Walk(w.getUUID().getLeastSignificantBits())));
+        owned.put(w.getUUID(),new Owned(w,expiry,0.16*request.speedPercent()/100.0,new TargetRules.Walk(w.getUUID().getLeastSignificantBits()),
+            request.agile()?new Flight(w.getUUID().getMostSignificantBits()):null));
         spawned++;
         return w.getUUID();
     }
@@ -248,8 +304,10 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
                 aimed=ray!=null&&ray.visible();
             }
         }
+        boolean evade=false;
         if(lure!=null){path.boost=0;if(here.equals(lure))return;}
-        else path.dodge(now,aimed);
+        else evade=path.dodge(now,aimed);
+        if(evade&&o.flight!=null)path.goal=null;
         if(path.goal==null||now>=path.until||lure!=null){
             path.choose(w.getBbWidth()>1?layout.wide:layout.roads,here,busy,threats,lure);
             path.until=now+18;
@@ -260,7 +318,8 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         double length=Math.hypot(dx,dz);
         if(length<.001){path.goal=null;return;}
         double speed=o.speed*(match.tools.event.equals("fast")?1.5:1);
-        double step=Math.min(length,Math.min(.42,speed*(now<path.boost?1.85:near||lure!=null?1:.6)));
+        if(o.flight!=null)speed*=o.flight.pace.scale(now);
+        double step=Math.min(length,Math.min(.42,speed*(now<path.boost?1.85:near||lure!=null?1:o.flight==null?.6:.85)));
         var delta=new Vec3(dx*step/length,0,dz*step/length);
         var box=w.getBoundingBox().move(delta);
         if(!level.noCollision(w,box)||level.noCollision(w,box.move(0,-.05,0))){
@@ -269,6 +328,10 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         float yaw=(float)Math.toDegrees(Math.atan2(-dx,dz));
         w.setYRot(net.minecraft.util.Mth.approachDegrees(w.getYRot(),yaw,40));
         w.setYHeadRot(w.getYRot());w.setYBodyRot(w.getYRot());
+        if(evade&&o.flight!=null&&jump(o,delta.scale(Math.min(6,length/step)))){
+            busy.add(goal);
+            return;
+        }
         w.move(net.minecraft.world.entity.MoverType.SELF,delta);
         busy.add(goal);
         if(step>=length)path.goal=null;

@@ -45,6 +45,34 @@ public final class EnclosedPackCheck {
         var report=packs.reload();
         var pack=packs.all().values().iterator().next();
         assert pack.data().getAsJsonObject("rules").has("targets"):report;
+        String agile=targets.replace("\"baby\":false","\"baby\":false,\"agile\":true,\"armorColor\":\"Ffa500\"");
+        String flags="arena:enclosure\",\"targets:agility\",\"targets:armor";
+        write(path,arena,flags,false,agile);
+        var loaded=packs.reload();
+        var colored=packs.all().get(pack.id());
+        assert !colored.hash().equals(pack.hash()):loaded;
+        var seen=new ArrayList<CaptureRound.Spawn>();
+        var run=new Game(colored,List.of(UUID.randomUUID(),UUID.randomUUID()),0,17);
+        run.targets.tick(0,Set.of(0,1),new CaptureRound.World(){
+            public void begin(int now){}
+            public UUID spawn(CaptureRound.Spawn s,int expiry){seen.add(s);return UUID.randomUUID();}
+            public boolean present(UUID id){return true;}
+            public boolean remove(UUID id){return true;}
+        });
+        assert seen.size()==4&&seen.stream().allMatch(s->s.agile()&&s.armorColor()==0xffa500);
+        for(String invalid:List.of("123456","\"12345\"","\"#ffaa00\"","\"12345g\"","null")){
+            write(path,arena,flags,false,agile.replace("\"Ffa500\"",invalid));
+            packs.reload();
+            assert packs.all().get(pack.id()).hash().equals(colored.hash());
+        }
+        for(String cap:List.of("targets:agility","targets:armor")){
+            write(path,arena,"arena:enclosure\",\""+cap,false,agile.replace("Ffa500","000000"));
+            packs.reload();
+            assert packs.all().get(pack.id()).hash().equals(colored.hash());
+        }
+        write(path,arena,"arena:enclosure",false,targets);
+        packs.reload();
+        assert packs.all().get(pack.id()).hash().equals(pack.hash());
         var live=new LinkedHashMap<UUID,Integer>();
         var world=new CaptureRound.World(){
             public void begin(int now){live.values().removeIf(t->t<=now);}
@@ -52,6 +80,7 @@ public final class EnclosedPackCheck {
             public boolean remove(UUID id){return live.remove(id)!=null;}
             public UUID spawn(CaptureRound.Spawn s,int expiry){
                 UUID id=UUID.randomUUID();
+                assert !s.agile()&&s.armorColor()==-1;
                 live.put(id,expiry);
                 return id;
             }

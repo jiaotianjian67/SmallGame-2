@@ -18,7 +18,10 @@ final class CaptureRound {
     private final int duration,cooldown;
     private final double reach;
     private int last=-1,priority;
-    record Spawn(Api.Pos tile,String name,boolean baby,int life,int required,int speedPercent,int scalePercent) {
+    record Spawn(Api.Pos tile,String name,boolean baby,int life,int required,int speedPercent,int scalePercent,boolean agile,int armorColor) {
+        Spawn(Api.Pos tile,String name,boolean baby,int life,int required,int speedPercent,int scalePercent){
+            this(tile,name,baby,life,required,speedPercent,scalePercent,false,-1);
+        }
         Spawn(Api.Pos tile,String name,boolean baby,int life,int required,int speedPercent){
             this(tile,name,baby,life,required,speedPercent,100);
         }
@@ -40,7 +43,7 @@ final class CaptureRound {
             return List.of();
         }
         if(overBudget(inputs) || refill.size()>4) throw new IllegalArgumentException("targets.capture 时刻预算超限");
-        for(Spawn s:refill) if(s.scalePercent<50 || s.scalePercent>200 || s.speedPercent<50 || s.speedPercent>200 || s.life<1 || s.life>1800 || s.required<1 || s.required>16)
+        for(Spawn s:refill) if(s.armorColor< -1||s.armorColor>0xffffff||s.scalePercent<50 || s.scalePercent>200 || s.speedPercent<50 || s.speedPercent>200 || s.life<1 || s.life>1800 || s.required<1 || s.required>16)
             throw new IllegalArgumentException("targets.capture 补位参数无效");
         world.begin(tick);
         targets.keySet().removeIf(id->!world.present(id));

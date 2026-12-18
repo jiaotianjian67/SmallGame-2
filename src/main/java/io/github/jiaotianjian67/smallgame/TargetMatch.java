@@ -7,7 +7,11 @@ import static io.github.jiaotianjian67.smallgame.Api.Pos;
 
 /** One capture session. Seat ids remain stable through disconnects and quits. */
 final class TargetMatch {
-    record Template(String name,int weight,int life,int hits,int points,boolean baby,int speed,boolean rare,boolean perHit,int scale,String effect,String tag){}
+    record Template(String name,int weight,int life,int hits,int points,boolean baby,int speed,boolean rare,boolean perHit,int scale,String effect,String tag,boolean agile,int armorColor){
+        Template(String name,int weight,int life,int hits,int points,boolean baby,int speed,boolean rare,boolean perHit,int scale,String effect,String tag){
+            this(name,weight,life,hits,points,baby,speed,rare,perHit,scale,effect,tag,false,-1);
+        }
+    }
     record Settings(int perSeat,int interval,int cooldown,int duration,List<Template> templates,String grouping,int rushTicks,int rushInterval,int eventInterval,int eventTicks,List<String> events){}
     static Settings parse(JsonObject rules){
         return parse(rules,rules.getAsJsonObject("targets"));
@@ -37,17 +41,24 @@ final class TargetMatch {
         var list=new ArrayList<Template>();
         for(var element:spec.getAsJsonArray("templates")){
             var obj=element.getAsJsonObject();
-            keys(obj,"name weight life hits points baby speedPercent rare perHit scalePercent effect tag");
+            keys(obj,"name weight life hits points baby speedPercent rare perHit scalePercent effect tag agile armorColor");
             String name=text(obj.get("name"),32,"name");
             check(!name.contains("§") && obj.getAsJsonPrimitive("baby").isBoolean(),"目标名称或幼年选项无效");
             String effect=obj.has("effect")?str(obj,"effect"):"none";
             String tag=obj.has("tag")?str(obj,"tag"):"normal";
             check(Set.of("none","double","lucky","slow","blast").contains(effect),"不支持的目标效果");
             check(Set.of("normal","gold","baby","giant").contains(tag),"不支持的目标分组");
+            int armor=-1;
+            if(obj.has("armorColor")){
+                var color=obj.get("armorColor");
+                check(color.isJsonPrimitive()&&color.getAsJsonPrimitive().isString()&&color.getAsString().matches("[0-9a-fA-F]{6}"),
+                    "targets.templates.armorColor 须为六位 RGB 十六进制字符串");
+                armor=Integer.parseInt(color.getAsString(),16);
+            }
             list.add(new Template(name,exact(obj,"weight",1,10000),exact(obj,"life",1,1800),
                     exact(obj,"hits",1,16),exact(obj,"points",0,100),obj.get("baby").getAsBoolean(),
                     obj.has("speedPercent")?exact(obj,"speedPercent",50,200):100,flag(obj,"rare"),flag(obj,"perHit"),
-                    obj.has("scalePercent")?exact(obj,"scalePercent",50,200):100,effect,tag));
+                    obj.has("scalePercent")?exact(obj,"scalePercent",50,200):100,effect,tag,flag(obj,"agile"),armor));
         }
         check(!list.isEmpty() && list.size()<=16,"目标模板数量 1–16");
         var events=new ArrayList<String>();
@@ -156,7 +167,7 @@ final class TargetMatch {
         if(tick<settings.duration && (filling || event.equals("giant") && active.size()<capacity)){
             for(int i=0;i<4;i++){
                 var t=choose(i==0);
-                var s=new CaptureRound.Spawn(roads.get(random.nextInt(roads.size())),t.name,t.baby,t.life,t.hits,t.speed,t.scale);
+                var s=new CaptureRound.Spawn(roads.get(random.nextInt(roads.size())),t.name,t.baby,t.life,t.hits,t.speed,t.scale,t.agile,t.armorColor);
                 batch.add(s);
                 specs.put(s,t);
             }

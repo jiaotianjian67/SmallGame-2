@@ -386,3 +386,9 @@ rules:zone_terrain 允许 rules.zones.terrain 取 raise 或 collapse。限单层
 活动池追加 SHOT 与 DASH。服务端最多 36 段预测无伤抛物线，命中地板顶面才接受，落点 3×3。冲刺每 0.25 格查支撑与净空，最多 6 格。winter 增加 ICE 事件及同房雪花、礼物光点和铃声，冰面通过短时惯性实现，不替换地板。
 
 单层 enclosure 搜寻模式追加 rules:search、views:disguise、room:modes。rules.search.pool 为 1–64 个不同的 {block,facing?}，取 SearchRound.Shape 白名单，原木 x/y/z，容器四方位。decor 为 [{x,y,z,index}]，仅替换已有障碍外观，索引从 0 起，禁止相邻箱。可选 compact={max,size,enclosure,decor} 切换小图。每模式 caught=watch 或 convert，空 variables、单一 fall 淘汰、lastAlive。视图 role,status,clock,hidden,found。第1槽左键3格检查、右键4.5格复制，蹲键固定，第2–4槽阵营道具。700刻后放行，5500刻先检查后结算，感染等待160刻。开局身份判胜，结算100刻。仅开发版验证。
+
+### 受控狼的移动和装备
+
+基础及模式覆盖的 targets.templates 可选 agile 布尔值、armorColor 六位 RGB 十六进制字符串（无井号）。开启 agile 需 targets:agility，每只独立间隔 15–35 刻重选 85%–120% 速度，6 刻平滑过渡，游走系数 0.85，主动水平位移每刻不超过 0.42 格。近距离空手可见瞄准沿用每 40 刻一次 25% 闪避，在仲裁后检查整段净空及支撑，允许时 6 刻短跳，目标峰值 0.6 格，否则仅尝试加速。诱导和定身禁止新跳，定身会停止水平位移并落回起跳高度。
+
+指定 armorColor 需 targets:armor，仅在房间受控狼生成时装备零掉落原版狼铠，不写入普通宠物。缺省不穿铠、不变速、不跳。非法类型、颜色或缺能力拒载并保留旧修订。每房上限仍为 64，只向原追踪范围同步。

@@ -12,6 +12,26 @@ final class TargetRules {
         }
         void release(int count) { reserved-=count; }
     }
+    // A separate random stream keeps the route and dodge rolls independent of pace changes.
+    static final class Pace {
+        final Random random;
+        int next,started;
+        double from=1,target=1;
+        Pace(long seed){random=new Random(~seed);}
+        double scale(int tick){
+            if(tick>=next){
+                from=target;
+                target=(85+random.nextInt(36))/100.0;
+                started=tick;
+                next=tick+15+random.nextInt(21);
+            }
+            double t=Math.clamp((tick-started)/6.0,0,1);
+            return from+(target-from)*t*t*(3-2*t);
+        }
+        static double height(int age){
+            return age<=0||age>=6?0:.6*age*(6-age)/9;
+        }
+    }
     static final class Walk {
         final Random random;
         Pos goal,previous,blocked;
