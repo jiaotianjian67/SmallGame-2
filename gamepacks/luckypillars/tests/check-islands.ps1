@@ -1,8 +1,14 @@
-param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate,[switch]$Preview6,[switch]$Rc5)
+param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate,[switch]$Preview6,[switch]$Rc5,[string]$Dev103)
 $ErrorActionPreference='Stop'
 $probeArgs=@()
 if($Preview6 -and $Rc5){throw 'select one baseline'}
-if($Preview6){
+$revisionArgs=@('legacy')
+if($Dev103){
+  if($Preview6 -or $Rc5 -or $Candidate){throw 'dev103 is for isolated verification only'}
+  $jar=(Resolve-Path -LiteralPath $Dev103).Path
+  if((Get-FileHash $jar).Hash -ne '0824B41EBC22469350E14C3102E5DA286759AB7AE61EF8D7B0351AF2A5D6BEFF'){throw 'unexpected #103 JAR'}
+  $revisionArgs=@('single')
+} elseif($Preview6){
   $jar=(Resolve-Path "$Core/.local/preview6/102.jar").Path
   if((Get-FileHash $jar).Hash -ne '22CE844C06955AADC3B2236AD379643D7D940D6110EF3A60B5ADF19F0729F3B1'){throw 'unexpected preview JAR'}
 } elseif($Rc5){
@@ -35,7 +41,7 @@ try {
   if($LASTEXITCODE){throw 'island test failed'}
   & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.SupplyProbe
   if($LASTEXITCODE){throw 'storage replay failed'}
-  & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.RevisionProbe
+  & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.RevisionProbe @revisionArgs
   if($LASTEXITCODE){throw 'revision test failed'}
   $matrix=git -C $Core show 54254fb8fb9a7d986a0b680b7e07d5b238b607e0:scripts/ReadyMatrix.java
   if($LASTEXITCODE){throw 'pinned matrix source unavailable'}
