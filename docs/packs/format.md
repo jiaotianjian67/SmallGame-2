@@ -392,3 +392,7 @@ rules:zone_terrain 允许 rules.zones.terrain 取 raise 或 collapse。限单层
 基础及模式覆盖的 targets.templates 可选 agile 布尔值、armorColor 六位 RGB 十六进制字符串（无井号）。开启 agile 需 targets:agility，每只独立间隔 15–35 刻重选 85%–120% 速度，6 刻平滑过渡，游走系数 0.85，主动水平位移每刻不超过 0.42 格。近距离空手可见瞄准沿用每 40 刻一次 25% 闪避，在仲裁后检查整段净空及支撑，允许时 6 刻短跳，目标峰值 0.6 格，否则仅尝试加速。诱导和定身禁止新跳，定身会停止水平位移并落回起跳高度。
 
 指定 armorColor 需 targets:armor，仅在房间受控狼生成时装备零掉落原版狼铠，不写入普通宠物。原版 26.1.2 不渲染幼狼狼铠。仅带铠幼年模板使用半尺寸成年模型，保持碰撞尺寸与模板身份。缺省不穿铠、不变速、不跳。非法类型、颜色或缺能力拒载并保留旧修订。每房上限仍为 64，只向原追踪范围同步。
+
+## 0.2.0-rc.6 限时生存
+
+普通 survival 的 rules.end 可声明布尔 finishOnLastAlive，出现时 requires 需含 rules:finish_on_last_alive，不与 targets 共用。true 时按开赛名单确定多人局，合并同 tick 退出与跌落后仅剩一人立即结算。timeout 保持有效，截止时仅一人存活则获胜，全灭或仍有多人均无冠军。单人不会自动获胜。缺省或 false 保留双人锁胜后继续的行为。

@@ -78,7 +78,47 @@ public final class LargeCheck {
             Files.delete(root);
         }
     }
+    private static void timedFinish() throws Exception {
+        var data=sample();
+        var end=data.getAsJsonObject("rules").getAsJsonObject("end");
+        var a=UUID.randomUUID();
+        var b=UUID.randomUUID();
+        var c=UUID.randomUUID();
+        var pair=List.of(a,b);
+        var old=new Game(Schema.validate(data,"old"),pair,0,8);
+        old.quit(a,1);
+        old.tick(1,Map.of(),null);
+        assert b.equals(old.winner())&&!old.done();
+        end.addProperty("finishOnLastAlive",true);
+        reject(data,d->{});
+        data.getAsJsonObject("manifest").getAsJsonArray("requires").add("rules:finish_on_last_alive");
+        reject(data,d->d.getAsJsonObject("rules").getAsJsonObject("end").addProperty("finishOnLastAlive","true"));
+        var pack=Schema.validate(data,"timed");
+        for(int tick:new int[]{1,2400}){
+            var game=new Game(pack,pair,0,1);
+            game.quit(a,tick);
+            game.tick(tick,Map.of(),null);
+            assert game.done()&&b.equals(game.winner());
+            game=new Game(pack,List.of(a,b,c),0,2);
+            game.quit(a,tick);
+            game.tick(tick,Map.of(b,new Foot(.5,-3,.5,false)),null);
+            assert game.done()&&c.equals(game.winner());
+            game=new Game(pack,pair,0,3);
+            game.quit(a,tick);
+            game.tick(tick,Map.of(b,new Foot(.5,-3,.5,false)),null);
+            assert game.done()&&game.winner()==null;
+        }
+        for(var ids:List.of(pair,List.of(a))){
+            var game=new Game(pack,ids,0,4);
+            game.tick(2399,Map.of(),null);
+            assert !game.done()&&game.winner()==null;
+            game.tick(2400,Map.of(),null);
+            assert game.done()&&game.winner()==null;
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        timedFinish();
         reload();
         var d=sample();
         var pack=Schema.validate(d,"v1");

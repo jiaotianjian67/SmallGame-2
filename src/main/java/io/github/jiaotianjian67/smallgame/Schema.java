@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal");
+                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -606,7 +606,13 @@ final class Schema {
                     catch(IllegalArgumentException e){throw new IllegalArgumentException("rules.end."+e.getMessage(),e);}
                 }
             }else{
-                keys(end,"type timeout");
+                keys(end,"type timeout finishOnLastAlive");
+                if(end.has("finishOnLastAlive")){
+                    var flag=end.get("finishOnLastAlive");
+                    check(flag.isJsonPrimitive()&&flag.getAsJsonPrimitive().isBoolean()
+                        &&required.contains("rules:finish_on_last_alive")&&!r.has("targets"),
+                        "rules.end.finishOnLastAlive 需要布尔、rules:finish_on_last_alive 且不支持目标计分");
+                }
                 check(str(end,"type").equals("survival"),"终局策略不受支持");
                 number(end,"timeout",1,72000);
             }

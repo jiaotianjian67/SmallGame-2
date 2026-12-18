@@ -41,7 +41,7 @@ public final class Game {
     private final Ownership ownership;
     final Zones zones;
     private Zones.Sink projection;
-    private final boolean goal;
+    private final boolean goal,finishOnLastAlive;
     private final Map<UUID,String> reasons=new HashMap<>();
     boolean soloGoal(){return goal&&roster.size()==1;}
     String reason(UUID id){return reasons.getOrDefault(id,"");}
@@ -84,6 +84,8 @@ public final class Game {
             .map(o -> new Button(str(o,"label"),str(o,"action"),str(o,"icon"))).toList();
         var rules=data.getAsJsonObject("rules");
         goal=Zones.goal(rules);
+        finishOnLastAlive=rules.get("end").isJsonObject()&&rules.getAsJsonObject("end").has("finishOnLastAlive")
+            &&rules.getAsJsonObject("end").get("finishOnLastAlive").getAsBoolean();
         if(rules.get("end").isJsonObject()){
             var end=rules.getAsJsonObject("end");
             if(!goal)limit=Math.addExact(start,end.get("timeout").getAsLong());
@@ -458,7 +460,7 @@ public final class Game {
         // before it ends; later falls never revoke the result.
         if(targets==null&&roster.size()>1&&survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
         if(soloGoal()&&survivors==1&&now>=limit)winner=roster.iterator().next();
-        if(survivors==0 || (targets==null && survivors==1 && roster.size()>1 && (goal||ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
+        if(survivors==0 || (targets==null && survivors==1 && roster.size()>1 && (goal||finishOnLastAlive||ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
             done=true;
             if(targets!=null){
                 var eligible=new HashSet<>(roster);
