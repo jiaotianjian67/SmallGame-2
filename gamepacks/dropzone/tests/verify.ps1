@@ -9,7 +9,7 @@ $Jar=(Resolve-Path $Jar).Path
 $Gson=(Resolve-Path $Gson).Path
 $Dist43=(Resolve-Path $Dist43).Path
 $JavaHome=(Resolve-Path $JavaHome).Path
-if((Get-FileHash $Jar).Hash -ne 'A0C49A94948DD53A5C68B97CE25913ED025D28F0FE51037EED8AAEA54EEA3860'){throw '需要已核准 dev.3 0910de8'}
+if((Get-FileHash $Jar).Hash -ne 'FBA0984D4EB4E9C956AECFCD07B046A3735658BD6B48E6830B453F26D3A3735C'){throw '需要已核准 dev.3 926ab2a'}
 Push-Location (Split-Path $PSScriptRoot)
 try {
     $out=Join-Path $PSScriptRoot ('build/tmp-'+[guid]::NewGuid().ToString('N'))

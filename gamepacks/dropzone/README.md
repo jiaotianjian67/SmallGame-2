@@ -1,6 +1,6 @@
 # 极限跳水 Drop Zone 1.0.0
 
-#117 · dropzone · L1 联调候选 [candidate-01](releases/1.0.0/candidate-01/dropzone.zip)，仅 dev.3 0910de8 已离线验证。rc.43 不支持。src/ 下四份 JSON 对应 ZIP 根目录。model.mjs 和 tests 只用于离线验证，严禁放入 ZIP。
+#117 · dropzone · L1 联调候选 [candidate-01](releases/1.0.0/candidate-01/dropzone.zip)，已通过 dev.3 0910de8 和 926ab2a 离线验证。rc.43 不支持。src/ 下四份 JSON 对应 ZIP 根目录。model.mjs 和 tests 只用于离线验证，严禁放入 ZIP。
 
 ## 首版规则
 
@@ -14,4 +14,4 @@
 
 ## 接入与回退
 
-依赖 #119–121 的 arena:landing、rules:landing、room:modes。进入同一侧有落点重叠，碰撞与视野待验。当前 HUD 显示目标、积分、余命、蓝格、起跳、方向、存活和时间。实时排名、连中、个人次序未接入 HUD。战报和声音待验。交付只含四个 JSON 的 dropzone.zip，校验摘要后由主线在核准时段备份、安装到世界的 packs 目录并核实开局修订。更新保留上版原件；失败撤下新包、恢复旧包并复验。首次安装没有旧包时恢复原五包。禁止用平面夹具代替交付。
+依赖 #119–121 的 arena:landing、rules:landing、room:modes。同侧位置重叠已在 926ab2a 离线复测修复，实际碰撞与视野待验。当前 HUD 显示目标、积分、余命、蓝格、起跳、方向、存活和时间。实时排名、连中、个人次序已在临时包通过，受 8 项上限约束未加入候选。战报和声音待验。交付只含四个 JSON 的 dropzone.zip，校验摘要后由主线在核准时段备份、安装到世界的 packs 目录并核实开局修订。更新保留上版原件；失败撤下新包、恢复旧包并复验。首次安装没有旧包时恢复原五包。禁止用平面夹具代替交付。

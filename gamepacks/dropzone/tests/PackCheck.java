@@ -21,7 +21,7 @@ public final class PackCheck {
         var l=g.landing;
         var b=g.board();
         ArenaGeometry.validate(b);
-        assert b.cells().size()==145 && new HashSet<>(b.starts()).size()==n;
+        assert b.cells().size()==121+8*Math.max(3,(n+1)/2) && new HashSet<>(b.starts()).size()==n;
         int lives=switch(mode.id()){case "classic"->3; case "one"->1; case "race"->-1; default->throw new AssertionError();};
         var sink=new Sink();
         var feet=new HashMap<UUID,Foot>();
@@ -32,9 +32,6 @@ public final class PackCheck {
         }
         g.tick(1,feet,sink);
         assert l.spawn(0).z()==6 && l.player(ids.getFirst()).due==100;
-        var positions=new HashSet<Pos>();
-        for(int seat=0;seat<n;seat++) positions.add(l.spawn(seat));
-        if(n==16 && mode.id().equals("classic")) System.out.println("16 on S: unique spawns="+positions.size());
         var hud=new HashMap<String,String>();
         g.fields(ids.getFirst()).forEach(f->hud.put(f.id(),f.value()));
         assert hud.size()==8 && hud.get("side").equals("南") && hud.get("remaining").equals("121");
@@ -50,6 +47,63 @@ public final class PackCheck {
             for(UUID id:ids) assert l.player(id).points==i+1;
         }
         assert g.champions.size()==(n==1?0:n);
+    }
+
+    static void sides(Pack pack,Room.Mode mode,int n){
+        var ids=new ArrayList<UUID>();
+        for(int i=0;i<n;i++) ids.add(new UUID(0,i+1));
+        var g=new Game(pack,ids,0,1,mode);
+        var l=g.landing;
+        var feet=new HashMap<UUID,Foot>();
+        var sink=new Sink();
+        for(int side=0;side<4;side++){
+            for(int i=0;i<n;i++){
+                Pos p=l.spawn(i);
+                feet.put(ids.get(i),new Foot(p.x()+.5,41,p.z()+.5,true));
+                l.turn(ids.get(i),side);
+            }
+            g.tick(side+1,feet,sink);
+            var seen=new HashSet<Pos>();
+            for(int i=0;i<n;i++){
+                Pos p=l.spawn(i);
+                int depth=switch(side){case 0 -> -p.z();case 1 -> p.x();case 2 -> p.z();default -> -p.x();};
+                assert (depth==6 || depth==7) && p.y()==40 && seen.add(p);
+                assert g.board().cells().containsKey(p) && l.player(ids.get(i)).due==100;
+            }
+        }
+    }
+
+    // Exercise optional fields in a separate temporary ZIP, preserving the candidate's eight fields.
+    static void alternate(Path file,Packs loader,Pack original)throws Exception{
+        var json=original.data().deepCopy();
+        var fields=json.getAsJsonObject("views").getAsJsonArray("fields");
+        String[] extra={"rank","streak","sequence"};
+        for(int i=0;i<3;i++) fields.get(i+1).getAsJsonObject().addProperty("id",extra[i]);
+        try(var zip=new java.util.zip.ZipOutputStream(Files.newOutputStream(file))){
+            for(String part:List.of("manifest","arena","rules","views")){
+                zip.putNextEntry(new java.util.zip.ZipEntry(part+".json"));
+                zip.write(json.get(part).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+        var status=loader.reload();
+        var alt=loader.all().get("dropzone");
+        assert alt!=null && !alt.hash().equals(original.hash()):status;
+        UUID a=new UUID(0,1),b=new UUID(0,2);
+        for(var mode:Room.modes(alt)){
+            var g=new Game(alt,List.of(a,b),0,1,mode);
+            var sink=new Sink();
+            var idle=new Foot(.5,41,-5.5,true);
+            g.tick(1,Map.of(a,new Foot(.5,2,.5,false),b,idle),sink);
+            g.tick(2,Map.of(a,new Foot(.5,1,.5,true),b,idle),sink);
+            for(UUID id:List.of(a,b)){
+                var hud=new HashMap<String,String>();
+                g.fields(id).forEach(f->hud.put(f.id(),f.value()));
+                assert hud.get("rank").equals(id.equals(a)?"1":"2");
+                assert hud.get("streak").equals(id.equals(a)?"1":"0");
+                assert hud.get("sequence").equals(id.equals(a)?"2":"1");
+            }
+        }
     }
 
     static void timeout(Pack pack,Room.Mode mode){
@@ -94,15 +148,16 @@ public final class PackCheck {
         var modes=Room.modes(pack);
         assert modes.stream().map(Room.Mode::id).toList().equals(List.of("classic","one","race"));
         for(var mode:modes){
-            for(int n=1;n<=16;n++) pool(pack,mode,n);
+            for(int n=1;n<=16;n++){ pool(pack,mode,n); sides(pack,mode,n); }
             timeout(pack,mode);
         }
         Files.writeString(dir.resolve("dropzone.zip"),"invalid");
         loader.reload();
         assert loader.all().get("dropzone").hash().equals(pack.hash());
+        alternate(dir.resolve("dropzone.zip"),loader,pack);
         Files.delete(dir.resolve("dropzone.zip"));
         loader.reload();
         assert loader.all().equals(originals);
-        System.out.println("PASS 7+1 packs; 48 pools; 3 deadlines; reload fallback + removal");
+        System.out.println("PASS 7+1 packs; 48 pools; 192 side changes; optional HUD; 3 deadlines; reload fallback + removal");
     }
 }
