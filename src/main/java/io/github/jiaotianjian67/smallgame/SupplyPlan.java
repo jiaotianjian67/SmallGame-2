@@ -59,6 +59,7 @@ final class SupplyPlan {
         if(mode!=null&&mode.has("survival"))check(spec.has("survival"),"模式生存规则需基础 survival");
         var survivalSpec=mode!=null&&mode.has("survival")?mode:spec;
         survival=survivalSpec.has("survival")?SurvivalPlan.read(survivalSpec.getAsJsonObject("survival")):null;
+        if(survival!=null&&survival.risingLava())check(spec.getAsJsonObject("survival").has("risingLava"),"模式熔岩需要基础 risingLava");
         if(rewards)check(survival!=null,"rewards 需要 survival");
         if(survival!=null)check(building,"生存曲线需启用 building");
         buildReduction=mode!=null&&mode.has("buildReduction")?exact(mode,"buildReduction",0,63):0;

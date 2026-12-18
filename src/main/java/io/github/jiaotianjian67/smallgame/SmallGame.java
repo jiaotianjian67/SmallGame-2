@@ -967,6 +967,7 @@ final class Platform {
             if(!reason.isEmpty())throw new IllegalStateException(reason);
             if(r.supplies!=null&&r.game.alive(id)&&!arenas.supplyBackup(id))throw new IllegalStateException("重连背包备份失败");
             if(r.game!=null&&r.game.alive(id))arenas.resume(p,r.pack.id(),r.slot,r.suspended.get(id));
+            if(r.supplies!=null&&r.game.alive(id))r.supplies.resume(p);
             r.suspended.remove(id);r.offline.remove(id);
             open(p,r.game==null||r.building?"room":"hud");
         }catch(Exception ex){
@@ -983,7 +984,7 @@ final class Platform {
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
             if(r!=null && r.wolves!=null)r.wolves.reset(p);
-            if(r!=null&&r.supplies!=null){r.supplies.present.remove(id);r.supplies.waterViewsOnDisconnect(id);}
+            if(r!=null&&r.supplies!=null){r.supplies.disconnect(p);}
             if(r!=null&&r.search!=null)r.search.detach(p);
             if(r!=null&&r.projection!=null)r.projection.disconnect(id);
             if(r!=null){r.items.remove(id);r.offlineItems(id);}

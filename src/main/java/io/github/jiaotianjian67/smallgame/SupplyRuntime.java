@@ -34,6 +34,19 @@ final class SupplyRuntime implements SupplyClock.Sink {
     final Room room;
     final BuildLedger build;
     final SurvivalPlan survival;
+    private final LavaDisplay lava;
+    private final Map<UUID,Float> disconnectedHP=new HashMap<>();
+    void disconnect(ServerPlayer player){
+        UUID id=player.getUUID();
+        if(lava!=null&&room.pvp())disconnectedHP.put(id,player.getHealth());
+        present.remove(id);
+        waterViewsOnDisconnect(id);
+    }
+    void resume(ServerPlayer player){
+        Float hp=disconnectedHP.remove(player.getUUID());
+        if(hp!=null&&hp>0){player.setHealth(hp);present.put(player.getUUID(),player);}
+    }
+    private long pulse=Long.MIN_VALUE;
     final Map<UUID,Integer> health=new HashMap<>();
     final Map<UUID,Double> peaks=new HashMap<>();
     final Map<UUID,Long> guard=new HashMap<>();
@@ -64,6 +77,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         room=r;
         var plan=r.game.supply;
         survival=plan.survival;
+        lava=survival!=null&&survival.risingLava()?new LavaDisplay(r):null;
         build=plan.building?new BuildLedger(r.game.board().islandBoundary(),r.game.board().cells().keySet(),
             (BuildLedger.World)arenas.effects(r.pack.id(),r.slot),r.game.board().pillars()):null;
         seats=List.copyOf(r.members.keySet());
@@ -201,7 +215,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
             var id=e.getKey();var f=e.getValue();
             if(rewards!=null){
                 var p=present.get(id);
-                if(p!=null&&f.y()<build.bottom&&rewards.rescue(p,tick)){
+                if(lava==null&&p!=null&&f.y()<build.bottom&&rewards.rescue(p,tick)){
                     var v=p.position();
                     e.setValue(new Api.Foot(v.x-room.slot*512,v.y-160,v.z,true));continue;
                 }
@@ -214,6 +228,21 @@ final class SupplyRuntime implements SupplyClock.Sink {
             }
         }
         room.suspended.forEach((id,foot)->{if(room.game.alive(id))feet.putIfAbsent(id,foot);});
+        if(lava!=null&&tick>pulse&&time%20==0){
+            pulse=tick;
+            for(var e:feet.entrySet()){
+                UUID id=e.getKey();
+                int amount=survival.exposure(time,e.getValue(),room.game.board().islandBoundary());
+                if(amount==0||!room.game.alive(id))continue;
+                var player=present.get(id);
+                float hp=room.pvp()?(player!=null?player.getHealth():disconnectedHP.getOrDefault(id,20f)):health.getOrDefault(id,20);
+                float left=hp-amount;
+                if(disconnectedHP.containsKey(id))disconnectedHP.put(id,left);
+                health.put(id,Math.max(0,(int)Math.ceil(left)));
+                if(left<=0)room.game.eliminate(id,tick,amount==4?"岩浆":"圈外");
+                else if(room.pvp()&&player!=null)player.setHealth(left);
+            }
+        }
     }
     private final Map<UUID,Set<Api.Pos>> waterViews=new HashMap<>();
     // No fluid is written to the world. Send only changed cells and bound motion on the server.
@@ -231,9 +260,10 @@ final class SupplyRuntime implements SupplyClock.Sink {
         }
         if(clear)waterViews.remove(p.getUUID());else waterViews.put(p.getUUID(),Set.copyOf(next));
     }
-    void waterViewsOnDisconnect(UUID id){waterViews.remove(id);mining.remove(id);}
-    void close(){for(var p:present.values())water(p,true);}
+    void waterViewsOnDisconnect(UUID id){if(lava!=null)lava.detach(id);waterViews.remove(id);mining.remove(id);}
+    void close(){if(lava!=null)lava.close();for(var p:present.values())water(p,true);}
     void leave(UUID id){
+        if(lava!=null)lava.detach(id);
         if(present.containsKey(id))water(present.get(id),true);
         present.remove(id);
         bags.leave(id);
@@ -311,10 +341,11 @@ final class SupplyRuntime implements SupplyClock.Sink {
                 if(v.y<-.1){p.setDeltaMovement(v.x,-.1,v.z);p.hurtMarked=true;}
             }
         }
+        if(lava!=null)lava.frame(now-room.start,present,survival);
         if(survival!=null)for(var p:present.values()){
             int hp=health.getOrDefault(p.getUUID(),20);
             if(!room.pvp()&&p.getHealth()!=hp)p.setHealth(hp);
-            if(survival.warning(now-room.start))Platform.tell(p,"虚空或边界即将收缩，请向中心高处移动");
+            if(survival.warning(now-room.start))Platform.tell(p,lava!=null?"岩浆即将上涨或安全区缩小，请向中心高处移动":"虚空或边界即将收缩，请向中心高处移动");
         }
         if(clocks.isEmpty())clock.tick(now-room.start,present.keySet(),this);
         else for(var c:clocks.values())c.tick(now-room.start,present.keySet(),this,seats);

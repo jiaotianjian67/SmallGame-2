@@ -423,3 +423,7 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 ### 单格基岩柱（0.2.0-dev.3）
 
 保留 arena:islands 并声明 arena:pillars，arena.pillars=true，每档 width=0，删除 center、body 和 tops，保留 palette 和柱距、座标。半径 30，Y135 玻璃底，Y141–160 基岩柱，可搭至 Y319。等待区重叠时拒建。无中央补给，包侧移除中央倒计时。
+
+### 收缩与熔岩面（0.2.0-dev.4）
+
+在 arena:pillars 上声明 rules:rising_lava，在基础和需要的模式 survival 各设 risingLava=true。沿用 curve（局部高度，Y160 为零），从常规半程线性缩至加时末 finalRadius。保护期后每 20 tick 圈外扣 2、脚低于熔岩面扣 4，重叠取高，独立于 PvP 和 damage。跌出玻璃底仍淘汰。房间私有岩浆块展示，不改世界流体。

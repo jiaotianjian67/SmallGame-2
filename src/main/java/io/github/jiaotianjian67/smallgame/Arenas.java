@@ -944,7 +944,7 @@ public final class Arenas {
         if (!room.equals(waiting.get(p.getUUID())) || !games.containsKey(room))
             throw new IllegalStateException("重连席位已失效");
         BlockPos c = room.center();
-        int ceiling=games.get(room).board.starts().stream().mapToInt(Pos::y).max().orElse(0)+12;
+        int ceiling=games.get(room).board.pillars()?224:games.get(room).board.starts().stream().mapToInt(Pos::y).max().orElse(0)+12;
         if (!(Math.abs(f.x()) < 64 && Math.abs(f.z()) < 64 && f.y() > -128 && f.y() < Math.max(12,ceiling)))
             throw new IllegalArgumentException("重连位置越界");
         teleport(p,level(game),c.getX()+f.x(),c.getY()+f.y(),c.getZ()+f.z(),p.getYRot(),p.getXRot());

@@ -442,6 +442,10 @@ public final class Game {
             Foot f=feet.get(id);
             if(!alive(id)||f==null) continue;
             if(supply!=null&&supply.survival!=null){
+                if(supply.survival.risingLava()){
+                    if(f.y()<-24)eliminate(id,now,"跌出底板");
+                    continue;
+                }
                 var reason=supply.survival.danger(now-start,f,board.islandBoundary());
                 if(!reason.isEmpty())eliminate(id,now,reason);
             }else if(f.y()<(board.islandBoundary()>0?-24:-(board.layers()-1)*board.spacing()-2)) {

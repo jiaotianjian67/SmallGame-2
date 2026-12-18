@@ -170,6 +170,17 @@ public final class SupplyCheck {
         assert personal.boost(id)&&!personal.boost(id)&&personal.advance(10,4800)&&personal.due==55;
         assert survival.bottom(3600)==-7&&survival.warning(2300);
         assert survival.radius(5100,20)==11;
+        var lavaSpec=hazard.getAsJsonObject("survival").deepCopy();
+        lavaSpec.addProperty("risingLava",true);
+        lavaSpec.addProperty("damage",false);
+        var lava=SurvivalPlan.read(lavaSpec);
+        assert lava.radius(2400,30)==30&&lava.radius(5400,30)==2&&lava.warning(2300);
+        var edge=new Api.Foot(30.5,10,.5,true);
+        assert lava.exposure(2400,edge,30)==0&&lava.exposure(2420,edge,30)==2;
+        assert lava.exposure(2421,edge,30)==0&&lava.exposure(100,edge,30)==0;
+        assert lava.exposure(4800,new Api.Foot(30.5,9.99,.5,false),30)==4;
+        assert lava.exposure(4800,new Api.Foot(.5,10,.5,true),30)==0;
+        assert survival.exposure(4800,edge,30)==0;
         var fight=new Game(pack,ids.subList(0,3),0,1);
         fight.eliminate(id,1,"远程命中");fight.tick(1,Map.of(),new PacksCheck.Stub());
         assert !fight.done()&&SupplyRewards.relicLoot(fight,bag,id,extra).size()==3;
