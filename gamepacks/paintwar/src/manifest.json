@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "level": "L1",
+  "id": "paintwar",
+  "alias": "paintwar",
+  "name": "涂色大战",
+  "version": "1.0.0",
+  "mode": "经典",
+  "icon": "minecraft:wooden_hoe",
+  "description": "手持木锄，右键点地板涂色，长按可连涂。每格一分，同刻争格近者得，等距不变。两分钟内领地最多者获胜，同分并列。",
+  "min": 2,
+  "max": 16,
+  "countdown": 5,
+  "grace": 15,
+  "requires": [
+    "core:1",
+    "arena:territory",
+    "items:floor_tool",
+    "rules:territory",
+    "room:modes"
+  ],
+  "optional": [],
+  "depends": []
+}

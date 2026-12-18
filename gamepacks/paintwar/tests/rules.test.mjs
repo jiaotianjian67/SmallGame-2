@@ -1,5 +1,5 @@
 // Reference model for assertions only. Inputs are already validated right-click hits.
-// Equal-distance draws and expiration before hits are proposed tie-breaks.
+// Equal-distance draws and expiration before hits match dev.3 by default.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -21,7 +21,7 @@ class Board {
     } else this.owners.delete(cell)
   }
   tick(t,hits=[],{seats,tie=()=>null,expireFirst=true}={}) {
-    if (this.frozen || t>=this.deadline) {
+    if (this.frozen || t>this.deadline) {
       this.frozen=true
       return {changes:[],delta:new Map(),occupied:this.owners.size,total:this.area}
     }
@@ -63,7 +63,7 @@ class Board {
       if (before!==after || (winner && this.mode==='fade'))
         changes.push({cell,before,after,until:this.until.get(cell)??null})
     }
-    if (this.mode==='classic' && this.owners.size===this.area) this.frozen=true
+    if (t===this.deadline || (this.mode==='classic' && this.owners.size===this.area)) this.frozen=true
     return {changes,delta,occupied:this.owners.size,total:this.area}
   }
   until=new Map()
@@ -101,8 +101,9 @@ test('same-tick order independent, team repeats, deadline and room isolation',()
     b.tick(4,[[0,'a',1],[0,'b',1]],{tie:ids=>ids.find(id=>id==='a')})
     assert.equal(b.owners.get(0),'a')
     b.tick(2399,[[1,'a',0]])
-    assert.deepEqual(b.tick(2400,[[1,'c',0]]).changes,[])
-    assert.equal(b.owners.get(1),'a')
+    assert.equal(b.tick(2400,[[1,'c',0]]).changes.length,1)
+    assert.deepEqual(b.tick(2401,[[1,'a',0]]).changes,[])
+    assert.equal(b.owners.get(1),'c')
     assert.equal(new Board('steal',2).owners.size,0)
     b.audit()
   }

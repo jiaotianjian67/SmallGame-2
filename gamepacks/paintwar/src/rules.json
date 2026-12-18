@@ -1,0 +1,57 @@
+{
+  "variables": {},
+  "events": [
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": "lastAlive",
+  "tie": "none",
+  "modes": [
+    {
+      "id": "classic",
+      "label": "经典",
+      "description": "只能占领中立格，涂满立即结算。",
+      "territory": {
+        "policy": "neutral",
+        "teams": 0,
+        "duration": 2400
+      }
+    },
+    {
+      "id": "contest",
+      "label": "争夺",
+      "description": "可抢夺对手领地，每抢一格双方相差两分。",
+      "territory": {
+        "policy": "steal",
+        "teams": 0,
+        "duration": 2400
+      }
+    },
+    {
+      "id": "fade",
+      "label": "消退",
+      "description": "只能占领中立格，15 秒后褪色。重涂自己的格可续时。",
+      "territory": {
+        "policy": "fade",
+        "teams": 0,
+        "duration": 2400
+      }
+    },
+    {
+      "id": "team",
+      "label": "团队·双队",
+      "description": "红蓝两队共享领地，可抢夺敌方地板。",
+      "territory": {
+        "policy": "steal",
+        "teams": 2,
+        "duration": 2400
+      }
+    }
+  ]
+}
