@@ -45,11 +45,41 @@
     },
     {
       "id": "team",
-      "label": "团队·双队",
-      "description": "红蓝两队共享领地，可抢夺敌方地板。",
+      "label": "团队·自动",
+      "description": "2–5 人分两队，6–8 人分三队，9 人起分四队。同队共享，敌方可抢。",
+      "territory": {
+        "policy": "steal",
+        "teams": -1,
+        "duration": 2400
+      }
+    },
+    {
+      "id": "team2",
+      "label": "团队·2队",
+      "description": "分成 2 队，人数不足时每人一队。同队共享，敌方可抢。",
       "territory": {
         "policy": "steal",
         "teams": 2,
+        "duration": 2400
+      }
+    },
+    {
+      "id": "team3",
+      "label": "团队·3队",
+      "description": "分成 3 队，人数不足时每人一队。同队共享，敌方可抢。",
+      "territory": {
+        "policy": "steal",
+        "teams": 3,
+        "duration": 2400
+      }
+    },
+    {
+      "id": "team4",
+      "label": "团队·4队",
+      "description": "分成 4 队，人数不足时每人一队。同队共享，敌方可抢。",
+      "territory": {
+        "policy": "steal",
+        "teams": 4,
         "duration": 2400
       }
     }

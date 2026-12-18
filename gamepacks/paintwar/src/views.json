@@ -23,12 +23,16 @@
       "label": "领地"
     },
     {
-      "id": "rank",
-      "label": "排名"
+      "id": "standing",
+      "label": "战况"
     },
     {
       "id": "remaining",
       "label": "中立格"
+    },
+    {
+      "id": "countdown",
+      "label": "剩余"
     }
   ],
   "buttons": [

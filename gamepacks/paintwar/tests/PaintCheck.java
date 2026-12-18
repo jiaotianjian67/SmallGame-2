@@ -39,13 +39,35 @@ public class PaintCheck {
 
     static void matrix(Pack pack,boolean square) {
         var modes=Room.modes(pack);
-        assert modes.size()==4;
+        assert modes.size()==7;
+        Room lobby=new Room(pack,1);
+        lobby.members.put(seats.get(0),"A");
+        lobby.members.put(seats.get(1),"B");
+        try {
+            lobby.selectMode(seats.get(1),"team");
+            throw new AssertionError("non-leader switched mode");
+        } catch (IllegalStateException expected) {
+            assert lobby.selectedMode().id().equals("classic");
+        }
+        var visited=new HashSet<String>();
+        for(int i=0;i<7;i++){
+            assert visited.add(lobby.selectedMode().id());
+            lobby.selectMode(seats.getFirst(),lobby.nextMode().id());
+        }
+        assert lobby.selectedMode().id().equals("classic");
         int[] areas=square?new int[]{441,961,1369,2025}:new int[]{441,901,1373,1961};
         for(var mode:modes)for(int n=2;n<=16;n++){
             var ids=seats.subList(0,n);
             Game game=new Game(pack,ids,0,82,mode);
             ArenaGeometry.validate(game.board());
             var t=game.territory;
+            int teams=switch(mode.id()){
+                case "team" -> n<=5?2:n<=8?3:4;
+                case "team2","team3","team4" -> Math.min(n,mode.id().charAt(4)-'0');
+                default -> 0;
+            };
+            assert t.teams==teams;
+            for(int i=0;i<n;i++)assert t.owner(ids.get(i))==(teams==0?i:i%teams);
             assert t.cells.size()==areas[(n-1)/4] && t.owners.isEmpty();
             assert new HashSet<>(t.starts()).size()==n;
             assert game.board().cells().values().stream().allMatch("minecraft:stone"::equals);
@@ -60,9 +82,13 @@ public class PaintCheck {
             assert t.points(a)==1&&t.points(b)==0;
             assert game.fields(a).stream().filter(f->f.id().equals("points")).findFirst().orElseThrow().value().equals("1");
             assert game.fields(a).stream().filter(f->f.id().equals("color")).findFirst().orElseThrow().value().equals("1号·红");
+            String pct=String.format(Locale.ROOT,"%.1f%%",100.0/t.cells.size());
+            assert field(game,a,"standing").equals("第1名 · "+pct+" · 差1");
+            assert field(game,b,"standing").equals("第2名 · 0.0% · 差-1");
+            assert field(game,a,"countdown").equals("120 秒");
             assert t.offer(b,center,1);
             game.tick(3,Map.of(),sink);
-            boolean steal=Set.of("contest","team").contains(mode.id());
+            boolean steal=teams>0||mode.id().equals("contest");
             assert t.points(b)==(steal?1:0);
             if(mode.id().equals("fade")){
                 assert t.offer(a,center,1);
@@ -75,17 +101,21 @@ public class PaintCheck {
                 game.tick(604,Map.of(),sink);
                 assert t.owners.isEmpty();
             }
-            if(mode.id().equals("team")&&n>=4)assert t.points(ids.get(3))==1;
+            if(teams>0&&n>teams+1)assert t.points(ids.get(teams+1))==1;
             if(n>2){
                 game.eliminate(steal?b:a,605,"exit");
                 game.tick(605,Map.of(),sink);
-                assert t.owners.size()==(mode.id().equals("team")?1:0);
+                assert t.owners.size()==(teams>0?1:0);
             }
             assert !game.done();
             game.tick(2400,Map.of(),sink);
             assert game.done()&&!t.offer(a,center,1);
             assert Arrays.stream(t.scores).sum()==t.owners.size();
         }
+    }
+
+    static String field(Game game,UUID id,String key){
+        return game.fields(id).stream().filter(f->f.id().equals(key)).findFirst().orElseThrow().value();
     }
 
     static void ending(Pack pack) {
@@ -102,9 +132,21 @@ public class PaintCheck {
         assert other.territory.owners.isEmpty();
         assert other.territory.offer(ids.getFirst(),center,0);
         other.tick(2399,Map.of(),sink);
+        assert field(other,ids.getFirst(),"countdown").equals("1 秒");
         assert other.territory.offer(ids.getLast(),new Pos(1,0,0),1);
         other.tick(2400,Map.of(),sink);
         assert other.territory.winners.equals(ids);
+        assert field(other,ids.getFirst(),"countdown").equals("0 秒");
+        Room room=new Room(pack,1);
+        room.game=other;
+        room.members.put(ids.getFirst(),"A");
+        room.members.put(ids.getLast(),"B");
+        for(UUID id:ids){
+            var report=MatchReport.create(room,id,2400);
+            assert report.outcome().equals("冠军 · A、B");
+            assert report.personal().equals("占领 1 格");
+            assert report.breakdown().equals(List.of("贡献 1 次","占比 0.2% · 净领先 0"));
+        }
     }
 
     public static void main(String[] args)throws Exception {
@@ -143,6 +185,6 @@ public class PaintCheck {
         assert packs.all().get("paintwar").hash().equals(pack.hash());
         for(var old:oldPacks.values())assert old.hash().equals(packs.all().get(old.id()).hash());
         System.out.println("preserved="+oldPacks.size());
-        System.out.println("120 cases OK + full, tie, reload, rollback "+file+" "+pack.hash());
+        System.out.println("210 cases OK + full, tie, reload, rollback "+file+" "+pack.hash());
     }
 }
