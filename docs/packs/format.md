@@ -368,3 +368,9 @@ rules.json 示例
 ### 四侧跳台与落点（dev.3）
 
 声明 `arena:landing`、`rules:landing`、`room:modes`，人数 1–16。单层 size 为池面奇数边长 9–15，spacing 4–7。arena.landing 包含 height（30–50）、pool、platform、seal，后三项为 palette 键，pool 与 seal 不同。四边各 3×2 格跳台，预检净空，沿用房间建撤。规则使用空变量、单一 fall/eliminate、lastAlive、none，各模式 landing 提供 window（20–600 tick）、lives（1–16 且 limit 为 0，或 0 且 limit 为 20–72000 tick）。每席每刻取一个脚底样本，脚印碰已封格失败，同格最近者得分，等距共享且只写一次，未抢到者免费重跳。限时含截止刻，未完成的空中尝试不扣分。1–4 格右键换北东南西，不重置时钟。可展示 points、lives、remaining、attempt、side。仅同房可见，修改失败走房间中止清理。示例见 LandingPackCheck。
+
+### 单层领地（dev.3）
+
+声明 arena:territory、items:floor_tool、rules:territory、room:modes。2–16 人。arena 仅 layers=1、spacing、palette 与 territory。territory.shape 为 circle 或 square，steps 为按开局人数递增的 1–16 档 {from,size}，首档 1，size 为奇数直径 11–51 或方形边长 11–45，每档至少增 2。base 中立块，colors 不重复，覆盖人数上限，全部引用 palette 键。外围出生，最多 2025 格。模式 territory 含 policy（neutral、steal、fade）、duration（20–72000 tick）、teams（0 个人或 2–4 队，按席轮分，不超人数）。空变量、单一 fall/eliminate、lastAlive、none。HUD 可加 points、rank、remaining、color。
+
+第一格木锄主手右键，服务端 4.5 格可见射线复核，每人每 tick 一格，按到方块中心距离仲裁，同队去重，不同归属等距维持原状。fade 先过期再仲裁，300 tick 刷新。每格一分，neutral 满图或截止结算，末刻先算命中，最高分并列。退出清个人领地，队伍保留。每房每刻最多 128 次显示写入，仅房内，失败中止清理。完整示例 TerritoryCheck。

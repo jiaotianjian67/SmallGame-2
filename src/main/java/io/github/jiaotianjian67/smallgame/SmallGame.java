@@ -99,6 +99,22 @@ public final class SmallGame implements ModInitializer {
         var view=r.spectators.get(p.getUUID());
         return view!=null&&(!lockedOnly||view.locked());
     }
+    public static boolean floorTool(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundUseItemOnPacket packet){
+        if(live==null)return false;
+        UUID id=p.getUUID();
+        var r=live.seats.get(id);
+        if(r==null||r.game==null||r.game.territory==null||p.getInventory().getSelectedSlot()!=0)return false;
+        var s=live.sessions.get(id);
+        if(s==null||r.building||r.finished||!MatchItems.present(r,id)||p.level()!=r.matchLevel||p.isSpectator()
+            ||packet.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||p.containerMenu!=p.inventoryMenu
+            ||!s.acceptUse(packet.getSequence()))return true;
+        var pos=packet.getHitResult().getBlockPos();
+        var center=Arenas.center(r.slot);
+        var cell=new Pos(pos.getX()-center.getX(),pos.getY()-center.getY(),pos.getZ()-center.getZ());
+        if(r.game.territory.cells.contains(cell)&&live.aimed(p,pos))
+            r.game.territory.offer(id,cell,p.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos)));
+        return true;
+    }
     public static boolean build(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundUseItemOnPacket packet){
         var run=SupplyRuntime.active(p);
         if(run==null||run.build==null||p.getInventory().getSelectedSlot()==8)return false;
@@ -258,7 +274,7 @@ final class Platform {
         if(cover==null||cover.layers(cell)==0||pos.getY()!=160+cover.targetY(cell))return false;
         return pos.closerToCenterThan(p.getEyePosition(),5.5);
     }
-    private boolean aimed(ServerPlayer p,BlockPos pos){
+    boolean aimed(ServerPlayer p,BlockPos pos){
         var eye=p.getEyePosition();
         var ray=p.level().clip(new ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),
             ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));

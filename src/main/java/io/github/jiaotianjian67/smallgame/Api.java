@@ -19,7 +19,10 @@ public final class Api {
         @Override public JsonObject data(){return data.deepCopy();}
     }
     public record Pos(int x,int y,int z) {}
-    public record Board(int size, int layers, int spacing, Map<Pos,String> cells, String underlay, int radius, int outerMargin, int innerMargin, List<Pos> starts, int islandBoundary) {
+    public record Board(int size, int layers, int spacing, Map<Pos,String> cells, String underlay, int radius, int outerMargin, int innerMargin, List<Pos> starts, int islandBoundary,boolean perimeter) {
+        public Board(int size,int layers,int spacing,Map<Pos,String> cells,String underlay,int radius,int outerMargin,int innerMargin,List<Pos> starts,int boundary){
+            this(size,layers,spacing,cells,underlay,radius,outerMargin,innerMargin,starts,boundary,false);
+        }
         public Board(int size,int layers,int spacing,Map<Pos,String> cells,String underlay,int radius,int outerMargin,int innerMargin,List<Pos> starts){
             this(size,layers,spacing,cells,underlay,radius,outerMargin,innerMargin,starts,0);
         }

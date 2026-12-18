@@ -21,7 +21,7 @@ public final class Game {
     private final JsonObject views;
     private final List<Button> buttons;
     private final RoundMaterials materials;
-    Set<String> variants(){return landing!=null?Set.of(landing.seal):materials==null?Set.of():Set.copyOf(materials.names.keySet());}
+    Set<String> variants(){return territory!=null?Set.copyOf(territory.colors):landing!=null?Set.of(landing.seal):materials==null?Set.of():Set.copyOf(materials.names.keySet());}
     private final Map<String,String> names = new LinkedHashMap<>();
     private long start,limit;
     private long now, due, deadline;
@@ -30,6 +30,7 @@ public final class Game {
     private UUID winner;
     final TargetMatch targets;
     final LandingMatch landing;
+    final Territory territory;
     final SupplyPlan supply;
     final Map<UUID,String> previewTier=new HashMap<>();
     long nextCenter=-1;
@@ -96,7 +97,7 @@ public final class Game {
         IslandPlan islands=arena.has("islands")?IslandPlan.read(arena,players.size()):null;
         int circle=ArenaGeometry.radius(arena,terrainPlayers);
         int margin=arena.has("outerMargin")?arena.get("outerMargin").getAsInt():(circle>0?3:0);
-        int size=islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:ArenaGeometry.side(arena,players.size()), spacing=arena.get("spacing").getAsInt();
+        int size=arena.has("territory")?Territory.side(arena.getAsJsonObject("territory"),players.size()):islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:ArenaGeometry.side(arena,players.size()), spacing=arena.get("spacing").getAsInt();
         int depth=effectiveLayers(arena,terrainPlayers), radius=size/2;
         int area=circle>0?ArenaGeometry.count(circle):size*size;
         arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
@@ -111,7 +112,12 @@ public final class Game {
             limit=start+supply.survival.duration()+(soloGoal()?0:supply.survival.overtime());
         targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
         landing=arena.has("landing")?new LandingMatch(arena,rules,mode.id(),players,floor):null;
-        if(landing!=null){
+        territory=arena.has("territory")?new Territory(arena,rules,mode.id(),players,floor):null;
+        if(territory!=null){
+            circle=territory.radius;
+            starts=territory.starts();
+            limit=start+territory.duration;
+        }else if(landing!=null){
             size+=4;
             starts=java.util.stream.IntStream.range(0,players.size()).mapToObj(landing::spawn).toList();
         }else if(islands!=null){
@@ -135,7 +141,7 @@ public final class Game {
         }
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
-                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary);
+                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary,territory!=null);
         zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
         emit("start",null,null,null,Map.of());
@@ -165,6 +171,8 @@ public final class Game {
     }
     public long score(UUID id) {return Math.max(0,eliminated.getOrDefault(id,now)-start);}
     int rank(UUID id){
+        if(territory!=null)return 1+(int)roster.stream().filter(this::alive)
+            .filter(o->territory.points(o)>territory.points(id)).map(territory::owner).distinct().count();
         if(landing!=null){
             var p=landing.player(id);
             return 1+(int)roster.stream().filter(other->{
@@ -344,6 +352,18 @@ public final class Game {
         if(done || tick<=now) return;
         now=goal&&limit!=0?Math.min(tick,limit):tick;
         writes=0;
+        if(territory!=null){
+            for(var e:feet.entrySet())if(e.getValue().y()<-2)eliminate(e.getKey(),now,"越界");
+            var active=new HashSet<>(roster);
+            active.removeAll(eliminated.keySet());
+            territory.step(Math.toIntExact(now-start),active,effects);
+            done=territory.ended;
+            if(done){
+                champions=territory.winners;
+                if(champions.size()==1)winner=champions.getFirst();
+            }
+            return;
+        }
         if(landing!=null){
             landing.step(this,Math.toIntExact(now-start),feet,effects);
             for(UUID id:roster)if(landing.player(id).lives==0)eliminate(id,now,"尝试次数用尽");
@@ -413,7 +433,11 @@ public final class Game {
             if(visible.equals("alive") && !alive(player)) continue;
             if(visible.equals("eliminated") && !eliminated.containsKey(player)) continue;
             String id=str(f,"id");
-            String value=landing!=null&&LandingMatch.FIELDS.contains(id)?
+            String value=territory!=null&&id.equals("points")?""+territory.points(player):
+                territory!=null&&id.equals("remaining")?""+(territory.cells.size()-territory.owners.size()):
+                territory!=null&&id.equals("rank")?""+rank(player):
+                territory!=null&&id.equals("color")?names.get(territory.colors.get(territory.owner(player))):
+                landing!=null&&LandingMatch.FIELDS.contains(id)?
                 landing.value(id,player,Math.toIntExact(now-start)):switch(id) {
                 case "target" -> target==null?str(views,"goal"):(materials==null?names:materials.names).get(target);
                 case "alive" -> (roster.size()-eliminated.size())+" / "+roster.size();

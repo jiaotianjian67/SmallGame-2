@@ -73,6 +73,8 @@ final class Room {
         if(min<1||max>128||min>max||max<members.size())
             throw new IllegalArgumentException("人数须在 1–128 内，上限不能低于最低人数或已占席位");
         var arena=pack.data().getAsJsonObject("arena");
+        if(arena.has("territory")&&(min<2||max>arena.getAsJsonObject("territory").getAsJsonArray("colors").size()))
+            throw new IllegalArgumentException("领地模式至少两人且不能超出色板");
         if(arena.has("landing")&&max>16)throw new IllegalArgumentException("跳台最多16人");
         if(arena.has("islands")&&max>16)throw new IllegalArgumentException("独立柱体最多支持16人");
         if(arena.has("enclosure") && max>arena.getAsJsonObject("enclosure").getAsJsonArray("starts").size())

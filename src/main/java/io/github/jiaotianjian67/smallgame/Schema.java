@@ -126,7 +126,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:landing","rules:landing","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:landing","rules:landing","arena:territory","items:floor_tool","rules:territory","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -158,7 +158,11 @@ final class Schema {
             }else number(a,"radius",4,16);
             if(a.has("outerMargin"))number(a,"outerMargin",0,6);
         }else{
-            if(a.has("landing")){
+            if(a.has("territory")){
+                keys(a,"territory layers spacing palette");
+                check(min>=2&&max<=16&&exact(a,"layers",1,1)==1&&required.contains("arena:territory"),"领地需 arena:territory，2–16人");
+                Territory.validate(a,max);
+            }else if(a.has("landing")){
                 keys(a,"size layers spacing palette landing");
                 check(max<=16&&exact(a,"layers",1,1)==1&&required.contains("arena:landing"),"跳台需 arena:landing、单层、至多16席");
                 LandingMatch.validate(a);
@@ -184,7 +188,7 @@ final class Schema {
                 check(!data.getAsJsonObject("rules").has("zones"),"封闭场地禁止区域陷阱");
                 enclosure(a,max);
             }else keys(a,"size sizeSteps layers spacing palette underlay cover materialStages");
-            int size=a.has("islands")?9:number(a,"size",9,25);
+            int size=a.has("islands")||a.has("territory")?9:number(a,"size",9,25);
             check(size%2==1,"arena.size 需要奇数");
             if(a.has("sizeSteps")){
                 check(required.contains("arena:size_steps")&&required.contains("room:sparse_stages")
@@ -231,7 +235,9 @@ final class Schema {
         }
         int spacing=exact(a,"spacing",4,7);
         int cells=0;
-        if(a.has("islands")){
+        if(a.has("territory")){
+            cells=2025;
+        }else if(a.has("islands")){
             for(int n=1;n<=16;n++)cells=Math.max(cells,IslandPlan.read(a,n).cells.size());
         }else for(int n=min;n<=max;n++){
             int layers=effectiveLayers(a,n);
@@ -277,7 +283,7 @@ final class Schema {
             if (row.has("region")) check(Set.of("left","right").contains(str(row,"region")),
                 "views.fields.region 应为 left 或 right");
             String key=str(row,"id");
-            check(fields.add(key) && (Set.of("alive","time","target").contains(key)||variables.contains(key)||a.has("landing")&&LandingMatch.FIELDS.contains(key)||data.getAsJsonObject("rules").has("targets")&&key.equals("points")), "非法或重复字段 "+key);
+            check(fields.add(key) && (Set.of("alive","time","target").contains(key)||variables.contains(key)||a.has("territory")&&Set.of("points","remaining","rank","color").contains(key)||a.has("landing")&&LandingMatch.FIELDS.contains(key)||data.getAsJsonObject("rules").has("targets")&&key.equals("points")), "非法或重复字段 "+key);
             str(row,"label");
         }
         check(fields.containsAll(Set.of("target","alive","time")) && fields.size()<=8, "HUD 必须有 target, alive, time，总数不超过 8");
@@ -413,7 +419,8 @@ final class Schema {
         boolean grants=false;
         for(var raw:modes){
             var mode=raw.getAsJsonObject();
-            keys(mode,"id label description grant sparseStages loadout ownership targets supply landing");
+            keys(mode,"id label description grant sparseStages loadout ownership targets supply landing territory");
+            check(mode.has("territory")==arena.has("territory"),"领地模式与场地不一致");
             check(mode.has("landing")==arena.has("landing"),"跳台模式与场地不一致");
             if(mode.has("supply"))check(rules.has("supply")&&!mode.has("loadout"),"模式补给需基础 supply");
             if(mode.has("targets")){
@@ -502,6 +509,20 @@ final class Schema {
 
     private static Set<String> rules(JsonObject r,int cells,Set<String> required,JsonObject arena) {
         keys(r,"variables events end tie modes zones targets supply");
+        if(arena.has("territory")){
+            keys(r,"variables events end tie modes");
+            check(required.containsAll(Set.of("items:floor_tool","rules:territory"))&&r.getAsJsonObject("variables").isEmpty()
+                &&str(r,"end").equals("lastAlive")&&r.getAsJsonArray("events").size()==1,"领地须声明木锄及归属、静态地面、单一 fall");
+            var event=r.getAsJsonArray("events").get(0).getAsJsonObject();
+            keys(event,"on actions");
+            check(str(event,"on").equals("fall")&&event.getAsJsonArray("actions").size()==1
+                &&str(event.getAsJsonArray("actions").get(0).getAsJsonObject(),"op").equals("eliminate"),"仅支持 fall 淘汰");
+            for(var item:r.getAsJsonArray("modes")){
+                var mode=item.getAsJsonObject();
+                keys(mode,"id label description territory");
+                Territory.validateMode(mode.getAsJsonObject("territory"));
+            }
+        }
         if(arena.has("landing")){
             keys(r,"variables events end tie modes");
             check(required.contains("rules:landing")&&r.getAsJsonObject("variables").isEmpty()&&str(r,"end").equals("lastAlive")

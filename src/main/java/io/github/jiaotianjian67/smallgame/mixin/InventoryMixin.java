@@ -92,7 +92,7 @@ abstract class InventoryMixin {
     private void smallgame$useOn(ServerboundUseItemOnPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
         player.connection.ackBlockChangesUpTo(packet.getSequence());
-        if(!SmallGame.build(player,packet))SmallGame.use(player,packet.getHand(),packet.getSequence());
+        if(!SmallGame.floorTool(player,packet)&&!SmallGame.build(player,packet))SmallGame.use(player,packet.getHand(),packet.getSequence());
         ci.cancel();
     }
 

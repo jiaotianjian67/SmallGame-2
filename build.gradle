@@ -27,7 +27,7 @@ processResources {
     assemble.dependsOn zipTask
 }
 def checks=['MaterialsCheck','ZonesCheck','HandsCheck','LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
-            'ArenaGeometryCheck','TimedItemsCheck','GrantDisplayCheck','TimedArenaCheck','RoundOptionsCheck','LobbyCheck','ReportCheck','FootCheck','OverlayCheck','ShapeCheck','OwnershipCheck','InsetCheck','ContactCheck','RelayCheck','EnclosedLayoutCheck','CaptureCheck','EnclosedPackCheck','MatchFoundationCheck','IslandPackCheck','SupplyCheck','BuildingCheck','LandingCheck','LandingPackCheck']
+            'ArenaGeometryCheck','TimedItemsCheck','GrantDisplayCheck','TimedArenaCheck','RoundOptionsCheck','LobbyCheck','ReportCheck','FootCheck','OverlayCheck','ShapeCheck','OwnershipCheck','InsetCheck','ContactCheck','RelayCheck','EnclosedLayoutCheck','CaptureCheck','EnclosedPackCheck','MatchFoundationCheck','IslandPackCheck','SupplyCheck','BuildingCheck','LandingCheck','LandingPackCheck','TerritoryCheck']
 checks.each { name ->
     def runCheck=tasks.register("verify${name}",JavaExec) {
         dependsOn testClasses

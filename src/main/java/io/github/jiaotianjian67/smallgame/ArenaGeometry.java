@@ -112,6 +112,15 @@ final class ArenaGeometry {
                 throw new IllegalArgumentException("柱体场地越界");
             return;
         }
+        if(perimeter(board)){
+            int radius=board.radius();
+            if(board.layers()!=1||!board.underlay().isEmpty()||board.size()%2==0||board.size()<11||
+                (radius==0?board.size()>45:radius>25||radius!=board.size()/2)||
+                board.cells().size()!=(radius==0?board.size()*board.size():count(radius))||
+                board.starts().size()>16||!board.cells().keySet().containsAll(board.starts()))
+                throw new IllegalArgumentException("外围出生场地非法");
+            return;
+        }
         if(!board.starts().isEmpty()){
             if(board.layers()!=1 || board.size()<9 || board.size()>25 || board.size()%2==0
                     || board.radius()!=0 || board.outerMargin()!=0 || board.innerMargin()!=0 || !board.underlay().isEmpty()
@@ -131,9 +140,10 @@ final class ArenaGeometry {
                 || board.cells().size()!=(circle?count(board.radius()):board.size()*board.size())*board.layers())
             throw new IllegalArgumentException("场地规模越界");
     }
+    static boolean perimeter(Board board){return board.perimeter();}
     static boolean contains(Board board,Pos p) {
         int half=board.size()/2;
-        if(!board.starts().isEmpty())return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
+        if(!board.perimeter()&&!board.starts().isEmpty())return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
                 && (board.islandBoundary()>0?p.y()>=-19 && p.y()<=0:p.y()>=0 && (p.y()<=6 || p.y()>=30 && p.y()<=50 && board.starts().getFirst().y()==p.y())) && board.cells().containsKey(p);
         return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
             && p.y()<=0 && p.y()>=-(board.layers()-1)*board.spacing() && p.y()%board.spacing()==0

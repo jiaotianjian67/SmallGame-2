@@ -19,6 +19,16 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
     }
     static MatchReport create(Room r,UUID id,long now){
         var game=r.game;
+        if(game.territory!=null){
+            var t=game.territory;
+            boolean win=game.champions.contains(id);
+            String outcome=game.champions.isEmpty()?"无人获胜":
+                "冠军 · "+String.join("、",game.champions.stream().map(r.members::get).toList());
+            return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
+                outcome,"第 "+game.rank(id)+" 名",game.score(id)/20.0+" 秒",
+                "占领 "+t.points(id)+" 格",win?Result.WIN:Result.LOSS,
+                List.of("贡献 "+t.contributions[t.seats.indexOf(id)]+" 次"));
+        }
         if(game.landing!=null){
             var p=game.landing.player(id);
             var winners=game.champions;

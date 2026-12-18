@@ -302,7 +302,7 @@ public final class Arenas {
         }
         int columnCost(){return bases.isEmpty()?(supports.isEmpty()?1:2):3;}
         boolean clean(int budget) {
-            if(board.islandBoundary()>0)budget=Math.min(budget,128);
+            if(board.islandBoundary()>0||board.perimeter())budget=Math.min(budget,128);
             live=false;
             int cost=columnCost();
             while(budget>=cost && !placed.isEmpty()) {
@@ -578,7 +578,11 @@ public final class Arenas {
         i=0;
         for(ServerPlayer p:players) {
             BlockPos floor=field.at(ArenaGeometry.spawn(board,i++,players.size()));
-            if(field.cover==null)move(p,field.world,floor);
+            if(board.perimeter()){
+                var center=field.center;
+                float yaw=(float)Math.toDegrees(Math.atan2(floor.getX()-center.getX(),center.getZ()-floor.getZ()));
+                teleport(p,field.world,floor.getX()+.5,floor.getY()+1,floor.getZ()+.5,yaw,20);
+            }else if(field.cover==null)move(p,field.world,floor);
             else {
                 // A single layer has no collision shape. Its full support ends at floor Y.
                 int layers=field.world.getBlockState(floor).getValue(SnowLayerBlock.LAYERS);
