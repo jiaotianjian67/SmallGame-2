@@ -4,6 +4,31 @@ import java.nio.file.*;
 import java.util.*;
 
 final class CandidateCheck {
+    static void motion(){
+        int changes=0;
+        for(int seed=0;seed<64;seed++){
+            var pace=new TargetRules.Pace(seed);
+            double previous=1;
+            for(int tick=0;tick<1800;tick++){
+                double value=pace.scale(tick);
+                assert value>=.85 && value<=1.20;
+                if(tick==pace.started){
+                    assert pace.next-tick>=15 && pace.next-tick<=35;
+                    assert Math.abs(value-previous)<1e-9;
+                    if(pace.from!=pace.target)changes++;
+                }
+                if(tick-pace.started>=6)assert Math.abs(value-pace.target)<1e-9;
+                previous=value;
+            }
+        }
+        assert changes>3000;
+        for(int age=0;age<=6;age++){
+            double y=TargetRules.Pace.height(age);
+            assert Math.abs(y-TargetRules.Pace.height(6-age))<1e-9;
+            assert Math.abs(y-new double[]{0,1./3,8./15,.6,8./15,1./3,0}[age])<1e-9;
+        }
+        System.out.println("OFFLINE pace changes="+changes+" jump curve PASS");
+    }
     static void start(Api.Pack pack,String mode,int n){
         Room room=new Room(pack,1);
         UUID lead=new UUID(113,1);
@@ -33,11 +58,31 @@ final class CandidateCheck {
     }
     public static void main(String[] args)throws Exception{
         if(!CandidateCheck.class.desiredAssertionStatus())throw new AssertionError();
+        if(args[0].equals("EffectsCheck")){
+            motion();
+            int[] colors={-1,0xFF99BA,0x00C8BE,0xFFD020,0xFF28DC,0x50DB38,0x99DAFF,0xE32A22,0x783CC5};
+            DogModesCheck.inspect=s->{
+                assert s.agile() && s.armorColor()==colors[EffectsCheck.labels.indexOf(s.name())]:s;
+            };
+            EffectsCheck.main(args);
+            return;
+        }
         var loader=new Packs(Path.of("."));
         String report=loader.reload();
         var old=Map.copyOf(loader.all());
         assert old.size()==5 && !old.containsKey("doghunt"):report;
         var dest=Path.of("packs/doghunt.zip");
+        if(args[0].equals("rc43")){
+            Files.copy(Path.of("legacy.zip"),dest);
+            loader.reload();
+            var previous=loader.all().get("doghunt");
+            assert previous.version().equals("1.0.1");
+            Files.copy(Path.of("town.zip"),dest,StandardCopyOption.REPLACE_EXISTING);
+            report=loader.reload();
+            assert report.contains("失败 1") && loader.all().get("doghunt").hash().equals(previous.hash()):report;
+            System.out.println("OFFLINE rc.43 retains 1.0.1");
+            return;
+        }
         Files.copy(Path.of("town.zip"),dest);
         report=loader.reload();
         if(args[0].equals("rc40")){

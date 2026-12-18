@@ -26,6 +26,7 @@ final class EffectsCheck {
         public boolean present(UUID id){return live.containsKey(id);}
         public boolean remove(UUID id){return live.remove(id)!=null;}
         public UUID spawn(Spawn s,int expiry){
+            DogModesCheck.inspect.accept(s);
             int k=labels.indexOf(s.name());
             assert k>=0 && s.baby()==(k==1) && s.required()==(k==8?5:1);
             assert s.scalePercent()==(k==8?175:100) && s.speedPercent()==DogModesCheck.speed(k);
@@ -174,7 +175,7 @@ final class EffectsCheck {
         inventory(pack,modes.getFirst());
         net(pack,modes.getFirst());
         protection(pack,modes);
-        for(int i=0;i<6;i++){
+        for(int i=0;i<(args[0].equals("EffectsCheck")?11:6);i++){
             Files.copy(Path.of("bad"+i+".zip"),path,StandardCopyOption.REPLACE_EXISTING);
             status=loader.reload();
             assert status.contains("失败 1") && loader.all().get("doghunt").hash().equals(pack.hash()):i+" "+status;

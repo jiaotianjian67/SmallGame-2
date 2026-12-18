@@ -20,6 +20,7 @@ final class DogModesCheck {
             default -> throw new AssertionError();
         };
     }
+    static java.util.function.Consumer<Spawn> inspect=s->{};
     static int rounds,hits,giants;
     static class Field implements World {
         final Map<UUID,Spawn> live=new LinkedHashMap<>();
@@ -32,6 +33,7 @@ final class DogModesCheck {
         public boolean present(UUID id){return live.containsKey(id);}
         public boolean remove(UUID id){return live.remove(id)!=null;}
         public UUID spawn(Spawn s,int expiry){
+            inspect.accept(s);
             int k=NAMES.indexOf(s.name());
             assert k>=0 && s.speedPercent()==speed(k==4?8:k);
             assert s.baby()==(k==1) && s.required()==(k==4?5:1);

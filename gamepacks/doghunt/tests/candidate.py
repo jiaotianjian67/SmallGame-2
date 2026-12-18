@@ -12,10 +12,11 @@ import zipfile
 here=Path(__file__).resolve().parent
 root=Path(sys.argv[1]).resolve()
 src=here.parent/"src"
-dest=here.parent/"releases/1.0.1/candidate-01"
+dest=here.parent/"releases/1.1.0/candidate-01"
 dist=root/"dist/0.1.0-rc.40"
 old=dist/"smallgame-0.1.0-rc.40.jar"
-jar=root/"dist/0.1.0-rc.43/smallgame-0.1.0-rc.43.jar"
+jar=root/".local/checks/agile-145/core.jar"
+prev=root/"dist/0.1.0-rc.43/smallgame-0.1.0-rc.43.jar"
 java=Path(os.environ["APPDATA"])/".minecraft/runtime/java-runtime-epsilon/bin"
 classes=root/"build/classes/java/test"
 deps=[p for p in (root/".local/server.cp").read_text().strip().split(os.pathsep) if p.endswith(".jar")]
@@ -31,18 +32,19 @@ def verify(p,expected):
         raise ValueError(p.name+" digest")
 
 
-verify(jar,"e9642913611664d95ba0d88993dab392fc2e9c7676baaa70878d1da0912796bb")
+verify(jar,"f8e79c83eac02efe644e741d90e21cc572bd1f89e9b6735fd3a1e597cf5ebf64")
+verify(prev,"e9642913611664d95ba0d88993dab392fc2e9c7676baaa70878d1da0912796bb")
 verify(old,"acb945861cc64e736ee255b6d35c0d2359f8a437aa88008bd0c3fa1c8401b43d")
 with zipfile.ZipFile(jar) as core:
-    if json.loads(core.read("fabric.mod.json"))["version"]!="0.1.0-rc.43":
+    if json.loads(core.read("fabric.mod.json"))["version"]!="0.1.0-dev.3":
         raise ValueError("core version")
 sums={name:key for key,name in (row.split(None,1) for row in
       (dist/"SHA256SUMS.txt").read_text("utf-8-sig").splitlines() if row.strip())}
 packs=list(dist.glob("*.zip"))
 for p in packs:
     verify(p,sums[p.name])
-legacy=here.parent/"releases/1.0.0/candidate-01/doghunt.zip"
-verify(legacy,"6a520e9ac04b8758d6918f0ca24ccef73783dba2c8e63b3023e8fa55f9429083")
+legacy=here.parent/"releases/1.0.1/candidate-01/doghunt.zip"
+verify(legacy,"1281475734d97de9a88063748411a4e8a37f0b6c1bd245c62f6137df919513cc")
 
 
 def build(path,invalid=-1):
@@ -50,7 +52,14 @@ def build(path,invalid=-1):
         for part in ["manifest","arena","rules","views"]:
             raw=(src/(part+".json")).read_text("utf8")
             data=json.loads(raw)
-            if invalid>=0 and part=="rules":
+            if invalid in (9,10) and part=="manifest":
+                data["requires"].remove("targets:agility" if invalid==9 else "targets:armor")
+                raw=json.dumps(data,ensure_ascii=False)
+            if 6<=invalid<9 and part=="rules":
+                data["modes"][1]["targets"]["templates"][1].update(
+                    [{"agile":1},{"armorColor":"#FF99BA"},{"armorColor":"Z12345"}][invalid-6])
+                raw=json.dumps(data,ensure_ascii=False)
+            if 0<=invalid<6 and part=="rules":
                 settings=data["modes"][1]["targets"]
                 settings.update([{"perSeat":65},{"cooldown":41},{"events":["bad"]},
                                  {"grouping":"bad"},{"eventInterval":39},{"rushTicks":1801}][invalid])
@@ -75,7 +84,7 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
     files=["CandidateCheck","DogModesCheck","EffectsCheck","BellCheck"]
     subprocess.run([java/"javac.exe","-proc:none","-encoding","UTF-8","-cp",cp,"-d",tmp,
                     *(here/(f+".java") for f in files)],cwd=tmp,check=True)
-    for check in ["rc40","CandidateCheck","EffectsCheck","BellCheck"]:
+    for check in ["rc40","rc43","CandidateCheck","EffectsCheck","BellCheck"]:
         folder=work/check
         (folder/"packs").mkdir(parents=True)
         for p in packs:
@@ -85,15 +94,18 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
             shutil.copyfile(target,folder/"packs/doghunt.zip")
         if check=="EffectsCheck":
             shutil.copyfile(legacy,folder/"legacy.zip")
-            for i in range(6):
+            for i in range(11):
                 build(folder/f"bad{i}.zip",i)
         main=check
         runtime=cp
-        if check=="rc40":
-            runtime=os.pathsep.join([str(old),tmp,str(classes),*deps])
+        if check=="EffectsCheck":
+            main="CandidateCheck"
+        if check in ("rc40","rc43"):
+            shutil.copyfile(legacy,folder/"legacy.zip")
+            runtime=os.pathsep.join([str(old if check=="rc40" else prev),tmp,str(classes),*deps])
             main="CandidateCheck"
         subprocess.run([java/"java.exe","-Dstdout.encoding=UTF-8","-Ddoghunt.faster=true","-ea","-cp",runtime,pkg+main,
-                        check,sha,"1.0.1"],cwd=folder,check=True)
+                        check,sha,"1.1.0"],cwd=folder,check=True)
     if dest.exists():
         verify(dest/target.name,sha)
         if (dest/"SHA256SUMS.txt").read_text("utf8").strip()!=sha+"  doghunt.zip":

@@ -1,6 +1,6 @@
-# 疯狂抓狗 Dog Hunt 1.0.1
+# 疯狂抓狗 Dog Hunt 1.1.0
 
-跟踪 #113。ID 与 alias 均为 doghunt。[1.0.1 提速候选说明](releases/1.0.1/candidate-01/NOTES.md)列出当前包、摘要、兼容核心、安装回退与未测项。仅由主对话部署验收。rc.40 不兼容。下文保留历史开发记录，tests/fixtures 下的 ZIP 均不可用于部署。
+跟踪 #113。ID 与 alias 均为 doghunt。[1.1.0 变速、跳跃与狼铠候选说明](releases/1.1.0/candidate-01/NOTES.md)列出当前包、摘要、兼容核心、安装回退与未测项。仅由主对话部署验收。本版需要 #145 和 #146，rc.43 不兼容。下文保留历史开发记录，tests/fixtures 下的 ZIP 均不可用于部署。
 
 ## 已确认玩法（目标范围，当前实现见文末）
 
