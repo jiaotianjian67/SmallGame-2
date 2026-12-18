@@ -6,8 +6,8 @@
     {"id":"points","label":"积分"},
     {"id":"lives","label":"余命"},
     {"id":"remaining","label":"剩余蓝格"},
-    {"id":"attempt","label":"起跳"},
-    {"id":"side","label":"跳台"},
+    {"id":"progress","label":"进度"},
+    {"id":"rank","label":"排名"},
     {"id":"alive","label":"存活"},
     {"id":"time","label":"时间"}
   ],

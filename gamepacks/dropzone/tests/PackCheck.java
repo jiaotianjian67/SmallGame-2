@@ -34,7 +34,7 @@ public final class PackCheck {
         assert l.spawn(0).z()==6 && l.player(ids.getFirst()).due==100;
         var hud=new HashMap<String,String>();
         g.fields(ids.getFirst()).forEach(f->hud.put(f.id(),f.value()));
-        assert hud.size()==8 && hud.get("side").equals("南") && hud.get("remaining").equals("121");
+        assert hud.size()==8 && hud.get("progress").equals("第1次 · 连中0 · 5秒") && hud.get("rank").equals("1") && hud.get("remaining").equals("121");
         for(int i=0;i<121;i++){
             double x=i%11-4.5,z=i/11-4.5;
             feet.replaceAll((id,old)->new Foot(x,2,z,false));
@@ -73,37 +73,23 @@ public final class PackCheck {
         }
     }
 
-    // Exercise optional fields in a separate temporary ZIP, preserving the candidate's eight fields.
-    static void alternate(Path file,Packs loader,Pack original)throws Exception{
-        var json=original.data().deepCopy();
-        var fields=json.getAsJsonObject("views").getAsJsonArray("fields");
-        String[] extra={"rank","streak","sequence"};
-        for(int i=0;i<3;i++) fields.get(i+1).getAsJsonObject().addProperty("id",extra[i]);
-        try(var zip=new java.util.zip.ZipOutputStream(Files.newOutputStream(file))){
-            for(String part:List.of("manifest","arena","rules","views")){
-                zip.putNextEntry(new java.util.zip.ZipEntry(part+".json"));
-                zip.write(json.get(part).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                zip.closeEntry();
-            }
-        }
-        var status=loader.reload();
-        var alt=loader.all().get("dropzone");
-        assert alt!=null && !alt.hash().equals(original.hash()):status;
+    static void progress(Pack pack,Room.Mode mode){
         UUID a=new UUID(0,1),b=new UUID(0,2);
-        for(var mode:Room.modes(alt)){
-            var g=new Game(alt,List.of(a,b),0,1,mode);
-            var sink=new Sink();
-            var idle=new Foot(.5,41,-5.5,true);
-            g.tick(1,Map.of(a,new Foot(.5,2,.5,false),b,idle),sink);
-            g.tick(2,Map.of(a,new Foot(.5,1,.5,true),b,idle),sink);
-            for(UUID id:List.of(a,b)){
-                var hud=new HashMap<String,String>();
-                g.fields(id).forEach(f->hud.put(f.id(),f.value()));
-                assert hud.get("rank").equals(id.equals(a)?"1":"2");
-                assert hud.get("streak").equals(id.equals(a)?"1":"0");
-                assert hud.get("sequence").equals(id.equals(a)?"2":"1");
-            }
-        }
+        var g=new Game(pack,List.of(a,b),0,1,mode);
+        var sink=new Sink();
+        var idle=new Foot(.5,41,-5.5,true);
+        for(int t=1;t<=20;t++) g.tick(t,Map.of(a,idle,b,idle),sink);
+        assert value(g,a,"progress").equals("第1次 · 连中0 · 4秒");
+        g.tick(21,Map.of(a,new Foot(.5,2,.5,false),b,idle),sink);
+        assert value(g,a,"progress").equals("第1次 · 连中0 · 空中");
+        g.tick(22,Map.of(a,new Foot(.5,1,.5,true),b,idle),sink);
+        assert value(g,a,"progress").equals("第2次 · 连中1 · 5秒");
+        assert value(g,b,"progress").equals("第1次 · 连中0 · 4秒");
+        assert value(g,a,"rank").equals("1") && value(g,b,"rank").equals("2");
+    }
+
+    static String value(Game g,UUID id,String key){
+        return g.fields(id).stream().filter(f->f.id().equals(key)).findFirst().orElseThrow().value();
     }
 
     static void timeout(Pack pack,Room.Mode mode){
@@ -135,6 +121,14 @@ public final class PackCheck {
         String msg=loader.reload();
         var originals=new HashMap<>(loader.all());
         assert originals.size()==7:msg;
+        Pack prior=null;
+        if(args.length>3 && !args[3].equals("reject")){
+            copy(Path.of(args[3]),dir);
+            msg=loader.reload();
+            prior=loader.all().get("dropzone");
+            assert prior!=null:msg;
+            Files.delete(dir.resolve("dropzone.zip"));
+        }
         copy(Path.of(args[2]),dir);
         msg=loader.reload();
         if(args.length==4 && args[3].equals("reject")){
@@ -144,20 +138,26 @@ public final class PackCheck {
         }
         var pack=loader.all().get("dropzone");
         assert pack!=null && loader.all().size()==8:msg;
+        if(args.length==5 && args[4].equals("fallback")){
+            assert prior!=null && pack.hash().equals(prior.hash()) && msg.contains("progress"):msg;
+            System.out.println("PASS older dev.3 rejects progress and retains 01");
+            return;
+        }
+        assert prior==null || !pack.hash().equals(prior.hash());
         assert pack.min()==1 && pack.max()==16;
         var modes=Room.modes(pack);
         assert modes.stream().map(Room.Mode::id).toList().equals(List.of("classic","one","race"));
         for(var mode:modes){
             for(int n=1;n<=16;n++){ pool(pack,mode,n); sides(pack,mode,n); }
-            timeout(pack,mode);
+            timeout(pack,mode); progress(pack,mode);
         }
         Files.writeString(dir.resolve("dropzone.zip"),"invalid");
         loader.reload();
         assert loader.all().get("dropzone").hash().equals(pack.hash());
-        alternate(dir.resolve("dropzone.zip"),loader,pack);
+
         Files.delete(dir.resolve("dropzone.zip"));
         loader.reload();
         assert loader.all().equals(originals);
-        System.out.println("PASS 7+1 packs; 48 pools; 192 side changes; optional HUD; 3 deadlines; reload fallback + removal");
+        System.out.println("PASS 7+1 packs; 48 pools; 192 side changes; progress + rank; 3 deadlines; reload fallback + removal");
     }
 }
