@@ -59,6 +59,16 @@ final class HolderDisplay {
         for(var holder:state.holders())
             fields.add(new Field("sg_holder"+(++i),"持有者 "+i,r.members.getOrDefault(holder,"已离场"),state.item(),"right"));
     }
+    static <T> T closest(T viewer,List<T> sources,java.util.function.ToDoubleFunction<T> distance){
+        T nearest=null;
+        double best=Double.POSITIVE_INFINITY;
+        for(var source:sources){
+            if(source==viewer)return viewer;
+            double d=distance.applyAsDouble(source);
+            if(d<best){best=d;nearest=source;}
+        }
+        return nearest;
+    }
     boolean sync(Room r,long now){return sync(r,now,null);}
     boolean sync(Room r,long now,ServerPlayer receiver){
         var state=r.game.ownership();
@@ -67,7 +77,8 @@ final class HolderDisplay {
         int level=state.danger(now);
         boolean changed=level!=danger||round!=state.round()||!owners.equals(last);
         boolean pulse=!owners.isEmpty()&&now%5==0&&particleTick!=now;
-        if(!changed&&!pulse&&!r.game.done())return false;
+        boolean beat=!r.game.done()&&soundTick!=now&&state.warningBeat(now);
+        if(!changed&&!pulse&&!beat&&!r.game.done())return false;
         if(pulse)particleTick=now;
         var server=r.matchLevel.getServer().getPlayerList();
         var viewers=new ArrayList<ServerPlayer>();
@@ -104,11 +115,20 @@ final class HolderDisplay {
                 particles(viewers,p,true,level);
             }
         }
-        if((expired||changed&&receiver==null)&&soundTick!=now){
+        if(beat&&!expired&&soundTick!=now){
+            var sources=viewers.stream().filter(p->owners.contains(p.getUUID())).toList();
             soundTick=now;
-            var tone=expired?SoundEvents.NOTE_BLOCK_BASS:level>0?SoundEvents.NOTE_BLOCK_BELL:SoundEvents.NOTE_BLOCK_PLING;
+            for(var listener:viewers){
+                var source=closest(listener,sources,listener::distanceToSqr);
+                if(source!=null)listener.connection.send(new ClientboundSoundPacket(SoundEvents.NOTE_BLOCK_HAT,
+                    SoundSource.PLAYERS,source.getX(),source.getY()+1,source.getZ(),.8f,level==1?1.15f:1.7f,now));
+            }
+        }
+        if((expired||changed&&receiver==null&&level==0)&&soundTick!=now){
+            soundTick=now;
+            var tone=expired?SoundEvents.NOTE_BLOCK_BASS:SoundEvents.NOTE_BLOCK_PLING;
             for(var p:viewers)p.connection.send(new ClientboundSoundPacket(tone,SoundSource.PLAYERS,
-                p.getX(),p.getY(),p.getZ(),.65f,expired?.6f:1f+level*.2f,p.getRandom().nextLong()));
+                p.getX(),p.getY(),p.getZ(),.65f,expired?.6f:1f,p.getRandom().nextLong()));
         }
         if(changed){
             last=Set.copyOf(owners);

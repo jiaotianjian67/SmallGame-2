@@ -109,6 +109,27 @@ public final class OwnershipCheck {
         }
         assert lengths.containsAll(List.of(300,400))&&lengths.size()>=95;
         var o=state(4);
+        for(boolean hidden:List.of(false,true)){
+            var rules=config();
+            rules.addProperty("hidden",hidden);
+            var alarm=new Ownership(rules,IDS.subList(0,4),0,23);
+            var from=alarm.holders().iterator().next();
+            var to=other(alarm);
+            for(int tick=0;tick<=400;tick++){
+                if(tick==327)assert alarm.transfer(from,to,tick);
+                if(tick==361)alarm.leave(to,tick);
+                if(tick>=361)assert !alarm.holds(to)&&alarm.holders().size()==1;
+                assert alarm.warningBeat(tick)==(tick>=300&&tick<400&&tick%(tick<360?10:5)==0);
+            }
+            alarm.advance(400);
+            assert !alarm.warningBeat(400);
+            alarm.finish();
+            assert !alarm.warningBeat(700);
+        }
+        var sources=List.of(IDS.get(0),IDS.get(1),IDS.get(2));
+        assert HolderDisplay.closest(IDS.get(3),sources,x->Math.abs(x.getLeastSignificantBits()-2))==IDS.get(1);
+        assert HolderDisplay.closest(IDS.get(2),sources,x->0)==IDS.get(2);
+        assert HolderDisplay.closest(IDS.get(3),List.of(),x->0)==null;
         assert o.danger(299)==0&&o.danger(300)==1&&o.danger(359)==1&&o.danger(360)==2;
     }
     static JsonObject sample(){

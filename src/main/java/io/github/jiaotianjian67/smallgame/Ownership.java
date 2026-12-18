@@ -57,6 +57,14 @@ final class Ownership {
         return level;
     }
 
+    // Anchor the beat to the current warning band, never to a change of ownership.
+    boolean warningBeat(long now){
+        int level=danger(now);
+        if(level==0||now<roundStart||now>=deadline)return false;
+        long since=now-Math.max(roundStart,deadline-warnings[level-1]);
+        return since%(level==1?10:5)==0;
+    }
+
     void rebase(long delay){
         roundStart=Math.addExact(roundStart,delay);
         deadline=Math.addExact(deadline,delay);
