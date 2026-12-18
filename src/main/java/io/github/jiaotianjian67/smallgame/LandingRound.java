@@ -41,6 +41,8 @@ final class LandingRound {
     }
     private static final long UNIT=1_000_000;
     private final int size,height,window,limit;
+    final Map<Integer,Integer> owners=new HashMap<>();
+    private final int penalty;
     private final Set<Integer> closed=new HashSet<>();
     private final Commit commit;
     private final List<Player> seats=new ArrayList<>();
@@ -51,6 +53,11 @@ final class LandingRound {
 
     // lives=0 means timed score mode. A positive life budget has no match deadline.
     LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit) {
+        this(size,height,players,window,lives,limit,commit,limit>0?1:0);
+    }
+    LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit,int penalty) {
+        if(penalty<0||penalty>100)throw new IllegalArgumentException("landing.penalty 范围 0–100");
+        this.penalty=penalty;
         if(size<3 || size>15 || size%2==0 || height<30 || height>50 || players<1 || players>16
                 || window<20 || window>600 || lives<0 || lives>16
                 || (lives==0 ? limit<20 || limit>72000 : limit!=0))
@@ -120,6 +127,9 @@ final class LandingRound {
                 }
             } catch(RuntimeException e) { ended=aborted=true; throw e; }
             closed.addAll(nearest.keySet());
+            valid.forEach((id,h)->{
+                if(results.get(id)==Reason.SUCCESS)owners.merge(h.cell,id,Math::min);
+            });
         }
         now=tick;
         actions.forEach((id,event)->{
@@ -138,8 +148,9 @@ final class LandingRound {
             else {
                 p.failures++;
                 p.streak=0;
-                if(limit>0) p.points=Math.max(0,p.points-1);
-                else p.lives--;
+                int loss=reason==Reason.CLOSED||reason==Reason.OUTSIDE?penalty:limit>0?1:0;
+                p.points=Math.max(0,p.points-loss);
+                if(limit==0)p.lives--;
             }
             p.air=false;
             p.attempt++;

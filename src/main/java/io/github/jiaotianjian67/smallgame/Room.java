@@ -79,6 +79,9 @@ final class Room {
         if(arena.has("territory")&&(min<2||max>arena.getAsJsonObject("territory").getAsJsonArray("colors").size()))
             throw new IllegalArgumentException("领地模式至少两人且不能超出色板");
         if(pack.data().getAsJsonObject("rules").has("search")&&min<2)throw new IllegalArgumentException("阵营至少需两人");
+        if(arena.has("landing")&&arena.getAsJsonObject("landing").has("seatSeals")
+                &&max>arena.getAsJsonObject("landing").getAsJsonArray("seatSeals").size())
+            throw new IllegalArgumentException("人数超过封格材质数量");
         if(arena.has("landing")&&max>16)throw new IllegalArgumentException("跳台最多16人");
         if(arena.has("islands")&&max>16)throw new IllegalArgumentException("独立柱体最多支持16人");
         if(arena.has("enclosure") && max>arena.getAsJsonObject("enclosure").getAsJsonArray("starts").size())

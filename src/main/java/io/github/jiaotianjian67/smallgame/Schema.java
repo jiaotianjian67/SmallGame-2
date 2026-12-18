@@ -126,7 +126,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:agility","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+                "targets:effects","targets:events","targets:agility","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -166,6 +166,10 @@ final class Schema {
                 keys(a,"size layers spacing palette landing");
                 check(max<=16&&exact(a,"layers",1,1)==1&&required.contains("arena:landing"),"跳台需 arena:landing、单层、至多16席");
                 LandingMatch.validate(a);
+                if(a.getAsJsonObject("landing").has("seatSeals")){
+                    check(required.contains("arena:seat_seals"),"缺少 arena:seat_seals");
+                    check(a.getAsJsonObject("landing").getAsJsonArray("seatSeals").size()>=max,"seatSeals 不足最大席数");
+                }
             }else if(a.has("islands")){
                 keys(a,"islands center body tops palette layers spacing");
                 check(required.contains("arena:islands")&&max<=16 && exact(a,"layers",1,1)==1,
@@ -560,7 +564,9 @@ final class Schema {
             for(var item:r.getAsJsonArray("modes")){
                 var m=item.getAsJsonObject();
                 keys(m,"id label description landing");
-                LandingMatch.settings(m.getAsJsonObject("landing"));
+                var options=m.getAsJsonObject("landing");
+                if(options.has("penalty"))check(required.contains("rules:landing_penalty"),"缺少 rules:landing_penalty");
+                LandingMatch.settings(options);
             }
         }
         if(r.has("supply")){

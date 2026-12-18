@@ -13,21 +13,34 @@ final class LandingMatch {
     final LandingRound round;
     final int size,height,half,width;
     final String seal;
+    final List<String> seatSeals;
+    private final Set<Pos> decks=new HashSet<>();
     final Set<UUID> resets=new LinkedHashSet<>();
     private final Map<UUID,Feet> previous=new HashMap<>();
     private final Map<UUID,LandingArena.Side> turns=new HashMap<>();
     private final Set<Integer> changed=new TreeSet<>();
-    record Settings(int window,int lives,int limit){}
+    record Settings(int window,int lives,int limit,int penalty){}
     static Settings settings(JsonObject m){
-        keys(m,"window lives limit");
+        keys(m,"window lives limit penalty");
         int lives=exact(m,"lives",0,16);
-        return new Settings(exact(m,"window",20,600),lives,lives==0?exact(m,"limit",20,72000):exact(m,"limit",0,0));
+        return new Settings(exact(m,"window",20,600),lives,lives==0?exact(m,"limit",20,72000):exact(m,"limit",0,0),
+            m.has("penalty")?exact(m,"penalty",0,100):lives==0?1:0);
     }
     static void validate(JsonObject arena){
         int n=exact(arena,"size",9,15);
         check(n%2==1,"池面边长须为奇数");
         var l=arena.getAsJsonObject("landing");
-        keys(l,"height pool platform seal");
+        keys(l,"height pool platform seal seatSeals");
+        if(l.has("seatSeals")){
+            var colors=l.getAsJsonArray("seatSeals");
+            check(!colors.isEmpty()&&colors.size()<=16,"seatSeals 需 1–16 项");
+            var seen=new HashSet<String>();
+            for(var color:colors){
+                String key=text(color,32,"seatSeals");
+                check(!str(l,"pool").equals(key)&&arena.getAsJsonObject("palette").has(key)&&seen.add(key),
+                    "seatSeals 需为色板内不重复的非池面材质");
+            }
+        }
         exact(l,"height",30,50);
         for(String k:List.of("pool","platform","seal"))
             check(arena.getAsJsonObject("palette").has(str(l,k)),"跳台材质缺失 "+k);
@@ -41,13 +54,17 @@ final class LandingMatch {
         half=size/2;
         width=Math.max(3,(ids.size()+1)/2);
         seal="minecraft:"+str(spec,"seal");
+        seatSeals=spec.has("seatSeals")?spec.getAsJsonArray("seatSeals").asList().stream()
+            .map(e->"minecraft:"+e.getAsString()).toList():List.of();
+        check(seatSeals.isEmpty()||seatSeals.size()>=ids.size(),"封格材质不足");
         for(var p:LandingArena.geometry(size,height,width)){
+            if(p.y()!=-1)decks.add(new Pos(p.x()-half,height,p.z()-half));
             floor.put(new Pos(p.x()-half,p.y()+1,p.z()-half),"minecraft:"+str(spec,p.y()==-1?"pool":"platform"));
         }
         var m=rules.getAsJsonArray("modes").asList().stream().map(x->x.getAsJsonObject())
             .filter(x->str(x,"id").equals(mode)).findFirst().orElseThrow();
         Settings s=settings(m.getAsJsonObject("landing"));
-        round=new LandingRound(size,height,ids.size(),s.window,s.lives,s.limit,changed::addAll);
+        round=new LandingRound(size,height,ids.size(),s.window,s.lives,s.limit,changed::addAll,s.penalty);
         resets.addAll(ids);
     }
     Player player(UUID id){return round.player(seats.indexOf(id));}
@@ -61,7 +78,7 @@ final class LandingMatch {
         };
     }
     void turn(UUID id,int side){
-        if(seats.contains(id)&&!player(id).air&&side>=0&&side<4)turns.putIfAbsent(id,LandingArena.Side.values()[side]);
+        if(seats.contains(id)&&!player(id).air&&side>=0&&side<4&&player(id).side.ordinal()!=side)turns.putIfAbsent(id,LandingArena.Side.values()[side]);
     }
     void step(Game game,int tick,Map<UUID,Foot> feet,Effects effects){
         var inputs=new ArrayList<Input>();
@@ -81,11 +98,22 @@ final class LandingMatch {
             Feet b=new Feet(f.x()+half,f.y()-1,f.z()+half);
             Feet a=previous.put(id,b);
             Action event=null;
-            if(p.air){
-                if(b.y()<-3||a==null||b.y()>=height&&f.grounded())event=new Miss();
+            // A hop over the deck is still the same timed attempt. A real
+            // departure wins over a queued direction command on the same tick.
+            boolean overDeck=false;
+            if(b.y()>=height-.01){
+                for(int x=(int)Math.floor(f.x()-.299999);x<=Math.floor(f.x()+.299999);x++)
+                    for(int z=(int)Math.floor(f.z()-.299999);z<=Math.floor(f.z()+.299999);z++)
+                        if(decks.contains(new Pos(x,height,z)))overDeck=true;
+            }
+            if(p.air&&overDeck&&f.grounded()){
+                p.air=false;
+                p.jumps--;
+            }else if(p.air){
+                if(b.y()<-3||a==null)event=new Miss();
                 else event=new Sample(a,b,false);
-            }else if(Math.abs(b.y()-height)>.01)event=new Jump();
-            else if(turns.containsKey(id)){
+            }else if(!overDeck)event=new Jump();
+            else if(f.grounded()&&Math.abs(b.y()-height)<=.01&&turns.containsKey(id)){
                 event=new Turn(turns.get(id));
                 resets.add(id);
             }
@@ -93,7 +121,8 @@ final class LandingMatch {
         }
         turns.clear();
         var results=round.step(tick,inputs);
-        for(int cell:changed)effects.block(new Pos(cell%size-half,0,cell/size-half),seal);
+        for(int cell:changed)effects.block(new Pos(cell%size-half,0,cell/size-half),
+            seatSeals.isEmpty()?seal:seatSeals.get(round.owners.get(cell)));
         changed.clear();
         for(int i:results.keySet()){
             var id=seats.get(i);

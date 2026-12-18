@@ -41,6 +41,25 @@ public final class LandingPackCheck {
         var players=new ArrayList<UUID>();
         for(int n=1;n<=16;n++){
             players.add(UUID.randomUUID());
+            var probe=new Game(pack,players,0,1);
+            var m=probe.landing;
+            m.resets.clear();
+            for(int tick=1;tick<=4;tick++){
+                var samples=new HashMap<UUID,Foot>();
+                for(int j=0;j<n;j++){
+                    UUID key=players.get(j);
+                    var spot=m.spawn(j);
+                    m.turn(key,(j+(tick==2||tick==4?1:0))%4);
+                    samples.put(key,tick==4?new Foot(.5,40,.5,false):
+                        new Foot(spot.x()+.5,tick==2?41.42:41,spot.z()+.5,tick!=2));
+                }
+                probe.tick(tick,samples,null);
+                assert m.resets.isEmpty();
+                for(var key:players){
+                    var player=m.player(key);
+                    assert player.due==100&&player.failures==0&&player.air==(tick==4);
+                }
+            }
             var game=new Game(pack,players,0,1);
             var b=game.board();
             ArenaGeometry.validate(b);
@@ -73,6 +92,7 @@ public final class LandingPackCheck {
                 public void particle(Pos p){}
             });
             assert writes.equals(List.of(new Pos(0,0,0)));
+            assert game.landing.round.owners.get(60)==0;
             for(UUID key:players)assert game.landing.player(key).points==1;
             for(UUID key:players)assert game.rankingPoints(key)==1;
         }

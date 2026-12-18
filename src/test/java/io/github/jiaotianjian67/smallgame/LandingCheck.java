@@ -46,6 +46,7 @@ public final class LandingCheck {
         game.step(1,List.of(jump(0,1),jump(1,1),jump(2,1)));
         var land=List.of(new Input(0,1,at(0.4,0.5)),new Input(1,1,at(0.6,0.5)),new Input(2,1,at(0.8,0.5)));
         assert game.step(2,reverse?land.reversed():land).equals(Map.of(0,SUCCESS,1,SUCCESS,2,RETRY));
+        assert game.owners.equals(Map.of(0,0));
         assert changes.equals(Set.of(0)) && game.remaining()==120;
         assert game.crossing(at(1.3,0.5)).error()==null;
         assert game.crossing(at(1.299999,1.299999)).error()==CLOSED;
@@ -89,6 +90,16 @@ public final class LandingCheck {
         assert g.winners().equals(players==1?List.of():List.of(0));
     }
     public static void main(String[] args) {
+        for(int lives:List.of(0,3)){
+            var match=new LandingRound(11,40,1,100,lives,lives==0?1800:0,cells->true,2);
+            match.player(0).points=4;
+            for(int i=1;i<=3;i++){
+                match.step(2*i-1,List.of(jump(0,i)));
+                match.step(2*i,List.of(new Input(0,i,at(i==3?-1:.5,.5))));
+            }
+            assert match.player(0).points==1&&match.player(0).failures==2;
+            assert match.player(0).lives==(lives==0?-1:1);
+        }
         if(!LandingCheck.class.desiredAssertionStatus()) throw new AssertionError("需要 -ea");
         arena();
         contest(true);

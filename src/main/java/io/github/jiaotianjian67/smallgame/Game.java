@@ -21,7 +21,7 @@ public final class Game {
     private final JsonObject views;
     private final List<Button> buttons;
     private final RoundMaterials materials;
-    Set<String> variants(){return territory!=null?Set.copyOf(territory.colors):landing!=null?Set.of(landing.seal):materials==null?Set.of():Set.copyOf(materials.names.keySet());}
+    Set<String> variants(){return territory!=null?Set.copyOf(territory.colors):landing!=null?(landing.seatSeals.isEmpty()?Set.of(landing.seal):Set.copyOf(landing.seatSeals)):materials==null?Set.of():Set.copyOf(materials.names.keySet());}
     private final Map<String,String> names = new LinkedHashMap<>();
     private long start,limit;
     private long now, due, deadline;
