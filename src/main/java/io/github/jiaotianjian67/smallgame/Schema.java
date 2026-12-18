@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
+                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -235,7 +235,23 @@ final class Schema {
             check(required.contains("arena:cover")&&backed,"覆盖层需声明 arena:cover 并设置支撑");
             check(a.get("cover").isJsonObject(),"cover 须为对象");
             var cover=a.getAsJsonObject("cover");
-            keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest relief baseLayers");
+            keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest relief baseLayers terrain");
+            if(cover.has("terrain")){
+                check(required.contains("arena:cover_terrain")&&stepped&&cover.has("baseLayers")&&cover.has("lowerLayers")
+                    &&cover.get("terrain").isJsonObject(),"arena.cover.terrain 需分段底雪、半径表与 arena:cover_terrain");
+                var terrain=cover.getAsJsonObject("terrain");
+                keys(terrain,"hills spires");
+                for(String key:List.of("hills","spires")){
+                    check(terrain.has(key)&&terrain.get(key).isJsonArray()&&terrain.getAsJsonArray(key).size()==2,"terrain."+key+" 需要高度范围");
+                    int last=key.equals("hills")?2:3;
+                    for(var value:terrain.getAsJsonArray(key)){
+                        var range=new JsonObject();range.add(key,value);
+                        last=exact(range,key,last,key.equals("hills")?4:6);
+                    }
+                }
+                for(var step:a.getAsJsonArray("radiusSteps"))
+                    check(step.getAsJsonObject().get("radius").getAsInt()>=36,"地形需要半径至少 36");
+            }
             if(cover.has("baseLayers"))check(required.contains("arena:harvest_base")&&exact(cover,"baseLayers",8,8)==8
                     &&exact(cover,"layersPerHarvest",2,2)==2,"底雪需声明能力且每次采集两片");
             if(cover.has("relief"))check(required.contains("arena:large_cover")&&stepped&&cover.get("relief").isJsonPrimitive()&&cover.getAsJsonPrimitive("relief").isBoolean(),"起伏需声明扩展覆盖层");

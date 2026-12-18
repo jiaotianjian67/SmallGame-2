@@ -299,7 +299,7 @@ final class Platform {
             ||!r.isTool(id,p.getInventory().getSelectedSlot())
             ||!MatchItems.inside(r,MatchItems.bounds(r.slot,r.game.board()),p.position()))return false;
         var cover=r.game.cover();
-        if(cover==null||cover.layers(cell)==0||pos.getY()!=160+cover.targetY(cell))return false;
+        if(cover==null||cover.layers(cell)==0||(cover.ice(cell)>0?!cover.frozen(cell,pos.getY()-160):pos.getY()!=160+cover.targetY(cell)))return false;
         return pos.closerToCenterThan(p.getEyePosition(),5.5);
     }
     boolean aimed(ServerPlayer p,BlockPos pos){
@@ -347,8 +347,15 @@ final class Platform {
             s.bar.resendSelected(p);
         }
     }
+    boolean shatter(Room r,Pos cell){
+        int cost=r.game.cover().ice(cell);
+        if(cost==0||harvestWrites+cost>Arenas.WRITE_LIMIT)return false;
+        harvestWrites+=cost;
+        return arenas.shatter(r,cell);
+    }
     private boolean harvest(ServerPlayer p,Room r,Session s,Pos cell){
-        int cost=r.game.cover().segmented()?3:2;
+        if(r.game.cover().ice(cell)>0)return shatter(r,cell);
+        int cost=(r.game.cover().segmented()?3:2)+r.game.cover().height(cell);
         if(harvestWrites+cost>Arenas.WRITE_LIMIT)return false;
         harvestWrites+=cost;
         try{
@@ -398,7 +405,7 @@ final class Platform {
         }
         int stage=d.stage(now);
         if(stage<10){d.feedback(stage,false);return;}
-        if(harvestWrites+3>Arenas.WRITE_LIMIT)return;
+        if(harvestWrites+3+cover.height(d.cell)>Arenas.WRITE_LIMIT)return;
         if(!harvest(p,r,s,d.cell)){cancelDig(id);return;}
         d.feedback(-1,true);
         if(cover.layers(d.cell)==0||160+cover.targetY(d.cell)!=d.pos.getY())s.dig=null;
@@ -1138,6 +1145,16 @@ final class Platform {
             roleChanged=r.holders.sync(r,now);
         }
         if(!r.game.done() && r.game.cover()!=null && r.game.cover().segmented()){
+            var surface=r.game.cover();
+            if(surface.hasIce()){
+                var onIce=new HashSet<Pos>();
+                for(var entry:feet.entrySet())if(r.game.alive(entry.getKey())){
+                    var f=entry.getValue();
+                    var p=new Pos((int)Math.floor(f.x()),0,(int)Math.floor(f.z()));
+                    if(surface.ice(p)>0&&Math.abs(f.y()-surface.ice(p)-1)<.02)onIce.add(p);
+                }
+                for(var p:surface.stood(onIce))shatter(r,p);
+            }
             for(UUID id:r.members.keySet()){
                 Session s=sessions.get(id);
                 if(s==null || s.dig==null)continue;

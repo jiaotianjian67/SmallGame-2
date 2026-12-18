@@ -40,7 +40,7 @@ final class MatchItems {
             return new AABB(x-r,136,-r,x+r+1,200,r+1);
         }
         int bottom=160-(board.layers()-1)*board.spacing()-2;
-        return new AABB(x-radius,bottom,-radius,x+radius+1,166,radius+1);
+        return new AABB(x-radius,bottom,-radius,x+radius+1,board.underlay().equals("minecraft:snow_block")?174:166,radius+1);
     }
 
     static boolean present(Room r,UUID id){
@@ -189,6 +189,11 @@ final class MatchItems {
                 animateHit(r,hit,f.velocity);
                 end=f.pos.add(f.velocity.normalize().scale(Math.sqrt(nearest)));
                 stopped=true;
+            }
+            if(hit==null&&block.getType()==HitResult.Type.BLOCK&&r.game.cover()!=null&&r.game.cover().hasIce()){
+                var b=block.getBlockPos();
+                var p=new Api.Pos(b.getX()-r.slot*512,0,b.getZ());
+                if(r.game.cover().frozen(p,b.getY()-160))SmallGame.live.shatter(r,p);
             }
             if((stopped||(now-f.born)%2==0) && (ordinal+total-skip)%total<8){
                 for(var p:players)r.matchLevel.sendParticles(p,ParticleTypes.ITEM_SNOWBALL,false,false,

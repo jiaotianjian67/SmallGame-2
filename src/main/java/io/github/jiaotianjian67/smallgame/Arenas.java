@@ -359,6 +359,11 @@ public final class Arenas {
                 return block.defaultBlockState();
             });
             int clear=p.y()==0?4:board.spacing()-1;
+            if(cover!=null&&cover.initial(p)>0){
+                clear=cover.initial(p)+3;
+                within(b.above(cover.initial(p)));
+                check(world,b.above(clear));
+            }
             if(!board.starts().isEmpty()&&board.starts().getFirst().y()>=30){
                 clear=board.starts().getFirst().y()+5-p.y();
                 check(world,b.above(clear));
@@ -367,6 +372,7 @@ public final class Arenas {
                 if (!world.getBlockState(b.above(i)).isAir()) throw new IllegalStateException("场地净空不足 " + b);
         }
         int firstPlacement;
+        private Map.Entry<Pos,String> pending;
         boolean advance(int budget,int elapsed) {
             if (!live) throw new IllegalStateException("场地正在清理");
             if (built) return true;
@@ -399,12 +405,14 @@ public final class Arenas {
             if(borderBuild!=null&&borderBuild.hasNext())return false;
             // Invisible rails consume spare capacity throughout the build, not after the last column.
             int target=placementTarget(board.cells().size(),firstPlacement,elapsed);
-            int allowance=Math.min(budget,Math.max(0,target-placed.size())*cost);
-            allowance-=allowance%cost;
-            budget-=allowance;
-            while(allowance>=cost && build.hasNext()) {
-                var entry=build.next();
+            while(placed.size()<target&&(pending!=null||build.hasNext())){
+                if(pending==null)pending=build.next();
+                var entry=pending;
                 Pos p=entry.getKey();
+                int extra=cover==null?0:cover.initial(p);
+                if(budget<cost+extra)break;
+                budget-=cost+extra;
+                pending=null;
                 BlockPos b=at(p);
                 if(world.getBlockState(b)!=originals.get(p) || supports.containsKey(p)
                         && (world.getBlockState(b.below())!=supports.get(p) || world.hasNeighborSignal(b.below()))
@@ -413,7 +421,7 @@ public final class Arenas {
                     throw new IllegalStateException("建场期间位置遭修改 "+b);
                 placed.addLast(p);
                 block(p,entry.getValue());
-                allowance-=cost;
+                for(int h=1;h<=extra;h++)put(world,b.above(h),column(p,cover.layers(p),-h));
             }
             // The floor and its temporary collision ring share the same write allowance.
             while(budget-->0&&!rails.isEmpty()){
@@ -425,7 +433,7 @@ public final class Arenas {
                 installedRails.addLast(pos);
                 put(world,block,Blocks.BARRIER.defaultBlockState());
             }
-            if(build.hasNext())return false;
+            if(pending!=null||build.hasNext())return false;
             built=rails.isEmpty();
             return built;
         }
@@ -449,7 +457,11 @@ public final class Arenas {
             while(budget>=cost && !placed.isEmpty()) {
                 Pos p=placed.getLast();
                 BlockPos b=at(p);
+                int extra=cover==null?0:cover.height(p);
+                if(budget<cost+extra)break;
                 checkOwned(p,b);
+                for(int h=extra;h>0;h--)put(world,b.above(h),Blocks.AIR.defaultBlockState());
+                budget-=extra;
                 put(world,b,originals.get(p));
                 if(supports.containsKey(p))put(world,b.below(),supports.get(p));
                 if(bases.containsKey(p))put(world,b.below(2),bases.get(p));
@@ -545,7 +557,7 @@ public final class Arenas {
             BlockPos b = at(p);
             BlockState next = Objects.requireNonNull(palette.get(id),"未声明方块 " + id);
             checkOwned(p,b);
-            if(cover!=null && !next.isAir())next=snow(cover.upper(cover.layers(p)));
+            if(cover!=null && !next.isAir())next=column(p,cover.layers(p),0);
             // Gravity blocks require support before placement and must disappear first.
             if (!next.isAir() && bases.containsKey(p)) put(world,b.below(2),support);
             if (!next.isAir() && supports.containsKey(p)) put(world,b.below(),support);
@@ -638,12 +650,16 @@ public final class Arenas {
         }
         // Keep solid support for a one-layer top. Only expose lower snow when the top is gone.
         BlockState column(Pos p,int remaining,int depth){
+            if(depth<0){
+                if(cover.frozen(p,-depth))return Blocks.BLUE_ICE.defaultBlockState();
+                return snow(Math.clamp(cover.upper(remaining)+8*depth,0,8));
+            }
             if(remaining==0)return switch(depth){
                 case 0 -> originals.get(p);
                 case 1 -> supports.get(p);
                 default -> bases.get(p);
             };
-            if(depth==0)return snow(cover.upper(remaining));
+            if(depth==0)return snow(Math.min(8,cover.upper(remaining)));
             if(depth==1){
                 if(cover.base(remaining)>0)return Blocks.AIR.defaultBlockState();
                 if(cover.lower(remaining)>0)return snow(cover.lower(remaining));
@@ -656,15 +672,16 @@ public final class Arenas {
             return cover.harvest(p,n->{
                 BlockPos b=at(p);
                 int cost=columnCost();
-                for(int d=0;d<cost;d++)
+                int first=-cover.height(p);
+                for(int d=first;d<cost;d++)
                     if(world.getBlockState(b.below(d))!=column(p,before,d))
                         throw new IllegalStateException("采集位置遭修改 "+b.below(d));
-                int attempted=0;
+                int attempted=first;
                 try {
                     for(;attempted<cost;attempted++)
                         put(world,b.below(attempted),column(p,n,attempted));
                 } catch(RuntimeException failure) {
-                    for(int d=attempted;d>=0;d--)try {
+                    for(int d=attempted;d>=first;d--)try {
                         BlockPos pos=b.below(d);
                         var actual=world.getBlockState(pos);
                         if(actual==column(p,n,d))put(world,pos,column(p,before,d));
@@ -688,7 +705,7 @@ public final class Arenas {
                 return;
             }
             if(cover!=null){
-                for(int d=0;d<columnCost();d++){
+                for(int d=-cover.height(p);d<columnCost();d++){
                     var actual=world.getBlockState(b.below(d));
                     if(!actual.isAir() && actual!=column(p,cover.layers(p),d))
                         throw new IllegalStateException("采集列遭修改，隔离 "+b.below(d));
@@ -724,13 +741,27 @@ public final class Arenas {
     }
 
     boolean protectedSnow(ServerLevel level,BlockPos pos) {
-        if(pos.getY()<158||pos.getY()>160)return false;
+        if(pos.getY()<158||pos.getY()>166)return false;
         for(FieldState field:games.values()) {
             if(field.world!=level || field.cover==null)continue;
             Pos p=new Pos(pos.getX()-field.center.getX(),0,pos.getZ()-field.center.getZ());
-            if(field.cover.layers(p)>0 && pos.getY()==field.center.getY()+field.cover.targetY(p))return true;
+            int y=pos.getY()-field.center.getY();
+            if(field.cover.layers(p)>0&&(y==field.cover.targetY(p)||y>=0&&y<field.cover.height(p)))return true;
         }
         return false;
+    }
+
+    boolean shatter(io.github.jiaotianjian67.smallgame.Room r,Pos cell){
+        var field=games.get(new Room(r.pack.id(),r.slot));
+        if(field==null||!field.built||!field.live||r.game==null||r.game.done()
+            ||field.cover==null||field.cover!=r.game.cover()||field.cover.ice(cell)==0)return false;
+        var b=field.at(cell);
+        int height=field.cover.ice(cell);
+        for(int i=1;i<=height;i++)if(!field.world.getBlockState(b.above(i)).is(Blocks.BLUE_ICE))
+            throw new IllegalStateException("冰锥位置遭修改");
+        for(int i=height;i>=1;i--)field.put(field.world,b.above(i),Blocks.AIR.defaultBlockState());
+        field.cover.broken(cell);
+        return true;
     }
 
     boolean harvest(io.github.jiaotianjian67.smallgame.Room r,Pos cell) {
@@ -794,11 +825,11 @@ public final class Arenas {
         if(field==null)return clearing?3:WRITE_LIMIT;
         if(clearing){
             var board=field.board;
-            return Math.clamp(field.trim.size()+field.installedRails.size()+field.placed.size()*field.columnCost(),3,cleanLimit(board));
+            return Math.clamp((field.cover==null||field.placed.isEmpty()?0:field.cover.height(field.placed.getLast()))+field.trim.size()+field.installedRails.size()+field.placed.size()*field.columnCost(),3,cleanLimit(board));
         }
         if(field.build==null)return WRITE_LIMIT;
         int target=placementTarget(field.board.cells().size(),field.firstPlacement,elapsed);
-        return field.border.size()-field.trim.size()+field.rails.size()+Math.max(0,target-field.placed.size())*field.columnCost();
+        return (field.pending==null||field.cover==null?0:field.cover.initial(field.pending.getKey()))+field.border.size()-field.trim.size()+field.rails.size()+Math.max(0,target-field.placed.size())*field.columnCost();
     }
 
     private static int cleanLimit(Board board){

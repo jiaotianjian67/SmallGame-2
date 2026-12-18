@@ -13,7 +13,46 @@ public final class CoverCheck {
         return new Cover(board,config,seed);
     }
 
+    private static void terrain(){
+        var spec=com.google.gson.JsonParser.parseString("""
+            {"baseLayers":8,"lowerLayers":8,"min":1,"max":8,"holdTicks":1,"layersPerHarvest":2,
+             "terrain":{"hills":[2,4],"spires":[3,6]}}
+            """).getAsJsonObject();
+        for(int r:new int[]{36,39,42,45,48,51}){
+            var cells=new LinkedHashMap<Pos,String>();
+            for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++)if(ArenaGeometry.tile(x,z,r))
+                cells.put(new Pos(x,0,z),"minecraft:snow");
+            var b=new Board(2*r+1,1,4,cells,"minecraft:snow_block",r,3);
+            var hashes=new HashSet<Integer>();
+            for(long seed=0;seed<8;seed++){
+                var c=new Cover(b,spec,seed);
+                var replay=new Cover(b,spec,seed);
+                int hash=0;
+                Pos peak=null,ice=null;
+                for(var p:cells.keySet()){
+                    assert replay.layers(p)==c.layers(p)&&replay.ice(p)==c.ice(p);
+                    hash=31*hash+c.layers(p)+100*c.ice(p);
+                    if(c.ice(p)>0){ice=p;assert c.ice(p)>=3&&c.ice(p)<=6;}
+                    else if(peak==null||c.layers(p)>c.layers(peak))peak=p;
+                }
+                assert hashes.add(hash)&&c.height(peak)>=2&&c.height(peak)<=4&&ice!=null;
+                for(int n=1;n<=16;n++)for(int i=0;i<n;i++)assert c.height(ArenaGeometry.spawn(b,i,n))==0;
+                for(int i=1;i<40;i++)assert c.stood(Set.of(ice)).isEmpty();
+                assert c.stood(Set.of(ice)).equals(List.of(ice));
+                assert !c.harvest(ice,n->{throw new AssertionError();});
+                c.broken(ice);
+                assert c.height(ice)==0&&c.layers(ice)==24;
+                while(c.layers(peak)>0){
+                    int old=c.layers(peak),y=c.targetY(peak);
+                    assert c.harvest(peak,n->{});
+                    assert c.layers(peak)<old&&c.layers(peak)>=old-2&&c.targetY(peak)>=y-1;
+                }
+            }
+        }
+    }
+
     public static void main(String[] args){
+        terrain();
         var cells=new HashMap<Pos,String>();
         for(int z=-17;z<=17;z++)for(int x=-17;x<=17;x++)
             if(ArenaGeometry.tile(x,z,17))cells.put(new Pos(x,0,z),"minecraft:snow");
