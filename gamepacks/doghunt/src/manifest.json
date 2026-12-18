@@ -3,10 +3,10 @@
   "id": "doghunt",
   "alias": "doghunt",
   "name": "疯狂抓狗",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "level": "L1",
   "mode": "经典",
-  "description": "在小镇追逐 NChacker！空手瞄准两格内的狗，左右键都能抓。限时 90 秒，最后 15 秒加快补充。得分最高者胜，同分先达到者胜。",
+  "description": "在小镇追逐会转弯、跳跃的 NChacker！空手瞄准四格内的狗，左右键都能抓。限时 90 秒，最后 15 秒加快补充。得分最高者胜，同分先达到者胜。",
   "icon": "minecraft:bone",
   "min": 1,
   "max": 16,
@@ -22,7 +22,9 @@
     "targets:effects",
     "targets:events",
     "targets:agility",
-    "targets:armor"
+    "targets:armor",
+    "targets:pick",
+    "targets:wander"
   ],
   "optional": [],
   "depends": []

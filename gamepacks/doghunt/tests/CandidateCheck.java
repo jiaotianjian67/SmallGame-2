@@ -43,6 +43,7 @@ final class CandidateCheck {
         room.begin(room.countdown);
         var m=room.game.targets;
         var spec=m.settings;
+        assert spec.reachTenths()==40 && spec.pickPercent()==200 && spec.wander();
         assert m.seats.size()==n && room.game.board().cells().size()==1313;
         assert spec.perSeat()==4 && spec.duration()==1800 && spec.cooldown()==6;
         assert spec.interval()==20 && spec.rushTicks()==300 && spec.rushInterval()==10;
@@ -88,15 +89,15 @@ final class CandidateCheck {
         var old=Map.copyOf(loader.all());
         assert old.size()==5 && !old.containsKey("doghunt"):report;
         var dest=Path.of("packs/doghunt.zip");
-        if(args[0].equals("rc43")){
+        if(args[0].equals("rc43")||args[0].equals("rc47")){
             Files.copy(Path.of("legacy.zip"),dest);
             loader.reload();
             var previous=loader.all().get("doghunt");
-            assert previous.version().equals("1.0.1");
+            assert previous.version().equals(args[0].equals("rc47")?"1.1.0":"1.0.1");
             Files.copy(Path.of("town.zip"),dest,StandardCopyOption.REPLACE_EXISTING);
             report=loader.reload();
             assert report.contains("失败 1") && loader.all().get("doghunt").hash().equals(previous.hash()):report;
-            System.out.println("OFFLINE rc.43 retains 1.0.1");
+            System.out.println("OFFLINE "+args[0]+" retains "+previous.version());
             return;
         }
         Files.copy(Path.of("town.zip"),dest);
@@ -122,6 +123,13 @@ final class CandidateCheck {
         Files.writeString(dest,"invalid");
         report=loader.reload();
         assert report.contains("失败 1") && loader.all().get("doghunt").hash().equals(pack.hash());
+        Files.copy(Path.of("prior.zip"),dest,StandardCopyOption.REPLACE_EXISTING);
+        loader.reload();
+        var restoredPack=loader.all().get("doghunt");
+        assert restoredPack.version().equals("1.1.0");
+        var classic=Room.modes(restoredPack).getFirst();
+        assert PickingBaseline.capture(restoredPack,classic,CaptureRound.Button.ATTACK,2,true);
+        assert !PickingBaseline.capture(restoredPack,classic,CaptureRound.Button.ATTACK,2.001,true);
         Files.delete(dest);
         loader.reload();
         assert old.equals(loader.all());

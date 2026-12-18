@@ -16,6 +16,9 @@
   },
   "tie": "none",
   "targets": {
+    "reachTenths": 40,
+    "pickPercent": 200,
+    "wander": true,
     "entity": "minecraft:wolf",
     "perSeat": 4,
     "interval": 20,
@@ -40,6 +43,9 @@
       "label": "派对",
       "description": "九种狗和随机事件。巨型需抓 5 次，每次贡献 2 分。幸运奖励的道具在第 8 格，右键使用。",
       "targets": {
+        "reachTenths": 40,
+        "pickPercent": 200,
+        "wander": true,
         "entity": "minecraft:wolf",
         "perSeat": 4,
         "interval": 20,
@@ -76,6 +82,9 @@
       "label": "团队",
       "description": "至少 2 人，按入场顺序交替分队。捕捉得分全队共享。",
       "targets": {
+        "reachTenths": 40,
+        "pickPercent": 200,
+        "wander": true,
         "entity": "minecraft:wolf",
         "perSeat": 4,
         "interval": 20,
@@ -96,6 +105,9 @@
       "label": "黄金追逐",
       "description": "全场只出现黄金狗，每只 10 分，10 秒后消失。",
       "targets": {
+        "reachTenths": 40,
+        "pickPercent": 200,
+        "wander": true,
         "entity": "minecraft:wolf",
         "perSeat": 4,
         "interval": 20,
@@ -113,6 +125,9 @@
       "label": "单人挑战",
       "description": "限 1 人，90 秒内挑战个人积分和捕捉数量。",
       "targets": {
+        "reachTenths": 40,
+        "pickPercent": 200,
+        "wander": true,
         "entity": "minecraft:wolf",
         "perSeat": 4,
         "interval": 20,
