@@ -13,6 +13,10 @@ final class Pages {
     static final String WIN="活到最后";
     static String wording(String text){return text.replace("最后存活者获胜",WIN);}
     static String victory(Pack pack){
+        if(pack.data().getAsJsonObject("rules").has("search"))return "全找到则寻找方胜，否则躲藏方胜";
+        var arena=pack.data().getAsJsonObject("arena");
+        if(arena.has("territory"))return "占领最多，并列同胜";
+        if(arena.has("landing"))return "按模式比存活或积分";
         if(pack.capture())return "积分最高，同分先达者胜";
         int ticks=pack.soloTicks();
         if(ticks==0)return WIN;

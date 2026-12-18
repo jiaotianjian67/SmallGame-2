@@ -17,7 +17,11 @@ export function compatibility({version,args,step,dir}){
     const cp=[jar,...deps].join(delimiter);
     const root=resolve(dir);
     step('matrix-compile','javac',['-encoding','UTF-8','-proc:none','-cp',cp,'-d',root,...files.slice(0,2)]);
-    const previous=version.replace(/\d+$/,n=>String(+n-1));
+    const override=args.filter(a=>a.startsWith('--previous='));
+    assert.ok(!override.length||override.length===1&&version.includes('-dev.')&&/^--previous=0\.1\.0-rc\.[1-9]\d*$/.test(override[0]),
+        '只有开发版可显式对照一个 0.1.0-rc.N');
+    args=args.filter(a=>!override.includes(a));
+    const previous=override.length?override[0].slice('--previous='.length):version.replace(/\d+$/,n=>String(+n-1));
     const sources=['dist/'+previous,'.local/server/world/smallgame/packs',...args.filter(a=>a!=='--reuse')];
     const results=[];
     for(const [index,path] of sources.entries()){

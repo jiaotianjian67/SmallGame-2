@@ -9,15 +9,17 @@ class ReadyMatrix {
   int cases=0;
   for(var pack:packs.all().values()){
       var arena=pack.data().getAsJsonObject("arena");
-      boolean limited=arena.has("enclosure")||arena.has("islands");
-      for(int n:limited?new int[]{1,2,8,16}:new int[]{1,17,64,128}){
+      boolean limited=arena.has("enclosure")||arena.has("islands")||arena.has("landing")||arena.has("territory");
+      boolean search=pack.data().getAsJsonObject("rules").has("search");
+      int min=search||arena.has("territory")?2:1;
+      for(int n:limited?new int[]{min,Math.max(2,min+1),8,16}:new int[]{1,17,64,128}){
     var b=new Room(pack,1);
     var lead=new UUID(1,1);
     b.add(lead,"T1",pack);
     if(limited){
-        try{b.limits(lead,1,17,0);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        try{b.limits(lead,min,17,0);throw new AssertionError();}catch(IllegalArgumentException expected){}
     }
-    b.limits(lead,1,limited?16:128,0);
+    b.limits(lead,min,limited?16:128,0);
     for(int i=2;i<=n;i++)b.add(new UUID(1,i),"T"+i,pack);
     for(var id:b.members.keySet())b.ready(id,true,1);
     var f=new ArrayList<Field>();var btn=new ArrayList<Button>();Pages.preparation(b,lead,f,btn,true);
@@ -31,7 +33,7 @@ class ReadyMatrix {
     b.game.tick(b.start+1,Map.of(),null);
     assert !b.game.done()&&b.game.winner()==null;
    }
-   System.out.println(pack.id()+(limited?" 1/2/8/16 and rejection at 17":" 1/17/64/128")+" ready/frame/start/spawn/tick PASS");
+   System.out.println(pack.id()+(limited?" "+min+"/"+Math.max(2,min+1)+"/8/16 and rejection at 17":" 1/17/64/128")+" ready/frame/start/spawn/tick PASS");
    for(int size=pack.min();size<=pack.max();size++){
     var r=new Room(pack,1);
     for(int i=1;i<=size;i++)r.add(new UUID(0,i),"Test"+i,pack);
@@ -93,7 +95,8 @@ class ReadyMatrix {
       if(yes)prior=actions;else assert prior.equals(actions);
       assert compact.size()==size+1;
       String seconds=java.math.BigDecimal.valueOf(pack.soloTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString();
-      String victory=pack.capture()?"积分最高，同分先达者胜":pack.soloTicks()==0?Pages.WIN:"单人坚持"+seconds+"秒，多人活到最后";
+      String victory=search?"全找到则寻找方胜，否则躲藏方胜":arena.has("territory")?"占领最多，并列同胜":
+          arena.has("landing")?"按模式比存活或积分":pack.capture()?"积分最高，同分先达者胜":pack.soloTicks()==0?Pages.WIN:"单人坚持"+seconds+"秒，多人活到最后";
       assert compact.getFirst().id().equals("rules")&&compact.getFirst().value().equals(victory);
       assert compact.getFirst().label().length()<=16;
       assert actions.stream().allMatch(b->b.action().startsWith("mode ")||b.action().equals("pvp on")||b.action().equals("leave"));
