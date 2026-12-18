@@ -375,6 +375,12 @@ final class Platform {
             return;
         }
         if(playing && p.getInventory().getSelectedSlot()!=8){
+            if(r.game.landing!=null){
+                if(sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND&&r.game.alive(p.getUUID())
+                    &&p.containerMenu==p.inventoryMenu&&p.level()==r.matchLevel)
+                    r.game.landing.turn(p.getUUID(),p.getInventory().getSelectedSlot());
+                return;
+            }
             if(r.supplies!=null&&r.supplies.rewards!=null&&sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND
                 &&SupplyRuntime.active(p)!=null){
                 try{r.supplies.rewards.use(p,now);display(p);}
@@ -902,6 +908,22 @@ final class Platform {
         }
         long took=System.nanoTime()-t;maxNanos=Math.max(maxNanos,took);totalNanos+=took;samples++;
     }
+    private void resetLanding(Room r){
+        var match=r.game.landing;
+        for(var id:List.copyOf(match.resets)){
+            if(r.offline.containsKey(id))continue;
+            match.resets.remove(id);
+            if(!r.game.alive(id))continue;
+            var p=player(id);
+            if(p==null||p.level()!=r.matchLevel||seats.get(id)!=r)continue;
+            var pos=match.spawn(match.seats.indexOf(id));
+            var b=Arenas.center(r.slot).offset(pos.x(),pos.y(),pos.z());
+            if(!r.matchLevel.hasChunkAt(b)||!r.matchLevel.getBlockState(b).isCollisionShapeFullBlock(r.matchLevel,b)
+                ||!r.matchLevel.isEmptyBlock(b.above())||!r.matchLevel.isEmptyBlock(b.above(2)))
+                throw new IllegalStateException("跳台不可用");
+            Arenas.teleport(p,r.matchLevel,b.getX()+.5,b.getY()+1,b.getZ()+.5,match.player(id).side.ordinal()*90f,25);
+        }
+    }
     private void advanceTargets(Room r){
         var targets=r.game.targets;
         var online=new HashSet<Integer>();
@@ -958,6 +980,7 @@ final class Platform {
                     r.projection=new ZoneDisplay(r);
                     r.game.project(r.projection);
                 }
+                if(r.game.landing!=null)resetLanding(r);
                 r.grantItems(now);
                 r.holders.sync(r,now);
                 SmallGame.LOG.info("Started {} {} revision {} layers {} tick={}",r.key,r.match,r.pack.hash(),r.game.board().layers(),now);
@@ -975,6 +998,7 @@ final class Platform {
         if(r.wolves!=null)advanceTargets(r);
         if(r.supplies!=null)r.supplies.before(now,feet);
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
+        if(r.game.landing!=null&&!r.game.done())resetLanding(r);
         if(r.supplies!=null){
             if(r.game.done()){r.supplies.close();r.supplies=null;}
             else r.supplies.tick(now,feet.keySet().stream().filter(id->!r.offline.containsKey(id)).map(this::player).filter(Objects::nonNull).toList());

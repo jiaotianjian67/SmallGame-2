@@ -1,0 +1,72 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.*;
+import static io.github.jiaotianjian67.smallgame.Api.*;
+
+public final class LandingPackCheck {
+    static void write(Path path,int height)throws Exception{
+        try(var zip=new ZipOutputStream(Files.newOutputStream(path))){
+            for(String part:Schema.PARTS){
+                String body=switch(part){
+                    case "arena" -> """
+                        {"size":11,"layers":1,"spacing":4,"palette":{"blue_wool":"水面","orange_wool":"已封","stone":"跳台"},
+                         "landing":{"height":%d,"pool":"blue_wool","platform":"stone","seal":"orange_wool"}}
+                        """.formatted(height);
+                    case "rules" -> """
+                        {"variables":{},"events":[{"on":"fall","actions":[{"op":"eliminate"}]}],"end":"lastAlive","tie":"none",
+                         "modes":[{"id":"classic","label":"经典","landing":{"window":100,"lives":3,"limit":0}},
+                                  {"id":"race","label":"竞速","landing":{"window":100,"lives":0,"limit":1800}}]}
+                        """;
+                    default -> Files.readString(Path.of("examples/TNTRun",part+".json"))
+                        .replace("arena:underlay","arena:landing\",\"rules:landing\",\"room:modes")
+                        .replace("\"max\": 8","\"max\": 16");
+                };
+                zip.putNextEntry(new ZipEntry(part+".json"));
+                zip.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+    }
+    public static void main(String[] args)throws Exception{
+        var root=Files.createTempDirectory("landing");
+        var loader=new Packs(root);
+        loader.reload();
+        var path=root.resolve("packs/test.zip");
+        write(path,40);
+        var report=loader.reload();
+        assert loader.all().size()==1:report;
+        var pack=loader.all().values().iterator().next();
+        var players=new ArrayList<UUID>();
+        for(int n=1;n<=16;n++){
+            players.add(UUID.randomUUID());
+            var game=new Game(pack,players,0,1);
+            var b=game.board();
+            ArenaGeometry.validate(b);
+            assert b.cells().size()==145&&new HashSet<>(b.starts()).size()==n;
+            for(Pos p:b.cells().keySet())assert ArenaGeometry.contains(b,p);
+            var id=players.getFirst();
+            game.landing.turn(id,2);
+            game.tick(1,Map.of(id,new Foot(.5,41,-5.5,true)),null);
+            assert game.landing.player(id).due==100&&game.landing.spawn(0).z()==6;
+            var jump=new HashMap<UUID,Foot>();
+            var hit=new HashMap<UUID,Foot>();
+            for(UUID key:players){
+                jump.put(key,new Foot(.5,2,.5,false));
+                hit.put(key,new Foot(.5,1,.5,true));
+            }
+            game.tick(2,jump,null);
+            var writes=new ArrayList<Pos>();
+            game.tick(3,hit,new Effects(){
+                public void block(Pos p,String s){writes.add(p);assert s.equals("minecraft:orange_wool");}
+                public void particle(Pos p){}
+            });
+            assert writes.equals(List.of(new Pos(0,0,0)));
+            for(UUID key:players)assert game.landing.player(key).points==1;
+        }
+        write(path,51);
+        loader.reload();
+        assert loader.all().get(pack.id()).hash().equals(pack.hash());
+    }
+}

@@ -364,3 +364,7 @@ rules.json 示例
 - `effects:zone_materials` 允许 zones.materials 替代 material。每项 material 不重复，支持 sand、stone、gravel、anvil、pointed_dripstone，weight 为 1–100 的整数且总和 100。按种子、落点时钟和格坐标独立选择，同房重连共用模型。落地每格 6 粒碎屑，同音同 tick 合并。原单材质包保留原反馈。
 - 房内真实目标在仲裁后逐 tick 移动。空手近距离无遮挡瞄准每只最多每 40 tick 尝试一次，四分之一概率加速 5 tick，狗粮和定身优先。归属转交成功时同房接收点 8 粒，同房同 tick 最多一声。羽毛竖直初速 0.776125。均无新增必填项。
 - `arena:harvest_base` 允许 cover.baseLayers=8，要求分段采集且 layersPerHarvest=2。中段挖完才暴露底雪，底雪按 8、6、4、2、空转换，不额外增加支撑或改变淘汰线。
+
+### 四侧跳台与落点（dev.3）
+
+声明 `arena:landing`、`rules:landing`、`room:modes`，人数 1–16。单层 size 为池面奇数边长 9–15，spacing 4–7。arena.landing 包含 height（30–50）、pool、platform、seal，后三项为 palette 键，pool 与 seal 不同。四边各 3×2 格跳台，预检净空，沿用房间建撤。规则使用空变量、单一 fall/eliminate、lastAlive、none，各模式 landing 提供 window（20–600 tick）、lives（1–16 且 limit 为 0，或 0 且 limit 为 20–72000 tick）。每席每刻取一个脚底样本，脚印碰已封格失败，同格最近者得分，等距共享且只写一次，未抢到者免费重跳。限时含截止刻，未完成的空中尝试不扣分。1–4 格右键换北东南西，不重置时钟。可展示 points、lives、remaining、attempt、side。仅同房可见，修改失败走房间中止清理。示例见 LandingPackCheck。

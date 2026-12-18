@@ -134,7 +134,7 @@ final class ArenaGeometry {
     static boolean contains(Board board,Pos p) {
         int half=board.size()/2;
         if(!board.starts().isEmpty())return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
-                && (board.islandBoundary()>0?p.y()>=-19 && p.y()<=0:p.y()>=0 && p.y()<=6) && board.cells().containsKey(p);
+                && (board.islandBoundary()>0?p.y()>=-19 && p.y()<=0:p.y()>=0 && (p.y()<=6 || p.y()>=30 && p.y()<=50 && board.starts().getFirst().y()==p.y())) && board.cells().containsKey(p);
         return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
             && p.y()<=0 && p.y()>=-(board.layers()-1)*board.spacing() && p.y()%board.spacing()==0
             && (board.radius()==0 || tile(p.x(),p.z(),board.radius()));

@@ -154,6 +154,10 @@ public final class Hotbar {
         for(int slot=0;slot<9;slot++){
             ItemStack before=overlay[slot];
             ItemStack after=!active||watching?null:slot==((match||hovering)?8:0)?compass:preview;
+            if(active&&match&&!watching&&room.game.landing!=null&&slot<4){
+                after=new ItemStack(Items.ARROW);
+                after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+("北东南西".charAt(slot))+"侧跳台 · 右键换边"));
+            }
             if(reward!=null&&slot==7){
                 after=new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(reward.icon)));
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+reward.label+" · 右键使用"));

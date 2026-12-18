@@ -21,7 +21,7 @@ public final class Game {
     private final JsonObject views;
     private final List<Button> buttons;
     private final RoundMaterials materials;
-    Set<String> variants(){return materials==null?Set.of():Set.copyOf(materials.names.keySet());}
+    Set<String> variants(){return landing!=null?Set.of(landing.seal):materials==null?Set.of():Set.copyOf(materials.names.keySet());}
     private final Map<String,String> names = new LinkedHashMap<>();
     private long start,limit;
     private long now, due, deadline;
@@ -29,6 +29,7 @@ public final class Game {
     private boolean done;
     private UUID winner;
     final TargetMatch targets;
+    final LandingMatch landing;
     final SupplyPlan supply;
     final Map<UUID,String> previewTier=new HashMap<>();
     long nextCenter=-1;
@@ -109,7 +110,11 @@ public final class Game {
         if(supply!=null&&supply.survival!=null)
             limit=start+supply.survival.duration()+(soloGoal()?0:supply.survival.overtime());
         targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
-        if(islands!=null){
+        landing=arena.has("landing")?new LandingMatch(arena,rules,mode.id(),players,floor):null;
+        if(landing!=null){
+            size+=4;
+            starts=java.util.stream.IntStream.range(0,players.size()).mapToObj(landing::spawn).toList();
+        }else if(islands!=null){
             floor.putAll(islands.blocks(arena));
             starts=islands.seats;
         }else if(arena.has("enclosure")){
@@ -160,6 +165,14 @@ public final class Game {
     }
     public long score(UUID id) {return Math.max(0,eliminated.getOrDefault(id,now)-start);}
     int rank(UUID id){
+        if(landing!=null){
+            var p=landing.player(id);
+            return 1+(int)roster.stream().filter(other->{
+                var q=landing.player(other);
+                if(alive(other)!=alive(id))return alive(other);
+                return q.points>p.points||q.points==p.points&&q.lives>p.lives;
+            }).count();
+        }
         if(targets!=null&&targets.teams()){
             int team=targets.team(targets.seats.indexOf(id));
             return targets.scores.ahead(1-team,team)?2:1;
@@ -331,6 +344,16 @@ public final class Game {
         if(done || tick<=now) return;
         now=goal&&limit!=0?Math.min(tick,limit):tick;
         writes=0;
+        if(landing!=null){
+            landing.step(this,Math.toIntExact(now-start),feet,effects);
+            for(UUID id:roster)if(landing.player(id).lives==0)eliminate(id,now,"尝试次数用尽");
+            done=landing.round.ended();
+            if(done){
+                champions=landing.round.winners().stream().map(landing.seats::get).toList();
+                if(champions.size()==1)winner=champions.getFirst();
+            }
+            return;
+        }
         if(zones!=null){
             for(UUID id:zones.tick(now-start,feet,projection,limit==0||now<limit))
                 eliminate(id,now,zones.config.reason());
@@ -390,7 +413,8 @@ public final class Game {
             if(visible.equals("alive") && !alive(player)) continue;
             if(visible.equals("eliminated") && !eliminated.containsKey(player)) continue;
             String id=str(f,"id");
-            String value=switch(id) {
+            String value=landing!=null&&LandingMatch.FIELDS.contains(id)?
+                landing.value(id,player,Math.toIntExact(now-start)):switch(id) {
                 case "target" -> target==null?str(views,"goal"):(materials==null?names:materials.names).get(target);
                 case "alive" -> (roster.size()-eliminated.size())+" / "+roster.size();
                 case "time" -> String.format(Locale.ROOT,"%02d:%02d",score(player)/1200,score(player)/20%60);

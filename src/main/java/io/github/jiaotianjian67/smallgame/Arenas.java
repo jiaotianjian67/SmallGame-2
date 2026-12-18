@@ -265,7 +265,12 @@ public final class Arenas {
                     throw new IllegalArgumentException("非法地板 " + name);
                 return block.defaultBlockState();
             });
-            for (int i=1;i<=(p.y()==0 ? 4 : board.spacing()-1);i++)
+            int clear=p.y()==0?4:board.spacing()-1;
+            if(!board.starts().isEmpty()&&board.starts().getFirst().y()>=30){
+                clear=board.starts().getFirst().y()+5-p.y();
+                check(world,b.above(clear));
+            }
+            for(int i=1;i<=clear;i++)
                 if (!world.getBlockState(b.above(i)).isAir()) throw new IllegalStateException("场地净空不足 " + b);
         }
         boolean advance(int budget) {
