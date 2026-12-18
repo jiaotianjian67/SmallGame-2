@@ -43,6 +43,13 @@ public final class ArenaGeometryCheck {
                 var b=new Board(s,1,4,map,"",0,0,0,List.of(),0,false,type);
                 ArenaGeometry.validate(b);
                 for(int n=1;n<=16;n++)for(int k=0;k<n;k++)assert map.containsKey(ArenaGeometry.spawn(b,k,n));
+                if(round==0)for(int n:new int[]{17,64,128}){
+                    var starts=new HashSet<Pos>();
+                    for(int i=0;i<n;i++){
+                        var cell=ArenaGeometry.spawn(b,i,n);
+                        assert map.containsKey(cell)&&starts.add(cell);
+                    }
+                }
                 assert new HashSet<>(map.values()).size()==palette.size();
                 assert Collections.frequency(map.values(),"a")==mask.groups.size();
                 var safe=new HashSet<Pos>();

@@ -73,6 +73,12 @@ final class ArenaGeometry {
             if(total>board.starts().size())throw new IllegalArgumentException("封闭场地出生点不足");
             return board.starts().get(index*board.starts().size()/total);
         }
+        if(board.masked()&&total>16){
+            if(total>board.cells().size())throw new IllegalArgumentException("轮廓出生点不足");
+            int target=index*board.cells().size()/total;
+            for(var cell:board.cells().keySet())if(target--==0)return cell;
+            throw new IllegalArgumentException("轮廓出生位置越界");
+        }
         var p=spawn(board.size(),index,total,board.innerMargin());
         if(board.masked()&&!board.cells().containsKey(p))
             throw new IllegalArgumentException("出生位置超出轮廓");

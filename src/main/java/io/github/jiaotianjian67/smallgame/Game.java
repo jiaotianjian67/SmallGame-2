@@ -156,6 +156,8 @@ public final class Game {
         zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
         if(zones!=null&&rules.getAsJsonObject("zones").has("terrain"))zones.terrain=str(rules.getAsJsonObject("zones"),"terrain");
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
+        if(cover!=null&&players.size()>16&&arena.getAsJsonObject("cover").has("terrain"))
+            for(int i=0;i<players.size();i++)cover.reserve(ArenaGeometry.spawn(board,i,players.size()));
         emit("start",null,null,null,Map.of());
     }
 

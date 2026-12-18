@@ -73,6 +73,12 @@ final class Cover {
             if(h>0)initial.put(p,h);
         }
     }
+    void reserve(Pos p){
+        if(initial.remove(p)!=null){
+            ice.remove(p);
+            thickness.put(p,baseLayers+lowerLayers+8);
+        }
+    }
     boolean hasIce(){return !ice.isEmpty();}
     int ice(Pos p){return ice.getOrDefault(p,0);}
     boolean frozen(Pos p,int y){return y>0&&y<=ice(p);}
