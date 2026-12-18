@@ -54,6 +54,11 @@ foreach($f in Get-ChildItem "$packs/*.zip"){
         if($id -eq $Game){
             $grace=[Math]::Clamp([int]$definition.grace,0,60)
             $search='rules:search' -in $definition.requires
+            if(!$PSBoundParameters.ContainsKey('MatchMode') -and 'items:building' -in $definition.requires){
+                $rulesReader=[IO.StreamReader]::new($zip.GetEntry('rules.json').Open())
+                try{$rules=$rulesReader.ReadToEnd()|ConvertFrom-Json -AsHashtable}finally{$rulesReader.Dispose()}
+                if($rules['supply'] -and $rules['supply']['building'] -eq $true){$MatchMode='survival'}
+            }
         }
         $Games.Add($id,$f.Name);$Hashes[$f.Name]=File-Hash $f.FullName
     }finally{$zip.Dispose()}
@@ -174,6 +179,17 @@ try{
                     foreach($type in 'vanilla','enhanced'){Wait-Event "View $type hud " 50}
                 }
                 $gm=if($phase -eq 'Preview'){'spectator'}elseif($phase -eq 'Started'){$MatchMode}else{'adventure'}
+                # Started 可能先于下一刻的生存模式切换。每次查询都要收到本轮状态回执。
+                if($phase -eq 'Started' -and $gm -eq 'survival'){
+                    $checks=($names|ForEach-Object {"if entity @a[name=$_,gamemode=survival]"}) -join ' '
+                    $ready=$false
+                    for($i=0;$i -lt 8;$i++){
+                        $reply=Get-Reply $ctl @("execute $checks run time query gametime",'sg status') '已加载 .* 隔离 \['
+                        if($reply -match 'The game time is'){$ready=$true;break}
+                    }
+                    if(!$ready){throw '开局后测试角色未全部切换至生存模式'}
+                    continue
+                }
                 foreach($n in $names){
                     $null=Get-Reply $ctl @("execute if entity @a[name=$n,gamemode=$gm] run time query gametime") 'The game time is'
                 }
