@@ -1,0 +1,183 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+
+/** 单房单局。由服务端提供已校验的世界碰撞和眼点射线，席位索引不接受客户端输入。 */
+final class SearchRound {
+    enum Role { WAIT, SEEK, HIDE, WATCH, LEFT }
+    enum Hit { REJECT, MISS, DECOY, FOUND }
+    record Cell(int x,int y,int z){}
+    record Shape(String block,String facing){
+        Shape {
+            if(!Set.of("snow_block","spruce_planks","spruce_log","cobblestone","red_wool","green_wool",
+                    "white_wool","pumpkin","bookshelf","chest","barrel","furnace").contains(block)
+                    ||!switch(block){
+                        case "spruce_log" -> Set.of("x","y","z").contains(facing);
+                        case "chest","barrel","furnace" -> Set.of("north","east","south","west").contains(facing);
+                        default -> facing.equals("");
+                    })throw new IllegalArgumentException("外观材质或朝向非法");
+        }
+    }
+    record View(Shape shape,Cell fixed,boolean marked){}
+    record Echo(Cell cell,Shape shape,int expires){}
+    record Stats(int found,int misses,int bells,int survived){}
+    static final class Seat {
+        final boolean initialSeeker;
+        Role role;
+        Shape shape;
+        Cell fixed;
+        Echo echo;
+        boolean copied,boosted,placed,scan,sneaking;
+        int release,nextCheck,energy=5,found,misses,bells,nextBell,nextCompass,boostUntil,caught=-1;
+        Seat(boolean seeker,Shape initial){
+            initialSeeker=seeker;
+            role=seeker?Role.WAIT:Role.HIDE;
+            release=700;
+            shape=seeker?null:initial;
+        }
+        void clear(){
+            fixed=null;
+            shape=null;
+            echo=null;
+            boostUntil=0;
+        }
+    }
+    final Seat[] seats;
+    final boolean infection;
+    int tick;
+    int finish=-1;
+    boolean seekersWon;
+    SearchRound(int count,boolean infection,long seed,List<Shape> pool){
+        if(count<2||count>16||pool.isEmpty()||pool.size()>64||new HashSet<>(pool).size()!=pool.size())
+            throw new IllegalArgumentException("阵营人数或外观池无效");
+        pool=List.copyOf(pool);
+        this.infection=infection;
+        seats=new Seat[count];
+        var ids=new ArrayList<Integer>();
+        for(int i=0;i<count;i++)ids.add(i);
+        var rng=new Random(seed);
+        Collections.shuffle(ids,rng);
+        for(int i=0;i<count;i++)seats[ids.get(i)]=new Seat(i<Math.min(3,1+(count-1)/5),pool.get(rng.nextInt(pool.size())));
+    }
+    boolean hiding(int id){return id>=0&&id<seats.length&&seats[id].role==Role.HIDE;}
+    boolean seeking(int id){return id>=0&&id<seats.length&&seats[id].role==Role.SEEK;}
+    void begin(int now){
+        if(now!=tick+1||finish>=0||now>5500)throw new IllegalStateException("阵营时钟不连续或已结算");
+        tick=now;
+        for(Seat s:seats){
+            if(s.role==Role.WAIT&&tick>=s.release)s.role=Role.SEEK;
+            if(s.role==Role.SEEK&&tick>s.release&&(tick-s.release)%60==0)s.energy=Math.min(5,s.energy+1);
+            if(s.echo!=null&&tick>=s.echo.expires)s.echo=null;
+        }
+    }
+    void leave(int i){
+        if(finish>=0)return;
+        seats[i].clear();
+        seats[i].role=Role.LEFT;
+    }
+    void settle(){
+        if(finish>=0)return;
+        boolean hidden=false,pursuit=false;
+        for(Seat s:seats){
+            hidden|=s.role==Role.HIDE;
+            pursuit|=s.role==Role.WAIT||s.role==Role.SEEK;
+        }
+        if(hidden&&pursuit&&tick<5500)return;
+        finish=tick;
+        seekersWon=!hidden;
+        for(Seat s:seats)s.clear();
+    }
+    boolean won(int i){
+        return finish>=0&&seats[i].role!=Role.LEFT&&seats[i].initialSeeker==seekersWon;
+    }
+    Stats stats(int i){
+        Seat s=seats[i];
+        return new Stats(s.found,s.misses,s.bells,s.initialSeeker?0:s.caught<0?tick:s.caught);
+    }
+    View view(int viewer,int target){
+        if(finish>=0||!hiding(target)||viewer<0||viewer>=seats.length||
+                seats[viewer].role==Role.WAIT||seats[viewer].role==Role.LEFT)return null;
+        Seat s=seats[target];
+        return new View(s.shape,s.fixed,hiding(viewer));
+    }
+    boolean copy(int i,Shape source){
+        if(!hiding(i)||finish>=0||source==null)return false;
+        Seat s=seats[i];
+        if(s.copied||s.fixed!=null)return false;
+        s.shape=source;
+        s.copied=tick>=700;
+        return true;
+    }
+    boolean free(Cell p){
+        if(p==null)return false;
+        for(Seat s:seats)if(p.equals(s.fixed)||s.echo!=null&&p.equals(s.echo.cell))return false;
+        return true;
+    }
+    // 每刻一次，legal 由场地判定净空、支撑、可达及安全吸附路径。
+    void pose(int i,boolean down,boolean moved,Cell p,boolean legal){
+        if(!hiding(i)||finish>=0)return;
+        Seat s=seats[i];
+        boolean edge=down&&!s.sneaking;
+        s.sneaking=down;
+        if(moved||edge&&s.fixed!=null)s.fixed=null;
+        else if(edge&&legal&&free(p))s.fixed=p;
+    }
+    Hit inspect(int i,int target,boolean echo,double distance,boolean clear){
+        if(finish>=0||!seeking(i)||!clear||!(distance>=0&&distance<=3))return Hit.REJECT;
+        Seat s=seats[i];
+        if(s.energy==0||s.nextCheck>tick)return Hit.REJECT;
+        if(echo&&target==-1)return Hit.REJECT;
+        if(target!=-1&&(!hiding(target)||echo&&seats[target].echo==null))return Hit.REJECT;
+        s.nextCheck=tick+10;
+        if(target==-1||echo){
+            s.energy--;
+            s.misses++;
+            if(target!=-1)seats[target].echo=null;
+            return target==-1?Hit.MISS:Hit.DECOY;
+        }
+        Seat victim=seats[target];
+        victim.clear();
+        victim.caught=tick;
+        victim.role=infection?Role.WAIT:Role.WATCH;
+        victim.release=tick+160;
+        s.found++;
+        s.energy=Math.min(5,s.energy+2);
+        return Hit.FOUND;
+    }
+    boolean tools(int i){return hiding(i)&&finish<0&&tick>=700;}
+    boolean decoy(int i,Cell neighbor,boolean legal){
+        if(!tools(i)||seats[i].placed||!legal||!free(neighbor))return false;
+        Seat s=seats[i];
+        s.placed=true;
+        s.echo=new Echo(neighbor,s.shape,tick+240);
+        return true;
+    }
+    boolean boost(int i){
+        if(!tools(i)||seats[i].boosted)return false;
+        seats[i].boosted=true;
+        seats[i].boostUntil=tick+80;
+        return true;
+    }
+    boolean ring(int i){
+        if(!tools(i)||tick<seats[i].nextBell)return false;
+        seats[i].nextBell=tick+600;
+        seats[i].bells++;
+        return true;
+    }
+    boolean scheduled(int i,boolean reminder){
+        int elapsed=tick-700+(reminder?60:0);
+        return tools(i)&&elapsed>0&&elapsed<=3600&&elapsed%1200==0;
+    }
+    int probe(int i,boolean finalScan,double nearestSquared){
+        if(finish>=0||!seeking(i)||!(nearestSquared>=0))return -1;
+        Seat s=seats[i];
+        if(finalScan){
+            if(tick<4900||s.scan)return -1;
+            s.scan=true;
+            return nearestSquared<=64?1:0;
+        }
+        if(tick<s.nextCompass)return -1;
+        s.nextCompass=tick+400;
+        return nearestSquared<=64?0:nearestSquared<=256?1:2;
+    }
+}

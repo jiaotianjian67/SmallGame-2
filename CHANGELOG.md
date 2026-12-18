@@ -219,3 +219,4 @@
 - 已完成自动检查、本机双端及协议模拟，余项见 [交接](HANDOFF.md)。安装、备份和回退见 [README](README.md)。无公开发布。
 
 dev.3 #119 同侧回台按席独占，#129 大街区限单层。LandingCheck、LandingPackCheck、EnclosedPackCheck 离线通过，未验双端。
+dev.3 新增按初始阵营判胜、检查能量、固定与探测状态机，尚未开放运行时。

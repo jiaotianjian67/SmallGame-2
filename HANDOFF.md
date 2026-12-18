@@ -87,3 +87,4 @@ node scripts/Workflow.mjs T3 通过（.local/checks/1797514097910-27728）。搭
 - 上述分支基于 rc.39，仅本地联调，测试 JAR 不可上线。接口接通后通知对应旁路续做，不覆盖原五包。
 
 dev.3 #119 同侧回台按席独占，#129 大街区限单层。LandingCheck、LandingPackCheck、EnclosedPackCheck 离线通过，未验双端。
+dev.3 #125–130 SearchRound 为内存规则，SearchCheck 30 组通过。未接入伪装包加载、碰撞、网络和声音。
