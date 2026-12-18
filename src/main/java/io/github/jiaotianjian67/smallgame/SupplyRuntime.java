@@ -74,7 +74,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         }
         rewards=plan.rewards?new SupplyRewards(this):null;
         bags=new MatchStorage(plan.allowed,new MatchStorage.Backup(){
-            public boolean save(UUID id){return arenas.backedUp(id);}
+            public boolean save(UUID id){return arenas.supplyBackup(id);}
             // The original snapshot stays owned by Arenas until the player exits the lobby.
             public boolean restore(UUID id){return true;}
         });

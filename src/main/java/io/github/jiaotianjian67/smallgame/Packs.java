@@ -224,6 +224,7 @@ public final class Packs {
         return "圆形 半径 "+arena.get("radius")+" 外扩 "+arena.get("outerMargin")+" 上限 "+arena.get("maxLayers");
     }
 
+    synchronized boolean editing(){return !drafts.isEmpty();}
     public synchronized String edit(String id,String op,String args) {
         try {
             if(op.equals("discard")) {drafts.remove(id);return "已放弃草稿";}

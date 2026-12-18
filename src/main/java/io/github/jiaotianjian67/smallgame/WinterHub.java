@@ -66,7 +66,7 @@ final class WinterHub {
         return !level.getBlockCollisions(null,body).iterator().hasNext()
             &&level.getBlockCollisions(null,new AABB(x-.05,y-.01,z-.05,x+.05,y,z+.05)).iterator().hasNext();
     }
-    private HubSpawn destination(){
+    HubSpawn destination(){
         if(valid(world,custom))return custom;
         return safeSpawn(world)?ICE:null;
     }

@@ -2,6 +2,21 @@
 
 [02 服务端平台与调度](INDEX.md) · [交接及实测状态](../../HANDOFF.md)
 
+## 0.2.0 持久场景
+
+将 .litematic 放入服务端实际存档的 smallgame/templates/，例如 world/smallgame/templates/castle.litematic。文件名用中英文、数字、下划线或短横线，不带空格。每 100 tick 自动扫描，管理员可用 /sg scene scan 强制重读，再用 /sg scene list 和 /sg scene info castle 核对有效与跳过方块数。投影原点是相对坐标零点。
+
+- /sg scene set town castle hub - 0 30 20 0 按当前雪城出生点脚下的格子偏移。
+- /sg scene set lobby castle hall snowfight 0 24 0 0 按指定游戏大厅平台中心偏移。
+- /sg scene set waiting castle wait snowfight 1 24 0 0 按第 1 房等待平台中心偏移。
+- /sg scene set backdrop castle arena snowfight 1 90 0 0 按第 1 房赛场中心偏移。房号可选 1–4。示例坐标需结合投影范围检查，保留出生、通道和各人数动态赛场净空，场景不改变游戏规则。
+- /sg scene set arch castle world minecraft:overworld 0 100 80 200 用指定已有维度的绝对坐标作为原点。普通世界须先加载目标区块，请先核查位置。
+- 场景名用小写英文、数字、下划线或短横线。空房且无草稿时操作。用 /sg scene list 检查异步结果，/sg scene info town 查看绑定。/sg scene remove town 后等列表显示已移除，再在控制台执行 save-all flush，之后可以复用位置或名称。替换源文件不改变已绑定场景。
+
+支持格式 5–7，单文件压缩不超过 8 MiB、200 万体积、10 万有效格、128 个子区域。每轴偏移 ±256，水平离投影原点不超过 256。最多 32 份模板、64 个场景，各合计最多 40 万有效格。只写普通空气位置，跳过空气、流体、方块实体及部分特殊方块，不载入实体、命令和计划刻。只导入可信建筑。发生冲突时查看列表并核查现场，不要删除恢复文件。
+
+存档 smallgame/scenes 保存带 SHA-256 的绑定快照，移除记录在空闲强制存盘后清理。arena.wal 在临时写入前记录各格的原空气和预期状态，每刻合并同步，空闲 save-all flush 后回收。恢复每刻最多 256 步，目标 2 毫秒，单次区块加载可能超时。日志损坏时阻止新局，备份后检查。pending-inventory 保存玩家最近一次快照，原版玩家数据内 sg.return. 事务标记与背包同存。原维度缺失时保留记录，原位置不安全则用安全点。回退前必须完成清场及玩家恢复，连同玩家、世界和核心一起回退，勿混用不同时间快照。
+
 ## 0.2.0-dev.1 预设场地租用
 
 场地开始预检前，主线程按世界维度和房间中心保留 X、Z 各 ±128 格的整列范围，边界格也归该局。最多 64 个维度各 4 个房间，共 256 份。区域重叠时拒绝新实例，维度不同可以复用相同坐标。初始化未写入时发生异常可释放；开始预检后必须等清场复核成功。异常隔离继续占用，旧租约不能释放后来者。

@@ -57,6 +57,9 @@ public final class SmallGame implements ModInitializer {
         });
         ServerEntityEvents.ALLOW_LOAD.register((entity,world,reason,loaded)->live==null||live.arenas.allowEntity(entity,world));
         CommandRegistrationCallback.EVENT.register((d,c,e)->Routes.register(d));
+        ServerLifecycleEvents.AFTER_SAVE.register((s,flush,force)->{
+            if(flush&&live!=null)live.arenas.scenes.checkpoint();
+        });
         ServerLifecycleEvents.SERVER_STARTED.register(s->{live=new Platform(s);live.start();});
         ServerLifecycleEvents.SERVER_STOPPING.register(s->{if(live!=null)live.stop();live=null;});
         ServerTickEvents.END_SERVER_TICK.register(s->{if(live!=null)live.tick();});
@@ -548,6 +551,9 @@ final class Platform {
         }
         if(Routes.admin(src)){
             switch(a[0]){
+                case "scene"->{
+                    answer(src,arenas.scenes.command(input,rooms.isEmpty()&&seats.isEmpty()&&terrain.isEmpty()&&!packs.editing()));return;
+                }
                 case "setspawn","spawninfo","resetspawn"->{
                     answer(src,arenas.hub.configure(a[0],src.getPlayer()));return;
                 }
@@ -919,8 +925,7 @@ final class Platform {
     private void connect(ServerPlayer p){
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
-            arenas.restore(p);
-            arenas.hub.home(p);
+            if(!arenas.recoverInventory(p))arenas.hub.home(p);
             var report=reports.take(id,now);
             if(r==null||!r.offline.containsKey(id)){
                 if(r==null&&report!=null){
@@ -937,7 +942,7 @@ final class Platform {
             if(r.offline.get(id)<=now){remove(r,id,null);return;}
             String reason=arenas.enter(p,r.pack.id(),r.slot);
             if(!reason.isEmpty())throw new IllegalStateException(reason);
-            if(r.supplies!=null&&r.game.alive(id)&&!arenas.backedUp(id))throw new IllegalStateException("重连背包备份失败");
+            if(r.supplies!=null&&r.game.alive(id)&&!arenas.supplyBackup(id))throw new IllegalStateException("重连背包备份失败");
             if(r.game!=null&&r.game.alive(id))arenas.resume(p,r.pack.id(),r.slot,r.suspended.get(id));
             r.suspended.remove(id);r.offline.remove(id);
             open(p,r.game==null||r.building?"room":"hud");
@@ -969,6 +974,7 @@ final class Platform {
     }
     void tick(){
         now++;
+        arenas.scenes.tick();
         long t=System.nanoTime();
         if(now%200==0)reports.expire(now);
         if(!arrivals.isEmpty()){
@@ -1313,6 +1319,7 @@ final class Platform {
             try{arenas.restore(p);display(p);}catch(RuntimeException ex){SmallGame.LOG.error("Hall restore",ex);}
             Wire.disconnect(p);
         }
+        arenas.scenes.stop();
         arenas.hub.stop();
     }
 }

@@ -27,6 +27,30 @@ import net.minecraft.world.level.storage.LevelResource;
 public final class Arenas {
     private final MinecraftServer server;
     private final Path file;
+    final Scenes scenes;
+    boolean idle(){return games.isEmpty()&&saved.isEmpty();}
+    record Anchor(ServerLevel level,BlockPos pos){}
+    ServerLevel existing(String dimension){
+        var w=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse(dimension)));
+        if(w==null)throw new IllegalArgumentException("维度未加载");
+        return w;
+    }
+    Anchor anchor(String kind,String game,int slot){
+        if(kind.equals("hub")&&game.equals("-")&&slot==0){
+            var w=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse("smallgame:winter_hub")));
+            if(w!=null&&hub.contains(w)){
+                var p=Objects.requireNonNull(hub.destination(),"主城出生点不可用");
+                return new Anchor(w,BlockPos.containing(p.x(),p.y()-.01,p.z()));
+            }
+        }else if(prepared.contains(game)){
+            if(kind.equals("hall")&&slot==0)return new Anchor(level(game),Room.hall(game).lobby());
+            if(slot>=1&&slot<=4){
+                if(kind.equals("wait"))return new Anchor(level(game),new Room(game,slot).lobby());
+                if(kind.equals("arena"))return new Anchor(level(game),center(slot));
+            }
+        }
+        throw new IllegalArgumentException("场景、游戏或房号不匹配");
+    }
     final WinterHub hub;
     private final Map<String,Integer> ids = new TreeMap<>();
     private final Set<String> prepared = new HashSet<>();
@@ -57,6 +81,7 @@ public final class Arenas {
         hub=new WinterHub(server,root);
         overworldRain = server.overworld().isRaining();
         file = server.getWorldPath(LevelResource.ROOT).resolve("smallgame-arenas.properties");
+        scenes=new Scenes(server,this,file.resolveSibling("smallgame"));
         try {
             Path config = root.resolve("dimensions.properties");
             Files.createDirectories(root);
@@ -115,7 +140,7 @@ public final class Arenas {
         return bind(requested);
     }
 
-    public boolean available(String game) { return problem == null && enabled && prepared.contains(game); }
+    public boolean available(String game) { return !scenes.locked() && problem == null && enabled && prepared.contains(game); }
 
     public String bind(Set<String> active) {
         requested = Set.copyOf(active);
@@ -145,12 +170,12 @@ public final class Arenas {
         return "已启用 " + prepared.size() + " 个游戏维度，每个 4 间房。" + String.join("；", errors);
     }
 
-    private static void check(ServerLevel level, BlockPos b) {
+    static void check(ServerLevel level, BlockPos b) {
         if (!level.isInWorldBounds(b) || !level.getWorldBorder().isWithinBounds(b))
             throw new IllegalStateException("越过世界边界 " + b);
     }
 
-    private static void put(ServerLevel level, BlockPos b, BlockState state) {
+    static void put(ServerLevel level, BlockPos b, BlockState state) {
         if (level.getBlockState(b) == state) return;
         if (!level.setBlock(b, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)
                 || level.getBlockState(b) != state) throw new IllegalStateException("写入失败 " + b);
@@ -186,6 +211,11 @@ public final class Arenas {
     }
 
     private static final class FieldState implements Effects,BuildLedger.World {
+        private final ArenaJournal journal;
+        private void put(ServerLevel level,BlockPos b,BlockState state){
+            journal.before(level,b,state);
+            Arenas.put(level,b,state);
+        }
         final ServerLevel world;
         final ArenaLeases.Lease<ResourceKey<net.minecraft.world.level.Level>> lease;
         final BlockPos center;
@@ -211,9 +241,9 @@ public final class Arenas {
         int areaIndex;
         boolean live = true, built;
 
-        FieldState(ServerLevel world, BlockPos center, Board board, Cover cover,Set<String> variants,
+        FieldState(ArenaJournal journal,ServerLevel world, BlockPos center, Board board, Cover cover,Set<String> variants,
                    ArenaLeases.Lease<ResourceKey<net.minecraft.world.level.Level>> lease) {
-            this.lease=lease;
+            this.journal=journal;this.lease=lease;
             this.cover=cover;
             support=(cover==null?Blocks.TNT:Blocks.SNOW_BLOCK).defaultBlockState();
             this.world = world;
@@ -681,7 +711,7 @@ public final class Arenas {
             int x=origin.getX(),z=origin.getZ();
             var lease=leases.acquire(new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128));
             try{
-                return new FieldState(world,origin,board,cover,variants,lease);
+                return new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
             }catch(RuntimeException failure){
                 // The constructor only validates. Later build failures must keep the lease through cleanup.
                 leases.release(lease);
@@ -924,6 +954,10 @@ public final class Arenas {
         try{spawn=benchSpawn(p,room);}
         catch(IllegalStateException failure){return failure.getMessage();}
         saved.put(id,original==null?new Snapshot(p,room):original.at(room));
+        if(original==null&&!backedUp(id)){
+            saved.remove(id);
+            return "无法保存入场状态，已取消";
+        }
         try {
             p.getInventory().clearContent();
             p.inventoryMenu.broadcastFullState();
@@ -1015,7 +1049,7 @@ public final class Arenas {
                     p.setGameMode(GameType.SURVIVAL);p.getAbilities().invulnerable=true;p.onUpdateAbilities();
                 }
             }else if(p.gameMode()!=GameType.ADVENTURE)adventure(p);
-            if(waiting.containsKey(e.getKey())&&journaled.contains(e.getKey()))p.setHealth(p.getMaxHealth());
+            if(waiting.containsKey(e.getKey())&&supplyPlayers.contains(e.getKey()))p.setHealth(p.getMaxHealth());
             if (changed && p.level()==level(e.getValue().room.game)) clearSky(p);
             p.resetFallDistance();
             p.getFoodData().setFoodLevel(20);
@@ -1041,44 +1075,104 @@ public final class Arenas {
     private Path journal(UUID id){
         return file.resolveSibling("smallgame").resolve("pending-inventory").resolve(id+".nbt");
     }
-    boolean backedUp(UUID id){
+    private final Set<UUID> supplyPlayers=new HashSet<>();
+    private final Map<UUID,String> transactions=new HashMap<>();
+    private static final String RESTORED="sg.return.";
+    boolean supplyBackup(UUID id){
+        if(!backedUp(id))return false;
+        supplyPlayers.add(id);
+        return true;
+    }
+    private boolean backedUp(UUID id){
         var s=saved.get(id);
         var p=server.getPlayerList().getPlayer(id);
         if(s==null||p==null)return false;
         Path path=journal(id);
         try{
-            if(Files.exists(path))return journaled.contains(id);
+            if(journaled.contains(id))return true;
+            if(!Files.notExists(path)){
+                var prior=readPlayer(path,id);
+                if(!p.entityTags().contains(marker(prior)))return false;
+            }
             var ops=p.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
             var tag=new net.minecraft.nbt.CompoundTag();
+            String tx=UUID.randomUUID().toString();
+            tag.putInt("format",1);
+            tag.putString("tx",tx);
+            tag.putString("player",id.toString());
+            tag.putString("game",s.room.game);
+            tag.putString("dimension",s.world.dimension().identifier().toString());
+            tag.putDouble("x",s.x);tag.putDouble("y",s.y);tag.putDouble("z",s.z);
+            tag.putFloat("yaw",s.yaw);tag.putFloat("pitch",s.pitch);
+            tag.putFloat("hp",s.hp);tag.putInt("food",s.food);tag.putFloat("sat",s.saturation);
+            tag.put("mode",GameType.CODEC.encodeStart(ops,s.mode).getOrThrow());
+            tag.put("abilities",Abilities.Packed.CODEC.encodeStart(ops,s.abilities).getOrThrow());
             tag.putInt("selected",s.selected);
             tag.put("items",ItemStack.OPTIONAL_CODEC.listOf().encodeStart(ops,s.items).getOrThrow());
             Files.createDirectories(path.getParent());
             var tmp=Files.createTempFile(path.getParent(),"inventory-",".tmp");
             try{
                 net.minecraft.nbt.NbtIo.writeCompressed(tag,tmp);
-                Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE);
+                try(var ch=java.nio.channels.FileChannel.open(tmp,StandardOpenOption.WRITE)){ch.force(true);}
+                readPlayer(tmp,id);
+                Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+                transactions.put(id,RESTORED+tx);
                 journaled.add(id);
             }finally{Files.deleteIfExists(tmp);}
             return true;
         }catch(Exception ex){SmallGame.LOG.error("Inventory snapshot failed",ex);return false;}
     }
-    private void clearJournal(UUID id){
-        try{Files.deleteIfExists(journal(id));journaled.remove(id);}
-        catch(IOException ex){throw new IllegalStateException("无法清除待恢复背包",ex);}
+    static net.minecraft.nbt.CompoundTag readPlayer(Path path,UUID id)throws IOException{
+        var tag=net.minecraft.nbt.NbtIo.readCompressed(path,net.minecraft.nbt.NbtAccounter.create(32L<<20));
+        if(tag.contains("format")||tag.contains("tx")||tag.contains("player")){
+            if(tag.getIntOr("format",0)!=1||!id.toString().equals(tag.getStringOr("player","")))
+                throw new IOException("玩家记录不匹配");
+            UUID.fromString(tag.getStringOr("tx",""));
+        }
+        return tag;
     }
-    private void recoverInventory(ServerPlayer p){
+    private static String marker(net.minecraft.nbt.CompoundTag tag){
+        return RESTORED+tag.getStringOr("tx","legacy");
+    }
+    // The marker and the restored inventory are saved in the same vanilla player.dat.
+    private void mark(ServerPlayer p,String token){
+        for(String old:List.copyOf(p.entityTags()))if(old.startsWith(RESTORED))p.removeTag(old);
+        if(!p.addTag(token))throw new IllegalStateException("玩家标签已满");
+        var id=p.getUUID();
+        journaled.remove(id);transactions.remove(id);supplyPlayers.remove(id);
+    }
+    boolean recoverInventory(ServerPlayer p){
         Path path=journal(p.getUUID());
-        if(!Files.exists(path))return;
+        if(Files.notExists(path))return false;
         try{
-            var tag=net.minecraft.nbt.NbtIo.readCompressed(path,net.minecraft.nbt.NbtAccounter.create(32L<<20));
+            var tag=readPlayer(path,p.getUUID());
+            if(p.entityTags().contains(marker(tag)))return false;
             var ops=p.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
             var items=ItemStack.OPTIONAL_CODEC.listOf().parse(ops,tag.get("items")).getOrThrow();
             int selected=tag.getIntOr("selected",-1);
             var inv=p.getInventory();
             if(items.size()!=inv.getContainerSize()||selected<0||selected>=9)throw new IOException("背包尺寸不匹配");
-            for(int i=0;i<items.size();i++)inv.setItem(i,items.get(i));
+            if(tag.contains("format")){
+                var w=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse(tag.getString("dimension").orElseThrow())));
+                Snapshot snapshot=new Snapshot(Objects.requireNonNull(w),tag.getDouble("x").orElseThrow(),
+                    tag.getDouble("y").orElseThrow(),tag.getDouble("z").orElseThrow(),
+                    tag.getFloat("yaw").orElseThrow(),tag.getFloat("pitch").orElseThrow(),
+                    GameType.CODEC.parse(ops,tag.get("mode")).getOrThrow(),
+                    Abilities.Packed.CODEC.parse(ops,tag.get("abilities")).getOrThrow(),
+                    tag.getFloat("hp").orElseThrow(),tag.getInt("food").orElseThrow(),tag.getFloat("sat").orElseThrow(),
+                    selected,items,Room.hall(tag.getString("game").orElseThrow()));
+                if(!Double.isFinite(snapshot.x)||!Double.isFinite(snapshot.y)||!Double.isFinite(snapshot.z)
+                        ||!Float.isFinite(snapshot.yaw)||!Float.isFinite(snapshot.pitch)||!Float.isFinite(snapshot.hp)
+                        ||!Float.isFinite(snapshot.saturation)||snapshot.hp<=0||snapshot.food<0||snapshot.food>20)
+                    throw new IOException("玩家状态越界");
+                snapshot.apply(p);
+                returnHome(p,snapshot);
+            }else{
+                for(int i=0;i<items.size();i++)inv.setItem(i,items.get(i));
             inv.setSelectedSlot(selected);inv.setChanged();p.inventoryMenu.broadcastFullState();
-            clearJournal(p.getUUID());
+            }
+            mark(p,marker(tag));
+            return tag.contains("format");
         }catch(Exception ex){
             p.connection.disconnect(Component.literal("原背包恢复失败，请联系管理员"));
             throw new IllegalStateException("待恢复背包已保留",ex);
@@ -1092,10 +1186,13 @@ public final class Arenas {
         if(field!=null)field.participants.remove(p.getUUID());
         waiting.remove(p.getUUID());
         s.apply(p);
-        clearJournal(p.getUUID());
+        returnHome(p,s);
+        mark(p,transactions.get(p.getUUID()));
+        saved.remove(p.getUUID());
+    }
+    private void returnHome(ServerPlayer p,Snapshot s){
         if(hub.contains(s.world)){
             hub.home(p);
-            saved.remove(p.getUUID());
             return;
         }
         BlockPos b = BlockPos.containing(s.x,s.y,s.z).below();
@@ -1111,7 +1208,6 @@ public final class Arenas {
             else move(p,level(s.room.game),s.room.lobby());
             p.sendSystemMessage(Component.literal("原落点失效，已转移至安全点"));
         }
-        saved.remove(p.getUUID());
     }
 
     public void disconnect(ServerPlayer p) { restore(p); }
