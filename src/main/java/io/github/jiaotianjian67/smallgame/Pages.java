@@ -63,6 +63,9 @@ final class Pages {
         if(playing)return "controls";
         return seated?"room":inHall?"detail":"lobby";
     }
+    static String settlementShortcut(int slot){
+        return switch(slot){case 0->"open";case 4->"again";case 8->"leave";default->"";};
+    }
     static String shortcut(int slot,boolean ready,boolean building){
         return switch(slot){
             case 0 -> "open";
@@ -206,6 +209,14 @@ final class Pages {
                 }
                 if(r.building)return null;
                 if(r.game==null)return Wire.enhanced(p)?readyCard(r,platform.now):readySidebar(r,platform.now);
+                if(r.returnAt!=0&&s.report!=null){
+                    title="本局结束 · "+s.report.result().label;
+                    fields.add(f("rank","排名",s.report.place()));
+                    fields.add(f("score","成绩",s.report.personal()));
+                    fields.add(f("next","回准备区",Math.max(0,(r.returnAt-platform.now+19)/20)+" 秒"));
+                    fields.add(f("bar","快捷栏",r.queuedReady.contains(id)?"已预约 · 9 离开":"1 面板 · 5 再来 · 9 离开"));
+                    break;
+                }
                 title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
                 if(!r.modes.isEmpty())fields.add(f("sg_mode","模式",r.modeLabel()));
                 itemHint(r,id,fields,platform.now,Wire.enhanced(p));

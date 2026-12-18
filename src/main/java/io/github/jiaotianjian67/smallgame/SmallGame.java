@@ -86,6 +86,7 @@ public final class SmallGame implements ModInitializer {
     public static boolean concealed(ServerPlayer subject,ServerPlayer viewer){
         if(live==null||subject==viewer)return false;
         Room r=live.seats.get(subject.getUUID());
+        if(r!=null&&r.returnAt!=0)return true;
         if(r==null||r.game==null||r.game.search==null||r.game.done())return false;
         var m=r.game.search;
         return m.round.hiding(m.index(subject.getUUID()))||r!=live.seats.get(viewer.getUUID())||
@@ -102,6 +103,10 @@ public final class SmallGame implements ModInitializer {
     public static boolean previewing(ServerPlayer viewer){
         Room room=live==null?null:live.seats.get(viewer.getUUID());
         return room!=null&&room.opening!=null&&!room.opening.hovering();
+    }
+    public static boolean settling(ServerPlayer player){
+        Room room=live==null?null:live.seats.get(player.getUUID());
+        return room!=null&&room.returnAt!=0&&room.spectators.containsKey(player.getUUID());
     }
     public static boolean hovering(ServerPlayer player){
         Room room=live==null?null:live.seats.get(player.getUUID());
@@ -400,6 +405,11 @@ final class Platform {
         }
     }
     void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
+        if(SmallGame.settling(p)){
+            if(hand==net.minecraft.world.InteractionHand.MAIN_HAND&&p.containerMenu==p.inventoryMenu
+                    &&(sequence<0||session(p).acceptUse(sequence)))clickShortcut(p,p.getInventory().getSelectedSlot());
+            return;
+        }
         if(SmallGame.watching(p,false))return;
         Session s=session(p);
         Room r=seats.get(p.getUUID());
@@ -455,11 +465,12 @@ final class Platform {
     }
     void clickShortcut(ServerPlayer p,int slot){
         Session s=session(p);
-        if(SmallGame.watching(p,false)||!s.bar.projected(p,slot))return;
+        boolean settlement=SmallGame.settling(p);
+        if((!settlement&&SmallGame.watching(p,false))||!s.bar.projected(p,slot))return;
         if(s.lastCompass==now||(s.lastShortcut==slot&&now-s.lastCompass<5))return;
         Room r=seats.get(p.getUUID());
         boolean playing=r!=null&&r.game!=null&&!r.building;
-        String action=r!=null&&!playing?Pages.shortcut(slot,r.ready.contains(p.getUUID()),r.building)
+        String action=settlement?Pages.settlementShortcut(slot):r!=null&&!playing?Pages.shortcut(slot,r.ready.contains(p.getUUID()),r.building)
             :slot==(playing?8:0)?"open":"";
         if(action.isEmpty())return;
         s.lastCompass=now;s.lastShortcut=slot;
@@ -1015,7 +1026,7 @@ final class Platform {
                 observe(r);
                 if((r.returnAt-now)%20==0)for(UUID id:r.spectators.keySet()){
                     var p=player(id);
-                    if(p!=null&&!Wire.enhanced(p)&&session(p).page.equals("result"))render(p);
+                    if(p!=null&&(session(p).page.equals("hud")||session(p).page.equals("result")))render(p);
                 }
             }
             return;
@@ -1155,14 +1166,14 @@ final class Platform {
         s.pending="";
         if(p.containerMenu!=p.inventoryMenu)p.closeContainer();
         close(p);
-        display(p);
         r.spectators.get(id).start(p,r);
+        display(p);
         if(terminal){
             s.report=MatchReport.create(r,id,now);
             s.results.record(r.pack,r.modeLabel(),s.report.summary(),s.report.result()==MatchReport.Result.WIN);
             s.report.scene(p);
-            open(p,"result");
-            tell(p,"赛后旁观 15 秒 · 随后回准备区");
+            open(p,"hud");
+            tell(p,"赛后飞行 15 秒 · 1 面板 · 5 再来一局 · 9 离开");
             if(r.game.search!=null&&!r.game.search.reveal.isEmpty())tell(p,"幸存藏点（相对场心） "+r.game.search.reveal);
         }else MatchReport.eliminated(p,r.game,id);
     }

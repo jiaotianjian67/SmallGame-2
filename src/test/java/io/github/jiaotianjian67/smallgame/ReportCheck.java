@@ -6,6 +6,7 @@ import static io.github.jiaotianjian67.smallgame.MatchReport.Result.*;
 
 public final class ReportCheck {
     public static void main(String[] args)throws Exception{
+        for(int i=0;i<9;i++)assert Pages.settlementShortcut(i).equals(i==0?"open":i==4?"again":i==8?"leave":"");
         var seen=EnumSet.noneOf(CameraPath.class);
         for(int i=0;i<CameraPath.values().length;i++)assert seen.add(CameraPath.next());
         var loader=new Packs(Path.of("build"));loader.reload();

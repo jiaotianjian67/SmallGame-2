@@ -32,7 +32,7 @@ function Test-Phases([string]$text,[string]$room,[string]$revision){
         if(!$Replay -or $text -match "SceneReady $key "){
             $during=[regex]::Match($text.Substring($end.Index),"(?s)^.*?(?=Finish $key )")
             foreach($type in 'vanilla','enhanced'){
-                if(!$during.Success -or $during.Value -notmatch "View $type result [^\r\n]*actions=3"){throw "缺少 $type 赛后即时菜单"}
+                if(!$during.Success -or $during.Value -notmatch "View $type (hud 本局结束|result [^\r\n]*actions=3)"){throw "缺少 $type 赛后界面"}
             }
         }
         if(!$end.Success -or $end.Index -le $play.Index -or $text -notmatch "Finish $key .* (有冠军|无人获胜) tick=$($end.Groups[2].Value)\b"){throw '未确认正常结算'}

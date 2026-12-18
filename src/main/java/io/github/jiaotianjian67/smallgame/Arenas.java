@@ -916,7 +916,8 @@ public final class Arenas {
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null) continue;
             // A manual mode change must not carry building or flight into a managed area.
-            if(SmallGame.watching(p,false)&&!SmallGame.hovering(p)){
+            if(SmallGame.settling(p))SpectatorView.flight(p);
+            else if(SmallGame.watching(p,false)&&!SmallGame.hovering(p)){
                 if(!p.isSpectator())p.setGameMode(GameType.SPECTATOR);
             }else if(SupplyRuntime.active(p)!=null && SupplyRuntime.active(p).build!=null){
                 // Survival sends START/ABORT even with an empty hand. InventoryMixin still owns every mutation.

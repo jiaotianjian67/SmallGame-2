@@ -117,7 +117,7 @@ public final class Hotbar {
     }
 
     private int maskedSlot=-1;
-    private boolean replay;
+    private boolean replay,settlement;
     private SearchRound.Role shownRole;
     private AreaTools.Tool shownArea;
     private static final Identifier AREA_SPEED=Identifier.parse("smallgame:area_speed");
@@ -153,10 +153,12 @@ public final class Hotbar {
         String kind=active&&match?room.item(p.getUUID()):"";
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
+        boolean ending=active&&watching&&room.returnAt!=0;
         boolean marked=waiting&&room.ready.contains(p.getUUID());
-        boolean rematch=waiting&&room.replay.contains(p.getUUID());
-        if(!fresh && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
-        boolean changeVisibility=hidden!=(shownRole==SearchRound.Role.HIDE)||fresh&&hidden;
+        boolean rematch=ending?!room.queuedReady.contains(p.getUUID()):waiting&&room.replay.contains(p.getUUID());
+        if(!fresh && settlement==ending && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
+        boolean changeVisibility=(hidden||ending)!=(shownRole==SearchRound.Role.HIDE||settlement)||fresh&&(hidden||ending);
+        settlement=ending;
         maskedSlot=maskSlot;
         shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;replay=rematch;
         spectating=watching;
@@ -183,7 +185,7 @@ public final class Hotbar {
         ItemStack preview=next.isEmpty()?null:new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(next)));
         for(int slot=0;slot<9;slot++){
             ItemStack before=overlay[slot];
-            ItemStack after=!active||watching?null:slot==((match||hovering)?8:0)?compass:preview;
+            ItemStack after=ending?(slot==0?compass:ItemStack.EMPTY):!active||watching?null:slot==((match||hovering)?8:0)?compass:preview;
             if(active&&match&&!watching&&room.game.territory!=null&&slot==0){
                 after=new ItemStack(Items.WOODEN_HOE);
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b木锄 · 右键涂色"));
@@ -212,9 +214,9 @@ public final class Hotbar {
                 after=new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(reward.icon)));
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+reward.label+" · 右键使用"));
             }
-            if(waiting&&(slot==4||slot==8)){
+            if((waiting||ending)&&(slot==4||slot==8)){
                 after=new ItemStack(slot==8?Items.BARRIER:rematch?Items.NETHER_STAR:marked?Items.ORANGE_DYE:Items.LIME_DYE);
-                after.set(DataComponents.CUSTOM_NAME,Component.literal(slot==8?"§c离开房间":rematch?"§a再来一局":marked?"§6取消准备":"§a准备"));
+                after.set(DataComponents.CUSTOM_NAME,Component.literal(slot==8?"§c离开房间":ending&&!rematch?"§a已预约下一局":rematch?"§a再来一局":marked?"§6取消准备":"§a准备"));
             }
             if(belt!=null&&slot<8){
                 int count=belt.count(slot);
@@ -241,7 +243,7 @@ public final class Hotbar {
         if(packet instanceof ClientboundSetEntityDataPacket data&&data.id()==p.getId()
                 &&SmallGame.live!=null&&p.level().getServer().isSameThread()){
             var session=SmallGame.live.sessions.get(p.getUUID());
-            if(session!=null&&session.bar.owner==p&&session.bar.shownRole==SearchRound.Role.HIDE){
+            if(session!=null&&session.bar.owner==p&&(session.bar.settlement||session.bar.shownRole==SearchRound.Role.HIDE)){
                 var flags=EntityFlags.smallgameFlags();
                 for(int i=0;i<data.packedItems().size();i++){
                     var value=data.packedItems().get(i);

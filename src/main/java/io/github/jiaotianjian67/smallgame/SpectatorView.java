@@ -64,10 +64,31 @@ final class SpectatorView {
 
     void start(ServerPlayer p,Room r){
         p.setCamera(p);
+        if(r.returnAt!=0){
+            flight(p);
+            var feet=shot.eye.subtract(0,p.getEyeHeight(),0);
+            while(!r.matchLevel.noCollision(p,p.getBoundingBox().move(feet.subtract(p.position())))){
+                if(feet.y>=287)throw new IllegalStateException("结算观景点无净空");
+                feet=feet.add(0,1,0);
+            }
+            move(p,r,feet,shot.yaw,shot.pitch);
+            r.matchLevel.getChunkSource().move(p);
+            return;
+        }
         p.setGameMode(GameType.SPECTATOR);
         if(!p.isSpectator())throw new IllegalStateException("无法切换旁观模式");
         move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
-        if(r.returnAt==0)attach(p);
+        attach(p);
+    }
+
+    static void flight(ServerPlayer p){
+        var abilities=p.getAbilities();
+        if(p.gameMode()==GameType.ADVENTURE&&abilities.invulnerable&&abilities.mayfly&&abilities.flying)return;
+        p.setGameMode(GameType.ADVENTURE);
+        abilities.invulnerable=true;
+        abilities.mayfly=true;
+        abilities.flying=true;
+        p.onUpdateAbilities();
     }
 
     // Construction uses only the packet camera. Feet stay on the preparation platform.

@@ -32,7 +32,7 @@ abstract class InventoryMixin {
 
     @Inject(method="handlePlayerAbilities",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$holdFlight(CallbackInfo ci){
-        if(SmallGame.hovering(player)){
+        if(SmallGame.hovering(player)||SmallGame.settling(player)){
             player.onUpdateAbilities();
             ci.cancel();
         }
