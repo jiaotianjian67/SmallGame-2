@@ -17,7 +17,9 @@
     "room:large",
     "room:modes",
     "arena:enclosure",
-    "arena:large_enclosure"
+    "arena:large_enclosure",
+    "rules:search",
+    "views:disguise"
   ],
   "optional": [],
   "depends": []
