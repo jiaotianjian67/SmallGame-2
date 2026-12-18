@@ -63,7 +63,17 @@ public final class TerritoryCheck {
         assert !tools.use(a);
         var last=AreaTools.Event.NONE;
         for(int tick=3;tick<=2400;tick++){
+            if(tick==43||tick==90){
+                boolean shot=tick==43;
+                tools.held.put(a,shot?AreaTools.Tool.SHOT:AreaTools.Tool.DASH);
+                assert !tools.use(a);
+                tools.paths.put(a,new AreaTools.Path(List.of(new Pos(8,0,0),new Pos(9,0,0)),tick+1));
+                assert tools.use(a);
+            }
             party.tick(tick,feet,sink);
+            if(tick==43)assert tools.airborne.containsKey(a);
+            if(tick==44)assert tools.airborne.isEmpty()&&board.points(a)==33;
+            if(tick==90)assert board.owners.containsKey(new Pos(8,0,0));
             assert tools.drops.size()<=8;
             if(tick%400==0&&tick<2200){
                 assert tools.event!=AreaTools.Event.NONE&&tools.event!=last;
