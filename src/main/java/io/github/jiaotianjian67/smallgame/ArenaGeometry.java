@@ -122,7 +122,7 @@ final class ArenaGeometry {
             return;
         }
         if(!board.starts().isEmpty()){
-            if(board.layers()!=1 || board.size()<9 || board.size()>25 || board.size()%2==0
+            if(board.layers()!=1 || board.size()<9 || board.size()>39 || board.size()%2==0
                     || board.radius()!=0 || board.outerMargin()!=0 || board.innerMargin()!=0 || !board.underlay().isEmpty()
                     || board.cells().size()>3200 || board.starts().size()>16
                     || !board.cells().keySet().containsAll(board.starts()))

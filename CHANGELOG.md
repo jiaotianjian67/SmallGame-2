@@ -217,3 +217,5 @@
 - 指令编辑共享草稿。命令表生成权限过滤帮助、补全和 Markdown。交叉审查修复原版退出按钮槽位、HUD 目标随顺序错误、确认页关闭丢失 HUD 等问题。
 - 首次安装核心与 Fabric API 需要重启，增强端用同一 JAR。纯原版无需改动。仅替换兼容 ZIP 可在线重载。未提供旧项目迁移，不能混用早期开发 JAR。使用协议 1.0 与格式 1。
 - 已完成自动检查、本机双端及协议模拟，余项见 [交接](HANDOFF.md)。安装、备份和回退见 [README](README.md)。无公开发布。
+
+dev.3 #119 同侧回台按席独占，#129 大街区限单层。LandingCheck、LandingPackCheck、EnclosedPackCheck 离线通过，未验双端。

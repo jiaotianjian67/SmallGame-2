@@ -44,11 +44,21 @@ public final class LandingPackCheck {
             var game=new Game(pack,players,0,1);
             var b=game.board();
             ArenaGeometry.validate(b);
-            assert b.cells().size()==145&&new HashSet<>(b.starts()).size()==n;
+            assert b.cells().size()==121+8*Math.max(3,(n+1)/2)&&new HashSet<>(b.starts()).size()==n;
             for(Pos p:b.cells().keySet())assert ArenaGeometry.contains(b,p);
             var id=players.getFirst();
-            game.landing.turn(id,2);
-            game.tick(1,Map.of(id,new Foot(.5,41,-5.5,true)),null);
+            var deck=new HashMap<UUID,Foot>();
+            for(UUID key:players){
+                game.landing.turn(key,2);
+                deck.put(key,new Foot(.5,41,-5.5,true));
+            }
+            game.tick(1,deck,null);
+            var spots=new HashSet<Pos>();
+            for(int i=0;i<n;i++){
+                Pos spot=game.landing.spawn(i);
+                assert spots.add(spot)&&spot.z()>=6&&b.cells().containsKey(spot);
+                assert game.landing.player(players.get(i)).due==100;
+            }
             assert game.landing.player(id).due==100&&game.landing.spawn(0).z()==6;
             var jump=new HashMap<UUID,Foot>();
             var hit=new HashMap<UUID,Foot>();

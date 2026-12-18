@@ -302,7 +302,7 @@ public final class Arenas {
         }
         int columnCost(){return bases.isEmpty()?(supports.isEmpty()?1:2):3;}
         boolean clean(int budget) {
-            if(board.islandBoundary()>0||board.perimeter())budget=Math.min(budget,128);
+            if(board.islandBoundary()>0||board.perimeter()||board.size()>25&&!board.starts().isEmpty())budget=Math.min(budget,128);
             live=false;
             int cost=columnCost();
             while(budget>=cost && !placed.isEmpty()) {

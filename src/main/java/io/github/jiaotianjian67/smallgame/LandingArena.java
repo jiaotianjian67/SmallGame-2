@@ -33,10 +33,14 @@ final class LandingArena {
         blocks=geometry(size,height);
     }
     static List<Pos> geometry(int size,int height){
+        return geometry(size,height,3);
+    }
+    static List<Pos> geometry(int size,int height,int width){
+        if(width<3||width>size)throw new IllegalArgumentException("跳台宽度越界");
         var list=new ArrayList<Pos>();
         for(int x=0;x<size;x++) for(int z=0;z<size;z++) list.add(new Pos(x,-1,z));
-        int center=size/2;
-        for(int i=center-1;i<=center+1;i++) for(int depth=1;depth<=2;depth++) {
+        int left=size/2-(width-1)/2;
+        for(int i=left;i<left+width;i++) for(int depth=1;depth<=2;depth++) {
             list.add(new Pos(i,height-1,-depth));
             list.add(new Pos(size+depth-1,height-1,i));
             list.add(new Pos(i,height-1,size+depth-1));

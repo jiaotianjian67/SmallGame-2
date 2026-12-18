@@ -8,10 +8,10 @@ import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** 桥接房间局部坐标与池面坐标。每席每刻只采一个服务端样本。 */
 final class LandingMatch {
-    static final Set<String> FIELDS=Set.of("points","lives","remaining","attempt","side");
+    static final Set<String> FIELDS=Set.of("points","lives","remaining","attempt","side","rank","streak","sequence");
     final List<UUID> seats;
     final LandingRound round;
-    final int size,height,half;
+    final int size,height,half,width;
     final String seal;
     final Set<UUID> resets=new LinkedHashSet<>();
     private final Map<UUID,Feet> previous=new HashMap<>();
@@ -39,8 +39,9 @@ final class LandingMatch {
         size=arena.get("size").getAsInt();
         height=spec.get("height").getAsInt();
         half=size/2;
+        width=Math.max(3,(ids.size()+1)/2);
         seal="minecraft:"+str(spec,"seal");
-        for(var p:LandingArena.geometry(size,height)){
+        for(var p:LandingArena.geometry(size,height,width)){
             floor.put(new Pos(p.x()-half,p.y()+1,p.z()-half),"minecraft:"+str(spec,p.y()==-1?"pool":"platform"));
         }
         var m=rules.getAsJsonArray("modes").asList().stream().map(x->x.getAsJsonObject())
@@ -51,7 +52,7 @@ final class LandingMatch {
     }
     Player player(UUID id){return round.player(seats.indexOf(id));}
     Pos spawn(int i){
-        int depth=half+1+i/12,offset=(i/4+1)%3-1;
+        int depth=half+1+i/width,offset=(i+(width-1)/2)%width-(width-1)/2;
         return switch(round.player(i).side){
             case N -> new Pos(offset,height,-depth);
             case E -> new Pos(depth,height,offset);
@@ -107,6 +108,8 @@ final class LandingMatch {
             case "lives" -> p.lives<0?"不限":""+p.lives;
             case "remaining" -> ""+round.remaining();
             case "attempt" -> p.air?"空中":Math.max(0,(p.due-tick+19)/20)+" 秒";
+            case "sequence" -> ""+p.attempt;
+            case "streak" -> ""+p.streak;
             case "side" -> List.of("北","东","南","西").get(p.side.ordinal());
             default -> throw new IllegalArgumentException(key);
         };

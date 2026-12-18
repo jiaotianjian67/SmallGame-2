@@ -374,3 +374,5 @@ rules.json 示例
 声明 arena:territory、items:floor_tool、rules:territory、room:modes。2–16 人。arena 仅 layers=1、spacing、palette 与 territory。territory.shape 为 circle 或 square，steps 为按开局人数递增的 1–16 档 {from,size}，首档 1，size 为奇数直径 11–51 或方形边长 11–45，每档至少增 2。base 中立块，colors 不重复，覆盖人数上限，全部引用 palette 键。外围出生，最多 2025 格。模式 territory 含 policy（neutral、steal、fade）、duration（20–72000 tick）、teams（0 个人或 2–4 队，按席轮分，不超人数）。空变量、单一 fall/eliminate、lastAlive、none。HUD 可加 points、rank、remaining、color。
 
 第一格木锄主手右键，服务端 4.5 格可见射线复核，每人每 tick 一格，按到方块中心距离仲裁，同队去重，不同归属等距维持原状。fade 先过期再仲裁，300 tick 刷新。每格一分，neutral 满图或截止结算，末刻先算命中，最高分并列。退出清个人领地，队伍保留。每房每刻最多 128 次显示写入，仅房内，失败中止清理。完整示例 TerritoryCheck。
+
+跳台每侧两排，宽 max(3,ceil(人数/2))，同侧各席独占回台点。可选视图 rank、sequence、streak 为名次、尝试序号、连中数。单层 enclosure 奇数边长 27–39 需追加 arena:large_enclosure，保留 3200 格总预算，每房每刻最多 128 写。

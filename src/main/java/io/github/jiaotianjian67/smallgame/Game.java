@@ -435,7 +435,7 @@ public final class Game {
             String id=str(f,"id");
             String value=territory!=null&&id.equals("points")?""+territory.points(player):
                 territory!=null&&id.equals("remaining")?""+(territory.cells.size()-territory.owners.size()):
-                territory!=null&&id.equals("rank")?""+rank(player):
+                (territory!=null||landing!=null)&&id.equals("rank")?""+rank(player):
                 territory!=null&&id.equals("color")?names.get(territory.colors.get(territory.owner(player))):
                 landing!=null&&LandingMatch.FIELDS.contains(id)?
                 landing.value(id,player,Math.toIntExact(now-start)):switch(id) {

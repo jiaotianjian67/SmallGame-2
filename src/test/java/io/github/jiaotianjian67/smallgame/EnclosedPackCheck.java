@@ -242,6 +242,19 @@ public final class EnclosedPackCheck {
             assert packs.all().get(pack.id()).hash().equals(pack.hash()):i;
         }
         capture(packs,path,arena);
+        String large="arena:enclosure\",\"arena:large_enclosure";
+        for(int size:new int[]{31,39}){
+            write(path,arena.replace("size\":25","size\":"+size),large,false);
+            var loaded=packs.reload();
+            var board=new Game(packs.all().get(pack.id()),ids,0,17).board();
+            assert board.size()==size:loaded;
+            ArenaGeometry.validate(board);
+        }
+        for(String cap:List.of(large,"arena:enclosure")){
+            write(path,arena.replace("size\":25","size\":"+(cap.equals(large)?41:31)),cap,false);
+            packs.reload();
+            assert new Game(packs.all().get(pack.id()),ids,0,17).board().size()==39;
+        }
         System.out.println("OFFLINE enclosure ZIP, 136 starts, 1313 blocks and 5 rejections");
     }
 }

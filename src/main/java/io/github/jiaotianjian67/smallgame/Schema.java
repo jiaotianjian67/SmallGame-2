@@ -126,7 +126,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:landing","rules:landing","arena:territory","items:floor_tool","rules:territory","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:territory","items:floor_tool","rules:territory","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -186,9 +186,10 @@ final class Schema {
                 check(required.contains("arena:enclosure") && exact(a,"layers",1,1)==1 && max<=16,
                         "封闭场地需 arena:enclosure、单层、最多16人");
                 check(!data.getAsJsonObject("rules").has("zones"),"封闭场地禁止区域陷阱");
+                check(exact(a,"size",9,39)<=25||required.contains("arena:large_enclosure"),"大场地需 arena:large_enclosure");
                 enclosure(a,max);
             }else keys(a,"size sizeSteps layers spacing palette underlay cover materialStages");
-            int size=a.has("islands")||a.has("territory")?9:number(a,"size",9,25);
+            int size=a.has("islands")||a.has("territory")?9:number(a,"size",9,a.has("enclosure")?39:25);
             check(size%2==1,"arena.size 需要奇数");
             if(a.has("sizeSteps")){
                 check(required.contains("arena:size_steps")&&required.contains("room:sparse_stages")
@@ -328,7 +329,7 @@ final class Schema {
     static EnclosedLayout enclosure(JsonObject arena,int max){
         var spec=arena.getAsJsonObject("enclosure");
         keys(spec,"wall obstacles starts floor barrier");
-        int radius=exact(arena,"size",9,25)/2-1;
+        int radius=exact(arena,"size",9,39)/2-1;
         var palette=arena.getAsJsonObject("palette");
         for(String key:List.of("floor","barrier"))
             check(palette.has(str(spec,key)) && BLOCKS.contains(str(spec,key)),"封闭场地材质必须在调色板内");
