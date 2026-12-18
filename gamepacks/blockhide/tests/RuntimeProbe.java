@@ -70,6 +70,42 @@ public final class RuntimeProbe {
         assert game.done();
         for(int i=0;i<n;i++)assert game.champions.contains(ids.get(i))==(catchAll!=targets.contains(i));
     }
+    // Server-side eligibility only. This probe cannot press a physical key or verify rendering.
+    static void copyViews(Api.Pack pack,int n){
+        var ids=new ArrayList<UUID>();
+        for(int i=0;i<n;i++)ids.add(new UUID(1,i));
+        var m=new Game(pack,ids,0,23).search;
+        var r=m.round;
+        int h=0,s=0;
+        while(!r.hiding(h))h++;
+        while(!r.seats[s].initialSeeker)s++;
+        var source=Map.copyOf(m.decor);
+        int tick=0;
+        for(var shape:source.values()){
+            r.begin(++tick);
+            boolean change=!r.seats[h].shape.equals(shape);
+            assert r.copy(h,shape)==change;
+            assert r.view(h,h).shape().equals(shape)&&!r.seats[h].copied;
+            r.settle();
+        }
+        while(tick<699){r.begin(++tick);r.settle();}
+        r.begin(700);
+        var before=r.view(h,h).shape();
+        var next=source.values().stream().filter(v->!v.equals(before)).findFirst().orElseThrow();
+        var road=m.town.roads.iterator().next();
+        var pos=new SearchRound.Cell(road.x(),1,road.z());
+        r.pose(h,true,false,pos,true);
+        assert !r.copy(h,next)&&!r.seats[h].copied;
+        r.settle();
+        r.begin(701);
+        r.pose(h,false,true,pos,true);
+        assert !r.copy(h,before)&&!r.copy(h,null)&&!r.seats[h].copied;
+        assert r.copy(h,next)&&!r.copy(h,before)&&!r.copy(s,next);
+        assert r.view(h,h).shape().equals(next)&&r.view(s,h).shape().equals(next);
+        assert !r.view(s,h).marked()&&source.equals(m.decor);
+        r.settle();
+        System.out.println("PASS copy and view state n="+n+" sources="+source.size());
+    }
     public static void main(String[] args)throws Exception{
         if(!RuntimeProbe.class.desiredAssertionStatus())throw new AssertionError();
         var src=Path.of(args[0]);
@@ -92,6 +128,8 @@ public final class RuntimeProbe {
         log=packs.reload();
         var pack=packs.all().get("blockhide");
         assert pack!=null && pack.hash().equalsIgnoreCase(sha) && packs.all().size()==8:log;
+        copyViews(pack,5);
+        copyViews(pack,6);
         var modes=Room.modes(pack);
         assert modes.size()==2 && modes.getFirst().id().equals("classic")&&modes.getLast().id().equals("infection");
         for(var mode:modes)for(int n=2;n<=16;n++)for(boolean all:List.of(false,true))game(pack,mode,n,all);
