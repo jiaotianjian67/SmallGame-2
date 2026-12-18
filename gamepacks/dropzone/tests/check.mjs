@@ -34,13 +34,33 @@ for(const reverse of [false,true]){
   m.step(events)
   assert.equal(m.players[0].fail,0)
   pair(m,land(0,.5,.5,2),land(0,.5,.5,2))
-  assert.equal(m.players[0].lives,2)
+  assert.equal(m.players[0].lives,3)
+  assert.equal(m.players[0].points,0)
 }
 const a=new Match('one',2)
 pair(a,land(0,.5,.5),land(1,1.5,.5))
 pair(a,land(0,3.5,.5,2))
 pair(a,land(0,.5,.5,3),land(1,.5,.5,2))
+assert.equal(a.result,null)
+assert.deepEqual(a.players.map(p=>[p.points,p.lives]),[[1,1],[0,1]])
+// 两人随后同时超时才全灭，仍按分数判胜。
+for(let t=0;t<100;t++) a.step()
 assert.deepEqual(a.result.winners,[0])
+for(const mode of ['classic','one','race']){
+  const m=new Match(mode,1)
+  const p=m.players[0], lives=p.lives
+  for(let i=0;i<3;i++) pair(m,land(0,i+.5,.5,p.attempt))
+  for(const [x,points] of [[.5,2],[-1,1],[11,0],[1.5,0]]){
+    pair(m,land(0,x,.5,p.attempt))
+    assert.deepEqual([p.points,p.lives,m.result,m.closed.size],[points,lives,null,3])
+  }
+  pair(m,land(0,4.5,.5,p.attempt))
+  assert.equal(p.points,1)
+  for(let t=0;t<100;t++) m.step()
+  assert.equal(p.lives,lives-1)
+  assert.equal(p.points,mode==='race'?0:1)
+  assert.equal(Boolean(m.result),mode==='one')
+}
 const b=new Match('classic',2)
 for(let i=1;i<=300;i++) {
   const p=b.players[1], events=[{kind:'side',id:0,attempt:b.players[0].attempt,side:'W'}]

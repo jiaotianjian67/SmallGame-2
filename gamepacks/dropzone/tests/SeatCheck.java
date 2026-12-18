@@ -55,8 +55,9 @@ public final class SeatCheck {
         assert fx.marks.size()==n*2 && new HashSet<>(fx.marks.values()).size()==n;
         for(int i=0;i<n;i++){
             var p=l.player(ids.get(i));
+            assert !g.done() && g.alive(ids.get(i));
             assert p.points==1 && p.failures==1 && p.hits==2;
-            assert p.lives==switch(mode.id()){case "classic"->2; case "one"->0; default->-1;};
+            assert p.lives==switch(mode.id()){case "classic"->3; case "one"->1; default->-1;};
             assert fx.marks.get(new Pos(i%8-4,0,i/8)).equals(l.seatSeals.get(i));
             assert fx.marks.get(new Pos(i%8-4,0,i/8+2)).equals(l.seatSeals.get(i));
         }
@@ -75,6 +76,36 @@ public final class SeatCheck {
         assert g.landing.player(ids.getFirst()).retries==1;
         assert g.landing.player(ids.get(1)).points==1 && g.landing.player(ids.get(2)).points==1;
     }
+    static void fast(Pack pack,Room.Mode mode){
+        var id=new UUID(0,1);
+        var g=new Game(pack,List.of(id),0,1,mode);
+        var fx=new Paint();
+        var p=g.landing.player(id);
+        int lives=p.lives;
+        int tick=0;
+        for(double x:new double[]{.5,1.5,.5,-6.5,2.5}){
+            g.tick(++tick,Map.of(id,new Foot(x,2,.5,false)),fx);
+            g.tick(++tick,Map.of(id,new Foot(x,-3,.5,false)),fx);
+            assert !g.done() && p.lives==lives;
+        }
+        assert p.hits==3 && p.failures==2 && p.points==1 && fx.marks.size()==3;
+        for(int t=0;t<100;t++) g.tick(++tick,Map.of(id,new Foot(.5,41,-5.5,true)),fx);
+        assert p.lives==(lives<0?-1:lives-1) && p.points==(lives<0?0:1);
+        assert g.done()==mode.id().equals("one");
+    }
+
+    static void missed(Pack pack,Room.Mode mode){
+        var id=new UUID(0,1);
+        var g=new Game(pack,List.of(id),0,1,mode);
+        var fx=new Paint();
+        var p=g.landing.player(id);
+        int lives=p.lives;
+        g.tick(1,Map.of(id,new Foot(.5,2,.5,false)),fx);
+        g.tick(2,Map.of(id,new Foot(0,-200,0,false)),fx);
+        assert p.failures==1 && p.lives==(lives<0?-1:lives-1);
+        assert g.done()==mode.id().equals("one");
+    }
+
     static void floor(Pack pack,Room.Mode mode){
         UUID id=new UUID(1,1);
         var game=new Game(pack,List.of(id),0,1,mode);
@@ -113,7 +144,8 @@ public final class SeatCheck {
         assert pack!=null && pack.version().equals("1.0.1") && Room.modes(pack).size()==3:report;
         for(var mode:Room.modes(pack)){
             for(int n=1;n<=16;n++) for(int fail=0;fail<3;fail++) check(pack,mode,n,fail);
-            tie(pack,mode); floor(pack,mode);
+            tie(pack,mode); floor(pack,mode); fast(pack,mode); missed(pack,mode);
+            PackCheck.timeout(pack,mode);
         }
         if(args.length>2){
             assert loader.all().size()==10;
@@ -129,6 +161,6 @@ public final class SeatCheck {
             assert loader.all().equals(before);
             System.out.println("PASS 10 packs, upgrade, bad update and rollback");
         }
-        System.out.println("PASS 144 seat/penalty cases + 3 ties + 3 zero floors");
+        System.out.println("PASS 144 seat/penalty cases + 3 ties + 3 zero floors + fast crossings, misses and timeouts");
     }
 }

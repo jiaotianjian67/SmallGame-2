@@ -3,9 +3,9 @@
   "id": "dropzone",
   "alias": "dropzone",
   "name": "极限跳水",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "mode": "经典",
-  "description": "右键第 1–4 格切换北、东、南、西跳台，5 秒内起跳。双脚落蓝得 1 分并封格，碰橙或出界失败。同格离中心最近者得分，等距共享，其余免费重跳。",
+  "description": "右键第 1–4 格切换北、东、南、西跳台，5 秒内起跳。落蓝得 1 分，以个人颜色封格；踩封格或出界扣 1 分，最低 0 分，不扣命。同格最近者得分，等距共享，其他人免费重跳。",
   "icon": "minecraft:water_bucket",
   "min": 1,
   "max": 16,
@@ -14,7 +14,13 @@
   "level": "L1",
   "requires": [
     "core:1",
-    "room:large", "arena:landing", "rules:landing", "room:modes"
+    "room:large",
+    "arena:landing",
+    "rules:landing",
+    "room:modes",
+    "arena:seat_seals",
+    "rules:landing_penalty",
+    "rules:landing_life"
   ],
   "optional": [],
   "depends": []

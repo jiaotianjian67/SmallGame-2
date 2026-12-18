@@ -80,7 +80,7 @@ export class Match {
       } else if(result==='重跳') p.retry++
       else {
         p.fail++; p.streak=0
-        if(this.mode==='race') p.points=Math.max(0,p.points-1)
+        if(this.mode==='race' || result==='压到封格' || result==='池外' || result==='场外') p.points=Math.max(0,p.points-1)
         else p.lives--
       }
       p.air=false; p.attempt++; p.due=now+100

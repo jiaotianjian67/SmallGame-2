@@ -1,15 +1,45 @@
 {
   "title": "极限跳水",
-  "goal": "双脚落蓝，避开橙格",
+  "goal": "双脚落蓝，避开封格",
   "fields": [
-    {"id":"target","label":"目标"},
-    {"id":"points","label":"积分"},
-    {"id":"lives","label":"余命"},
-    {"id":"remaining","label":"剩余蓝格"},
-    {"id":"progress","label":"进度"},
-    {"id":"rank","label":"排名"},
-    {"id":"alive","label":"存活"},
-    {"id":"time","label":"时间"}
+    {
+      "id": "target",
+      "label": "目标"
+    },
+    {
+      "id": "points",
+      "label": "积分"
+    },
+    {
+      "id": "lives",
+      "label": "余命"
+    },
+    {
+      "id": "remaining",
+      "label": "剩余蓝格"
+    },
+    {
+      "id": "progress",
+      "label": "进度"
+    },
+    {
+      "id": "rank",
+      "label": "排名"
+    },
+    {
+      "id": "alive",
+      "label": "存活"
+    },
+    {
+      "id": "time",
+      "label": "时间"
+    }
   ],
-  "buttons": [{"label":"离开房间","action":"leave","icon":"minecraft:barrier"}]
+  "buttons": [
+    {
+      "label": "离开房间",
+      "action": "leave",
+      "icon": "minecraft:barrier"
+    }
+  ]
 }
