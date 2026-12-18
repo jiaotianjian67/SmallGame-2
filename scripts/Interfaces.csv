@@ -21,7 +21,7 @@ items:loadout,9,工具与初始装备,,
 arena:segmented_cover,11,分段采集覆盖层,,
 room:target_distance,11,分阶段目标距离,,
 arena:inner_margin,14,场地安全内缩,,
-rules:ownership,14,限时归属与转交,,
+rules:ownership,14,限时归属与转交及分档警示音 #181,,
 items:holder_speed,14,持有者速度,,
 rules:zones,35,多批预警与落点判定,,
 effects:zone_projection,35,房内预警投影,,
@@ -35,7 +35,7 @@ targets:effects,41,捕捉道具效果,,主动道具
 targets:events,41,捕捉事件,,限时事件
 arena:islands,42,独立柱群与出生点,,高台
 items:storage,42,比赛背包隔离与恢复,,
-items:supply,42,定时权重补给,,定时发放
+items:supply,42,定时权重补给与单件保底 #103,,定时发放
 items:building,42,受控搭建与拆除,,
 rules:survival_curve,42,生存与加时曲线,,
 items:rewards,42,有限奖励与能力,,主动道具
@@ -73,11 +73,9 @@ rules:landing_health,0.2.0-rc.6,限时虚拟血量 #177,dropzone,封格仲裁
 #178,待开发,区域工具独立原版图标,paintwar,
 #179,待开发,八邻格领地扩张,paintwar,
 #180,待开发,捕捉者受控冰冻和着火效果,doghunt,
-#181,开发中,随持有者移动的加急警示音,hotpotato,
 #183,待开发,扩大街巷与可进入藏位,blockhide,
 #184,待开发,工具捕捉与个人胜负,blockhide,
 #185,待开发,阵营一次性道具与烟雾,blockhide,
-#101,开发中,单格基岩高柱与无中心布局扩展,luckypillars,
-#103,待开发,全池单件保底与空背包首抽扩展,luckypillars,
-#106,开发中,受控熔岩上涨和持续伤害扩展,luckypillars,
-#98,开发中,单轮全员随机事件扩展,luckypillars,
+arena:pillars,0.2.0-rc.7,单格基岩柱和等待区避让 #101,luckypillars,
+rules:rising_lava,0.2.0-rc.7,熔岩面和圈外伤害 #106,luckypillars,
+items:supply_events,0.2.0-rc.7,单轮随机补给事件 #98,luckypillars,
