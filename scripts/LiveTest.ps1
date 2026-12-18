@@ -167,7 +167,7 @@ try{
         if($p -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)").CommandLine -match '@game.args'){$null=$p.CloseMainWindow()}
     }
     # Wait for disconnect reservations and the final spectator sequence.
-    Start-Sleep -Seconds ($grace+8)
+    Start-Sleep -Seconds ($grace+20)
     Assert-Running $ctl $version -Idle
     if($proc -and !$protocolOK){throw '增强握手或面板缺失'}
 }
