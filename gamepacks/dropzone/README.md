@@ -1,10 +1,10 @@
 # 极限跳水 Drop Zone
 
-#117 · dropzone · L1 联调候选 [candidate-02](releases/1.0.0/candidate-02/dropzone.zip)，已随 rc.44 部署至固定服并通过自动双端开局验收，完整玩法待验。详见[验收记录](VERIFY.md)。旧构建 0910de8 和 926ab2a 使用保留的 candidate-01。rc.43 不支持。src/ 下四份 JSON 是待验证的 1.0.1 源稿，旧包原件保存在 releases/1.0.0/。model.mjs 和 tests 只用于离线验证，严禁放入 ZIP。
+#117 / #152 · dropzone · L1。旧版 1.0.0  [candidate-02](releases/1.0.0/candidate-02/dropzone.zip)，已随 rc.44 部署至固定服并通过自动双端开局验收，完整玩法待验。详见[验收记录](VERIFY.md)。旧构建 0910de8 和 926ab2a 使用保留的 candidate-01。rc.43 不支持。src/ 下四份 JSON 是1.0.1 候选源文件，旧包原件保存在 releases/1.0.0/。model.mjs 和 tests 只用于离线验证，严禁放入 ZIP。
 
-## 1.0.1 待验证变更
+## 1.0.1 候选
 
-按 #152、#154 准备。需要 arena:seat_seals、rules:landing_penalty 及拟议的 rules:landing_life。rc.53 无法加载新稿，禁止部署测试夹具。
+[下载 1.0.1 candidate-01](releases/1.0.1/candidate-01/dropzone.zip) · [SHA-256](releases/1.0.1/candidate-01/SHA256SUMS.txt)。已通过 rc.54 预览核心 0a0b245 的离线验证，双端实机待验。依赖 arena:seat_seals、rules:landing_penalty 和 rules:landing_life。先核对运行核心支持，再由主线备份、同名替换并确认开局摘要。rc.53 不支持，降级须先还原 1.0.0 candidate-02。
 
 - 蓝色羊毛是唯一安全水面。按开局席位固定 15 种非水面羊毛与金块，等距共享分时用获分者中最小席位的标记。压到自己或他人的封格、落到池外均只扣 1 分，最低 0 分，连中清零，生命不变。竞速不重复扣分。
 - 免费重跳、起跳超时和其他失败沿用各自原规则。经典和一命的超时仍扣命。单人池空或耗尽生命结束，多人末人胜、全灭和池空排名不变。仅反复踩封格或落到池外不会耗命，非竞速模式没有新增强制截止。

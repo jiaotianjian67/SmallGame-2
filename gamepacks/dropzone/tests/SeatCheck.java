@@ -146,6 +146,11 @@ public final class SeatCheck {
             for(int n=1;n<=16;n++) for(int fail=0;fail<3;fail++) check(pack,mode,n,fail);
             tie(pack,mode); floor(pack,mode); fast(pack,mode); missed(pack,mode);
             PackCheck.timeout(pack,mode);
+            PackCheck.progress(pack,mode);
+            for(int n=1;n<=16;n++){
+                PackCheck.pool(pack,mode,n);
+                PackCheck.sides(pack,mode,n);
+            }
         }
         if(args.length>2){
             assert loader.all().size()==10;
@@ -161,6 +166,6 @@ public final class SeatCheck {
             assert loader.all().equals(before);
             System.out.println("PASS 10 packs, upgrade, bad update and rollback");
         }
-        System.out.println("PASS 144 seat/penalty cases + 3 ties + 3 zero floors + fast crossings, misses and timeouts");
+        System.out.println("PASS 48 pools, 192 deck turns, progress, 144 seat/penalty cases + 3 ties + 3 zero floors + fast crossings, misses and timeouts");
     }
 }

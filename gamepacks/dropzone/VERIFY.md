@@ -94,3 +94,20 @@ cac72b75872c945ab6cb6a54fe8f9f03e629de0d，JAR SHA-256 533B97D0BBF062F606275C338
 
 - 单人和多人新增反例先运行 node tests/check.mjs 退出 1，经典余命 2 不符合 3。离线模型调整失误分类后复测通过，覆盖同格重复、零分、连续失败后重跳、全灭和超时。
 - 沿用上文临时打包方法，rc.53 的 SeatCheck 第四参数 reject。临时 ZIP fcae9e60556556aa08cd21826107dc955e80d1c4887f7ca07b06c664874c7a61 被拒绝并保留十包。尚待新核心验证高速落蓝与越界、有效重跳、超时与异常样本分离、命数、回滚和双端。
+
+## 1.0.1 candidate-01 · rc.54 预览核心
+
+- 核心提交 0a0b2454a650dbf25d1f2a120d7fbed0fe3fc0a0，preview54.jar SHA-256 B4FAC1F335A6EF7E6F0D85A69E0C2725E65007BF493A34F065DE9E9314A0C487。包 releases/1.0.1/candidate-01/dropzone.zip 的 SHA-256 为 fcae9e60556556aa08cd21826107dc955e80d1c4887f7ca07b06c664874c7a61。与前述临时 ZIP 字节一致，已用实际核心通过正向复核。
+- 在包目录用 Java 25 运行下列 PowerShell 命令。$out 为新建的测试输出目录，$jar 为上述核心，$gson 为 Gson 2.13.2，$dist 为原 rc.53 交付目录。早期 verify.ps1 仅适用于 1.0.0。
+
+```powershell
+$zip='releases/1.0.1/candidate-01/dropzone.zip'
+$test='io.github.jiaotianjian67.smallgame.SeatCheck'
+javac -cp "$jar;$gson" -d $out tests/PackCheck.java tests/SeatCheck.java
+java -ea -cp "$jar;$gson;$out" $test $out $zip $dist
+java -ea -cp "$dist/smallgame-0.1.0-rc.53.jar;$gson;$out" $test $out $zip $dist reject
+node tests/check.mjs
+```
+
+- 使用实际 Packs/Game、合成 Foot 和内存 Effects，三模式共 48 局耗尽，192 次整房换边，144 组按席配色、踩封格及出界，3 组同格争抢、3 组零分，均通过。高速穿面按格处理，一命模式保命后仍能再次命中。TIMEOUT 与 MISSED 保留原扣命规则。十包热更、损坏保留、恢复旧件和 rc.53 拒载通过。
+- 仅离线，未部署。待主线验证正式核心、原版和增强端的实际跳跃、换边连点、延迟、色块同步、落点扣分、回台、重连、战报及清场。
