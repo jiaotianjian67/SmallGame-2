@@ -451,7 +451,7 @@ public final class Game {
             deadline=0;
             emit(event,null,null,effects,feet);
         }
-        if(effects!=null&&(writes>0||board.underlay().equals("tnt")))effects.flushRemovals();
+        if(writes>0&&effects!=null)effects.flushRemovals();
         if(ownership!=null)for(UUID id:ownership.advance(now))eliminated.put(id,now);
         int survivors=roster.size()-eliminated.size();
         // Resolve only after all eliminations for this tick. A duel can have a winner

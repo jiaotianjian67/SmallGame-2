@@ -72,7 +72,7 @@ public final class PacksCheck {
         var walking=Map.of(u,new Foot(0.5,1,0.5,true),v,new Foot(0.5,1,0.5,true));
         old.tick(11,walking,fx);
         old.tick(18,walking,fx);
-        ok(fx.erased.isEmpty()&&fx.particles==1,"dedup");
+        ok(fx.erased.isEmpty()&&fx.particles==1&&fx.flushes==0,"dedup and no empty flush");
         old.tick(19,walking,fx);
         ok(fx.erased.equals(Set.of(new Pos(0,0,0)))&&fx.flushes==1,"delay");
         var fallen=new Foot(0,-100,0,false);

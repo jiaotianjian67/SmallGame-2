@@ -199,7 +199,8 @@ public final class Arenas {
         final Map<UUID,Long> heard = new HashMap<>();
         final Set<UUID> participants = new HashSet<>();
         final List<BlockPos> removedPairs=new ArrayList<>();
-        final Deque<List<BlockPos>> recentRemovals=new ArrayDeque<>();
+        record Removed(long due,List<BlockPos> positions){}
+        final Deque<Removed> recentRemovals=new ArrayDeque<>();
         final Deque<Pos> placed = new ArrayDeque<>();
         Iterator<Map.Entry<Pos,String>> build;
         final Deque<Pos> rails=new ArrayDeque<>();
@@ -483,21 +484,26 @@ public final class Arenas {
             return packets.isEmpty()?null:new ClientboundBundlePacket(packets);
         }
         @Override public void flushRemovals(){
-            if(removedPairs.isEmpty()&&recentRemovals.isEmpty())return;
+            if(removedPairs.isEmpty())return;
             var fresh=List.copyOf(removedPairs);
             removedPairs.clear();
-            var retry=recentRemovals.size()==4?recentRemovals.removeFirst():List.<BlockPos>of();
-            recentRemovals.addLast(fresh);
-            if(fresh.isEmpty()&&recentRemovals.stream().allMatch(List::isEmpty))recentRemovals.clear();
-            if(fresh.isEmpty()&&retry.isEmpty())return;
             var bundle=removalBundle(fresh,false);
+            if(bundle==null)return;
+            recentRemovals.addLast(new Removed(world.getGameTime()+4,fresh));
+            for(UUID id:participants){
+                var p=world.getServer().getPlayerList().getPlayer(id);
+                if(p!=null&&p.level()==world&&!p.hasDisconnected())p.connection.send(bundle);
+            }
+        }
+        void retryRemovals(){
+            if(!live||recentRemovals.isEmpty()||recentRemovals.getFirst().due()>world.getGameTime())return;
+            var retry=recentRemovals.removeFirst().positions();
             var boundaries=removalBundle(retry,true);
             ClientboundBundlePacket delayed=null;
             boolean checked=false;
             for(UUID id:participants){
                 var p=world.getServer().getPlayerList().getPlayer(id);
                 if(p==null||p.level()!=world||p.hasDisconnected())continue;
-                if(bundle!=null)p.connection.send(bundle);
                 if(p.connection.latency()>=150){
                     if(!checked){delayed=removalBundle(retry,false);checked=true;}
                     if(delayed!=null)p.connection.send(delayed);
@@ -974,6 +980,7 @@ public final class Arenas {
     }
 
     public void tick() {
+        for(var field:games.values())field.retryRemovals();
         // Vanilla broadcasts weather transitions across dimensions, even to fixed skies.
         boolean rain = server.overworld().isRaining();
         boolean changed = overworldRain!=rain;
