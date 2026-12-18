@@ -20,6 +20,7 @@
     "lowerLayers": 8,
     "baseLayers": 8,
     "relief": true,
+    "terrain": {"hills": [2, 4], "spires": [3, 6]},
     "holdTicks": 1,
     "layersPerHarvest": 2
   }

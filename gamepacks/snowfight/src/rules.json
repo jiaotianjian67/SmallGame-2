@@ -4,6 +4,7 @@
     {
       "id": "classic",
       "label": "经典",
+      "description": "开局 8 枚雪球，每铲最多 2 片，每片补 2 枚。用雪山和冰锥掩护自己，挖穿敌人脚下的雪或把对手击落。",
       "loadout": {
         "tool": "wooden_shovel",
         "toolSlot": 1,
@@ -13,11 +14,32 @@
         "initial": 8,
         "yield": 2
       }
+    },
+    {
+      "id": "party",
+      "label": "派对",
+      "description": "争抢地图上的道具，最多持有一件。按交换副手键使用，羽毛在空中二段跳，冲击雪球增强击退，护盾在 3 秒内抵消八成雪球击退。",
+      "loadout": {
+        "tool": "wooden_shovel",
+        "toolSlot": 1,
+        "item": "knockback_snowball",
+        "firstSlot": 2,
+        "lastSlot": 8,
+        "initial": 8,
+        "yield": 2
+      },
+      "pickups": {
+        "first": 100,
+        "interval": 300,
+        "min": 2,
+        "max": 5,
+        "items": ["double_jump", "impact", "guard"]
+      }
     }
   ],
   "events": [
     {"on": "fall", "actions": [{"op": "eliminate"}]}
   ],
-  "end": {"type": "survival", "timeout": 2400},
+  "end": {"type": "survival", "timeout": 2400, "finishOnLastAlive": true},
   "tie": "none"
 }
