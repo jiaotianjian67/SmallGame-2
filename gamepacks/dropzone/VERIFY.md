@@ -73,3 +73,11 @@ java -ea -cp "$jar;$out" io.github.jiaotianjian67.smallgame.DropCheck
 临时构建 SHA-256 0C09B4E1CC1D0E4DF0FAF0EC30B1EF9C1FB50A33EDA76F94E30B2B4C8A370FF6，非正式候选。运行 node tests/seat-fixture.mjs tests/build/seat-唯一编号，在该目录内复制 tests/pack.ps1 至同名相对子路径并运行 candidate-01。测试包位于该临时目录内的 releases/1.0.1/candidate-01，摘要 a9be49526a8ea2ef548dd389289d3356693e2331b3d6a8de9eafa449c45f8bac，禁止部署。
 
 用 Java 25、Gson 2.13.2、上述临时核心编译 tests/PackCheck.java 和 tests/SeatCheck.java，以 -ea 运行 io.github.jiaotianjian67.smallgame.SeatCheck，参数为临时目录和测试 ZIP。实际 Packs/Game 加合成 Foot 通过 144 组（3 模式 × 1–16 人 × 自色/轮换目标/出界）和 3 组同刻等距。仅测试假设为踩封格和池外扣 1 分、保留原命数规则。重选自身方向、原台短跳没有新增回台请求，离台优先于换向，时钟没有重置。尚无真人和双端结果。
+
+### rc.48 正式核心离线复测
+
+cac72b75872c945ab6cb6a54fe8f9f03e629de0d，JAR SHA-256 533B97D0BBF062F606275C3383131442ACF8A5CB3104EF7AB31980A97EA7F1BB。沿用上述临时 1.0.1 夹具，SeatCheck 第三个参数传入 rc.48 交付目录，使用隔离副本。对照换用 rc.47 JAR 及其交付目录，第四个参数为 reject。
+
+- rc.48 原十包共存，替换同名夹具、损坏热更保留、撤回原件均通过，其他九包摘要未变。rc.47 拒绝新能力并保留全部原件。
+- 三模式 144 组、3 组同距、3 组零分出界均通过，零分不下溢。独立模型 48 局复测通过。
+- rc.48 随附包仍为 1.0.0 candidate-02（22c69dc7…482b），没有新配色或扣分声明。未连接固定服，未验证真人闪回。

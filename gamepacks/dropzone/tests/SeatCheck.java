@@ -75,18 +75,60 @@ public final class SeatCheck {
         assert g.landing.player(ids.getFirst()).retries==1;
         assert g.landing.player(ids.get(1)).points==1 && g.landing.player(ids.get(2)).points==1;
     }
+    static void floor(Pack pack,Room.Mode mode){
+        UUID id=new UUID(1,1);
+        var game=new Game(pack,List.of(id),0,1,mode);
+        var fx=new Paint();
+        game.tick(1,Map.of(id,new Foot(-6.5,15,.5,false)),fx);
+        game.tick(2,Map.of(id,new Foot(-6.5,1,.5,true)),fx);
+        var p=game.landing.player(id);
+        assert p.points==0 && p.failures==1 && fx.marks.isEmpty();
+    }
+
     public static void main(String[] args)throws Exception {
         if(!SeatCheck.class.desiredAssertionStatus()) throw new AssertionError("-ea");
         var root=Files.createTempDirectory(Path.of(args[0]),"check-");
-        PackCheck.copy(Path.of(args[1]),Files.createDirectory(root.resolve("packs")));
+        var dir=Files.createDirectory(root.resolve("packs"));
+        if(args.length>2){
+            try(var files=Files.newDirectoryStream(Path.of(args[2]),"*.zip")){
+                for(var file:files) PackCheck.copy(file,dir);
+            }
+        }
         var loader=new Packs(root);
         String report=loader.reload();
+        var before=new HashMap<>(loader.all());
+        var file=dir.resolve("dropzone.zip");
+        if(args.length>2){
+            assert before.size()==10 && before.get("dropzone").version().equals("1.0.0"):report;
+            Files.delete(file);
+        }
+        PackCheck.copy(Path.of(args[1]),dir);
+        report=loader.reload();
+        if(args.length==4 && args[3].equals("reject")){
+            assert report.contains("缺少必需能力") && loader.all().equals(before):report;
+            System.out.println("PASS unsupported core kept all 10 originals");
+            return;
+        }
         var pack=loader.all().get("dropzone");
-        assert pack!=null:report;
+        assert pack!=null && pack.version().equals("1.0.1") && Room.modes(pack).size()==3:report;
         for(var mode:Room.modes(pack)){
             for(int n=1;n<=16;n++) for(int fail=0;fail<3;fail++) check(pack,mode,n,fail);
-            tie(pack,mode);
+            tie(pack,mode); floor(pack,mode);
         }
-        System.out.println("PASS 144 seat/penalty cases + 3 ties");
+        if(args.length>2){
+            assert loader.all().size()==10;
+            before.forEach((key,value)->{
+                if(!key.equals("dropzone")) assert loader.all().get(key).hash().equals(value.hash());
+            });
+            Files.writeString(file,"broken");
+            loader.reload();
+            assert loader.all().get("dropzone").hash().equals(pack.hash());
+            Files.delete(file);
+            PackCheck.copy(Path.of(args[2]).resolve("dropzone.zip"),dir);
+            loader.reload();
+            assert loader.all().equals(before);
+            System.out.println("PASS 10 packs, upgrade, bad update and rollback");
+        }
+        System.out.println("PASS 144 seat/penalty cases + 3 ties + 3 zero floors");
     }
 }
