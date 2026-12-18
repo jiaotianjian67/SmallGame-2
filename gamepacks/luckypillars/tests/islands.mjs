@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {layout,modes} from '../model/arena.mjs'
 import {catalog} from '../model/draw.mjs'
 
-const src=new URL('../src/',import.meta.url)
+const src=new URL('../model/legacy/',import.meta.url)
 const read=name=>JSON.parse(readFileSync(new URL(name+'.json',src),'utf8'))
 const concrete=mode=>catalog(mode).filter(v=>v.key.endsWith('_concrete'))
 const colors=concrete('classic')

@@ -25,7 +25,7 @@ for(const mode of modes){
     assert(f.radius<=last.radius&&f.lava>=last.lava)
     last=f
   }
-  assert.deepEqual(last,{radius:2,lava:176,done:true})
+  assert.deepEqual(last,{radius:2,lava:176,protected:false,done:true})
   for(let seed=0;seed<64;seed++){
     const plan=events(mode,seed)
     assert.deepEqual(plan,events(mode,seed))
@@ -40,13 +40,15 @@ console.log('model PASS 48 layouts, 4 curves, 256 event schedules')
 
 import {supplies,exposure} from '../model/frontier.mjs'
 for(const mode of modes){
-  const f=frontier(mode,0)
-  assert.equal(exposure(f,[30,136,0],0,0).damage,0)
-  const outside=exposure(f,[31,136,0],0,0)
-  assert.deepEqual(outside,{damage:2,nextHit:20})
-  assert.equal(exposure(f,[31,135,0],0,19,outside.nextHit).damage,0)
-  assert.equal(exposure(f,[31,135,0],0,20,outside.nextHit).damage,4)
-  assert.equal(exposure(f,[1,160,0],0,40,40).damage,0)
+  const t=mode==='speed'?1500:3000
+  const f=frontier(mode,t)
+  assert.equal(exposure(frontier(mode,0),[31,136,0],0,0).damage,0)
+  assert.equal(exposure(f,[f.radius,f.lava,0],0,t).damage,0)
+  const outside=exposure(f,[31,160,0],0,t)
+  assert.deepEqual(outside,{damage:2,nextHit:t+20})
+  assert.equal(exposure(f,[31,136,0],0,t+19).damage,0)
+  assert.equal(exposure(f,[31,136,0],0,t+20,outside.nextHit).damage,4)
+  assert.equal(exposure(f,[1,160,0],0,t).damage,0)
   assert.equal(exposure(frontier(mode,clock(mode,0).end),[31,135,0],0,5400).damage,0)
   for(const n of [1,2,16])for(let seed=0;seed<8;seed++){
     const rows=supplies(mode,n,seed)
@@ -55,6 +57,7 @@ for(const mode of modes){
     let previous
     for(const [i,{tick,event,until,awards}] of rows.entries()){
       if(event){
+        assert(['build','shared','gravity'].includes(event))
         assert.notEqual(event,previous)
         assert(until>tick&&until<=tick+100)
         previous=event
@@ -90,7 +93,7 @@ console.log('draft PASS 122 entries, four single-quantity modes, no central HUD'
 
 import {pillarRevision} from '../model/revision.mjs'
 import {readFileSync} from 'node:fs'
-const original=JSON.parse(readFileSync(new URL('../src/arena.json',import.meta.url)))
+const original=JSON.parse(readFileSync(new URL('../model/legacy/arena.json',import.meta.url)))
 const draft=pillarRevision()
 assert.deepEqual(draft.manifest.requires,[...manifest.requires,'arena:pillars'])
 assert(draft.manifest.requires.includes('arena:islands'))
@@ -105,3 +108,18 @@ for(const [index,row] of draft.arena.islands.entries()){
 assert.deepEqual(draft.views,views)
 assert.deepEqual(draft.rules,rules)
 console.log('draft PASS #101 16 layouts, 136 unchanged seats, width zero')
+
+import {lavaRevision,eventRevision} from '../model/revision.mjs'
+for(const next of [lavaRevision(),eventRevision()]){
+  assert(next.manifest.requires.includes('rules:rising_lava'))
+  assert.equal(next.rules.supply.pool.length,121)
+  assert(!next.rules.supply.pool.some(x=>x.id==='hourglass'))
+  for(const m of next.rules.modes){
+    const effective={...next.rules.supply,...m.supply}
+    assert(effective.survival.risingLava)
+    assert(effective.phases.every(p=>p.interval===100))
+    if(next.manifest.requires.includes('items:supply_events'))
+      assert.equal(effective.eventInterval,m.id==='speed'?300:600)
+  }
+}
+console.log('draft PASS #106 and #98 overrides, 121 single items')

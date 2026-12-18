@@ -1,4 +1,8 @@
-# 物品设计与平衡
+# 1.0.1 物品池
+
+[完整白名单、权重和阶段](src/rules.json) 见 supply.pool 和 phases。按 modes 过滤后经典 121 项、极速 99 项、同步 112 项、纯建筑 96 项。每项 min=max=1，保底也只给 1 件。模式事件见 [候选说明](releases/1.0.1/candidate-01/)。以下 CSV 和组数仅用于 1.0.0 历史对照。
+
+## 1.0.0 物品设计与平衡
 
 [pool.csv](model/pool.csv) 是待映射的白名单设计，不是可直接放进 ZIP 的 schema。key 属于“原版”时对应 minecraft 命名空间，名称描述局内用途。其余 key 对应 f3debaf 的能力和效果标识。modes 中 c / s / r / b 分别表示经典、极速、同步随机、纯建筑。数量 min 至 max 含端点，档内按 weight 比例抽取。原版 ID 存在不等于允许使用。效果、特殊物品和交互均须审核，默认关闭未支持项。
 

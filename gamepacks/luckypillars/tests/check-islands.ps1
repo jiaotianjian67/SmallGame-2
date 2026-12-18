@@ -1,9 +1,20 @@
-param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate,[switch]$Preview6,[switch]$Rc5,[string]$Dev103,[string]$Dev101)
+param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate,[switch]$Preview6,[switch]$Rc5,[string]$Dev103,[string]$Dev101,[string]$Dev106,[string]$Dev98)
 $ErrorActionPreference='Stop'
 $probeArgs=@()
 if($Preview6 -and $Rc5){throw 'select one baseline'}
 $revisionArgs=@('legacy')
-if($Dev101){
+if($Candidate -and !$Dev98){throw '1.0.1 requires the event baseline'}
+if($Dev98){
+  if($Dev106 -or $Dev101 -or $Dev103 -or $Preview6 -or $Rc5){throw 'select one baseline'}
+  $jar=(Resolve-Path -LiteralPath $Dev98).Path
+  if((Get-FileHash $jar).Hash -notin @('88867DBC62F22E75DB32B34323019A82DC8ED2B7E63AA36650067F55C41C550C','DCC52B2214F704CC14D3A25E790E81408C65D50CD64F023DEE46997294BCD0A3')){throw 'unexpected #98 JAR'}
+  $revisionArgs=@('pillars')
+} elseif($Dev106){
+  if($Dev101 -or $Dev103 -or $Preview6 -or $Rc5 -or $Candidate){throw 'dev106 is for isolated verification only'}
+  $jar=(Resolve-Path -LiteralPath $Dev106).Path
+  if((Get-FileHash $jar).Hash -ne '15BD721A5BA1A684DC0EEDD23BEF278EA07E350883A8123EAFE150FA067115E2'){throw 'unexpected #106 JAR'}
+  $revisionArgs=@('pillars')
+} elseif($Dev101){
   if($Dev103 -or $Preview6 -or $Rc5 -or $Candidate){throw 'dev101 is for isolated verification only'}
   $jar=(Resolve-Path -LiteralPath $Dev101).Path
   if((Get-FileHash $jar).Hash -ne '276CD6D1E7C1101620D47C01812302A00AAC9B0ED24A627915EA39FB05FD8891'){throw 'unexpected #101 JAR'}
@@ -34,7 +45,7 @@ $cp=(@($jar)+$deps) -join ';'
 $dir=New-Item -ItemType Directory -Path "$pack/.local/$([guid]::NewGuid())"
 Push-Location $dir.FullName
 try {
-  foreach($name in 'islands','supply','foundation','supply-trace','frontier','revision'){
+  foreach($name in 'islands','supply','foundation','supply-trace','frontier','revision','source'){
     & node "$PSScriptRoot/$name.mjs"
     if($LASTEXITCODE){throw "$name failed"}
   }
@@ -50,6 +61,18 @@ try {
   if($LASTEXITCODE){throw 'revision test failed'}
   & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.PillarProbe @revisionArgs
   if($LASTEXITCODE){throw 'pillar test failed'}
+  if($Dev106 -or $Dev98){
+    & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp ".;$cp" "$PSScriptRoot/LavaProbe.java"
+    if($LASTEXITCODE){throw 'lava probe compilation failed'}
+    & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.LavaProbe
+    if($LASTEXITCODE){throw 'lava test failed'}
+  }
+  if($Dev98){
+    & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp ".;$cp" "$PSScriptRoot/EventProbe.java"
+    if($LASTEXITCODE){throw 'event probe compilation failed'}
+    & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.EventProbe $pack
+    if($LASTEXITCODE){throw 'event test failed'}
+  }
   $matrix=git -C $Core show 54254fb8fb9a7d986a0b680b7e07d5b238b607e0:scripts/ReadyMatrix.java
   if($LASTEXITCODE){throw 'pinned matrix source unavailable'}
   $matrix | Set-Content -Encoding utf8NoBOM ReadyMatrix.java
@@ -73,6 +96,7 @@ try {
     if((Get-FileHash "$current/luckypillars.zip").Hash -ne (Get-FileHash 'verified.zip').Hash){
       throw 'rc.6 archived pack differs'
     }
+    if($Dev98){Copy-Item -LiteralPath 'verified101.zip' -Destination "$current/luckypillars.zip"}
     Push-Location current
     try {
       & "$JavaHome/bin/java.exe" -ea -cp "..;$cp" io.github.jiaotianjian67.smallgame.ReadyMatrix 10
@@ -80,11 +104,11 @@ try {
     } finally {Pop-Location}
   }
   if($Candidate){
-    $dest=Join-Path $pack 'releases/1.0.0/candidate-01'
+    $dest=Join-Path $pack 'releases/1.0.1/candidate-01'
     if(Test-Path -LiteralPath $dest){throw 'candidate-01 already exists'}
     $null=New-Item -ItemType Directory -Path $dest
     $zip=Join-Path $dest 'luckypillars.zip'
-    [IO.File]::Copy((Resolve-Path 'verified.zip').Path,$zip,$false)
+    [IO.File]::Copy((Resolve-Path 'verified101.zip').Path,$zip,$false)
     $digest=(Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText((Join-Path $dest 'SHA256SUMS.txt'),"$digest  luckypillars.zip`n")
     Write-Output $digest

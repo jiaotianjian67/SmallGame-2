@@ -1,8 +1,6 @@
 {
   "layers": 1,
   "spacing": 4,
-  "center": "gold_block",
-  "body": "smooth_stone",
   "palette": {
     "gold_block": "中央平台",
     "smooth_stone": "柱身",
@@ -23,35 +21,18 @@
     "red_wool": "红羊毛",
     "black_wool": "黑羊毛"
   },
-  "tops": [
-    "white_wool",
-    "orange_wool",
-    "magenta_wool",
-    "light_blue_wool",
-    "yellow_wool",
-    "lime_wool",
-    "pink_wool",
-    "gray_wool",
-    "light_gray_wool",
-    "cyan_wool",
-    "purple_wool",
-    "blue_wool",
-    "brown_wool",
-    "green_wool",
-    "red_wool",
-    "black_wool"
-  ],
+  "pillars": true,
   "islands": [
     {
       "radius": 8,
-      "width": 5,
+      "width": 0,
       "seats": [
         {"x": 8, "z": 0}
       ]
     },
     {
       "radius": 8,
-      "width": 5,
+      "width": 0,
       "seats": [
         {"x": 8, "z": 0},
         {"x": -8, "z": 0}
@@ -59,7 +40,7 @@
     },
     {
       "radius": 7,
-      "width": 5,
+      "width": 0,
       "seats": [
         {"x": 7, "z": 1},
         {"x": -4, "z": 6},
@@ -68,7 +49,7 @@
     },
     {
       "radius": 8,
-      "width": 5,
+      "width": 0,
       "seats": [
         {"x": 8, "z": 0},
         {"x": 0, "z": 8},
@@ -78,7 +59,7 @@
     },
     {
       "radius": 9,
-      "width": 7,
+      "width": 0,
       "seats": [
         {"x": 9, "z": 1},
         {"x": 2, "z": 9},
@@ -89,7 +70,7 @@
     },
     {
       "radius": 10,
-      "width": 7,
+      "width": 0,
       "seats": [
         {"x": 10, "z": 1},
         {"x": 4, "z": 9},
@@ -101,7 +82,7 @@
     },
     {
       "radius": 11,
-      "width": 7,
+      "width": 0,
       "seats": [
         {"x": 11, "z": 0},
         {"x": 7, "z": 9},
@@ -114,7 +95,7 @@
     },
     {
       "radius": 13,
-      "width": 7,
+      "width": 0,
       "seats": [
         {"x": 12, "z": 5},
         {"x": 5, "z": 12},
@@ -128,7 +109,7 @@
     },
     {
       "radius": 14,
-      "width": 9,
+      "width": 0,
       "seats": [
         {"x": 14, "z": 0},
         {"x": 11, "z": 9},
@@ -143,7 +124,7 @@
     },
     {
       "radius": 16,
-      "width": 9,
+      "width": 0,
       "seats": [
         {"x": 16, "z": 0},
         {"x": 13, "z": 9},
@@ -159,7 +140,7 @@
     },
     {
       "radius": 17,
-      "width": 9,
+      "width": 0,
       "seats": [
         {"x": 17, "z": 0},
         {"x": 14, "z": 9},
@@ -176,7 +157,7 @@
     },
     {
       "radius": 19,
-      "width": 9,
+      "width": 0,
       "seats": [
         {"x": 19, "z": 3},
         {"x": 15, "z": 12},
@@ -194,7 +175,7 @@
     },
     {
       "radius": 21,
-      "width": 9,
+      "width": 0,
       "seats": [
         {"x": 21, "z": 1},
         {"x": 18, "z": 11},
@@ -213,7 +194,7 @@
     },
     {
       "radius": 22,
-      "width": 9,
+      "width": 0,
       "seats": [
         {"x": 22, "z": 2},
         {"x": 19, "z": 11},
@@ -233,7 +214,7 @@
     },
     {
       "radius": 24,
-      "width": 9,
+      "width": 0,
       "seats": [
         {"x": 24, "z": 0},
         {"x": 22, "z": 10},
@@ -254,7 +235,7 @@
     },
     {
       "radius": 25,
-      "width": 9,
+      "width": 0,
       "seats": [
         {"x": 25, "z": 5},
         {"x": 21, "z": 14},

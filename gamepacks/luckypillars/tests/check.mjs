@@ -4,7 +4,7 @@ import {layout,modes,clock,result,Terrain,limits} from '../model/arena.mjs'
 import {pool,catalog,schedule,weights} from '../model/draw.mjs'
 import {readFileSync} from 'node:fs'
 
-const rules=JSON.parse(readFileSync(new URL('../src/rules.json',import.meta.url)))
+const rules=JSON.parse(readFileSync(new URL('../model/legacy/rules.json',import.meta.url)))
 assert.deepEqual(rules.modes.map(m=>m.id),modes)
 assert.equal(pool.length,new Set(pool.map(x=>x.key)).size)
 assert.equal(pool.filter(x=>x.kind==='能力').length,15)

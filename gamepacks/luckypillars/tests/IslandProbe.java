@@ -6,7 +6,7 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 
 public final class IslandProbe {
     public static void main(String[] args) throws Exception {
-        var src=Path.of(args[0],"src");
+        var src=Path.of(args[0],"model","legacy");
         var root=Path.of("island-test");
         var dir=Files.createDirectories(root.resolve("packs"));
         try(var files=Files.list(Path.of(args[1]))){
@@ -19,7 +19,7 @@ public final class IslandProbe {
         assert old.size()==6 && !old.contains("luckypillars");
         var file=dir.resolve("luckypillars.zip");
         byte[] data=CoreProbe.archive(src);
-        var candidate=src.getParent().resolve("releases/1.0.0/candidate-01/luckypillars.zip");
+        var candidate=Path.of(args[0]).resolve("releases/1.0.0/candidate-01/luckypillars.zip");
         if(Files.exists(candidate)){
             byte[] archived=Files.readAllBytes(candidate);
             assert Arrays.equals(archived,data):"candidate differs from tested source";

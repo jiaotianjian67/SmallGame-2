@@ -1,6 +1,6 @@
-// 仅使用已知字段生成下一修订的物资与文案片段，禁止作为完整包发放。
+// 以 1.0.0 归档源为对照，分步生成各阶段夹具。最终交付只打包 src 中四份 JSON。
 import {readFileSync} from 'node:fs'
-const load=name=>JSON.parse(readFileSync(new URL('../src/'+name+'.json',import.meta.url),'utf8'))
+const load=name=>JSON.parse(readFileSync(new URL('./legacy/'+name+'.json',import.meta.url),'utf8'))
 export function revision(){
   const manifest=load('manifest'), rules=load('rules'), views=load('views')
   manifest.version='1.0.1'
@@ -33,5 +33,23 @@ export function pillarRevision(){
   draft.manifest.requires.push('arena:pillars')
   const {layers,spacing,palette,islands}=load('arena')
   draft.arena={layers,spacing,palette,pillars:true,islands:islands.map(row=>({...row,width:0}))}
+  return draft
+}
+
+export function lavaRevision(){
+  const draft=pillarRevision()
+  draft.manifest.requires.push('rules:rising_lava')
+  const {supply,modes}=draft.rules
+  supply.survival.risingLava=true
+  for(const mode of modes)if(mode.supply?.survival)mode.supply.survival.risingLava=true
+  supply.pool=supply.pool.filter(entry=>entry.id!=='hourglass')
+  return draft
+}
+
+export function eventRevision(){
+  const draft=lavaRevision()
+  draft.manifest.requires.push('items:supply_events')
+  draft.rules.supply.eventInterval=600
+  draft.rules.modes.find(mode=>mode.id==='speed').supply.eventInterval=300
   return draft
 }

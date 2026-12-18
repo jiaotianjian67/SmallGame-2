@@ -61,7 +61,7 @@ public final class CoreProbe {
     }
     public static void main(String[] args) throws Exception {
         Path dir=Path.of(args[0]), root=Path.of("fixture");
-        var src=dir.resolve("src");
+        var src=dir.resolve("model/legacy");
         var packs=Files.createDirectories(root.resolve("packs"));
         try(var f=Files.list(Path.of(args[1]))) {
             for(var p:f.filter(p->p.toString().endsWith(".zip")).toList()) Files.copy(p,packs.resolve(p.getFileName()));

@@ -78,6 +78,7 @@ final class PillarProbe {
         var previous=loader.all().get(ID);
         if(!args[0].equals("pillars")){
             rejected(loader,file,"pillars",previous.hash());
+            rejected(loader,file,"events",previous.hash());
             System.out.println("PASS pre-101 loader rejects pillars and retains archive");
             return;
         }

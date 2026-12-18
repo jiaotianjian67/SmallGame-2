@@ -22,7 +22,7 @@ export function frontier(mode,tick){
   const state=clock(mode,tick)
   const start=state.soloEnd/2
   const progress=Math.max(0,Math.min(1,(tick-start)/(state.end-start)))
-  return {radius:radius-(radius-2)*progress,lava:160+state.bottom,done:tick>=state.end}
+  return {radius:radius-(radius-2)*progress,lava:160+state.bottom,protected:state.protected,done:tick>=state.end}
 }
 
 export function canPlace(board,state,x,y,z){
@@ -47,11 +47,11 @@ export function events(mode,seed){
   return out
 }
 
-// 接触后首次扣血，连续暴露每秒一次。每名玩家独立保存冷却，避免同 tick 重复结算。
+// 保护结束后按比赛时钟每秒检查一次，跌出底板另判淘汰。
 export function exposure(state,feet,z0,tick,nextHit=0){
   const [x,y,z]=feet
-  if(state.done||tick<nextHit)return {damage:0,nextHit}
-  const damage=y<state.lava?4:Math.hypot(x,z-z0)>state.radius?2:0
+  if(state.done||state.protected||tick%20!==0||y<floor+1||tick<nextHit)return {damage:0,nextHit}
+  const damage=y<state.lava?4:Math.hypot(x,z-z0)>state.radius+1e-6?2:0
   return {damage,nextHit:damage?tick+20:nextHit}
 }
 
@@ -62,7 +62,7 @@ export function supplies(mode,n,seed){
   const rng=seedRandom(seed),result=[]
   const plan=events(mode,seed)
   let previousEvent
-  const pool=catalog(mode)
+  const pool=catalog(mode).filter(x=>x.key!=='hourglass')
   const delayed=new Set(['swap','wind_charge','iron_sword','crossbow','rewind','water_bucket'])
   const end=clock(mode,0)
   for(let tick=0;tick<(n===1?end.soloEnd:end.end);tick+=100){
@@ -88,8 +88,8 @@ export function supplies(mode,n,seed){
     const common=event==='shared'?allowed[0].filter(x=>allowed.every(items=>items.includes(x))):[]
     if(event){
       if(event==='build'&&build.some(items=>!items.length)||event==='shared'&&!common.length||event===previousEvent)
-        event=previousEvent==='gravity'?'speed':'gravity'
-      previousEvent=event
+        event=previousEvent==='gravity'?(build.every(items=>items.length)?'build':null):'gravity'
+      if(event)previousEvent=event
     }
     const choices=event==='build'?build:allowed
     const shared=mode==='sync'?draw(choices[0]):event==='shared'?draw(common):null
@@ -99,7 +99,7 @@ export function supplies(mode,n,seed){
       if(history[i].length>6)history[i].shift()
       return {key:item.key,count:1,category:item.category}
     })
-    const until=event?tick+(['gravity','speed'].includes(event)?100:1):null
+    const until=event?tick+(event==='gravity'?100:1):null
     result.push({tick,event,until,awards})
   }
   return result

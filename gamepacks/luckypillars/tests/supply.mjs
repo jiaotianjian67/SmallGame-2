@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {modes,clock} from '../model/arena.mjs'
 import {pool,catalog,weights} from '../model/draw.mjs'
 
-const root=new URL('../src/',import.meta.url)
+const root=new URL('../model/legacy/',import.meta.url)
 const file=new URL('rules.json',root)
 const rules=JSON.parse(readFileSync(file,'utf8'))
 const categories={建筑:'build',特殊建筑:'utility',移动:'move',互动:'combat',恢复:'heal',防御:'armor',娱乐:'fun',幸运:'lucky'}
