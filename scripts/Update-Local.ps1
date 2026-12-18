@@ -1,6 +1,6 @@
 #requires -Version 7.2
 # 由 Deliver.ps1 传入已检查的候选。仅限本机原服，保留全部在用 ZIP。
-param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.1\.0-rc\.[0-9]+$')][string]$FromVersion)
+param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.1\.0-rc\.[0-9]+$')][string]$FromVersion,[switch]$ExpandTo32)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $root=(Resolve-Path '.local/server').Path
@@ -43,6 +43,9 @@ foreach($setting in 'server-ip=127.0.0.1','server-port=25585','level-name=world'
     if($properties -notmatch ('(?m)^'+[regex]::Escape($setting)+'\s*$')){throw '原服配置不符'}
 }
 # Only opt in to replacement with an explicit, archived baseline and exact disk match.
+$config="$root/world/smallgame/dimensions.properties"
+if($ExpandTo32 -and (Get-Content -Raw $config) -notmatch '^capacity=(8|32)\s*$'){throw '原服维度配置非默认，需复核'}
+$nextGames=$Games
 $nextHashes=$Hashes
 $changed=@()
 if($FromVersion -and (File-Hash $serverJar) -ne $target){
@@ -51,10 +54,17 @@ if($FromVersion -and (File-Hash $serverJar) -ne $target){
     foreach($line in Get-Content "dist/$FromVersion/SHA256SUMS.txt"){
         if($line -match '^([a-f0-9]{64})\s+\*?(.+)$'){$Hashes[$Matches[2]]=$Matches[1]}
     }
-    foreach($name in $Games.Values){
-        if($name -notmatch '^[a-z0-9_-]+\.zip$' -or !$Hashes[$name] -or
-            (File-Hash "dist/$FromVersion/$name") -ne $Hashes[$name] -or
-            (File-Hash "dist/$Version/$name") -ne $nextHashes[$name]){throw '游戏包基线或目标摘要不符'}
+    $Games=@{}
+    foreach($id in $nextGames.Keys){
+        $name=$nextGames[$id]
+        if($name -notmatch '^[a-z0-9_-]+\.zip$' -or (File-Hash "dist/$Version/$name") -ne $nextHashes[$name]){throw '待安装包校验失败'}
+        if(!$Hashes[$name]){
+            if(Test-Path -LiteralPath "$packs/$name"){throw '新增游戏包存在冲突'}
+            $changed+=$name
+            continue
+        }
+        $Games[$id]=$name
+        if((File-Hash "dist/$FromVersion/$name") -ne $Hashes[$name]){throw '旧游戏包摘要不符'}
         if($Hashes[$name] -ne $nextHashes[$name]){$changed+=$name}
     }
 }
@@ -102,7 +112,12 @@ foreach($name in $changed){
     "已升级 $name"
 }
 $Hashes=$nextHashes
+$Games=$nextGames
 Assert-Packs
+if($ExpandTo32){
+    if((File-Hash $config) -ne (File-Hash "$backup/world/smallgame/dimensions.properties")){throw '维度配置发生变化'}
+    [IO.File]::WriteAllText($config,"capacity=32"+[char]10)
+}
 [IO.File]::Move("$root/mods/smallgame.stage",$serverJar,$true)
 $process=Start-Process -FilePath $node -ArgumentList @('.local/fixed14.mjs',$next) -WindowStyle Hidden -PassThru
 for($i=0;$i -lt 120;$i++){
@@ -113,10 +128,20 @@ for($i=0;$i -lt 120;$i++){
 $ctl=Get-Controller
 if((Split-Path $ctl.Log -Leaf) -ne "$next.log" -or (File-Hash $serverJar) -ne $target){throw '运行进程或核心异常'}
 Assert-Running $ctl $Version
-foreach($file in 'world/smallgame/dimensions.properties','launch.args','mods/fabric-api.jar'){
+if($ExpandTo32){
+    if((Get-Content -Raw $config).Trim() -ne 'capacity=32'){throw '维度扩容失败'}
+}elseif((File-Hash $config) -ne (File-Hash "$backup/world/smallgame/dimensions.properties")){throw '维度配置变化'}
+foreach($file in 'launch.args','mods/fabric-api.jar'){
     if((File-Hash "$root/$file") -ne (File-Hash "$backup/$file")){throw "配置变化 $file"}
 }
-foreach($file in 'server.properties','world/smallgame-arenas.properties'){
+$mapping='world/smallgame-arenas.properties'
+$old=Get-Content "$backup/$mapping"|Where-Object {$_ -notmatch '^#'}
+$new=Get-Content "$root/$mapping"|Where-Object {$_ -notmatch '^#'}
+if($old|Where-Object {$_ -cnotin $new}){throw '旧维度绑定变化'}
+foreach($id in $Games.Keys){
+    if(!($new -cmatch ('^game\.'+[regex]::Escape($id)+'=\d+$'))){throw "缺少维度绑定 $id"}
+}
+foreach($file in 'server.properties'){
     if(Compare-Object (Get-Content "$root/$file"|Where-Object {$_ -notmatch '^#'}) (Get-Content "$backup/$file"|Where-Object {$_ -notmatch '^#'})){throw "配置变化 $file"}
 }
 Update-Desktop

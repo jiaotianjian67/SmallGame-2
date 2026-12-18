@@ -29,12 +29,17 @@ if(!$Game){throw '需要 -Game 指定游戏 ID'}
 if($Replay -and $Run){throw '回放不能启动实机'}
 $root=(Resolve-Path .local/server).Path
 $packs="$root/world/smallgame/packs"
-$Games=@{};$Hashes=@{}
+$Games=@{};$Hashes=@{};$grace=0;$search=$false
 foreach($f in Get-ChildItem "$packs/*.zip"){
     $zip=[IO.Compression.ZipFile]::OpenRead($f.FullName)
     try{
         $reader=[IO.StreamReader]::new($zip.GetEntry('manifest.json').Open())
-        try{$id=($reader.ReadToEnd()|ConvertFrom-Json).id}finally{$reader.Dispose()}
+        try{$definition=$reader.ReadToEnd()|ConvertFrom-Json}finally{$reader.Dispose()}
+        $id=$definition.id
+        if($id -eq $Game){
+            $grace=[Math]::Clamp([int]$definition.grace,0,60)
+            $search='rules:search' -in $definition.requires
+        }
         $Games.Add($id,$f.Name);$Hashes[$f.Name]=File-Hash $f.FullName
     }finally{$zip.Dispose()}
 }
@@ -120,6 +125,13 @@ try{
             foreach($n in $names){Send-Test $n 'ready'}
             foreach($phase in 'Preview','Hover','Started'){
                 Wait-Event " $phase $($Game):1 " 60
+                if($search -and $phase -eq 'Started'){
+                    # The seeker waits in spectator mode for the first 700 ticks.
+                    Start-Sleep -Seconds 1
+                    $null=Check-Players 2
+                    $null=Get-Reply $ctl @('execute if entity @a[gamemode=spectator] if entity @a[gamemode=adventure] run time query gametime') 'The game time is'
+                    foreach($type in 'vanilla','enhanced'){Wait-Event "View $type hud " 50}
+                }
                 $gm=if($phase -eq 'Preview'){'spectator'}elseif($phase -eq 'Started'){$MatchMode}else{'adventure'}
                 foreach($n in $names){
                     $null=Get-Reply $ctl @("execute if entity @a[name=$n,gamemode=$gm] run time query gametime") 'The game time is'
@@ -147,7 +159,8 @@ try{
         $p=Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
         if($p -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)").CommandLine -match '@game.args'){$null=$p.CloseMainWindow()}
     }
-    Start-Sleep -Seconds 5
+    # Wait for disconnect reservations and the final spectator sequence.
+    Start-Sleep -Seconds ($grace+8)
     Assert-Running $ctl $version -Idle
     if($proc -and !$protocolOK){throw '增强握手或面板缺失'}
 }

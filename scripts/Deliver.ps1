@@ -78,7 +78,7 @@ if(!$body){throw '缺少更新说明'}
 $description=@(
     "# SmallGame $version 更新说明",'',$body,'',
     '## 远程服升级','',
-    '适用于已安装雪城的 Minecraft 26.1.2 Fabric 服务器。只更新核心与游戏包，不含主城地图、世界区块、维度绑定、出生点、玩家数据、其他模组或服务器配置。','',
+    '适用于已安装雪城的 Minecraft 26.1.2 Fabric 服务器。更新核心、游戏包和 32 维度容量，不含主城地图、世界区块、维度绑定、出生点、玩家数据、其他模组或 server.properties。','',
     '1. 确认无人、无活动房间和未保存编辑。执行 save-all flush，正常停服并完整备份。',
     '2. 将旧 SmallGame JAR 移出 mods，保留 Fabric API 与其他模组。检查下列同名游戏包，有自定义编辑时先比对，避免覆盖。',
     '3. 默认存档名为 world 时将更新包解压到服务器根目录。其他存档名请先在临时目录解压，将 world 下的内容放入实际存档。未安装雪城的服请跳过 winter-hub.enabled。',
@@ -88,7 +88,7 @@ $description=@(
     "- 随附 $($ids.Count) 个游戏包，以下为可用版本，具体改动见上方更新内容。"
 )+$lines
 $utf8=[Text.UTF8Encoding]::new($false)
-$extra=@{'world/smallgame/winter-hub.enabled'='';'更新说明.md'=($description -join [Environment]::NewLine)+[Environment]::NewLine}
+$extra=@{'world/smallgame/dimensions.properties'=("capacity=32"+[char]10);'world/smallgame/winter-hub.enabled'='';'更新说明.md'=($description -join [Environment]::NewLine)+[Environment]::NewLine}
 foreach($key in $extra.Keys){
     $hashes[$key]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($extra[$key]))).ToLowerInvariant()
 }
@@ -133,7 +133,7 @@ if(Test-Path -LiteralPath '.local/winter28'){
         $expected[$key]=$regions[$file]
         if((Digest $inputs[$key]) -ne $expected[$key]){throw "雪城原件不符 $file"}
     }
-    $meta=@{'world/smallgame/winter-hub.enabled'='';'world/smallgame/hub.properties'=$spawn}
+    $meta=@{'world/smallgame/dimensions.properties'=$extra['world/smallgame/dimensions.properties'];'更新说明.md'=$extra['更新说明.md'];'world/smallgame/winter-hub.enabled'='';'world/smallgame/hub.properties'=$spawn}
     foreach($key in $meta.Keys){
         $expected[$key]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($meta[$key])))
     }
