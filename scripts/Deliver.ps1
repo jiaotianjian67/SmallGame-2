@@ -71,6 +71,7 @@ foreach($f in $binaries | Sort-Object Name){
     $hashes[$path]=$manifest[$f.Name]
 }
 if(!$ids.Count){throw '缺少游戏包'}
+& "$PSScriptRoot/Interfaces.ps1" -Write
 $changes=(Get-Content CHANGELOG.md -Raw) -split '(?m)^## ' | Where-Object { $_.StartsWith("$version ") }
 if(@($changes).Count -ne 1){throw '缺少唯一的本版 CHANGELOG 章节'}
 $body=($changes -split "\n",2)[1].Trim()
@@ -78,17 +79,17 @@ if(!$body){throw '缺少更新说明'}
 $description=@(
     "# SmallGame $version 更新说明",'',$body,'',
     '## 远程服升级','',
-    '适用于已安装雪城的 Minecraft 26.1.2 Fabric 服务器。更新核心、游戏包和 32 维度容量，不含主城地图、世界区块、维度绑定、出生点、玩家数据、其他模组或 server.properties。','',
+    '适用于已安装 Minecraft 26.1.2、Fabric Loader 0.19.3、Fabric API 和 Java 25 的服务器。完整包包含圣诞小镇地图、冰面出生点、永久白日雪天、核心和十包，不含服务端运行库、玩家数据或 server.properties。沿用远端原有配置。','',
     '1. 确认无人、无活动房间和未保存编辑。执行 save-all flush，正常停服并完整备份。',
     '2. 将旧 SmallGame JAR 移出 mods，保留 Fabric API 与其他模组。检查下列同名游戏包，有自定义编辑时先比对，避免覆盖。',
-    '3. 默认存档名为 world 时将更新包解压到服务器根目录。其他存档名请先在临时目录解压，将 world 下的内容放入实际存档。未安装雪城的服请跳过 winter-hub.enabled。',
+    '3. 先解压到临时目录，将 world 对应到实际存档。首次安装且目标维度为空时复制完整包内容，启动后由管理员执行 /sg init。已有雪城升级仅复制核心和确认无编辑冲突的包，保留原地图、出生点、维度绑定和自定义容量，切勿整包覆盖。',
     '4. 确认 mods 中仅有一个 SmallGame，启动后用 /sg status 核对游戏及隔离状态。增强客户端只换同版 JAR，原版无需操作。失败时正常停服，移出新版并恢复升级前备份。','',
     '## 随包文件','',
     "- 核心 $jar  SHA-256 $($manifest[$jar])",
     "- 随附 $($ids.Count) 个游戏包，以下为可用版本，具体改动见上方更新内容。"
 )+$lines
 $utf8=[Text.UTF8Encoding]::new($false)
-$extra=@{'world/smallgame/dimensions.properties'=("capacity=32"+[char]10);'world/smallgame/winter-hub.enabled'='';'更新说明.md'=($description -join [Environment]::NewLine)+[Environment]::NewLine}
+$extra=@{'更新说明.md'=($description -join [Environment]::NewLine)+[Environment]::NewLine}
 foreach($key in $extra.Keys){
     $hashes[$key]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($extra[$key]))).ToLowerInvariant()
 }
@@ -133,7 +134,7 @@ if(Test-Path -LiteralPath '.local/winter28'){
         $expected[$key]=$regions[$file]
         if((Digest $inputs[$key]) -ne $expected[$key]){throw "雪城原件不符 $file"}
     }
-    $meta=@{'world/smallgame/dimensions.properties'=$extra['world/smallgame/dimensions.properties'];'更新说明.md'=$extra['更新说明.md'];'world/smallgame/winter-hub.enabled'='';'world/smallgame/hub.properties'=$spawn}
+    $meta=@{'world/smallgame/dimensions.properties'=("capacity=32"+[char]10);'更新说明.md'=$extra['更新说明.md'];'world/smallgame/winter-hub.enabled'='';'world/smallgame/hub.properties'=$spawn}
     foreach($key in $meta.Keys){
         $expected[$key]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($meta[$key])))
     }
@@ -156,5 +157,5 @@ if(Test-Path -LiteralPath '.local/winter28'){
     }
     Check-Archive $winter $expected
     "含圣诞小镇 $winter  SHA256 $(Digest $winter)"
-}else{Write-Warning '缺少经核验的雪城原件，仅生成已有地图使用的增量包'}
+}else{throw '缺少经核验的雪城原件，不能完成完整包交付'}
 if(!$PackageOnly){ & "$PSScriptRoot/Update-Local.ps1" -Version $version -Jar "$dir/$jar" -Hashes $manifest -Games $ids }

@@ -1,0 +1,63 @@
+Key,First,Function,Planned,Compare
+core:1,1,基础包格式与运行契约,,
+arena:underlay,2,场地下层联动撤板,,
+views:hotbar,2,目标物品快捷栏提示,,
+arena:patterns,3,目标格布局图案,,
+rules:exclude_previous,3,排除上一轮目标,,目标重复
+room:modes,3,房间模式切换,paintwar dropzone blockhide,
+items:knockback_snowball,3,击退雪球,,
+arena:circle,4,圆形场地,paintwar,
+effects:step_sound,4,踩踏音效,,
+items:timed,4,定时道具发放,,定时发放
+items:double_jump_feather,4,二段跳羽毛,,
+arena:scatter,5,分散目标格,,
+rules:repeat_chance,5,目标重复概率,,目标重复
+items:repeat_from,5,按轮次重复发放,,定时发放
+room:sparse_stages,5,分阶段减少安全格,,
+room:large,9,扩展房间人数,,
+arena:radius_steps,9,按人数调整半径,paintwar,场地扩容
+arena:cover,9,覆盖层采集,,
+items:loadout,9,工具与初始装备,,
+arena:segmented_cover,11,分段采集覆盖层,,
+room:target_distance,11,分阶段目标距离,,
+arena:inner_margin,14,场地安全内缩,,
+rules:ownership,14,限时归属与转交,,
+items:holder_speed,14,持有者速度,,
+rules:zones,35,多批预警与落点判定,,
+effects:zone_projection,35,房内预警投影,,
+rules:survival_goal,35,限时生存与多人终局,,
+arena:material_stages,38,按轮次切换目标材质,,
+arena:enclosure,41,封闭街巷及可达区,blockhide,小镇场地
+targets:wolf,41,真实狼生成与逃跑,,
+targets:capture,41,目标捕捉与贡献仲裁,,目标检查
+scores:events,41,事件积分与先达判胜,,计分排名
+targets:effects,41,捕捉道具效果,,主动道具
+targets:events,41,捕捉事件,,限时事件
+arena:islands,42,独立柱群与出生点,,高台
+items:storage,42,比赛背包隔离与恢复,,
+items:supply,42,定时权重补给,,定时发放
+items:building,42,受控搭建与拆除,,
+rules:survival_curve,42,生存与加时曲线,,
+items:rewards,42,有限奖励与能力,,主动道具
+arena:size_steps,43,按开局人数锁定方形边长及安全格密度,,场地扩容
+arena:large_cover,43,单层大半径采集与起伏,,场地扩容
+effects:zone_materials,43,按格权重投影与落地声光,,
+arena:harvest_base,43,末段托底分片采集,,
+rules:holder_reach,43,持有者临时触及距离,,
+targets:agility,44,目标变速与短跳 #145,,
+targets:armor,44,染色狼铠 #146,,
+arena:large_enclosure,44,大型封闭场地 #129,,小镇场地
+arena:landing,44,跳台与回台 #119,,高台
+rules:landing,44,穿面封格和尝试结算 #120 #121,,封格仲裁
+arena:territory,44,单层领地与外围出生 #95,,场地扩容
+items:floor_tool,44,右键地面工具 #84,,主动道具
+rules:territory,44,格争用与并列排名 #85 #86,,封格仲裁
+rules:search,44,阵营放行与代理查找 #127 #128,,目标检查
+views:disguise,44,观察者伪装与定格 #125 #126 #129,,
+items:area_tools,44,区域道具及探测 #97 #130,,主动道具
+rules:area_events,44,互斥事件 #98,,限时事件
+rules:zone_terrain,44,受控临时地形 #66,,
+targets:pick,48,双键选取与交互距离 #155,,目标检查
+targets:wander,48,多方向漫步与自主跳 #156,,
+arena:seat_seals,48,按席封格 #154,,封格仲裁
+rules:landing_penalty,48,落点失误扣分 #154,,

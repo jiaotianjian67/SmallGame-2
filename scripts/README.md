@@ -18,6 +18,16 @@
 - `compat [附加目录...]` 校验上版原始交付摘要、固定服磁盘包及附加包，复制到临时目录离线验证。开发时可显式加 `--reuse`，环境、依赖、工具、JAR 和 ZIP 决定复用。交付重新执行。用 `node --test scripts/WorkflowCheck.mjs` 验证脚本，需本机交付和构建产物。
 - `pwsh -NoProfile -File scripts/LiveTest.ps1 -Game 游戏ID -Scene Opening` 默认只显示计划。Opening、Match 可加 `-Replay 日志路径` 离线复核。只有排定固定服时段后才用 `-Run`。客户端场景 Lobby 检查进房，Opening 增加运镜、悬停和开局，Match 增加结算。可指定 -Mode 和 -Timeout。协议场景 Recovery 复连、HotReload 同包重载、Network 增强端延后处理 250 ms、MultiRoom 双房四席、Compatibility 混合接入及同步。协议角色不验证渲染。另验真实操作、具体玩法、线路与恢复。
 
+完整远端包必须含已校验的原始雪城、冰面出生和默认 32 维度。增量包不写容量和主城标记。对用户提供完整包、更新说明及含摘要的验收清单。
+
+## 接口复用统计
+
+开工先用 `rg -F '接口名或游戏 ID' API_REGISTRY.md`，再核对契约和 Issue。候选交付和单独打包都经 Deliver.ps1 校验交付输入后，自动更新[登记表](../API_REGISTRY.md)的 usage 区，保留历史段落。统计不进远程包。缺少能力登记、重复游戏 ID 或未知依赖会阻止后续打包与部署。
+
+- `pwsh -NoProfile -File scripts/Interfaces.ps1` 只核对当前版本，有差异时非零退出。加 `-Write` 仅重生成登记表。需要当前版本的 dist 和源码，无需联网、启动服务或调用交付脚本。
+- [Interfaces.csv](Interfaces.csv) 每行一项。Key 为 Schema 白名单键，First 填首次支持的 rc 序号。未接入项用 #单号和开发中或待开发，接入时替换为真实键并移除已完成的需求行。Function 为简述，Planned 以空格分隔游戏 ID，已声明的游戏自动从计划栏隐藏。Compare 相同的两项以上进入查重列表。
+- 首版、需求进度、候选复用关系和相近用途由维护者核对登记，不从首次使用时间或 Issue 开关状态推断。统计覆盖显式能力，公共房间、PvP、表现等无需声明的行为仍查功能文档。
+
 ## 候选交付
 
 主工作区运行 `pwsh -NoProfile -File scripts/ReleaseCandidate.ps1` 只看计划。保持源码与构建元数据干净并登记 CHANGELOG 版本。

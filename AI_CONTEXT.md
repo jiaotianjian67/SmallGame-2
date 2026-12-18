@@ -5,8 +5,7 @@
 ## 找到基线与代码
 
 - `node scripts/Context.mjs brief` 获取工作区、磁盘对照、待办和上次验证。完整状态用 `status`，精准读取用 `method 类.方法 任务号`，检索用 `refs 词`、`impact 词`。见[脚本用法](scripts/README.md)。交接写明候选、运行服及待验收项。切换工作树时重核，不把 main、开发分支和已部署版本混用。
-- 当前为 0.1.0-rc.40，feature/131-room-pvp，部署和未测状态见 HANDOFF。
-- 上版为 0.1.0-rc.39，fix/76-opening-camera，依赖 rc.38 5731c50。固定服和增强端已升级，见 dist/0.1.0-rc.39/验证记录.md。平台上限 0.1.0。
+- 候选版本以 build.gradle 与 HANDOFF 首段为准。平台上限 0.1.0。对用户只交付含雪城的完整远端 ZIP、中文更新说明、记录与验收清单，摘要放入清单。其余独立产物继续本地归档。
 - `node scripts/Context.mjs find Ownership` 首次建立 Java 声明索引，随后按文件元数据增量更新。结果最多 24 条。索引只做定位，重名用完整相对路径，多行声明、调用方、未收录项用 `rg -n -F '目标' src`。元数据可能失真时用 `find Ownership --force`。
 - `node scripts/Context.mjs read Ownership 5-24 taskA` 每次最多 80 行。为当前对话任务选独有代号，只有相同代号、路径、行区间和内容才跳过输出。每次读取会在本机核算片段摘要。省略代号、追加 `--force` 或换新代号可重读。上下文压缩后若缺原文请重读。缓存仅存于 .local/context，索引不保存源码正文。
 - 先搜入口与测试，再看变更行、调用者和断言。修改后优先 `git diff -U3 -- 文件`，同时核对暂存和新文件。不要循环打印整份源码、历史对话、日志或重复读相同契约。

@@ -9,6 +9,12 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 
 /** Structural checks are shared by imports and command drafts. */
 final class Schema {
+    private static final Set<String> CAPABILITIES = Set.of("core:1","arena:underlay","views:hotbar","arena:patterns","rules:exclude_previous",
+                "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
+                "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
+                "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
+                "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
+                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -121,12 +127,7 @@ final class Schema {
         Set<String> required = new HashSet<>();
         for (var v:m.getAsJsonArray("requires")) {
             String capability=text(v,48,"requires");
-            check(Set.of("core:1","arena:underlay","views:hotbar","arena:patterns","rules:exclude_previous",
-                "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
-                "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
-                "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
-                "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+            check(CAPABILITIES.contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");

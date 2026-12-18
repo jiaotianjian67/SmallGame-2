@@ -8,13 +8,15 @@ final class ArenaGeometry {
     private ArenaGeometry(){}
 
     static int side(JsonObject arena,int players){
-        int side=arena.get("size").getAsInt();
-        if(arena.has("sizeSteps"))for(var raw:arena.getAsJsonArray("sizeSteps")){
+        return stepValue(arena,"sizeSteps","size",players,arena.get("size").getAsInt());
+    }
+    private static int stepValue(JsonObject arena,String table,String value,int players,int fallback){
+        if(arena.has(table))for(var raw:arena.getAsJsonArray(table)){
             var step=raw.getAsJsonObject();
             if(players<step.get("from").getAsInt())break;
-            side=step.get("size").getAsInt();
+            fallback=step.get(value).getAsInt();
         }
-        return side;
+        return fallback;
     }
     static int safeCount(int cells,int reference,int side,int colors){
         if(reference==0||reference==side)return cells;
@@ -23,12 +25,7 @@ final class ArenaGeometry {
     }
     static int radius(JsonObject arena,int total){
         if(!arena.has("radiusSteps"))return arena.has("radius")?arena.get("radius").getAsInt():0;
-        int result=0;
-        for(var raw:arena.getAsJsonArray("radiusSteps")){
-            var step=raw.getAsJsonObject();
-            if(step.get("from").getAsInt()>total)break;
-            result=step.get("radius").getAsInt();
-        }
+        int result=stepValue(arena,"radiusSteps","radius",total,0);
         Schema.check(result>0,"半径表未覆盖开局人数");
         return result;
     }
