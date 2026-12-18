@@ -16,6 +16,17 @@ public final class InsetCheck {
             for(int margin=1;margin<=2;margin++){
                 var b=new Board(2*r+1,1,4,cells,"",r,0,margin);
                 ArenaGeometry.validate(b);
+                int outer=r-margin+1;
+                assert ArenaGeometry.playRadius(b)==outer;
+                for(var cell:cells.keySet()){
+                    int x=cell.x(),z=cell.z();
+                    if(!ArenaGeometry.supported(b,x+.5,z+.5))continue;
+                    assert !ArenaGeometry.rail(x,z,outer);
+                    for(int delta:new int[]{-1,1}){
+                        assert ArenaGeometry.tile(x+delta,z,outer)||ArenaGeometry.rail(x+delta,z,outer);
+                        assert ArenaGeometry.tile(x,z+delta,outer)||ArenaGeometry.rail(x,z+delta,outer);
+                    }
+                }
                 if(r==6){
                     assert !cells.containsKey(new Pos(6,0,1));
                     assert !ArenaGeometry.inside(b,6.4,1.5);

@@ -50,6 +50,14 @@ final class ArenaGeometry {
         return dx*dx+dz*dz<=limit*limit;
     }
     static int limit(Board b){return b.radius()+b.outerMargin()-b.innerMargin();}
+    static int playRadius(Board b){return b.radius()-Math.max(0,b.innerMargin()-1);}
+    static boolean rail(int x,int z,int r){
+        return !tile(x,z,r)&&(tile(x+1,z,r)||tile(x-1,z,r)||tile(x,z+1,r)||tile(x,z-1,r));
+    }
+    static boolean supported(Board b,double x,double z){
+        if(b.innerMargin()==0)return inside(b,x,z);
+        return tile((int)Math.floor(x),(int)Math.floor(z),playRadius(b));
+    }
     // A centre within radius-1 always has a supporting tile: rounding moves
     // the point by at most sqrt(0.5) blocks. Preserve height during a jump.
     static Foot inset(Board board,double x,double y,double z){

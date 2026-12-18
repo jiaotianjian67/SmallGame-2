@@ -27,6 +27,10 @@ public final class ReportCheck {
             assert r.nextRound(null)==null;
             next.add(a,"A",pack);next.replay.add(a);next.ready(a,true,10);
             assert next.ready.contains(a)&&next.replay.isEmpty();
+            next.add(b,"B",pack);next.ready(b,true,11);
+            assert next.countdown>11;
+            next.begin(11);
+            assert next.game!=null&&next.countdown>11;
             assert CameraPath.values().length>=20;
             var paths=new HashSet<List<SpectatorView.Shot>>();
             for(var path:CameraPath.values()){
@@ -57,7 +61,10 @@ public final class ReportCheck {
             var here=new net.minecraft.world.phys.Vec3(512.5,161,.5);
             assert SpectatorView.constrain(board,1,here)==here;
             var fixed=SpectatorView.constrain(board,1,here.add(512,300,512));
-            assert fixed.y<220&&fixed.x<550&&fixed.z<40;
+            assert fixed.y==288&&Math.abs(Math.hypot(fixed.x-512.5,fixed.z-.5)-126)<.001;
+            var high=here.add(128,100,0);
+            assert SpectatorView.constrain(board,1,high)==high;
+            assert SpectatorView.constrain(board,1,high.add(.01,0,0)).x==638.5;
             assert SpectatorView.constrain(board,1,fixed)==fixed;
             UUID c=UUID.randomUUID();
             var three=new Game(pack,List.of(a,b,c),1,123);

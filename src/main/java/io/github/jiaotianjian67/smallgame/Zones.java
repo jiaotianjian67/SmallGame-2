@@ -103,14 +103,14 @@ final class Zones {
         this.config=config;this.board=board;materialSeed=seed;random=new Random(seed);
         for(Pos p:board.cells().keySet()){
             if(board.radius()>0&&Math.hypot(Math.max(0,Math.abs(p.x())-.5),Math.max(0,Math.abs(p.z())-.5))
-                    >ArenaGeometry.limit(board))continue;
+                    >(board.innerMargin()>0?ArenaGeometry.playRadius(board):ArenaGeometry.limit(board)))continue;
             floor.add(p);
             var near=new ArrayList<Pos>();
             for(int d:new int[]{-1,1}){
                 near.add(new Pos(p.x()+d,0,p.z()));
                 near.add(new Pos(p.x(),0,p.z()+d));
             }
-            near.removeIf(q->!board.cells().containsKey(q)||!ArenaGeometry.inside(board,q.x()+.5,q.z()+.5));
+            near.removeIf(q->!board.cells().containsKey(q)||!ArenaGeometry.supported(board,q.x()+.5,q.z()+.5));
             exits.put(p,near);
         }
     }
@@ -122,7 +122,7 @@ final class Zones {
         if(floor.size()<=2)return false;
         var todo=new ArrayDeque<Pos>();
         var seen=new HashSet<Pos>();
-        for(Pos p:floor)if(!p.equals(skip)&&ArenaGeometry.inside(board,p.x()+.5,p.z()+.5)){todo.add(p);break;}
+        for(Pos p:floor)if(!p.equals(skip)&&ArenaGeometry.supported(board,p.x()+.5,p.z()+.5)){todo.add(p);break;}
         while(!todo.isEmpty()){
             var p=todo.removeFirst();
             if(!seen.add(p))continue;
@@ -243,7 +243,7 @@ final class Zones {
         if(!terrain.isEmpty())impacts=landed.keySet();
         var hits=new HashSet<UUID>();
         if(!landed.isEmpty())feet.forEach((id,f)->{
-            if(!ArenaGeometry.inside(board,f.x(),f.z())||!exposed(f.y(),1+height(cell(f.x(),f.z())),config.heightTenths))return;
+            if(!ArenaGeometry.supported(board,f.x(),f.z())||!exposed(f.y(),1+height(cell(f.x(),f.z())),config.heightTenths))return;
             Long start=landed.get(cell(f.x(),f.z()));
             if(start!=null&&sink.shown(id,start))hits.add(id);
         });

@@ -193,6 +193,9 @@ public final class Arenas {
         final List<Packet<? super ClientGamePacketListener>> removedPairs=new ArrayList<>();
         final Deque<Pos> placed = new ArrayDeque<>();
         Iterator<Map.Entry<Pos,String>> build;
+        final Deque<Pos> rails=new ArrayDeque<>();
+        final Map<Pos,BlockState> railOriginals=new HashMap<>();
+        final Deque<Pos> installedRails=new ArrayDeque<>();
         int areaIndex;
         boolean live = true, built;
 
@@ -220,13 +223,19 @@ public final class Arenas {
         // Check the fall corridor too. The extra ring covers cells touched by a player's hitbox.
         boolean checkMargin(int reads) {
             if(board.radius()==0)return true;
-            int limit=board.radius()+board.outerMargin()+1, diameter=2*limit+1;
+            int limit=board.radius()+board.outerMargin()+(board.innerMargin()>0?1:2), diameter=2*limit+1;
             int height=(board.layers()-1)*board.spacing()+8;
             int end=diameter*diameter*height;
             while(areaIndex<end && reads-->0) {
                 int column=areaIndex/height;
                 int x=column%diameter-limit, z=column/diameter-limit, y=4-areaIndex%height;
                 areaIndex++;
+                if(board.innerMargin()>0&&y>0&&ArenaGeometry.rail(x,z,ArenaGeometry.playRadius(board))){
+                    var pos=new Pos(x,y,z);
+                    check(world,at(pos));
+                    if(!world.getBlockState(at(pos)).isAir())throw new IllegalStateException("护栏位置非空");
+                    rails.addLast(pos);
+                }
                 if(!ArenaGeometry.tile(x,z,limit) || ArenaGeometry.tile(x,z,board.radius()) &&
                         y>=-(board.layers()-1)*board.spacing()-(board.underlay().isEmpty()?0:1))continue;
                 BlockPos b=center.offset(x,y,z);
@@ -289,7 +298,7 @@ public final class Arenas {
             }
             int cost=columnCost();
             // Pace only placement. Inspection and rollback retain their original budgets.
-            budget=Math.min(budget,placementBatch(board.cells().size())*cost);
+            if(build.hasNext())budget=Math.min(budget,placementBatch(board.cells().size())*cost);
             while(budget>=cost && build.hasNext()) {
                 var entry=build.next();
                 Pos p=entry.getKey();
@@ -303,13 +312,33 @@ public final class Arenas {
                 block(p,entry.getValue());
                 budget-=cost;
             }
-            built=!build.hasNext();
+            if(build.hasNext())return false;
+            // The floor and its temporary collision ring share the same write allowance.
+            while(budget-->0&&!rails.isEmpty()){
+                var pos=rails.removeFirst();
+                var block=at(pos);
+                var old=world.getBlockState(block);
+                if(!old.isAir())throw new IllegalStateException("护栏位置遭修改");
+                railOriginals.put(pos,old);
+                installedRails.addLast(pos);
+                put(world,block,Blocks.BARRIER.defaultBlockState());
+            }
+            built=rails.isEmpty();
             return built;
         }
         int columnCost(){return bases.isEmpty()?(supports.isEmpty()?1:2):3;}
         boolean clean(int budget) {
             if(board.islandBoundary()>0||board.perimeter()||board.size()>25&&!board.starts().isEmpty())budget=Math.min(budget,128);
             live=false;
+            while(budget>0&&!installedRails.isEmpty()){
+                var pos=installedRails.getLast();
+                var block=at(pos);
+                var state=world.getBlockState(block);
+                if(!state.is(Blocks.BARRIER)&&state!=railOriginals.get(pos))throw new IllegalStateException("护栏遭修改");
+                put(world,block,railOriginals.get(pos));
+                installedRails.removeLast();
+                budget--;
+            }
             int cost=columnCost();
             while(budget>=cost && !placed.isEmpty()) {
                 Pos p=placed.getLast();
@@ -321,7 +350,7 @@ public final class Arenas {
                 placed.removeLast();
                 budget-=cost;
             }
-            return placed.isEmpty();
+            return installedRails.isEmpty()&&placed.isEmpty();
         }
         @Override public void sound(Pos pos,String sound) {
             require(pos);
@@ -645,7 +674,7 @@ public final class Arenas {
         var b=field.board;
         var c=field.center;
         double x=p.getX()-c.getX(),y=p.getY()-c.getY(),z=p.getZ()-c.getZ();
-        if(!ArenaGeometry.inside(b,x,z)||y<1){
+        if(!ArenaGeometry.supported(b,x,z)||y<1){
             var target=ArenaGeometry.inset(b,x,y,z);
             var tile=new Pos((int)Math.floor(target.x()),0,(int)Math.floor(target.z()));
             var floor=field.at(tile);
@@ -659,7 +688,7 @@ public final class Arenas {
         }
         // Private, low-rate boundary hint, independent of the gameplay overlays.
         if(field.world.getGameTime()%10!=0)return;
-        double radius=ArenaGeometry.limit(b),distance=Math.hypot(x-.5,z-.5);
+        double radius=ArenaGeometry.playRadius(b)+.5,distance=Math.hypot(x-.5,z-.5);
         if(distance<radius-1.5)return;
         p.connection.send(new net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket(
             ParticleTypes.END_ROD,false,false,c.getX()+.5+(x-.5)*radius/distance,c.getY()+1.4,
@@ -674,7 +703,7 @@ public final class Arenas {
         if(field!=null && field.live && field.built && field.board.islandBoundary()>0 && field.participants.contains(p.getUUID())){
             double dx=p.getX()-c.getX()-.5,dz=p.getZ()-c.getZ()-.5;
             double distance=Math.hypot(dx,dz);
-            if(distance>field.board.islandBoundary()){
+            if(distance>field.board.islandBoundary()+1){
                 double scale=(field.board.islandBoundary()-.05)/distance;
                 if(!p.teleportTo(field.world,c.getX()+.5+dx*scale,p.getY(),c.getZ()+.5+dz*scale,
                         Set.of(net.minecraft.world.entity.Relative.DELTA_Y),p.getYRot(),p.getXRot(),false))
@@ -683,7 +712,7 @@ public final class Arenas {
         }
         boolean constrained=field!=null && field.live && field.built && field.board.radius()>0 && field.participants.contains(p.getUUID());
         if(constrained&&field.board.innerMargin()>0)enforceInset(p,field);
-        else if(constrained&&!ArenaGeometry.inside(field.board,p.getX()-c.getX(),p.getZ()-c.getZ())) {
+        else if(constrained&&Math.hypot(p.getX()-c.getX()-.5,p.getZ()-c.getZ()-.5)>ArenaGeometry.limit(field.board)+1) {
             double dx=p.getX()-c.getX()-.5,dz=p.getZ()-c.getZ()-.5;
             double scale=(field.board.radius()+field.board.outerMargin()-.05)/Math.hypot(dx,dz);
             if(!p.teleportTo(field.world,c.getX()+.5+dx*scale,p.getY(),c.getZ()+.5+dz*scale,

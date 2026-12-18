@@ -19,6 +19,11 @@ function Test-Phases([string]$text,[string]$room,[string]$revision){
     if(!$start.Success -or !$hold.Success -or !$play.Success -or $hold.Index -le $start.Index -or $play.Index -le $hold.Index){throw '阶段或开局修订不符'}
     $t=[long]$start.Groups[1].Value
     if(!$Replay -and (!$construction.Success -or [long]$construction.Groups[1].Value -ge $t)){throw '未确认运镜前分批建场'}
+    if(!$Replay){
+        $build=[regex]::Match($text,"Construction $key tick=(\d+) columns=\d+ countdownEnd=(\d+)")
+        $ready=[regex]::Match($text,"SceneReady $key tick=(\d+)")
+        if(!$build.Success -or !$ready.Success -or [long]$ready.Groups[1].Value -gt $t -or [long]$build.Groups[2].Value -gt $t){throw '未确认场地就绪与倒计时均先于运镜完成'}
+    }
     if([long]$hold.Groups[1].Value -ne ($t+120) -or [long]$hold.Groups[2].Value -ne ($t+180) -or
        [long]$play.Groups[1].Value -ne ($t+180) -or [long]$start.Groups[2].Value -ne ($t+180)){throw '阶段时钟不符'}
     if($Scene -eq 'Match'){

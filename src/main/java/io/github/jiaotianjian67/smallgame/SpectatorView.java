@@ -47,12 +47,11 @@ final class SpectatorView {
 
     static Vec3 constrain(Api.Board b,int slot,Vec3 point){
         double cx=512*slot+.5,cz=.5,x=point.x-cx,z=point.z-cz;
-        double limit=b.radius()>0?b.radius()+b.outerMargin():b.size()*.5;
-        double distance=b.radius()>0?Math.hypot(x,z):Math.max(Math.abs(x),Math.abs(z));
-        double low=160-(b.layers()-1)*b.spacing()-2;
-        double high=160+Math.max(12,b.size()*.75);
+        double limit=128;
+        double distance=Math.hypot(x,z);
+        double low=32,high=288;
         if(distance<=limit&&point.y>=low&&point.y<=high)return point;
-        double scale=distance<=limit?1:(limit-.25)/distance;
+        double scale=distance<=limit?1:(limit-2)/distance;
         return new Vec3(cx+x*scale,Math.clamp(point.y,low,high),cz+z*scale);
     }
 
@@ -68,7 +67,7 @@ final class SpectatorView {
         p.setGameMode(GameType.SPECTATOR);
         if(!p.isSpectator())throw new IllegalStateException("无法切换旁观模式");
         move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
-        attach(p);
+        if(r.returnAt==0)attach(p);
     }
 
     // Construction uses only the packet camera. Feet stay on the preparation platform.
@@ -97,7 +96,7 @@ final class SpectatorView {
             var feet=shot.eye.subtract(0,p.getEyeHeight(),0);
             if(p.level()!=r.matchLevel||p.position().distanceToSqr(feet)>.001)
                 move(p,r,feet,shot.yaw,shot.pitch);
-            if(held(now)||r.game!=null&&r.game.search!=null&&now<r.returnAt)return false;
+            if(held(now))return false;
             detach(p);
             return true;
         }

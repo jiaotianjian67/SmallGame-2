@@ -122,7 +122,7 @@ final class Timers {
 
     void update(ServerPlayer p,Room r,long now){
         UUID id=p.getUUID();
-        if(r!=null&&r.opening!=null&&r.opening.hovering()){
+        if(r!=null&&(r.opening!=null?r.opening.hovering():r.building&&r.countdown>now)){
             clearOverlay(p);
             remove(grants,id);
             countdown(p,r,now,true,r.countdown);

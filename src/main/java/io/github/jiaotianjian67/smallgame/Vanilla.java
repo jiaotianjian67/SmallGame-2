@@ -122,7 +122,8 @@ final class Vanilla {
                 int slot=switch(b.action()){
                     case "back"->45;
                     case "lobby","cancel"->52;
-                    case "directory"->49;
+                    case "directory"->v.page().equals("result")?45:49;
+                    case "again"->49;
                     case "exit","leave"->53;
                     default->28+(i/7)*9+i++%7;
                 };

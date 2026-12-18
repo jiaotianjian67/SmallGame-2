@@ -229,8 +229,15 @@ final class Pages {
                         f("capture"+index,index==0?"连击":"捕捉",line));
                     index++;
                 }
-                buttons.add(b("再来一局","again","slime_ball"));
-                buttons.add(b("游戏大厅","detail "+report.room().split(":")[0],"compass"));
+                if(r!=null&&r.returnAt>platform.now){
+                    buttons.add(b("游戏面板","directory","compass"));
+                    buttons.add(b(r.queuedReady.contains(id)?"已预约下一局":"再来一局","again","nether_star"));
+                    buttons.add(b("离开房间","leave","barrier"));
+                    deadline=r.returnAt;
+                }else{
+                    buttons.add(b("再来一局","again","slime_ball"));
+                    buttons.add(b("游戏大厅","detail "+report.room().split(":")[0],"compass"));
+                }
             }
             case "confirm"->{
                 boolean switching=s.pending.startsWith("join ");
@@ -250,7 +257,7 @@ final class Pages {
             }
             default->{return null;}
         }
-        if(!s.page.equals("lobby")&&!s.page.equals("hud"))
+        if(!s.page.equals("lobby")&&!s.page.equals("hud")&&!(s.page.equals("result")&&r!=null&&r.returnAt!=0))
             buttons.add(b("返回上一层","back","arrow"));
         if(r!=null&&Wire.enhanced(p)&&!s.page.equals("confirm")&&!r.building&&!r.finished&&deadline==0)
             deadline=r.game==null?r.countdown:r.game.alive(id)?r.game.deadline():0;
