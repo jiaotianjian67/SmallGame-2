@@ -60,7 +60,7 @@ final class Territory {
         keys(spec,"policy teams duration");
         check(Set.of("neutral","steal","fade").contains(str(spec,"policy")),"领地归属策略非法");
         exact(spec,"duration",20,72000);
-        check(exact(spec,"teams",0,4)!=1,"队伍数用0表示个人");
+        check(exact(spec,"teams",-1,4)!=1,"队伍数用0表示个人，-1自动");
     }
     Territory(JsonObject arena,JsonObject rules,String mode,List<UUID> players,Map<Pos,String> floor){
         var spec=arena.getAsJsonObject("territory");
@@ -76,7 +76,7 @@ final class Territory {
         cells=Set.copyOf(floor.keySet());
         var settings=rules.getAsJsonArray("modes").asList().stream().map(JsonElement::getAsJsonObject)
             .filter(m->str(m,"id").equals(mode)).findFirst().orElseThrow().getAsJsonObject("territory");
-        teams=Math.min(seats.size(),settings.get("teams").getAsInt());
+        teams=teamCount(settings.get("teams").getAsInt(),seats.size());
         duration=settings.get("duration").getAsInt();
         String policy=str(settings,"policy");
         steal=policy.equals("steal");
@@ -95,6 +95,18 @@ final class Territory {
             list.add(pos);
         }
         return List.copyOf(list);
+    }
+    static int teamCount(int configured,int n){
+        return configured==-1?(n<=5?2:n<=8?3:4):Math.min(n,configured);
+    }
+    String share(UUID id){
+        return String.format(Locale.ROOT,"%.1f%%",100.0*points(id)/cells.size());
+    }
+    int lead(UUID id){
+        int best=0;
+        for(UUID other:seats)if(!gone.contains(other)&&owner(other)!=owner(id))
+            best=Math.max(best,points(other));
+        return points(id)-best;
     }
     int owner(UUID id){int i=seats.indexOf(id);return teams==0?i:i%teams;}
     int points(UUID id){return scores[owner(id)];}

@@ -27,7 +27,7 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
             return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
                 outcome,"第 "+game.rank(id)+" 名",game.score(id)/20.0+" 秒",
                 "占领 "+t.points(id)+" 格",win?Result.WIN:Result.LOSS,
-                List.of("贡献 "+t.contributions[t.seats.indexOf(id)]+" 次"));
+                List.of("贡献 "+t.contributions[t.seats.indexOf(id)]+" 次","占比 "+t.share(id)+" · 净领先 "+t.lead(id)));
         }
         if(game.landing!=null){
             var p=game.landing.player(id);

@@ -103,7 +103,7 @@ final class SearchRound {
     boolean copy(int i,Shape source){
         if(!hiding(i)||finish>=0||source==null)return false;
         Seat s=seats[i];
-        if(s.copied||s.fixed!=null)return false;
+        if(s.copied||s.fixed!=null||source.equals(s.shape))return false;
         s.shape=source;
         s.copied=tick>=700;
         return true;

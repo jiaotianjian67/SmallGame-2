@@ -31,7 +31,8 @@ public final class SearchCheck {
             advance(r,699);
             assert r.inspect(a,b,false,1,true)==Hit.REJECT;
             advance(r,700);
-            assert !r.view(a,b).marked()&&r.copy(b,wood)&&!r.copy(b,wood);
+            assert !r.view(a,b).marked()&&!r.copy(b,wood)&&!r.seats[b].copied;
+            assert r.copy(b,new Shape("spruce_log","y"))&&!r.copy(b,wood);
             assert r.boost(b)&&!r.boost(b)&&r.ring(b)&&!r.ring(b);
             assert r.decoy(b,p,true)&&r.inspect(a,b,true,3,true)==Hit.DECOY;
             assert r.inspect(a,b,false,3,true)==Hit.REJECT;

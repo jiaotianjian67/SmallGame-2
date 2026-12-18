@@ -30,6 +30,10 @@ public final class TerritoryCheck {
         }
     }
     public static void main(String[] args)throws Exception{
+        for(int n=2;n<=16;n++){
+            assert Territory.teamCount(-1,n)==(n<=5?2:n<=8?3:4);
+            assert Territory.teamCount(4,n)==Math.min(n,4);
+        }
         var root=Files.createTempDirectory("territory");
         var packs=new Packs(root);
         packs.reload();
@@ -45,6 +49,7 @@ public final class TerritoryCheck {
             var pack=packs.all().values().iterator().next();
             var game=new Game(pack,ids,0,1);
             var t=game.territory;
+            assert t.share(ids.getFirst()).equals("0.0%")&&t.lead(ids.getFirst())==0;
             ArenaGeometry.validate(game.board());
             assert t.cells.size()==(side==51?1961:2025);
             assert new Game(pack,ids.subList(0,2),0,1).board().size()==21;

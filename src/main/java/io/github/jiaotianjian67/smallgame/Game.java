@@ -434,6 +434,10 @@ public final class Game {
             if(visible.equals("eliminated") && !eliminated.containsKey(player)) continue;
             String id=str(f,"id");
             String value=territory!=null&&id.equals("points")?""+territory.points(player):
+                territory!=null&&id.equals("countdown")?Math.max(0,(limit-now+19)/20)+" 秒":
+                territory!=null&&id.equals("share")?territory.share(player):
+                territory!=null&&id.equals("lead")?""+territory.lead(player):
+                territory!=null&&id.equals("standing")?"第"+rank(player)+"名 · "+territory.share(player)+" · 差"+territory.lead(player):
                 territory!=null&&id.equals("remaining")?""+(territory.cells.size()-territory.owners.size()):
                 (territory!=null||landing!=null)&&id.equals("rank")?""+rank(player):
                 territory!=null&&id.equals("color")?names.get(territory.colors.get(territory.owner(player))):

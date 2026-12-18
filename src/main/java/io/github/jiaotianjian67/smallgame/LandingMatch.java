@@ -8,7 +8,7 @@ import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** 桥接房间局部坐标与池面坐标。每席每刻只采一个服务端样本。 */
 final class LandingMatch {
-    static final Set<String> FIELDS=Set.of("points","lives","remaining","attempt","side","rank","streak","sequence");
+    static final Set<String> FIELDS=Set.of("points","lives","remaining","attempt","side","rank","streak","sequence","progress");
     final List<UUID> seats;
     final LandingRound round;
     final int size,height,half,width;
@@ -108,6 +108,7 @@ final class LandingMatch {
             case "lives" -> p.lives<0?"不限":""+p.lives;
             case "remaining" -> ""+round.remaining();
             case "attempt" -> p.air?"空中":Math.max(0,(p.due-tick+19)/20)+" 秒";
+            case "progress" -> "第"+p.attempt+"次 · 连中"+p.streak+" · "+(p.air?"空中":Math.max(0,(p.due-tick+19)/20)+"秒");
             case "sequence" -> ""+p.attempt;
             case "streak" -> ""+p.streak;
             case "side" -> List.of("北","东","南","西").get(p.side.ordinal());

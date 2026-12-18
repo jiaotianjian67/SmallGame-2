@@ -88,3 +88,5 @@ node scripts/Workflow.mjs T3 通过（.local/checks/1797514097910-27728）。搭
 
 dev.3 #119 同侧回台按席独占，#129 大街区限单层。LandingCheck、LandingPackCheck、EnclosedPackCheck 离线通过，未验双端。
 dev.3 #125–130 SearchRound 为内存规则，SearchCheck 30 组通过。未接入伪装包加载、碰撞、网络和声音。
+
+dev.3 修复高台断线回房上界、同款外观误扣，增加合并视图和领地自动队数。尚未验双端。

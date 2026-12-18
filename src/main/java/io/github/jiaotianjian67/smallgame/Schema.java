@@ -284,7 +284,7 @@ final class Schema {
             if (row.has("region")) check(Set.of("left","right").contains(str(row,"region")),
                 "views.fields.region 应为 left 或 right");
             String key=str(row,"id");
-            check(fields.add(key) && (Set.of("alive","time","target").contains(key)||variables.contains(key)||a.has("territory")&&Set.of("points","remaining","rank","color").contains(key)||a.has("landing")&&LandingMatch.FIELDS.contains(key)||data.getAsJsonObject("rules").has("targets")&&key.equals("points")), "非法或重复字段 "+key);
+            check(fields.add(key) && (Set.of("alive","time","target").contains(key)||variables.contains(key)||a.has("territory")&&Set.of("points","remaining","rank","color","countdown","share","lead","standing").contains(key)||a.has("landing")&&LandingMatch.FIELDS.contains(key)||data.getAsJsonObject("rules").has("targets")&&key.equals("points")), "非法或重复字段 "+key);
             str(row,"label");
         }
         check(fields.containsAll(Set.of("target","alive","time")) && fields.size()<=8, "HUD 必须有 target, alive, time，总数不超过 8");
@@ -415,7 +415,7 @@ final class Schema {
         }
         check(required.contains("room:modes"),"缺少 room:modes");
         var modes=rules.getAsJsonArray("modes");
-        check(modes.size()>=1 && modes.size()<=5,"模式数量须为 1–5");
+        check(modes.size()>=1 && modes.size()<=(arena.has("territory")?10:5),"领地模式数量须为 1–10，其他模式须为 1–5");
         Set<String> ids=new HashSet<>(),labels=new HashSet<>();
         boolean grants=false;
         for(var raw:modes){
