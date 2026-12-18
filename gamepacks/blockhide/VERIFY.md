@@ -1,5 +1,12 @@
 # 验证记录
 
+## rc.48 固定服辅助验收
+
+主对话回传，核心 533B97D0，原包 2d770a6f。开局修订核对见主工程 .local/live 下 b09f635d-2e74-486f-ba4f-f734baef6276 和 c93fcb50-f228-4bbf-9694-cf753bfd0185 的 assertions.txt。以下专项结果由主对话另行确认。
+
+- 一轮混合客户端、一轮两台未安装 SmallGame 的客户端，临时测试模组调用原版 pickBlockOrEntity。增强端和原版分别担任躲藏者时均测得 isInvisible=true，近身方块模型 1 个，第三格持物模型分别为 smallgame:tool_2 和 minecraft:air。
+- 原版选取白色羊毛成功。双方重复选取提示同款，原版第 1 槽右键也返回同款提示。未覆盖真人物理按键、实际画面、全部槽位、感染和重连。以下离线记录按当时范围保留。
+
 ## rc.48 输入与显示离线复核
 
 核心 cac72b7，tests/runtime.ps1 -Core <主工程> -JavaHome <JDK25> -Rc48 通过。candidate-01 与交付 ZIP 摘要相同。额外将该提交的 SearchCheck 按原路径包名编译并以 -ea 在交付 JAR 上执行通过。
