@@ -100,6 +100,8 @@ public final class SupplyCheck {
         var notice=SupplyRuntime.Notice.merge(null,"第一项",20);
         assert SupplyRuntime.Notice.merge(notice,"第二项",20).text().equals("第一项 · 第二项");
         assert SupplyRuntime.Notice.merge(notice,"第二项",21).text().equals("第二项");
+        assert SupplyRuntime.Notice.merge(null,"物".repeat(91)+"§a物资×12",20).text().equals("物".repeat(91)+"§r…");
+        assert SupplyRuntime.Notice.merge(null,"🎁".repeat(97),20).text().equals("🎁".repeat(92)+"§r…");
         var invalidStats=new int[11];
         invalidStats[10]=-1;
         try{MatchReport.supplies(invalidStats);throw new AssertionError();}catch(IllegalArgumentException expected){}

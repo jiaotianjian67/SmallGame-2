@@ -46,8 +46,11 @@ final class SupplyRuntime implements SupplyClock.Sink {
     record Notice(String text,long until){
         static Notice merge(Notice old,String next,long tick){
             String value=old!=null&&old.until==tick+40?old.text+" · "+next:next;
-            if(value.codePointCount(0,value.length())>96)
-                value=value.substring(0,value.offsetByCodePoints(0,92))+"§r…";
+            if(value.codePointCount(0,value.length())>96){
+                int end=value.offsetByCodePoints(0,92);
+                if(value.charAt(end-1)=='§')end--;
+                value=value.substring(0,end)+"§r…";
+            }
             return new Notice(value,tick+40);
         }
     }
