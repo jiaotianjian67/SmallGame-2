@@ -112,7 +112,7 @@ public final class Game {
             limit=start+supply.survival.duration()+(soloGoal()?0:supply.survival.overtime());
         targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
         landing=arena.has("landing")?new LandingMatch(arena,rules,mode.id(),players,floor):null;
-        territory=arena.has("territory")?new Territory(arena,rules,mode.id(),players,floor):null;
+        territory=arena.has("territory")?new Territory(arena,rules,mode.id(),players,floor,seed):null;
         if(territory!=null){
             circle=territory.radius;
             starts=territory.starts();
@@ -356,7 +356,7 @@ public final class Game {
             for(var e:feet.entrySet())if(e.getValue().y()<-2)eliminate(e.getKey(),now,"越界");
             var active=new HashSet<>(roster);
             active.removeAll(eliminated.keySet());
-            territory.step(Math.toIntExact(now-start),active,effects);
+            territory.step(Math.toIntExact(now-start),active,effects,feet);
             done=territory.ended;
             if(done){
                 champions=territory.winners;
@@ -434,6 +434,7 @@ public final class Game {
             if(visible.equals("eliminated") && !eliminated.containsKey(player)) continue;
             String id=str(f,"id");
             String value=territory!=null&&id.equals("points")?""+territory.points(player):
+                territory!=null&&id.equals("event")?(territory.tools==null?"无":territory.tools.event.label):
                 territory!=null&&id.equals("countdown")?Math.max(0,(limit-now+19)/20)+" 秒":
                 territory!=null&&id.equals("share")?territory.share(player):
                 territory!=null&&id.equals("lead")?""+territory.lead(player):

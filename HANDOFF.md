@@ -90,3 +90,5 @@ dev.3 #119 同侧回台按席独占，#129 大街区限单层。LandingCheck、L
 dev.3 #125–130 SearchRound 为内存规则，SearchCheck 30 组通过。未接入伪装包加载、碰撞、网络和声音。
 
 dev.3 修复高台断线回房上界、同款外观误扣，增加合并视图和领地自动队数。尚未验双端。
+
+dev.3 #97 #98 首批单槽拾取、范围合并及调度。TerritoryCheck、HandsCheck、OverlayCheck 离线通过。未含投射、冲刺、冰面和节日装饰，未实机。

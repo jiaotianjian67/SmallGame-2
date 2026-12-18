@@ -378,3 +378,5 @@ rules.json 示例
 跳台每侧两排，宽 max(3,ceil(人数/2))，同侧各席独占回台点。可选视图 rank、sequence、streak 为名次、尝试序号、连中数。单层 enclosure 奇数边长 27–39 需追加 arena:large_enclosure，保留 3200 格总预算，每房每刻最多 128 写。
 
 领地支持 1–10 模式。teams=-1 按 2–5/6–8/9–16 人分 2/3/4 队，显式 2–4 队以人数为上限，可另列模式供房主切换。countdown 为剩余秒，share 占比，lead 与最佳对手分差，standing 合并名次、占比、差值。高台 progress 合并尝试序号、连中及本次倒计时。HUD 仍限 8 项。
+
+领地争夺模式可声明 territory.festival 为 party 或 winter 并同时要求 items:area_tools 和 rules:area_events。每 160 刻刷新，上限 8，同格席序唯一领取，第二槽右键，成功后冷却 40 刻。每次至多 25 格按玩家与格中心距离仲裁。每 400 刻调度 120 刻互斥事件，最后 200 刻固定冲刺，event 视图显示名称。拾取点同房每五刻最多 16 粒子。

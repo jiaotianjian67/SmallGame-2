@@ -20,6 +20,7 @@ final class Territory {
     final NavigableMap<Integer,Set<Pos>> expiry=new TreeMap<>();
     final Map<UUID,Hit> inputs=new LinkedHashMap<>();
     final Map<Pos,String> pending=new LinkedHashMap<>();
+    final AreaTools tools;
     final int[] scores;
     final int[] contributions;
     final Set<UUID> gone=new HashSet<>();
@@ -57,12 +58,13 @@ final class Territory {
         check(set.size()>max&&set.size()<=17&&palette.keySet().containsAll(set),"缺少领地色板");
     }
     static void validateMode(JsonObject spec){
-        keys(spec,"policy teams duration");
+        keys(spec,"policy teams duration festival");
+        if(spec.has("festival"))check(Set.of("party","winter").contains(str(spec,"festival"))&&str(spec,"policy").equals("steal"),"活动需争夺规则");
         check(Set.of("neutral","steal","fade").contains(str(spec,"policy")),"领地归属策略非法");
         exact(spec,"duration",20,72000);
         check(exact(spec,"teams",-1,4)!=1,"队伍数用0表示个人，-1自动");
     }
-    Territory(JsonObject arena,JsonObject rules,String mode,List<UUID> players,Map<Pos,String> floor){
+    Territory(JsonObject arena,JsonObject rules,String mode,List<UUID> players,Map<Pos,String> floor,long seed){
         var spec=arena.getAsJsonObject("territory");
         seats=List.copyOf(players);
         colors=spec.getAsJsonArray("colors").asList().stream().map(c->"minecraft:"+c.getAsString()).toList();
@@ -82,6 +84,7 @@ final class Territory {
         steal=policy.equals("steal");
         fade=policy.equals("fade")?300:0;
         full=policy.equals("neutral");
+        tools=settings.has("festival")?new AreaTools(this,str(settings,"festival").equals("winter"),seed):null;
         scores=new int[teams==0?seats.size():teams];
         contributions=new int[seats.size()];
     }
@@ -111,10 +114,13 @@ final class Territory {
     int owner(UUID id){int i=seats.indexOf(id);return teams==0?i:i%teams;}
     int points(UUID id){return scores[owner(id)];}
     boolean offer(UUID id,Pos p,double distance){
-        if(ended||!seats.contains(id)||gone.contains(id)||!cells.contains(p)||distance<0||!Double.isFinite(distance))return false;
+        if(ended||tools!=null&&tools.queued.containsKey(id)||!seats.contains(id)||gone.contains(id)||!cells.contains(p)||distance<0||!Double.isFinite(distance))return false;
         return inputs.putIfAbsent(id,new Hit(id,p,distance))==null;
     }
     List<Change> step(int tick,Set<UUID> active,Effects effects){
+        return step(tick,active,effects,Map.of());
+    }
+    List<Change> step(int tick,Set<UUID> active,Effects effects,Map<UUID,Foot> feet){
         if(ended||tick<=now)return List.of();
         now=tick;
         var touched=new LinkedHashSet<Pos>();
@@ -126,10 +132,11 @@ final class Territory {
             owners.forEach((cell,who)->{if(who==owner(id))touched.add(cell);});
         var nearest=new HashMap<Pos,Hit>();
         var tied=new HashSet<Pos>();
-        for(Hit hit:inputs.values()){
+        for(Hit hit:tools==null?inputs.values():tools.expand(tick,active,feet,touched)){
             if(!active.contains(hit.seat))continue;
             Pos cell=hit.cell;
             int prior=owners.getOrDefault(cell,-1);
+            if(prior!=-1&&tools!=null&&tools.protectedAt(cell)&&!touched.contains(cell))continue;
             if(prior!=-1&&!steal&&!touched.contains(cell)&&prior!=owner(hit.seat))continue;
             Hit best=nearest.get(cell);
             if(best==null||hit.distance<best.distance){
@@ -151,6 +158,10 @@ final class Territory {
                 expiry.computeIfAbsent(tick+fade,k->new HashSet<>()).add(p);
             }
             if(next==old)continue;
+            if(tools!=null){
+                tools.locks.remove(p);
+                if(best!=null&&tools.shield.getOrDefault(best.seat,0)>tick)tools.locks.put(p,tick+100);
+            }
             if(old>=0)scores[old]--;
             if(next>=0){
                 scores[next]++;
@@ -168,6 +179,7 @@ final class Territory {
         }
         ended=tick>=duration||full&&owners.size()==cells.size()||active.size()<2;
         if(ended){
+            if(tools!=null)tools.clear();
             int top=active.stream().mapToInt(this::points).max().orElse(-1);
             winners=seats.stream().filter(id->active.contains(id)&&points(id)==top).toList();
         }

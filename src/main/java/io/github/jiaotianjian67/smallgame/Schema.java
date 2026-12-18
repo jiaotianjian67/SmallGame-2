@@ -126,7 +126,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:territory","items:floor_tool","rules:territory","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
+                "targets:effects","targets:events","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:territory","items:floor_tool","rules:territory","items:area_tools","rules:area_events","arena:material_stages","rules:zones","effects:zone_projection","rules:survival_goal").contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -284,7 +284,7 @@ final class Schema {
             if (row.has("region")) check(Set.of("left","right").contains(str(row,"region")),
                 "views.fields.region 应为 left 或 right");
             String key=str(row,"id");
-            check(fields.add(key) && (Set.of("alive","time","target").contains(key)||variables.contains(key)||a.has("territory")&&Set.of("points","remaining","rank","color","countdown","share","lead","standing").contains(key)||a.has("landing")&&LandingMatch.FIELDS.contains(key)||data.getAsJsonObject("rules").has("targets")&&key.equals("points")), "非法或重复字段 "+key);
+            check(fields.add(key) && (Set.of("alive","time","target").contains(key)||variables.contains(key)||a.has("territory")&&Set.of("points","remaining","rank","color","countdown","share","lead","standing","event").contains(key)||a.has("landing")&&LandingMatch.FIELDS.contains(key)||data.getAsJsonObject("rules").has("targets")&&key.equals("points")), "非法或重复字段 "+key);
             str(row,"label");
         }
         check(fields.containsAll(Set.of("target","alive","time")) && fields.size()<=8, "HUD 必须有 target, alive, time，总数不超过 8");
@@ -521,7 +521,9 @@ final class Schema {
             for(var item:r.getAsJsonArray("modes")){
                 var mode=item.getAsJsonObject();
                 keys(mode,"id label description territory");
-                Territory.validateMode(mode.getAsJsonObject("territory"));
+                var territory=mode.getAsJsonObject("territory");
+                Territory.validateMode(territory);
+                if(territory.has("festival"))check(required.containsAll(Set.of("items:area_tools","rules:area_events")),"活动模式缺少道具与事件能力");
             }
         }
         if(arena.has("landing")){

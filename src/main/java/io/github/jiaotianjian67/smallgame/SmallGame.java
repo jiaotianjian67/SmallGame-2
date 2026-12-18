@@ -391,6 +391,12 @@ final class Platform {
             return;
         }
         if(playing && p.getInventory().getSelectedSlot()!=8){
+            if(r.game.territory!=null){
+                if(sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND&&p.getInventory().getSelectedSlot()==1
+                    &&r.game.territory.tools!=null&&!r.finished&&MatchItems.present(r,p.getUUID())&&p.level()==r.matchLevel
+                    &&p.containerMenu==p.inventoryMenu&&!p.isSpectator())r.game.territory.tools.use(p.getUUID());
+                return;
+            }
             if(r.game.landing!=null){
                 if(sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND&&r.game.alive(p.getUUID())
                     &&p.containerMenu==p.inventoryMenu&&p.level()==r.matchLevel)
@@ -1014,6 +1020,18 @@ final class Platform {
         if(r.wolves!=null)advanceTargets(r);
         if(r.supplies!=null)r.supplies.before(now,feet);
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
+        if(r.game.territory!=null&&r.game.territory.tools!=null){
+            var tools=r.game.territory.tools;
+            var center=Arenas.center(r.slot);
+            for(UUID id:feet.keySet()){
+                var viewer=player(id);
+                if(viewer==null||viewer.level()!=r.matchLevel)continue;
+                display(viewer);
+                if(now%5==0)for(var cell:tools.drops.keySet())
+                    r.matchLevel.sendParticles(viewer,net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,false,false,
+                        center.getX()+cell.x()+.5,center.getY()+1.35,center.getZ()+cell.z()+.5,2,.1,.1,.1,0);
+            }
+        }
         if(r.game.landing!=null&&!r.game.done())resetLanding(r);
         if(r.supplies!=null){
             if(r.game.done()){r.supplies.close();r.supplies=null;}

@@ -23,6 +23,8 @@ public final class TerritoryCheck {
                         .replace("arena:underlay","arena:territory\",\"rules:territory\",\"items:floor_tool\",\"room:modes")
                         .replace("\"max\": 8","\"max\": 4");
                 };
+                if(policy.equals("party"))body=body.replace("rules:territory","rules:territory\",\"items:area_tools\",\"rules:area_events")
+                    .replace("\"policy\":\"party\"","\"policy\":\"steal\",\"festival\":\"party\"");
                 zip.putNextEntry(new ZipEntry(part+".json"));
                 zip.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 zip.closeEntry();
@@ -41,6 +43,35 @@ public final class TerritoryCheck {
         var ids=List.of(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());
         var sink=new PacksCheck.Stub();
         var cell=new Pos(0,0,0);
+        write(path,"square",45,"party",-1);
+        var first=packs.reload();
+        assert packs.all().size()==1:first;
+        var party=new Game(packs.all().values().iterator().next(),ids,0,1);
+        var board=party.territory;
+        var tools=board.tools;
+        var a=ids.get(0);
+        var b=ids.get(1);
+        var f=new Foot(.5,1,.5,true);
+        var feet=Map.of(a,f,b,f);
+        tools.drops.put(cell,AreaTools.Tool.BUCKET);
+        party.tick(1,feet,sink);
+        assert tools.held.size()==1&&tools.use(a)&&!tools.use(a)&&!board.offer(a,cell,0);
+        assert board.offer(b,cell,.25);
+        party.tick(2,feet,sink);
+        assert board.owners.size()==24&&!board.owners.containsKey(cell)&&board.points(a)==24;
+        tools.held.put(a,AreaTools.Tool.BRUSH);
+        assert !tools.use(a);
+        var last=AreaTools.Event.NONE;
+        for(int tick=3;tick<=2400;tick++){
+            party.tick(tick,feet,sink);
+            assert tools.drops.size()<=8;
+            if(tick%400==0&&tick<2200){
+                assert tools.event!=AreaTools.Event.NONE&&tools.event!=last;
+                last=tools.event;
+            }
+            if(tick>=2200&&tick<2400)assert tools.event==AreaTools.Event.FINAL;
+        }
+        assert party.done()&&tools.drops.isEmpty()&&tools.held.isEmpty();
         for(String shape:List.of("circle","square"))for(String policy:List.of("neutral","steal","fade")){
             int side=shape.equals("circle")?51:45;
             write(path,shape,side,policy,0);
