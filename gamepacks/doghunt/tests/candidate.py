@@ -15,7 +15,7 @@ src=here.parent/"src"
 dest=here.parent/"releases/1.1.0/candidate-01"
 dist=root/"dist/0.1.0-rc.40"
 old=dist/"smallgame-0.1.0-rc.40.jar"
-jar=root/".local/checks/agile-145/core.jar"
+jar=root/".local/checks/wolf-146/core.jar"
 prev=root/"dist/0.1.0-rc.43/smallgame-0.1.0-rc.43.jar"
 java=Path(os.environ["APPDATA"])/".minecraft/runtime/java-runtime-epsilon/bin"
 classes=root/"build/classes/java/test"
@@ -32,7 +32,7 @@ def verify(p,expected):
         raise ValueError(p.name+" digest")
 
 
-verify(jar,"f8e79c83eac02efe644e741d90e21cc572bd1f89e9b6735fd3a1e597cf5ebf64")
+verify(jar,"8985b1f6190324ddf42aa59de0951de721a0d931bfde624250ec92a350ff1a7e")
 verify(prev,"e9642913611664d95ba0d88993dab392fc2e9c7676baaa70878d1da0912796bb")
 verify(old,"acb945861cc64e736ee255b6d35c0d2359f8a437aa88008bd0c3fa1c8401b43d")
 with zipfile.ZipFile(jar) as core:

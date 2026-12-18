@@ -61,10 +61,26 @@ final class CandidateCheck {
         if(args[0].equals("EffectsCheck")){
             motion();
             int[] colors={-1,0xFF99BA,0x00C8BE,0xFFD020,0xFF28DC,0x50DB38,0x99DAFF,0xE32A22,0x783CC5};
+            int[] babies=new int[2];
             DogModesCheck.inspect=s->{
+                assert !s.nativeBaby();
+                assert s.entityScale()==(s.baby()?.5:s.scalePercent()/100.0);
+                if(s.baby())babies[0]++;
                 assert s.agile() && s.armorColor()==colors[EffectsCheck.labels.indexOf(s.name())]:s;
             };
             EffectsCheck.main(args);
+            var restored=new Packs(Path.of("."));
+            restored.reload();
+            var legacy=restored.all().get("doghunt");
+            assert legacy.version().equals("1.0.1");
+            DogModesCheck.inspect=s->{
+                assert !s.agile() && s.armorColor()==-1;
+                assert s.nativeBaby()==s.baby() && s.entityScale()==1;
+                if(s.baby())babies[1]++;
+            };
+            DogModesCheck.play(legacy,Room.modes(legacy).getFirst(),4);
+            assert babies[0]>0 && babies[1]>0;
+            System.out.println("OFFLINE armored half-scale="+babies[0]+" restored native babies="+babies[1]);
             return;
         }
         var loader=new Packs(Path.of("."));
