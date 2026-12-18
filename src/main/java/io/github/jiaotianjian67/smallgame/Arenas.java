@@ -129,6 +129,9 @@ public final class Arenas {
         return server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse("smallgame:arena_" + n)));
     }
 
+    boolean matches(String game,String dimension){
+        return ids.containsKey(game)&&dimension.equals("smallgame:arena_"+ids.get(game));
+    }
     private ServerLevel level(String id) {
         return Objects.requireNonNull(dimension(ids.get(id)), "维度未加载");
     }
@@ -212,7 +215,12 @@ public final class Arenas {
 
     private static final class FieldState implements Effects,BuildLedger.World {
         private final ArenaJournal journal;
+        private SceneRules.Rule area;
+        private void within(BlockPos b){
+            if(area!=null&&!SceneRules.contains(area,b))throw new IllegalStateException("写入超出比赛区域");
+        }
         private void put(ServerLevel level,BlockPos b,BlockState state){
+            within(b);
             journal.before(level,b,state);
             Arenas.put(level,b,state);
         }
@@ -276,7 +284,7 @@ public final class Arenas {
                 areaIndex++;
                 if(board.innerMargin()>0&&y>0&&ArenaGeometry.rail(x,z,ArenaGeometry.playRadius(board))){
                     var pos=new Pos(x,y,z);
-                    check(world,at(pos));
+                    within(at(pos));check(world,at(pos));
                     if(!world.getBlockState(at(pos)).isAir())throw new IllegalStateException("护栏位置非空");
                     rails.addLast(pos);
                 }
@@ -292,19 +300,19 @@ public final class Arenas {
             Pos p = cell.getKey();
             if (!ArenaGeometry.contains(board,p)) throw new IllegalArgumentException("相对坐标越界");
             BlockPos b = at(p);
-            check(world,b);
+            within(b);check(world,b);
             BlockState old = world.getBlockState(b);
             if (!old.isAir()) throw new IllegalStateException("场地非空 " + b);
             originals.put(p,old);
             if (!board.underlay().isEmpty()) {
-                check(world,b.below());
+                within(b.below());check(world,b.below());
                 var support = world.getBlockState(b.below());
                 if (!support.isAir() || world.hasNeighborSignal(b.below()))
                     throw new IllegalStateException("底层非空或存在红石信号 " + b.below());
                 supports.put(p,support);
                 if(cover!=null && cover.segmented()){
                     BlockPos base=b.below(2);
-                    check(world,base);
+                    within(base);check(world,base);
                     var original=world.getBlockState(base);
                     if(!original.isAir() || world.hasNeighborSignal(base))
                         throw new IllegalStateException("托底非空或存在红石信号 "+base);
@@ -420,7 +428,7 @@ public final class Arenas {
         }
         public boolean empty(Pos p){
             BlockPos b=at(p);
-            return live&&built&&world.hasChunkAt(b)&&world.getWorldBorder().isWithinBounds(b)
+            return live&&built&&(area==null||SceneRules.contains(area,b))&&world.hasChunkAt(b)&&world.getWorldBorder().isWithinBounds(b)
                 &&world.getBlockState(b).isAir()&&world.getEntities((net.minecraft.world.entity.Entity)null,new net.minecraft.world.phys.AABB(b),
                     entity->!entity.isSpectator()&&entity.isAlive()).isEmpty();
         }
@@ -456,6 +464,7 @@ public final class Arenas {
         @Override public boolean support(Pos p,boolean add){
             if(!live||!built||expected==null||p.y()!=1||!board.cells().containsKey(new Pos(p.x(),0,p.z())))return false;
             BlockPos b=at(p);
+            if(area!=null&&!SceneRules.contains(area,b))return false;
             if(!add){
                 if(!platforms.contains(p))return false;
                 erase(p);platforms.remove(p);altered.remove(p);
@@ -474,6 +483,7 @@ public final class Arenas {
             if(base==null||base.isAir()||base.hasBlockEntity()||world.getBlockState(at(p))!=base)return false;
             Pos above=new Pos(p.x(),1,p.z());
             var b=at(above);
+            if(area!=null&&!SceneRules.contains(area,b))return false;
             if(!world.getBlockState(b).isAir()||!world.getBlockState(b.above()).isAir()
                 ||!world.getBlockState(b.above(2)).isAir()||!world.getEntities(null,new net.minecraft.world.phys.AABB(b)).isEmpty())return false;
             if(raise){
@@ -709,9 +719,13 @@ public final class Arenas {
             var world=level(game);
             var origin=key.center();
             int x=origin.getX(),z=origin.getZ();
-            var lease=leases.acquire(new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128));
+            var limit=scenes.rules.area(game,slot,board);
+            var lease=leases.acquire(limit==null?new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128)
+                    :new ArenaLeases.Region<>(world.dimension(),limit.min().getX(),limit.min().getZ(),limit.max().getX(),limit.max().getZ()));
             try{
-                return new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
+                var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
+                next.area=limit;
+                return next;
             }catch(RuntimeException failure){
                 // The constructor only validates. Later build failures must keep the lease through cleanup.
                 leases.release(lease);
@@ -759,16 +773,18 @@ public final class Arenas {
         if (field==null || !field.built || !field.live || field.board!=board || !field.participants.isEmpty())
             throw new IllegalStateException("场地未就绪");
         Set<Pos> occupied=new HashSet<>();
+        List<Pos> starts=new ArrayList<>();
         int i=0;
         for (ServerPlayer p : players) {
             if (!room.equals(waiting.get(p.getUUID()))) throw new IllegalStateException("玩家不在本准备区");
-            Pos pos=ArenaGeometry.spawn(board,i++,players.size());
+            Pos pos=scenes.rules.spawn(game,slot,i,ArenaGeometry.spawn(board,i,players.size()));
+            starts.add(pos);i++;
             if(!occupied.add(pos) || !board.cells().containsKey(pos) || !field.safeSpawn(pos))
                 throw new IllegalStateException("出生点不可用");
         }
         i=0;
         for(ServerPlayer p:players) {
-            BlockPos floor=field.at(ArenaGeometry.spawn(board,i++,players.size()));
+            BlockPos floor=field.at(starts.get(i++));
             if(board.perimeter()){
                 var center=field.center;
                 float yaw=(float)Math.toDegrees(Math.atan2(floor.getX()-center.getX(),center.getZ()-floor.getZ()));
@@ -870,7 +886,7 @@ public final class Arenas {
         return true;
     }
 
-    private record Snapshot(ServerLevel world,double x,double y,double z,float yaw,float pitch,
+    record Snapshot(ServerLevel world,double x,double y,double z,float yaw,float pitch,
             GameType mode,Abilities.Packed abilities,float hp,int food,float saturation,
             int selected,List<ItemStack> items,Room room) {
         Snapshot(ServerPlayer p,Room room) {
@@ -903,7 +919,7 @@ public final class Arenas {
         }
     }
 
-    private static boolean safe(ServerLevel world,BlockPos floor) {
+    static boolean safe(ServerLevel world,BlockPos floor) {
         return world.getWorldBorder().isWithinBounds(floor) && world.isInWorldBounds(floor.above(2))
                 && world.getBlockState(floor).isCollisionShapeFullBlock(world,floor)
                 && world.getBlockState(floor.above()).isAir() && world.getBlockState(floor.above(2)).isAir();
@@ -943,6 +959,7 @@ public final class Arenas {
         String game=room.game;
         if (!available(game)) return "场地未启用或维度不足";
         UUID id=p.getUUID();
+        scenes.drop(id);
         Snapshot original=saved.get(id);
         if(source!=null&&(original==null||!source.equals(original.room)))return "原房间状态已变化";
         if(source==null&&original!=null&&hall(id).isEmpty()&&!room.hall)return "仍有待恢复的玩家状态";
@@ -990,7 +1007,9 @@ public final class Arenas {
     private BlockPos benchSpawn(ServerPlayer p,Room room) {
         String game=room.game;
         ServerLevel world=level(game);
-        BlockPos center=room.lobby();
+        BlockPos center=scenes.rules.waiting(room.game,room.slot,room.lobby());
+        if(!center.equals(room.lobby())&&safe(world,center)&&world.players().stream().noneMatch(other->other!=p&&
+                other.distanceToSqr(center.getX()+.5,center.getY()+1,center.getZ()+.5)<2.25))return center;
         BlockPos spawn=center;
         for(int i=0;i<24;i++){
             // Legacy eight inner positions, then perimeter positions for larger groups.
@@ -1011,13 +1030,15 @@ public final class Arenas {
                 spawn=candidate;break;
             }
         }
-        if(!safe(world,spawn))throw new IllegalStateException("准备区落点不安全");
+        if(!safe(world,spawn)||spawn.equals(center)&&world.players().stream().anyMatch(other->other!=p&&
+                other.distanceToSqr(center.getX()+.5,center.getY()+1,center.getZ()+.5)<2.25))
+            throw new IllegalStateException("准备区落点不安全或已满");
         return spawn;
     }
     private void bench(ServerPlayer p,Room room,BlockPos spawn){
         if (!saved.containsKey(p.getUUID())) throw new IllegalStateException("缺少玩家快照");
         ServerLevel world=level(room.game);
-        BlockPos center=room.lobby();
+        BlockPos center=scenes.rules.waiting(room.game,room.slot,room.lobby());
         float yaw=(float)Math.toDegrees(Math.atan2(spawn.getX()-center.getX(),center.getZ()-spawn.getZ()));
         teleport(p,world,spawn.getX()+.5,spawn.getY()+1,spawn.getZ()+.5,yaw,15);
         clearSky(p);
@@ -1063,7 +1084,7 @@ public final class Arenas {
             }
             Room room = waiting.get(e.getKey());
             if (room == null) continue;
-            BlockPos b = room.lobby();
+            BlockPos b = scenes.rules.waiting(room.game,room.slot,room.lobby());
             if (p.level()!=level(room.game) || p.getY()<b.getY() || p.getY()>b.getY()+6
                     || Math.abs(p.getX()-b.getX()-.5)>5 || Math.abs(p.getZ()-b.getZ()-.5)>5) {
                 if (safe(level(room.game),b)) move(p,level(room.game),b);
@@ -1131,7 +1152,7 @@ public final class Arenas {
         }
         return tag;
     }
-    private static String marker(net.minecraft.nbt.CompoundTag tag){
+    static String marker(net.minecraft.nbt.CompoundTag tag){
         return RESTORED+tag.getStringOr("tx","legacy");
     }
     // The marker and the restored inventory are saved in the same vanilla player.dat.
@@ -1141,6 +1162,25 @@ public final class Arenas {
         var id=p.getUUID();
         journaled.remove(id);transactions.remove(id);supplyPlayers.remove(id);
     }
+    static Snapshot decode(net.minecraft.nbt.CompoundTag tag,com.mojang.serialization.DynamicOps<net.minecraft.nbt.Tag> ops,
+                           ServerLevel w,int slots)throws IOException{
+            var items=ItemStack.OPTIONAL_CODEC.listOf().parse(ops,tag.get("items")).getOrThrow();
+            int selected=tag.getIntOr("selected",-1);
+            if(items.size()!=slots||selected<0||selected>=9)throw new IOException("背包尺寸不匹配");
+            if(!tag.contains("format"))return new Snapshot(null,0,0,0,0,0,null,null,0,0,0,selected,items,null);
+            Snapshot snapshot=new Snapshot(w,tag.getDouble("x").orElseThrow(),
+                tag.getDouble("y").orElseThrow(),tag.getDouble("z").orElseThrow(),
+                tag.getFloat("yaw").orElseThrow(),tag.getFloat("pitch").orElseThrow(),
+                GameType.CODEC.parse(ops,tag.get("mode")).getOrThrow(),
+                Abilities.Packed.CODEC.parse(ops,tag.get("abilities")).getOrThrow(),
+                tag.getFloat("hp").orElseThrow(),tag.getInt("food").orElseThrow(),tag.getFloat("sat").orElseThrow(),
+                selected,items,Room.hall(tag.getString("game").orElseThrow()));
+            if(!Double.isFinite(snapshot.x)||!Double.isFinite(snapshot.y)||!Double.isFinite(snapshot.z)
+                    ||!Float.isFinite(snapshot.yaw)||!Float.isFinite(snapshot.pitch)||!Float.isFinite(snapshot.hp)
+                    ||!Float.isFinite(snapshot.saturation)||snapshot.hp<=0||snapshot.food<0||snapshot.food>20)
+                throw new IOException("玩家状态越界");
+            return snapshot;
+    }
     boolean recoverInventory(ServerPlayer p){
         Path path=journal(p.getUUID());
         if(Files.notExists(path))return false;
@@ -1148,28 +1188,17 @@ public final class Arenas {
             var tag=readPlayer(path,p.getUUID());
             if(p.entityTags().contains(marker(tag)))return false;
             var ops=p.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
-            var items=ItemStack.OPTIONAL_CODEC.listOf().parse(ops,tag.get("items")).getOrThrow();
-            int selected=tag.getIntOr("selected",-1);
             var inv=p.getInventory();
-            if(items.size()!=inv.getContainerSize()||selected<0||selected>=9)throw new IOException("背包尺寸不匹配");
+            ServerLevel w=null;
+            if(tag.contains("format"))w=Objects.requireNonNull(server.getLevel(ResourceKey.create(Registries.DIMENSION,
+                Identifier.parse(tag.getString("dimension").orElseThrow()))));
+            var snapshot=decode(tag,ops,w,inv.getContainerSize());
             if(tag.contains("format")){
-                var w=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse(tag.getString("dimension").orElseThrow())));
-                Snapshot snapshot=new Snapshot(Objects.requireNonNull(w),tag.getDouble("x").orElseThrow(),
-                    tag.getDouble("y").orElseThrow(),tag.getDouble("z").orElseThrow(),
-                    tag.getFloat("yaw").orElseThrow(),tag.getFloat("pitch").orElseThrow(),
-                    GameType.CODEC.parse(ops,tag.get("mode")).getOrThrow(),
-                    Abilities.Packed.CODEC.parse(ops,tag.get("abilities")).getOrThrow(),
-                    tag.getFloat("hp").orElseThrow(),tag.getInt("food").orElseThrow(),tag.getFloat("sat").orElseThrow(),
-                    selected,items,Room.hall(tag.getString("game").orElseThrow()));
-                if(!Double.isFinite(snapshot.x)||!Double.isFinite(snapshot.y)||!Double.isFinite(snapshot.z)
-                        ||!Float.isFinite(snapshot.yaw)||!Float.isFinite(snapshot.pitch)||!Float.isFinite(snapshot.hp)
-                        ||!Float.isFinite(snapshot.saturation)||snapshot.hp<=0||snapshot.food<0||snapshot.food>20)
-                    throw new IOException("玩家状态越界");
                 snapshot.apply(p);
                 returnHome(p,snapshot);
             }else{
-                for(int i=0;i<items.size();i++)inv.setItem(i,items.get(i));
-            inv.setSelectedSlot(selected);inv.setChanged();p.inventoryMenu.broadcastFullState();
+                for(int i=0;i<snapshot.items.size();i++)inv.setItem(i,snapshot.items.get(i));
+                inv.setSelectedSlot(snapshot.selected);inv.setChanged();p.inventoryMenu.broadcastFullState();
             }
             mark(p,marker(tag));
             return tag.contains("format");

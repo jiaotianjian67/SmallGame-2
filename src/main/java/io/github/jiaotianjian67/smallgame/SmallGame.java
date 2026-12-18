@@ -552,7 +552,7 @@ final class Platform {
         if(Routes.admin(src)){
             switch(a[0]){
                 case "scene"->{
-                    answer(src,arenas.scenes.command(input,rooms.isEmpty()&&seats.isEmpty()&&terrain.isEmpty()&&!packs.editing()));return;
+                    answer(src,arenas.scenes.command(src.getPlayer(),input,rooms.isEmpty()&&seats.isEmpty()&&terrain.isEmpty()&&!packs.editing()));return;
                 }
                 case "setspawn","spawninfo","resetspawn"->{
                     answer(src,arenas.hub.configure(a[0],src.getPlayer()));return;
@@ -952,6 +952,7 @@ final class Platform {
         }
     }
     void disconnect(ServerPlayer p){
+        arenas.scenes.drop(p.getUUID());
         arrivals.remove(p);
         var receipt=sessions.get(p.getUUID());
         if(receipt!=null)reports.save(p.getUUID(),receipt.report,now);

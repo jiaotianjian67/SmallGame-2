@@ -56,6 +56,13 @@ public final class SceneCheck {
             var other=region();other.put("Position",xyz(4,0,0));regions.put("two",other);
             NbtIo.writeCompressed(tag,model);
             var projection=Projection.read(model);
+            var b=(SceneBlocks)projection.blocks();
+            var turned=b.rotate(SceneDraft.rotation(90));
+            assert turned.get(new BlockPos(0,0,1)).toString().contains("facing=south");
+            assert turned.rotate(SceneDraft.rotation(-90)).equals(b);
+            var clip=SceneDraft.crop(b,new BlockPos(3,0,0),new BlockPos(4,0,1));
+            assert clip.size()==2&&clip.get(BlockPos.ZERO).is(Blocks.STONE);
+            reject(()->SceneDraft.crop(b,BlockPos.ZERO,new BlockPos(100,100,100)));
             assert projection.blocks().size()==4&&projection.skipped()==2;
             assert projection.blocks().get(BlockPos.ZERO).is(Blocks.STONE);
             assert projection.blocks().get(new BlockPos(1,0,0)).toString().contains("facing=east");

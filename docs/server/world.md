@@ -4,18 +4,37 @@
 
 ## 0.2.0 持久场景
 
-将 .litematic 放入服务端实际存档的 smallgame/templates/，例如 world/smallgame/templates/castle.litematic。文件名用中英文、数字、下划线或短横线，不带空格。每 100 tick 自动扫描，管理员可用 /sg scene scan 强制重读，再用 /sg scene list 和 /sg scene info castle 核对有效与跳过方块数。投影原点是相对坐标零点。
+### 导入与预览
 
-- /sg scene set town castle hub - 0 30 20 0 按当前雪城出生点脚下的格子偏移。
-- /sg scene set lobby castle hall snowfight 0 24 0 0 按指定游戏大厅平台中心偏移。
-- /sg scene set waiting castle wait snowfight 1 24 0 0 按第 1 房等待平台中心偏移。
-- /sg scene set backdrop castle arena snowfight 1 90 0 0 按第 1 房赛场中心偏移。房号可选 1–4。示例坐标需结合投影范围检查，保留出生、通道和各人数动态赛场净空，场景不改变游戏规则。
-- /sg scene set arch castle world minecraft:overworld 0 100 80 200 用指定已有维度的绝对坐标作为原点。普通世界须先加载目标区块，请先核查位置。
-- 场景名用小写英文、数字、下划线或短横线。空房且无草稿时操作。用 /sg scene list 检查异步结果，/sg scene info town 查看绑定。/sg scene remove town 后等列表显示已移除，再在控制台执行 save-all flush，之后可以复用位置或名称。替换源文件不改变已绑定场景。
+将可信的 .litematic 复制到实际存档的 smallgame/templates/，例如 world/smallgame/templates/castle.litematic。每 100 tick 检查新增和修改，/sg scene scan 强制重读。/sg scene list 查看模板名，括号、空格等会变为下划线，重名时请改文件名。/sg scene info castle 显示有效和跳过的格数。管理员可按以下顺序操作。
 
-支持格式 5–7，单文件压缩不超过 8 MiB、200 万体积、10 万有效格、128 个子区域。每轴偏移 ±256，水平离投影原点不超过 256。最多 32 份模板、64 个场景，各合计最多 40 万有效格。只写普通空气位置，跳过空气、流体、方块实体及部分特殊方块，不载入实体、命令和计划刻。只导入可信建筑。发生冲突时查看列表并核查现场，不要删除恢复文件。
+| 指令 | 效果 |
+|---|---|
+| /sg scene preview town castle here | 在脚边按投影原点预览，不写入世界 |
+| /sg scene move town 10 2 -6 | 按世界轴平移预览，单轴每次最多 256 格 |
+| /sg scene rotate town 90 | 绕原点旋转，支持正负 90 度的整数倍，方块朝向同步改变 |
+| /sg scene clip town 0 0 0 31 31 31 | 只留当前局部坐标范围，含端点，最小角成为新原点，体积最多 65536 格 |
+| /sg scene show town | 刷新当前视野附近的预览 |
+| /sg scene apply town | 确认写入，等待 list 显示已设置 |
+| /sg scene cancel town | 放弃预览 |
+| /sg scene remove town | 移除绑定及匹配的建筑，等列表显示已移除后在控制台执行 save-all flush |
 
-存档 smallgame/scenes 保存带 SHA-256 的绑定快照，移除记录在空闲强制存盘后清理。arena.wal 在临时写入前记录各格的原空气和预期状态，每刻合并同步，空闲 save-all flush 后回收。恢复每刻最多 256 步，目标 2 毫秒，单次区块加载可能超时。日志损坏时阻止新局，备份后检查。pending-inventory 保存玩家最近一次快照，原版玩家数据内 sg.return. 事务标记与背包同存。原维度缺失时保留记录，原位置不安全则用安全点。回退前必须完成清场及玩家恢复，连同玩家、世界和核心一起回退，勿混用不同时间快照。
+每名管理员一个预览，最多八人，60 秒无操作失效。只给本人显示已加载、96 格内的空气位置，最多 1536 格，避开脚边两格。大图抽样，可裁切后查看细节。控制台和跨维度操作仅看数字。确认前先离开建筑范围并清空房间、席位及游戏包草稿。预览不是碰撞依据。已确认场景不会随源文件变化，要替换时先移除并存盘。
+
+### 场景定位与比赛区域
+
+/sg scene preview 场景名 模板名 类型 游戏或维度 房号 x y z。类型为 hub 时参数用 - 0，hall 用游戏 ID 和 0，wait 或 arena 用游戏 ID 和 1–4，坐标为相对平台中心偏移。world 用维度 ID 和 0，坐标为绝对位置。原有 set 指令仍可直接提交。场景名仅用小写英文、数字、短横线和下划线，最长 32 字符。
+
+1. /sg scene preview snowmap castle arena snowfight 1 0 0 0 把投影定位到一号房。/sg scene align snowmap snowfight 1 100 20 80 将投影中的局部点 (100,20,80) 对齐到该房间固定中心 (512,160,0)。必须为动态地板和上方净空留空。调整完执行 /sg scene apply snowmap。
+2. /sg scene area snowmap snowfight 1 430 100 -82 594 230 82 为已放置场景设置比赛区域，使用世界绝对坐标、小角在前，须包含中心 (房号×512,160,0)，水平不超中心 ±128 格。按区域租用并拒绝超界建场，玩法形状和胜负仍由 ZIP 定义。
+3. /sg scene spawn snowmap snowfight 1 0 512 166 -40 设置一号房等待区脚下方块。房号 0、序号 0 设置游戏大厅。/sg scene spawn snowmap snowfight 1 1 513 160 0 设置一号房首位玩家的比赛地板格，序号从 1 起，不能与其他出生点重合。开局复核安全和可用性。雪城主城站在安全冰面使用 /sg setspawn，/sg spawninfo 查询。
+4. /sg scene info snowmap 查询绑定，/sg scene reset snowmap 清除自定义出生点和区域，保留建筑。
+
+### 限制与回退
+
+格式 5–7，单文件压缩上限 32 MiB，解压上限 512 MiB，总体积不超过 2.6 亿格。最多 32 份投影、64 个场景，投影和场景各合计最多 1000 万有效格。跳过空气、流体、方块实体和部分特殊方块，不载入实体、命令和计划刻。首次放置只写普通空气。大型放置及恢复分批执行，期间暂停新局，单区块加载可能超过每刻目标。切勿整包覆盖已有地图或手动删除恢复记录。
+
+存档 smallgame/scenes 保存带 SHA-256 的绑定快照，移除记录在空闲强制存盘后清理。arena.wal 在临时写入前记录各格的原空气和预期状态，每刻合并同步，空闲 save-all flush 后回收。恢复每刻最多 4096 步，目标 2 毫秒，单次区块加载可能超时。日志损坏时阻止新局，备份后检查。pending-inventory 保存玩家最近一次快照，原版玩家数据内 sg.return. 事务标记与背包同存。原维度缺失时保留记录，原位置不安全则用安全点。回退前必须完成清场及玩家恢复，连同玩家、世界和核心一起回退，勿混用不同时间快照。
 
 ## 0.2.0-dev.1 预设场地租用
 

@@ -17,6 +17,13 @@ final class Scenes {
     record Model(long time,long size,Projection model,String error){}
     private final Path templates,dir;
     final ArenaJournal journal;
+    final SceneRules rules;
+    private final Map<UUID,SceneDraft> drafts=new HashMap<>();
+    private static final UUID CONSOLE=new UUID(0,0);
+    void drop(UUID id){
+        var d=drafts.remove(id);
+        if(d!=null)d.clear(server.getPlayerList().getPlayer(id));
+    }
     private final MinecraftServer server;
     private final Arenas arenas;
     private final ExecutorService io=Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("sg-scenes").factory());
@@ -35,11 +42,12 @@ final class Scenes {
         this.server=server;this.arenas=arenas;
         templates=root.resolve("templates");dir=root.resolve("scenes");
         journal=new ArenaJournal(root.resolve("arena.wal"));
+        rules=new SceneRules(root);
         startup=CompletableFuture.supplyAsync(()->{
             try{
                 Files.createDirectories(dir);Files.createDirectories(templates);
                 if(Files.isSymbolicLink(dir)||Files.isSymbolicLink(templates))throw new IOException("目录链接");
-                journal.read();
+                journal.read();rules.read();
                 var result=new ArrayList<SceneStore>();
                 try(var files=Files.list(dir)){
                     int total=0;
@@ -47,7 +55,7 @@ final class Scenes {
                         String name=path.getFileName().toString().split("\\.")[0];
                         var s=SceneStore.load(name,path);
                         total+=s.blocks().size();
-                        if(result.size()>=64||total>400000)throw new IOException("场景总量超限");
+                        if(result.size()>=64||total>Projection.MAX)throw new IOException("场景总量超限");
                         result.add(s);
                     }
                 }
@@ -66,17 +74,21 @@ final class Scenes {
                 for(var path:files.filter(p->p.getFileName().toString().endsWith(".litematic")).limit(33).toList()){
                     if(result.size()>=32)throw new IOException("最多 32 个投影");
                     String name=path.getFileName().toString().replaceFirst("\\.litematic$","");
+                    name=name.replaceAll("[^\\p{L}0-9_-]","_");
+                    if(result.containsKey(name))throw new IOException("投影名称冲突");
+                    long time=-1,size=-1;
                     try{
                         if(!name.matches("[\\p{L}0-9_-]{1,48}"))throw new IOException("文件名请用中英文、数字、短横线或下划线");
-                        long time=Files.getLastModifiedTime(path).toMillis(),size=Files.size(path);
+                        time=Files.getLastModifiedTime(path).toMillis();size=Files.size(path);
                         Model item=cache.get(name);
                         if(force||item==null||item.time!=time||item.size!=size)
                             item=new Model(time,size,Projection.read(path),"");
-                        if(total+item.model.blocks().size()>400000)throw new IOException("模板总量超限");
+                        if(item.model==null){result.put(name,item);continue;}
+                        if(total+item.model.blocks().size()>Projection.MAX)throw new IOException("模板总量超限");
                         total+=item.model.blocks().size();
                         result.put(name,item);
                     }catch(Exception ex){
-                        result.put(name.replaceAll("[\\p{Cntrl}§]","_"),new Model(-1,-1,null,ex instanceof IOException?ex.getMessage():"格式或方块不兼容"));
+                        result.put(name.replaceAll("[\\p{Cntrl}§]","_"),new Model(time,size,null,ex instanceof IOException?ex.getMessage():"格式或方块不兼容"));
                     }
                 }
                 return result;
@@ -89,34 +101,99 @@ final class Scenes {
         return Objects.requireNonNull(server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse(key))),"维度未加载");
     }
     private String status(){
-        return (fault.isEmpty()?locked()?"处理中 "+(job==null?"恢复":job.s.name()+" "+job.phase+" "+job.count):last:fault)
+        return (fault.isEmpty()?locked()?"处理中 "+(job==null?"恢复":job.s.name()+" "+job.phase+" "+job.count+(job.retry==null?"":" 等待玩家离开")):last:fault)
             +" 冲突 "+conflicts+" 模板 "+models.keySet()+" 场景 "+scenes.keySet()+" 待存盘 "+removing
             +(scan==null?scanError:" 扫描中");
     }
-    String command(String input,boolean idle){
+    String command(net.minecraft.server.level.ServerPlayer player,String input,boolean idle){
+        try{return execute(player,input,idle);}
+        catch(IOException ex){return "场景操作失败 "+ex.getMessage();}
+    }
+    private String execute(net.minecraft.server.level.ServerPlayer player,String input,boolean idle)throws IOException{
+        UUID user=player==null?CONSOLE:player.getUUID();
         String[] a=input.trim().split("\\s+");
         if(a.length==1||a[1].equals("list"))return status();
         if(a[1].equals("scan")){refresh(true);return "已请求扫描 world/smallgame/templates";}
-        if(a.length<3)return "用法 /sg scene list|scan|info|set|remove";
+        if(a.length<3)return "/sg scene list | scan | info 名称 | preview 名称 模板 here | move 名称 dx dy dz | rotate 名称 90 | clip 名称 x1 y1 z1 x2 y2 z2 | show / apply / cancel / remove 名称 | area / spawn / reset";
         String name=a[2];
         if(a[1].equals("info")){
             var item=models.get(name);var scene=scenes.get(name);
             return name+" "+(item==null?"":item.model==null?item.error:"有效 "+item.model.blocks().size()+" 跳过 "+item.model.skipped())
-                +(scene==null?item==null?"未找到":"":" 已绑定 "+scene.source()+" "+scene.dimension()+" "+scene.origin().toShortString());
+                +(scene==null?item==null?"未找到":"":" 已绑定 "+scene.source()+" "+scene.dimension()+" "+scene.origin().toShortString()+(started?rules.describe(name):""));
         }
-        if(locked()||!idle||!arenas.idle())return "请先清空房间、场地和草稿 "+status();
+        if(a[1].equals("cancel")){drop(user);return "已取消预览";}
+        if(locked())return status();
+        boolean preview=Set.of("preview","move","rotate","clip","align","show").contains(a[1]);
+        if(!preview && (!idle||!arenas.idle()))return "请先清空房间、场地和草稿 "+status();
         if(!name.matches("[a-z0-9_-]{1,32}"))return "场景名限小写英文、数字、短横线或下划线";
         if(removing.contains(name))return "移除待存盘，请 save-all flush";
+        if(Set.of("area","spawn","reset").contains(a[1])){
+            var s=scenes.get(name);
+            if(s==null)return "场景不存在";
+            if(a[1].equals("reset")){rules.forget(name);return "已清除区域与出生点 "+name;}
+            boolean area=a[1].equals("area");
+            if(a.length!=(area?11:9))return "area 名称 游戏 房号 x1 y1 z1 x2 y2 z2 或 spawn 名称 游戏 房号 序号 x y z";
+            int slot=Integer.parseInt(a[4]),index=area?-1:Integer.parseInt(a[5]);
+            if(!area&&index<0)throw new IOException("出生序号错误");
+            var anchor=arenas.anchor(slot==0?"hall":index==0?"wait":"arena",a[3],slot);
+            var w=world(s.dimension());
+            if(anchor.level()!=w)return "游戏维度不匹配";
+            var min=SceneDraft.point(a,area?5:6);
+            var max=area?SceneDraft.point(a,8):min;
+            Arenas.check(w,min);Arenas.check(w,max);
+            if(index==0&&!Arenas.safe(w,min))return "出生点脚下或净空不安全";
+            rules.bind(a[3],slot,index,name,min,max);
+            return "已保存 "+name+rules.describe(name);
+        }
+        if(Set.of("show","move","rotate","clip","align","apply").contains(a[1])){
+            var d=drafts.get(user);
+            if(d==null||!d.name.equals(name))return "请先 preview";
+            d.clear(player);
+            switch(a[1]){
+                case "align"->{
+                    if(a.length!=8)return "align 名称 游戏 房号 局部x 局部y 局部z";
+                    var target=arenas.anchor("arena",a[3],Integer.parseInt(a[4]));
+                    if(target.level()!=d.world)return "投影与比赛场地维度不同";
+                    var local=SceneDraft.point(a,5);
+                    var pos=target.pos().subtract(local);
+                    Arenas.check(d.world,pos);d.origin=pos;
+                }
+                case "move"->{
+                    if(a.length!=6)return "move 名称 dx dy dz";
+                    var pos=d.origin.offset(delta(a[3]),delta(a[4]),delta(a[5]));
+                    Arenas.check(d.world,pos);d.origin=pos;
+                }
+                case "rotate"->{
+                    if(a.length!=4)return "rotate 名称 角度";
+                    d.blocks=d.blocks.rotate(SceneDraft.rotation(Integer.parseInt(a[3])));
+                }
+                case "clip"->{
+                    if(a.length!=9)return "clip 名称 x1 y1 z1 x2 y2 z2";
+                    d.blocks=SceneDraft.crop(d.blocks,SceneDraft.point(a,3),SceneDraft.point(a,6));
+                }
+                case "apply"->{
+                    if(scenes.containsKey(name)||scenes.size()>=64||d.blocks.size()+scenes.values().stream()
+                            .mapToInt(v->v.blocks().size()).sum()>Projection.MAX)return "场景重名或超限";
+                    drop(user);job=new Job(d.snapshot(),false,false);return status();
+                }
+            }
+            return d.show(player,clock);
+        }
         if(a[1].equals("remove")&&a.length==3){
             var s=scenes.get(name);
             if(s==null)return "场景不存在";
             job=new Job(s,true,false);return status();
         }
-        if(!a[1].equals("set")||a.length!=10)return "用法 /sg scene set 名称 投影 hub|hall|wait|arena|world 游戏或维度或- 房号 dx dy dz";
+        if(a.length==5&&a[1].equals("preview")&&a[4].equals("here")&&player!=null){
+            var pos=player.blockPosition();
+            a=new String[]{"scene","preview",name,a[3],"world",player.level().dimension().identifier().toString(),"0",
+                ""+pos.getX(),""+pos.getY(),""+pos.getZ()};
+        }
+        if(!Set.of("set","preview").contains(a[1])||a.length!=10)return "用法 /sg scene set 名称 投影 hub|hall|wait|arena|world 游戏或维度或- 房号 dx dy dz";
         if(scenes.containsKey(name)||scenes.size()>=64)return "场景已存在或超过 64 个";
         var m=models.get(a[3]);
         if(m==null||m.model==null)return "投影不可用，请 scene info "+a[3];
-        if(m.model.blocks().size()+scenes.values().stream().mapToInt(s->s.blocks().size()).sum()>400000)return "场景总量超限";
+        if(!preview&&m.model.blocks().size()+scenes.values().stream().mapToInt(s->s.blocks().size()).sum()>Projection.MAX)return "场景总量超限";
         int slot=Integer.parseInt(a[6]);
         boolean absolute=a[4].equals("world")&&slot==0;
         var anchor=absolute?new Arenas.Anchor(arenas.existing(a[5]),BlockPos.ZERO):arenas.anchor(a[4],a[5],slot);
@@ -124,6 +201,13 @@ final class Scenes {
             :anchor.pos().offset(delta(a[7]),delta(a[8]),delta(a[9]));
         Arenas.check(anchor.level(),origin);
         if(!BlockPos.of(origin.asLong()).equals(origin))throw new IllegalArgumentException("坐标超出存储范围");
+        if(preview){
+            drop(user);
+            if(drafts.size()>=8)return "预览已满";
+            var d=new SceneDraft(name,a[3],anchor.level(),origin,(SceneBlocks)m.model.blocks());
+            drafts.put(user,d);
+            return d.show(player,clock);
+        }
         var s=new SceneStore(name,anchor.level().dimension().identifier().toString(),a[3],origin,m.model.blocks());
         job=new Job(s,false,false);
         return status()+" 跳过 "+m.model.skipped();
@@ -143,8 +227,11 @@ final class Scenes {
         Iterator<Map.Entry<BlockPos,BlockState>> cells;
         CompletableFuture<Void> save;
         int phase,count;
+        Map.Entry<BlockPos,BlockState> retry;
+        final int start=clock;
         Job(SceneStore s,boolean remove,boolean restore){
             this.s=s;this.remove=remove;this.restore=restore;
+            if(restore)phase=1;
             level=world(s.dimension());cells=s.blocks().entrySet().iterator();
         }
         void persist(){
@@ -160,19 +247,21 @@ final class Scenes {
                 if(!save.isDone())return false;
                 save.join();save=null;
                 scenes.put(s.name(),s);
-                if(remove)removing.add(s.name());
+                if(remove){removing.add(s.name());forget(s.name());}
             }
-            if(!cells.hasNext()){
-                if(phase==1){last=(remove?"已移除 ":"已设置 ")+s.name()+" "+count;return true;}
+            if(retry==null&&!cells.hasNext()){
+                if(phase==1){
+                    last=(remove?"已移除 ":"已设置 ")+s.name()+" "+count+" 用时 "+(clock-start)+" tick";
+                    return true;
+                }
                 if(!restore)persist();
                 cells=s.blocks().entrySet().iterator();phase=1;count=0;
                 return false;
             }
-            var e=cells.next();count++;
+            var e=retry==null?cells.next():retry;retry=null;count++;
             BlockPos pos=s.origin().offset(e.getKey());
             Arenas.check(level,pos);
-            if(Math.abs(pos.getX()-s.origin().getX())>256||Math.abs(pos.getZ()-s.origin().getZ())>256)
-                throw new IllegalStateException("超出投影原点 ±256");
+
             if(!restore&&!remove&&phase==0){
                 if(!level.dimension().identifier().getNamespace().equals("smallgame")
                         &&!level.hasChunkAt(pos))throw new IllegalStateException("已有维度请先加载目标区块");
@@ -184,24 +273,35 @@ final class Scenes {
             var actual=level.getBlockState(pos);
             var next=remove?Blocks.AIR.defaultBlockState():e.getValue();
             if((restore||remove)&&actual==next)return false;
-            if(!writable(remove,actual,e.getValue())||!level.getEntitiesOfClass(net.minecraft.server.level.ServerPlayer.class,new AABB(pos)).isEmpty()){
+            if(!writable(remove,actual,e.getValue())){
                 if(restore||phase==1){conflicts++;return false;}
                 throw new IllegalStateException("位置被占用 "+pos.toShortString());
+            }
+            if(!level.players().isEmpty()&&!level.getEntitiesOfClass(net.minecraft.server.level.ServerPlayer.class,
+                    new AABB(pos).expandTowards(0,remove?1:0,0)).isEmpty()){
+                if(phase==0)throw new IllegalStateException("玩家占用 "+pos.toShortString());
+                retry=e;count--;return false;
             }
             if(phase==1)Arenas.put(level,pos,next);
             return false;
         }
+    }
+    private void forget(String name){
+        try{rules.forget(name);}catch(IOException e){throw new UncheckedIOException(e);}
     }
     private void recover()throws IOException{
         if(!recovery.hasNext()){recovery=null;return;}
         var e=recovery.next();var cell=e.getKey();var w=world(cell.dimension());
         var pos=BlockPos.of(cell.pos());Arenas.check(w,pos);
         var now=w.getBlockState(pos);
-        var before=SceneStore.decode(e.getValue().before);
+        var before=restoreState(e.getValue(),now);
+        if(before==null){conflicts++;return;}
+        if(now!=before)Arenas.put(w,pos,before);
+    }
+    static BlockState restoreState(ArenaJournal.Entry entry,BlockState now)throws IOException{
+        var before=SceneStore.decode(entry.before);
         if(!before.isAir())throw new IOException("原值异常");
-        if(now==before)return;
-        if(!e.getValue().owns(now.toString())){conflicts++;return;}
-        Arenas.put(w,pos,before);
+        return now==before||entry.owns(now.toString())?before:null;
     }
     void tick(){
         if(scan!=null&&scan.isDone()){
@@ -210,20 +310,23 @@ final class Scenes {
             scan=null;
         }
         if(++clock%100==0)refresh(false);
+        if(!drafts.isEmpty())for(UUID id:List.copyOf(drafts.keySet()))
+            if(clock>=drafts.get(id).expires||!id.equals(CONSOLE)&&server.getPlayerList().getPlayer(id)==null)drop(id);
         if(!fault.isEmpty())return;
         try{
             if(!started){
                 if(!startup.isDone())return;
                 for(var s:startup.join()){
                     if(scenes.put(s.name(),s)!=null)throw new IOException("重复场景");
-                    if(Files.exists(path(s.name(),true)))removing.add(s.name());
+                    if(Files.exists(path(s.name(),true))){removing.add(s.name());forget(s.name());}
                     replay.add(s);
                 }
+                rules.validate(arenas,scenes);
                 recovery=journal.entries.entrySet().iterator();started=true;
             }
             journal.sync();
             long end=System.nanoTime()+2000000;
-            for(int i=0;i<256&&System.nanoTime()<end;i++){
+            for(int i=0;i<4096&&System.nanoTime()<end;i++){
                 if(recovery!=null){recover();continue;}
                 if(job==null){
                     if(replay.isEmpty())break;
@@ -232,6 +335,7 @@ final class Scenes {
                 }
                 if(job.save!=null&&!job.save.isDone())break;
                 if(job.step())job=null;
+                else if(job.retry!=null)break;
             }
         }catch(Exception ex){
             if(job!=null&&!job.restore&&job.phase==0){last="预检拒绝 "+ex.getMessage();job=null;}

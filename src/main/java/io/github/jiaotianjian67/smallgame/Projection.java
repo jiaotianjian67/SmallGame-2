@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 
 /** Immutable template in projection-origin coordinates. Never load entities, ticks or block entity payloads. */
 record Projection(Map<BlockPos,BlockState> blocks,int skipped) {
-    static final int MAX=100000;
+    static final int MAX=10000000;
     private static int axis(CompoundTag p,String axis){
         int v=p.getInt(axis).orElseThrow();
         if(v < -2048||v>2048)throw new IllegalArgumentException("区域坐标越界");
@@ -44,49 +44,56 @@ record Projection(Map<BlockPos,BlockState> blocks,int skipped) {
         return s;
     }
     static int index(long[] words,int bits,int i){
-        int bit=i*bits, offset=bit&63, word=bit>>>6;
+        long bit=(long)i*bits;int offset=(int)(bit&63),word=(int)(bit>>>6);
         long value=words[word]>>>offset;
         if(offset+bits>64)value|=words[word+1]<<(64-offset);
         return (int)(value&((1L<<bits)-1));
     }
     static Projection read(Path path)throws IOException{
-        if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>8L<<20)throw new IOException("文件超限");
-        var root=NbtIo.readCompressed(path,NbtAccounter.create(32L<<20));
-        int version=root.getIntOr("Version",0);
-        if(version<5||version>7)throw new IOException("仅支持 litematic 5–7");
-        var regions=root.getCompoundOrEmpty("Regions");
-        if(regions.keySet().size()>128)throw new IOException("区域过多");
-        int total=0, skipped=0;
-        Map<BlockPos,BlockState> blocks=new LinkedHashMap<>();
-        for(String key:regions.keySet()){
-            var r=regions.getCompoundOrEmpty(key);
+        long start=System.nanoTime();
+        if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>32L<<20)throw new IOException("文件超限");
+        var input=new ProjectionInput(Files.readAllBytes(path));
+        long total=0;
+        for(var r:input.regions.values()){
+            var size=r.getCompoundOrEmpty("Size");
+            long count=Math.abs((long)axis(size,"x")*axis(size,"y")*axis(size,"z"));
+            if(count==0||(total+=count)>260000000||!r.contains("words"))throw new IOException("体积或数组越界");
+        }
+        var blocks=new SceneBlocks.Builder((int)Math.min(total,65536));
+        int[] skipped={0};
+        input.read((key,in,words)->{
+            var r=input.regions.get(key);
             var p=r.getCompoundOrEmpty("Position");var size=r.getCompoundOrEmpty("Size");
             int sx=axis(size,"x"),sy=axis(size,"y"),sz=axis(size,"z");
             int x=axis(p,"x")+Math.min(0,sx+1),y=axis(p,"y")+Math.min(0,sy+1),z=axis(p,"z")+Math.min(0,sz+1);
-            long count=Math.abs((long)sx*sy*sz);
-            if(count==0||count+total>2000000)throw new IOException("体积越界");
-            total+=count;
+            int count=Math.abs(sx*sy*sz);
             var list=r.getListOrEmpty("BlockStatePalette");
             if(list.isEmpty()||list.size()>4096)throw new IOException("调色板越界");
-            var palette=new BlockState[list.size()];
-            for(int i=0;i<palette.length;i++)palette[i]=state(list.getCompoundOrEmpty(i));
-            int bits=Math.max(2,32-Integer.numberOfLeadingZeros(list.size()-1));
-            long[] words=r.getLongArray("BlockStates").orElseThrow();
-            if(words.length!=(count*bits+63)/64)throw new IOException("索引长度错误");
-            int width=Math.abs(sx),depth=Math.abs(sz);
-            for(int i=0;i<count;i++){
-                int id=index(words,bits,i);
-                if(id>=palette.length)throw new IOException("调色板索引错误");
-                var s=palette[id];
-                if(s==null){skipped++;continue;}
-                if(s.isAir())continue;
-                var at=new BlockPos(x+i%width,y+i/width/depth,z+i/width%depth);
-                var prev=blocks.putIfAbsent(at,s);
-                if(prev!=null&&prev!=s)throw new IOException("子区域冲突");
-                if(blocks.size()>MAX)throw new IOException("有效方块超过十万");
+            int[] palette=new int[list.size()];
+            for(int i=0;i<palette.length;i++){
+                var b=state(list.getCompoundOrEmpty(i));
+                palette[i]=b==null?-2:b.isAir()?-1:blocks.id(b);
             }
-        }
-        if(blocks.isEmpty())throw new IOException("无可用方块");
-        return new Projection(Collections.unmodifiableMap(blocks),skipped);
+            int bits=Math.max(2,32-Integer.numberOfLeadingZeros(list.size()-1));
+            if(words!=((long)count*bits+63)/64)throw new IOException("索引长度错误");
+            int width=Math.abs(sx),depth=Math.abs(sz),mask=(1<<bits)-1,left=0;
+            long word=0;
+            for(int i=0;i<count;i++){
+                int index=(int)word;
+                if(left<bits){
+                    word=in.readLong();
+                    index|=(int)(word<<left);
+                    word>>>=bits-left;left+=64-bits;
+                }else{word>>>=bits;left-=bits;}
+                index&=mask;
+                if(index>=palette.length)throw new IOException("调色板索引错误");
+                int id=palette[index];
+                if(id==-2)skipped[0]++;
+                if(id>=0)blocks.add(x+i%width,y+i/width/depth,z+i/width%depth,id);
+            }
+        });
+        var result=blocks.build();
+        SmallGame.LOG.info("Projection volume={} blocks={} skipped={} ms={}",total,result.size(),skipped[0],(System.nanoTime()-start)/1000000);
+        return new Projection(result,skipped[0]);
     }
 }
