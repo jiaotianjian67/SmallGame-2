@@ -82,6 +82,39 @@
         "teams": 4,
         "duration": 2400
       }
+    },
+    {
+      "id": "party",
+      "label": "派对",
+      "description": "右键抢地，走近拾取，第二格右键使用。每20秒触发事件，最后10秒冲刺。",
+      "territory": {
+        "policy": "steal",
+        "teams": 0,
+        "duration": 2400,
+        "festival": "party"
+      }
+    },
+    {
+      "id": "winter",
+      "label": "圣诞·红绿",
+      "description": "右键抢地，走近拾取，第二格右键使用。每20秒触发事件，最后10秒冲刺。",
+      "territory": {
+        "policy": "steal",
+        "teams": 2,
+        "duration": 2400,
+        "festival": "winter"
+      }
+    },
+    {
+      "id": "winter_solo",
+      "label": "圣诞·个人",
+      "description": "右键抢地，走近拾取，第二格右键使用。每20秒触发事件，最后10秒冲刺。",
+      "territory": {
+        "policy": "steal",
+        "teams": 0,
+        "duration": 2400,
+        "festival": "winter"
+      }
     }
   ]
 }

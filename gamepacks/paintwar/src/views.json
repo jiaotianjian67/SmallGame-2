@@ -27,8 +27,8 @@
       "label": "战况"
     },
     {
-      "id": "remaining",
-      "label": "中立格"
+      "id": "event",
+      "label": "事件"
     },
     {
       "id": "countdown",

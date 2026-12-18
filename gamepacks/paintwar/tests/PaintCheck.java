@@ -39,7 +39,7 @@ public class PaintCheck {
 
     static void matrix(Pack pack,boolean square) {
         var modes=Room.modes(pack);
-        assert modes.size()==7;
+        assert modes.size()==10;
         Room lobby=new Room(pack,1);
         lobby.members.put(seats.get(0),"A");
         lobby.members.put(seats.get(1),"B");
@@ -50,7 +50,7 @@ public class PaintCheck {
             assert lobby.selectedMode().id().equals("classic");
         }
         var visited=new HashSet<String>();
-        for(int i=0;i<7;i++){
+        for(int i=0;i<10;i++){
             assert visited.add(lobby.selectedMode().id());
             lobby.selectMode(seats.getFirst(),lobby.nextMode().id());
         }
@@ -62,6 +62,7 @@ public class PaintCheck {
             ArenaGeometry.validate(game.board());
             var t=game.territory;
             int teams=switch(mode.id()){
+                case "winter" -> 2;
                 case "team" -> n<=5?2:n<=8?3:4;
                 case "team2","team3","team4" -> Math.min(n,mode.id().charAt(4)-'0');
                 default -> 0;
@@ -72,13 +73,15 @@ public class PaintCheck {
             assert new HashSet<>(t.starts()).size()==n;
             assert game.board().cells().values().stream().allMatch("minecraft:stone"::equals);
             UUID a=ids.get(0),b=ids.get(1);
+            var feet=Map.of(a,new Foot(.5,1,.5,true),b,new Foot(.5,1,.5,true));
+            assert (t.tools!=null)==Set.of("party","winter","winter_solo").contains(mode.id());
             assert !t.offer(a,new Pos(100,0,0),1);
             assert !t.offer(a,center,Double.NaN);
             assert t.offer(a,center,2)&&!t.offer(a,center,0)&&t.offer(b,center,2);
-            game.tick(1,Map.of(),sink);
+            game.tick(1,feet,sink);
             assert t.owners.isEmpty();
             assert t.offer(b,center,2)&&t.offer(a,center,1);
-            game.tick(2,Map.of(),sink);
+            game.tick(2,Map.of(a,feet.get(a),b,new Foot(1.5,1,.5,true)),sink);
             assert t.points(a)==1&&t.points(b)==0;
             assert game.fields(a).stream().filter(f->f.id().equals("points")).findFirst().orElseThrow().value().equals("1");
             assert game.fields(a).stream().filter(f->f.id().equals("color")).findFirst().orElseThrow().value().equals("1号·红");
@@ -87,8 +90,8 @@ public class PaintCheck {
             assert field(game,b,"standing").equals("第2名 · 0.0% · 差-1");
             assert field(game,a,"countdown").equals("120 秒");
             assert t.offer(b,center,1);
-            game.tick(3,Map.of(),sink);
-            boolean steal=teams>0||mode.id().equals("contest");
+            game.tick(3,feet,sink);
+            boolean steal=t.tools!=null||teams>0||mode.id().equals("contest");
             assert t.points(b)==(steal?1:0);
             if(mode.id().equals("fade")){
                 assert t.offer(a,center,1);
@@ -116,6 +119,74 @@ public class PaintCheck {
 
     static String field(Game game,UUID id,String key){
         return game.fields(id).stream().filter(f->f.id().equals(key)).findFirst().orElseThrow().value();
+    }
+
+    static void festivals(Pack pack) {
+        var a=seats.get(0);
+        var b=seats.get(1);
+        var foot=new Foot(.5,1,.5,true);
+        var feet=Map.of(a,foot,b,foot);
+        for(var mode:Room.modes(pack)){
+            if(!Set.of("party","winter","winter_solo").contains(mode.id()))continue;
+            var game=new Game(pack,seats.subList(0,4),0,82,mode);
+            var t=game.territory;
+            var tools=t.tools;
+            assert tools.winter==mode.id().startsWith("winter");
+            tools.drops.put(center,AreaTools.Tool.BUCKET);
+            game.tick(1,feet,sink);
+            assert tools.held.size()==1 && tools.use(a) && !tools.use(b);
+            assert !t.offer(a,center,0) && t.offer(b,center,0);
+            game.tick(2,feet,sink);
+            assert t.points(a)==24 && !t.owners.containsKey(center);
+            tools.held.put(a,AreaTools.Tool.BRUSH);
+            game.tick(41,feet,sink);
+            assert !tools.use(a);
+            game.tick(42,feet,sink);
+            assert tools.use(a);
+            game.tick(43,feet,sink);
+            assert t.offer(a,new Pos(5,0,0),25);
+            game.tick(44,feet,sink);
+            assert t.points(a)==33;
+            var last=AreaTools.Event.NONE;
+            for(int tick=45;tick<=2400;tick++){
+                game.tick(tick,feet,sink);
+                assert tools.drops.size()<=8;
+                if(tick==160){
+                    assert tools.drops.size()+tools.held.size()==1;
+                    if(tools.winter)assert tools.drops.values().stream().allMatch(v->v==AreaTools.Tool.GIFT);
+                }
+                if(tick%400==0 && tick<2200){
+                    assert tools.event!=last && tools.event!=AreaTools.Event.NONE;
+                    assert field(game,a,"event").equals(tools.event.label);
+                    last=tools.event;
+                }
+                if(tick%400==120 && tick<2200)assert tools.event==AreaTools.Event.NONE;
+                if(tick>=2200 && tick<2400)assert tools.event==AreaTools.Event.FINAL;
+                if(tick%20==0)assert Arrays.stream(t.scores).sum()==t.owners.size();
+            }
+            assert game.done() && tools.drops.isEmpty() && tools.held.isEmpty() && tools.ready.isEmpty();
+            for(var tool:AreaTools.Tool.values()){
+                var trial=new Game(pack,seats.subList(0,4),0,82,mode);
+                var board=trial.territory;
+                var kit=board.tools;
+                assert board.offer(b,center,1);
+                trial.tick(1,feet,sink);
+                kit.held.put(a,tool);
+                assert kit.use(a);
+                trial.tick(2,feet,sink);
+                assert !kit.held.containsKey(a) && kit.ready.get(a)==42;
+                if(tool==AreaTools.Tool.ERASE)assert board.owners.isEmpty();
+                assert board.offer(a,new Pos(5,0,0),25);
+                trial.tick(3,feet,sink);
+                switch(tool){
+                    case SHIELD -> {assert kit.protectedAt(new Pos(5,0,0));}
+                    case SPEED -> {assert kit.speed.containsKey(a);}
+                    case RAINBOW -> {assert board.points(a)==25;}
+                    case BRUSH,STAR -> {assert board.points(a)==9;}
+                    default -> {}
+                }
+            }
+        }
     }
 
     static void ending(Pack pack) {
@@ -170,6 +241,7 @@ public class PaintCheck {
         for(var old:oldPacks.values())assert old.hash().equals(packs.all().get(old.id()).hash());
         matrix(pack,false);
         ending(pack);
+        festivals(pack);
         build(file,false,53);
         packs.reload();
         assert packs.all().get("paintwar").hash().equals(pack.hash());
@@ -179,12 +251,13 @@ public class PaintCheck {
         assert !square.hash().equals(pack.hash());
         matrix(square,true);
         ending(square);
+        festivals(square);
         assert new Game(pack,seats,0,1).territory.cells.size()==1961;
         build(file,false,51);
         packs.reload();
         assert packs.all().get("paintwar").hash().equals(pack.hash());
         for(var old:oldPacks.values())assert old.hash().equals(packs.all().get(old.id()).hash());
         System.out.println("preserved="+oldPacks.size());
-        System.out.println("210 cases OK + full, tie, reload, rollback "+file+" "+pack.hash());
+        System.out.println("300 cases OK + full, tie, reload, rollback "+file+" "+pack.hash());
     }
 }

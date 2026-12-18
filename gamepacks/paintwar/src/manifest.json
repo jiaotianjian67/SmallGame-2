@@ -17,7 +17,9 @@
     "arena:territory",
     "items:floor_tool",
     "rules:territory",
-    "room:modes"
+    "room:modes",
+    "items:area_tools",
+    "rules:area_events"
   ],
   "optional": [],
   "depends": []
