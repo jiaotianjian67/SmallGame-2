@@ -21,7 +21,8 @@ final class MatchItems {
         void detach(UUID id);
         void clear();
     }
-    record Flight(UUID owner,Vec3 pos,Vec3 velocity,long born,Projection display){
+    record Flight(UUID owner,Vec3 pos,Vec3 velocity,long born,Projection display,boolean impact){
+        Flight(UUID owner,Vec3 pos,Vec3 velocity,long born,Projection display){this(owner,pos,velocity,born,display,false);}
         Flight(UUID owner,Vec3 pos,Vec3 velocity,long born){this(owner,pos,velocity,born,null);}
         void clear(){if(display!=null)display.clear();}
         void finish(Vec3 end,boolean player,boolean block){
@@ -30,7 +31,7 @@ final class MatchItems {
             display.clear();
         }
         boolean expired(long now){return now-born>=30;}
-        Flight step(){return new Flight(owner,pos.add(velocity),velocity.scale(.99).add(0,-.03,0),born,display);}
+        Flight step(){return new Flight(owner,pos.add(velocity),velocity.scale(.99).add(0,-.03,0),born,display,impact);}
     }
 
     static AABB bounds(int slot,Api.Board board){
@@ -95,6 +96,30 @@ final class MatchItems {
         if(!inside(r,area,eye))return false;
         Vec3 speed=p.getLookAngle().scale(1.3);
         return speed.lengthSqr()>1&&speed.lengthSqr()<2&&launch(r,id,slot,now,eye,speed);
+    }
+
+    boolean swap(Room r,ServerPlayer p,long now){
+        var pool=r.game.pickups;
+        var id=p.getUUID();
+        if(pool==null||now<r.start||!eligible(r,p,bounds(r.slot,r.game.board())))return false;
+        switch(pool.item(id)){
+            case "guard" -> {if(pool.scale(id,now)<1)return false;}
+            case "double_jump" -> {
+                if(p.onGround()||supported(p)||!jumped.add(id))return false;
+                var v=p.getKnownMovement();
+                p.setDeltaMovement(v.x,FEATHER_SPEED,v.z);
+                p.hurtMarked=true;
+            }
+            case "impact" -> {
+                var eye=p.getEyePosition();
+                if(!inside(r,bounds(r.slot,r.game.board()),eye)||active.size()>=32
+                    ||active.stream().filter(f->f.owner.equals(id)).count()>=2)return false;
+                active.add(new Flight(id,eye,p.getLookAngle().scale(1.3),now,new FlightDisplay(r,eye),true));
+            }
+            default -> {return false;}
+        }
+        pool.use(id,now);
+        return true;
     }
 
     boolean launch(Room r,UUID id,int slot,long now,Vec3 eye,Vec3 speed){
@@ -184,7 +209,8 @@ final class MatchItems {
                 }
             }
             if(hit!=null){
-                hit.push(impulse(f.velocity));
+                double shield=r.game.pickups==null?1:r.game.pickups.scale(hit.getUUID(),now);
+                hit.push(impulse(f.velocity).scale((f.impact?1.5:1)*shield));
                 hit.hurtMarked=true;
                 animateHit(r,hit,f.velocity);
                 end=f.pos.add(f.velocity.normalize().scale(Math.sqrt(nearest)));

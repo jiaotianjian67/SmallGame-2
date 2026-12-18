@@ -311,6 +311,12 @@ final class Pages {
             String notice=r.grantNotice(id,now);
             if(!notice.isEmpty())fields.add(new Field("sg:notice","道具",notice,"","left"));
         }
+        if(r.game.pickups!=null&&!r.item(id).isEmpty()){
+            String kind=r.item(id);
+            fields.add(new Field("sg_item",FieldPickups.label(kind),kind.equals("double_jump")?"空中按交换副手键":"按交换副手键",
+                kind.equals("guard")?"minecraft:shield":kind.equals("impact")?"minecraft:snowball":"minecraft:feather","left"));
+            return;
+        }
         switch(r.item(id)){
             case "knockback_snowball"->fields.add(new Field("sg_item","雪球 ×1","1–8 格右键投掷","minecraft:snowball","left"));
             case "double_jump_feather"->fields.add(new Field("sg_item","羽毛 ×1","1–8 格空中右键二段跳","minecraft:feather","left"));

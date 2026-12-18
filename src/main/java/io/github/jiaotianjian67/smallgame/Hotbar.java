@@ -175,7 +175,10 @@ public final class Hotbar {
             boolean feather=kind.equals("double_jump_feather");
             boolean marker=kind.startsWith("minecraft:");
             offhand=kind.isEmpty()?null:new ItemStack(marker?BuiltInRegistries.ITEM.getValue(Identifier.parse(kind)):feather?Items.FEATHER:Items.SNOWBALL);
-            if(offhand!=null)offhand.set(DataComponents.CUSTOM_NAME,Component.literal(
+            if(!kind.isEmpty()&&room.game!=null&&room.game.pickups!=null){
+                offhand=new ItemStack(FieldPickups.icon(kind));
+                offhand.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+FieldPickups.label(kind)+" · 交换副手键使用"));
+            }else if(offhand!=null)offhand.set(DataComponents.CUSTOM_NAME,Component.literal(
                 marker?"§c持有标记 · 左键点人传出":feather?"§b二段跳羽毛 · 空中选第 1–8 格右键":"§b击退雪球 · 选第 1–8 格右键"));
             p.connection.send(new ClientboundSetPlayerInventoryPacket(40,offhand==null?p.getInventory().getItem(40):offhand));
         }

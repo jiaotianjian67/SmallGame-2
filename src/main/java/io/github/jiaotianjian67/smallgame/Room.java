@@ -227,6 +227,7 @@ final class Room {
         if(belt!=null)belt.harvest();
     }
     void offlineItems(UUID id){
+        if(game!=null&&game.pickups!=null)game.pickups.remove(id);
         var belt=belts.get(id);
         if(belt!=null)belt.clear();
         if(selected!=null&&selected.intervalTicks()>0)charges.remove(id);
@@ -237,6 +238,7 @@ final class Room {
         return belt!=null?belt.total()>0:!item(id).isEmpty();
     }
     String item(UUID id){
+        if(game!=null&&game.pickups!=null)return MatchItems.present(this,id)?game.pickups.item(id):"";
         return MatchItems.present(this,id)?charges.getOrDefault(id,""):"";
     }
     boolean consumeItem(UUID id,long tick){
@@ -272,6 +274,7 @@ final class Room {
     }
     void remove(UUID id,long now){
         if(projection!=null)projection.detach(id);
+        if(game!=null&&game.pickups!=null)game.pickups.remove(id);
         belts.remove(id);charges.remove(id);consumed.remove(id);notices.remove(id);
         members.remove(id);queuedReady.remove(id);replay.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
@@ -284,6 +287,7 @@ final class Room {
     }
     boolean finish(){
         if(finished)return false;
+        if(game!=null&&game.pickups!=null)game.pickups.clear();
         if(game!=null)game.clearZones();
         projection=null;
         belts.clear();charges.clear();consumed.clear();notices.clear();items.clear();matchLevel=null;

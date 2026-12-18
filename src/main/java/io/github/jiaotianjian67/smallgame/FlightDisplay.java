@@ -18,15 +18,16 @@ final class FlightDisplay implements MatchItems.Projection {
     private final Map<UUID,ServerPlayer> viewers=new HashMap<>();
     private final ClientboundRemoveEntitiesPacket remove;
 
-    FlightDisplay(Room room,Vec3 eye){
+    FlightDisplay(Room room,Vec3 eye){this(room,eye,null);}
+    FlightDisplay(Room room,Vec3 eye,Item token){
         model=Objects.requireNonNull(EntityType.ITEM_DISPLAY.create(room.matchLevel,EntitySpawnReason.COMMAND));
-        model.setItemStack(new ItemStack(Items.SNOWBALL));
+        model.setItemStack(new ItemStack(token==null?Items.SNOWBALL:token));
         model.setItemTransform(ItemDisplayContext.FIXED);
         model.setBillboardConstraints(Display.BillboardConstraints.CENTER);
         model.setTransformation(new Transformation(null,null,new Vector3f(.5f),null));
         model.setPosRotInterpolationDuration(1);
         remove=new ClientboundRemoveEntitiesPacket(model.getId());
-        update(room,eye,SoundEvents.SNOWBALL_THROW);
+        update(room,eye,token==null?SoundEvents.SNOWBALL_THROW:null);
     }
     @Override public void move(Room room,Vec3 point){update(room,point,null);}
     private void update(Room room,Vec3 point,SoundEvent sound){

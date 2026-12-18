@@ -156,6 +156,13 @@ public final class SmallGame implements ModInitializer {
         return room!=null&&room.game!=null&&room.game.supply!=null;
     }
     public static boolean storageAction(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action action){
+        var room=live==null?null:live.seats.get(p.getUUID());
+        if(room!=null&&room.game!=null&&room.game.pickups!=null&&p.containerMenu==p.inventoryMenu
+                &&action==net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND){
+            room.items.swap(room,p,live.now);
+            live.display(p);
+            return true;
+        }
         var storage=SupplyRuntime.active(p);
         if(storage==null)return false;
         if(p.containerMenu==p.inventoryMenu){
@@ -1167,6 +1174,7 @@ final class Platform {
             closeTargets(r);
             r.returnAt=now+SpectatorView.SETTLEMENT;
             r.items.clear();
+            if(r.game.pickups!=null)r.game.pickups.clear();
             var shot=shot(r);
             SmallGame.LOG.info("Settlement {} tick={} returnAt={}",r.key,now,r.returnAt);
             for(UUID id:r.members.keySet()){
@@ -1185,6 +1193,7 @@ final class Platform {
             }
         }
         boolean granted=r.grantItems(now);
+        if(r.game.pickups!=null)granted|=r.game.pickups.tick(r,now,feet);
         r.items.tick(r,server,now);
         for(UUID id:r.members.keySet())if(!r.game.alive(id)&&!r.offline.containsKey(id)&&!r.spectators.containsKey(id))
             watch(r,id,shot(r),false);

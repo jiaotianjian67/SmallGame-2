@@ -32,6 +32,7 @@ public final class Game {
     final LandingMatch landing;
     final Territory territory;
     final SearchMatch search;
+    final FieldPickups pickups;
     final SupplyPlan supply;
     final Map<UUID,String> previewTier=new HashMap<>();
     long nextCenter=-1;
@@ -151,6 +152,7 @@ public final class Game {
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
                 arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary,territory!=null,circle>0||islands!=null?"circle":footprint);
+        pickups=FieldPickups.create(rules,mode,board,players.size(),seed);
         zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
         if(zones!=null&&rules.getAsJsonObject("zones").has("terrain"))zones.terrain=str(rules.getAsJsonObject("zones"),"terrain");
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;

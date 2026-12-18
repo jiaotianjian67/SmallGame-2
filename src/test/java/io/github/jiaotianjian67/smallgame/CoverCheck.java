@@ -35,6 +35,32 @@ public final class CoverCheck {
                     if(c.ice(p)>0){ice=p;assert c.ice(p)>=3&&c.ice(p)<=6;}
                     else if(peak==null||c.layers(p)>c.layers(peak))peak=p;
                 }
+                var pool=new FieldPickups(new FieldPickups.Spec(100,300,2,5,List.of("guard")),b,16,seed);
+                pool.advance(c,99);
+                assert pool.drops.isEmpty();
+                pool.advance(c,100);
+                assert pool.drops.size()==5;
+                var id=new UUID(0,1);
+                for(var point:List.copyOf(pool.drops.keySet())){
+                    var f=new Foot(point.x()+.5,pool.drops.get(point).floor(),point.z()+.5,true);
+                    if(!pool.item(id).isEmpty()){
+                        assert !pool.take(id,f)&&pool.drops.size()==4;
+                        break;
+                    }
+                    assert pool.take(id,f)&&!pool.take(new UUID(0,2),f);
+                }
+                assert pool.item(id).equals("guard");
+                pool.use(id,100);
+                assert pool.scale(id,159)==.2&&pool.scale(id,160)==1;
+                var hole=pool.drops.keySet().iterator().next();
+                var other=new Cover(b,spec,seed);
+                while(other.layers(hole)>0)assert other.harvest(hole,n->{});
+                pool.advance(other,399);
+                assert !pool.drops.containsKey(hole)&&pool.drops.size()==3;
+                pool.advance(other,400);
+                assert pool.drops.size()==5;
+                pool.clear();
+                assert pool.drops.isEmpty()&&pool.scale(id,159)==1;
                 assert hashes.add(hash)&&c.height(peak)>=2&&c.height(peak)<=4&&ice!=null;
                 for(int n=1;n<=16;n++)for(int i=0;i<n;i++)assert c.height(ArenaGeometry.spawn(b,i,n))==0;
                 for(int i=1;i<40;i++)assert c.stood(Set.of(ice)).isEmpty();

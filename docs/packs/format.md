@@ -400,8 +400,12 @@ rules:zone_terrain 允许 rules.zones.terrain 取 raise 或 collapse。限单层
 ## 0.2.0-rc.6 图案地板轮廓
 
 arena.shapePool 需 arena:shape_pool、arena:patterns 和 sizeSteps。1–4 个不重复的 square、circle、diamond、octagon。每局从独立种子均匀抽一次，省略沿用方场。单层，至多 16 人和 8 色，各档奇数边长 19–25，r 为半边向下取整。外接方形内以中心格为原点，圆场 x²+z²≤r²，菱形 |x|+|z|≤r，八边形 |x|+|z|≤round(√2 r)。
-非方场稀疏目标为 round(safeCells × 有效面积 / arena.size²)，下限为非空分区数，上限为有效面积除以颜色数向下取整。每轴按 floor(格序 × ceil(边长 / 5) / 边长) 分区，分区随轮次旋转。每区可由邻区锚点覆盖，中心距至多 √13，兼顾与玩家的距离和连续站立支撑。包边按轮廓名选图，scene border 命令可在半径位置填轮廓名。
+池内各形状的稀疏目标为 round(safeCells × 有效面积 / arena.size²)，下限为非空分区数，上限为有效面积除以颜色数向下取整。每轴按 floor(格序 × ceil(边长 / 5) / 边长) 分区，分区随轮次旋转。每区可由邻区锚点覆盖，中心距至多 √13，兼顾与玩家的距离和连续站立支撑。包边按轮廓名选图，scene border 命令可在半径位置填轮廓名。
 
 ## 0.2.0-rc.6 覆盖层地形
 
 arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采集及底雪。hills 为闭区间 [最低,最高]，取 2–4，spires 同理取 3–6。按本局种子生成 5–8 条山脊，中心和默认出生环保持低地。每格额外积雪 8 片，逐层挖穿。最多 floor(半径 / 3) 根蓝冰锥，雪球或工具命中、顶面连续站立 40 tick 时整根碎裂，无奖励。写入及清理计入原房预算，外部修改导致冲突时停止。自定义比赛区域需容纳最高冰锥，出生点勿置于生成山体内。
+
+## 0.2.0-rc.6 争夺道具
+
+工具模式可选 pickups 且需 items:field_pickups 与分段底雪。first 20–2400 tick，interval 100–2400 tick，1≤min≤max≤5。开局人数每 4 人向上取整加 1 后夹在 min 与 max 间。items 为不重复的非空白名单，double_jump 为空中二段跳，impact 为 1.5 倍单目标冲击雪球，guard 为 60 tick 减免 80% 雪球击退。每次最多尝试 96 次，远离默认出生环和缺口，按真实雪面重定位，不足跳过。同房显示，触碰唯一领取，每人最多一件，交换副手键使用，条件不足不扣。无真实物品和掉落，离线、离开和结算清除。原工具栏不变。
