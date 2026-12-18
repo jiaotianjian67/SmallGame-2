@@ -1,6 +1,8 @@
 package io.github.jiaotianjian67.smallgame;
 
 import java.util.*;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -123,6 +125,23 @@ final class MatchItems {
         return velocity.horizontal().normalize().scale(1.44).add(0,.22,0);
     }
 
+    // Vanilla projectile knockback uses the inverse horizontal flight vector as the source.
+    static float hurtYaw(Vec3 velocity,float facing){
+        if(velocity.horizontalDistanceSqr()<1e-12)return 0;
+        return (float)(Math.toDegrees(Math.atan2(-velocity.z,-velocity.x))-facing);
+    }
+
+    private static void animateHit(Room room,ServerPlayer hit,Vec3 velocity){
+        var packet=new ClientboundHurtAnimationPacket(hit.getId(),hurtYaw(velocity,hit.getYRot()));
+        hit.connection.send(packet);
+        for(var viewer:PlayerLookup.tracking(hit)){
+            UUID id=viewer.getUUID();
+            if(viewer!=hit && room.members.containsKey(id) && !room.offline.containsKey(id)
+                && viewer.level()==room.matchLevel && !viewer.hasDisconnected())
+                viewer.connection.send(packet);
+        }
+    }
+
     void tick(Room r,MinecraftServer server,long now){
         if(active.isEmpty()&&jumped.isEmpty())return;
         if(r.finished||r.game==null||r.game.done()||r.matchLevel==null){clear();return;}
@@ -167,6 +186,7 @@ final class MatchItems {
             if(hit!=null){
                 hit.push(impulse(f.velocity));
                 hit.hurtMarked=true;
+                animateHit(r,hit,f.velocity);
                 end=f.pos.add(f.velocity.normalize().scale(Math.sqrt(nearest)));
                 stopped=true;
             }

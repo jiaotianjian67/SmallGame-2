@@ -6,6 +6,11 @@ import net.minecraft.world.phys.*;
 
 public final class MatchItemsCheck {
     public static void main(String[] args){
+        assert Math.abs(MatchItems.hurtYaw(new Vec3(1,-1,0),0))==180;
+        assert MatchItems.hurtYaw(new Vec3(-1,0,0),0)==0;
+        assert MatchItems.hurtYaw(new Vec3(0,-1,1),30)==-120;
+        assert MatchItems.hurtYaw(new Vec3(0,1,-1),30)==60;
+        assert MatchItems.hurtYaw(new Vec3(0,-1,0),90)==0;
         Vec3 impulse=MatchItems.impulse(new Vec3(3,-1,4));
         assert Math.abs(impulse.horizontalDistance()-1.44)<1e-9 && impulse.y==.22;
         UUID a=new UUID(1,1),b=new UUID(1,2);
