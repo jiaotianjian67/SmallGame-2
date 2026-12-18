@@ -5,13 +5,13 @@
 0.2.0-rc.4 新增 [#167 动态外围与模块包边](docs/server/world.md#外围装饰的三种用法)，读取实际 Board，复用投影、预览、场地租约和恢复日志。管理员配置，不新增 ZIP requires。
 
 <!-- usage:start -->
-## 0.2.0-rc.5 接口复用统计
+## 0.2.0-rc.6 接口复用统计
 
-交付 10 款，已实现 63 项，跨游戏复用 10 项，单游戏使用 51 项，未使用 2 项。
+交付 10 款，已实现 69 项，跨游戏复用 10 项，单游戏使用 54 项，未使用 5 项。
 
-按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
+按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。未写全版本号的首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
 
-未使用接口　rules:exclude_previous、rules:zone_terrain
+未使用接口　rules:exclude_previous、arena:shape_pool、rules:mixed_landing、rules:landing_health、rules:zone_terrain
 
 ### 按游戏查找
 
@@ -25,7 +25,7 @@
 |hotpotato|arena:circle、arena:inner_margin、arena:radius_steps、core:1、room:large、room:modes|items:holder_speed、rules:holder_reach、rules:ownership|
 |luckypillars|core:1、room:large、room:modes、rules:survival_goal|arena:islands、items:building、items:rewards、items:storage、items:supply、rules:survival_curve|
 |paintwar|core:1、room:modes|arena:territory、items:area_tools、items:floor_tool、rules:area_events、rules:territory|
-|snowfight|arena:circle、arena:radius_steps、arena:underlay、core:1、items:knockback_snowball、room:large、room:modes|arena:cover、arena:harvest_base、arena:large_cover、arena:segmented_cover、items:loadout|
+|snowfight|arena:circle、arena:radius_steps、arena:underlay、core:1、items:knockback_snowball、room:large、room:modes|arena:cover、arena:cover_terrain、arena:harvest_base、arena:large_cover、arena:segmented_cover、items:field_pickups、items:loadout、rules:finish_on_last_alive|
 |tntrun|arena:circle、arena:underlay、core:1、items:knockback_snowball、room:modes|effects:step_sound、items:double_jump_feather、items:timed|
 
 ### 按接口查找
@@ -95,6 +95,12 @@
 |arena:seat_seals|按席封格 #154|rc.48|已实现|1|dropzone|—|
 |rules:landing_penalty|落点失误扣分 #154|rc.48|已实现|1|dropzone|—|
 |rules:landing_life|封格和越界免扣命 #154|rc.54|已实现|1|dropzone|—|
+|rules:finish_on_last_alive|限时生存剩一人即终局 #170|0.2.0-rc.6|已实现|1|snowfight|—|
+|arena:shape_pool|按局固定图案轮廓 #171|0.2.0-rc.6|已实现|0|—|colorparty|
+|arena:cover_terrain|分层山脊与可碎冰锥 #172|0.2.0-rc.6|已实现|1|snowfight|—|
+|items:field_pickups|动态覆盖层争夺道具 #173|0.2.0-rc.6|已实现|1|snowfight|—|
+|rules:mixed_landing|中心命中与脚印重跳 #175|0.2.0-rc.6|已实现|0|—|dropzone|
+|rules:landing_health|限时虚拟血量 #177|0.2.0-rc.6|已实现|0|—|dropzone|
 
 ### 潜在重复接口
 
@@ -102,7 +108,7 @@
 
 - 场地扩容　arena:radius_steps、arena:size_steps、arena:large_cover、arena:territory
 - 定时发放　items:timed、items:repeat_from、items:supply
-- 封格仲裁　rules:landing、rules:territory、arena:seat_seals、rules:landing_life
+- 封格仲裁　rules:landing、rules:territory、arena:seat_seals、rules:landing_life、rules:mixed_landing、rules:landing_health
 - 高台　arena:islands、arena:landing
 - 目标检查　targets:capture、rules:search、targets:pick
 - 目标重复　rules:exclude_previous、rules:repeat_chance

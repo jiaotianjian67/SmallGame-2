@@ -1,5 +1,82 @@
 # 更新记录
 
+## 0.2.0-rc.6 · 2026-12-18
+
+### 本次可玩的变化
+
+- 雪球大战更新到 1.4.0。经典和派对每局重新生成山脊、低地和蓝冰锥。山体逐层铲穿。雪球或木铲击碎冰锥，不给雪球，站上冰锥约 2 秒也会碎裂。多人剩一人即结算，仍有 120 秒上限。
+- 派对开场 5 秒后首次出现道具，此后每 15 秒补足 2–5 个。触碰争夺，一人最多一件。按交换副手键使用。羽毛可在空中二段跳，冲击雪球击退为 1.5 倍，盾在 3 秒内减免 80% 雪球击退。木铲、雪球和指南针原槽位不变。
+- 幸运之柱整理背包时，光标上有物品则暂存补给，放下后自动补发。沿用最多 3 份的暂存队列。搭建时回送主手和落格状态，降低客户端预测与实际不符的风险。尚未确认玩家报告的所有吞块场景。
+
+### 已支持的接口与当前附包
+
+核心提供每局方形、圆形、菱形、八边形随机地板及轮廓包边，提供跳水中心格命中、脚边触水免费重跳和限时虚拟血量。当前附带的色盲派对、极限跳水保留原版配置，未启用新规则。其余八包连同这两包共十款，仅雪球大战换包。从 rc.5 升级要同时更换核心与雪球大战 ZIP。
+
+### 外围装饰的三种用法
+
+固定远景用原有 /sg scene preview、apply 或 set。随本局变化的外围用实际存档 smallgame/borders.properties，UTF-8。投影放在同一存档的 smallgame/templates/，配置内省略 .litematic。固定远景可以与动态外围同时使用，请留出彼此所需的空间。每款游戏可关联一个动态方案，多款游戏可共用方案。无配置时保持原有行为。
+
+以下示例中的模块需自行提供。保存配置后执行 /sg scene scan，再用 /sg scene list 检查扫描状态。运行中的房间保留原来的布局。
+
+```properties
+game.colorparty=pick
+pick.mode=select
+pick.square.19.1=castle19
+pick.square.21.1=castle21
+pick.square.23.1=castle23
+pick.square.25.1=castle25
+game.snowfight=winter
+game.tntrun=winter
+winter.mode=tile
+winter.wall=wall3
+winter.width=3
+winter.fill=unit
+winter.corner=turn
+winter.inside=inner
+winter.stand=stand3
+winter.every=4
+winter.sides=NESW
+winter.opening=3
+winter.gate=arch
+winter.gap=1
+```
+
+- select 选择整套外围。键为 方案.square或circle.实际边长或直径.层数，可再追加 .层距 优先匹配。圆场直径为半径×2+1。整图原点即比赛顶层中心，各层由整图提供。未匹配时明确提示并取消本次建场。
+- tile 自动包边。以顶层为 Y=0，各层按真实层距下移。方场沿四边，圆场沿离散圆周连续铺设。预留半边长或半径、外沿和 2 格保护带，再向外留 gap 格（1–16）。路径从北侧中央顺时针走，以本局实际生成参数为准。
+- 模块从投影原点沿 +X 排列，-Z 指向场外，Y 向上。墙、看台宽度为 width（1–16），转角、内角和余段填充为 1 格宽。转角以入边方向为准。每列在 Y=0、Z=0 保留连接格。向外最多延伸 16 格，Y=0–32，多层模块高度不得超过层距。每 every 段用一次看台。最简配置只需 mode=tile、width=1、wall 指向单格宽投影，转角默认复用墙。
+- sides 可选 N、E、S、W 的组合。opening 为 1–15 的奇数；不提供 gate 就直接留空。门楣模块宽度与开口相同，入口下方三格净空。取消入口时一并移除 sides、opening 和 gate。缺少转角时用单格填充，禁止重叠、缺格、重力及随机变化方块。
+- /sg scene border demo snowfight 1 73 36 1 4 3 here 在管理员周围预览。参数依次是预览名、游戏、房号、边长或直径、半径（方场 0）、层数、层距、外沿。省略 here 则定位到实际房间。/sg scene border demo tntrun 1 33 16 6 7 3 here 可预览六层场。预览只用于核对，开局会自动搭建，结束后自动拆除。每局最多 8192 格，预览沿用单人显示上限。请把自定义比赛区域扩到覆盖外围，保护等待区和出入口。
+
+### 导入与预览
+
+将可信的 .litematic 复制到实际存档的 smallgame/templates/，例如 world/smallgame/templates/castle.litematic。每 100 tick 检查新增和修改，/sg scene scan 强制重读。/sg scene list 查看模板名，括号、空格等会变为下划线，重名时请改文件名。/sg scene info castle 显示有效和跳过的格数。管理员可按以下顺序操作。
+
+| 指令 | 效果 |
+|---|---|
+| /sg scene preview town castle here | 在脚边按投影原点预览，不写入世界 |
+| /sg scene move town 10 2 -6 | 按世界轴平移预览，单轴每次最多 256 格 |
+| /sg scene rotate town 90 | 绕原点旋转，支持正负 90 度的整数倍，方块朝向同步改变 |
+| /sg scene clip town 0 0 0 31 31 31 | 只留当前局部坐标范围，含端点，最小角成为新原点，体积最多 65536 格 |
+| /sg scene show town | 刷新当前视野附近的预览 |
+| /sg scene apply town | 确认写入，等待 list 显示已设置 |
+| /sg scene cancel town | 放弃预览 |
+| /sg scene remove town | 移除绑定及匹配的建筑，等列表显示已移除后在控制台执行 save-all flush |
+
+每名管理员一个预览，最多八人，60 秒无操作失效。只给本人显示已加载、96 格内的空气位置，最多 1536 格，避开脚边两格。大图抽样，可裁切后查看细节。控制台和跨维度操作仅看数字。确认前先离开建筑范围并清空房间、席位及游戏包草稿。预览不是碰撞依据。已确认场景不会随源文件变化，要替换时先移除并存盘。
+
+### 场景定位与比赛区域
+
+/sg scene preview 场景名 模板名 类型 游戏或维度 房号 x y z。类型为 hub 时参数用 - 0，hall 用游戏 ID 和 0，wait 或 arena 用游戏 ID 和 1–4，坐标为相对平台中心偏移。world 用维度 ID 和 0，坐标为绝对位置。原有 set 指令仍可直接提交。场景名仅用小写英文、数字、短横线和下划线，最长 32 字符。
+
+1. /sg scene preview snowmap castle arena snowfight 1 0 0 0 把投影定位到一号房。/sg scene align snowmap snowfight 1 100 20 80 将投影中的局部点 (100,20,80) 对齐到该房间固定中心 (512,160,0)。必须为动态地板和上方净空留空。调整完执行 /sg scene apply snowmap。
+2. /sg scene area snowmap snowfight 1 430 100 -82 594 230 82 为已放置场景设置比赛区域，使用世界绝对坐标、小角在前，须包含中心 (房号×512,160,0)，水平不超中心 ±128 格。按区域租用并拒绝超界建场，玩法形状和胜负仍由 ZIP 定义。
+3. /sg scene spawn snowmap snowfight 1 0 512 166 -40 设置一号房等待区脚下方块。房号 0、序号 0 设置游戏大厅。/sg scene spawn snowmap snowfight 1 1 513 160 0 设置一号房首位玩家的比赛地板格，序号从 1 起，不能与其他出生点重合。开局复核安全和可用性。雪城主城站在安全冰面使用 /sg setspawn，/sg spawninfo 查询。
+4. /sg scene info snowmap 查询绑定，/sg scene reset snowmap 清除自定义出生点和区域，保留建筑。
+
+### 限制与回退
+
+格式 5–7，单文件压缩上限 32 MiB，解压上限 512 MiB，总体积不超过 2.6 亿格。最多 32 份投影、64 个场景，投影和场景各合计最多 1000 万有效格。跳过空气、流体、方块实体和部分特殊方块，不载入实体、命令和计划刻。首次放置只写普通空气。大型放置及恢复分批执行，期间暂停新局，单区块加载可能超过每刻目标。切勿整包覆盖已有地图或手动删除恢复记录。
+
 ## 0.2.0-rc.5 · 2026-12-18
 
 修正蜂蜜块碰撞形状导致的搭建拒绝。搭建前逐项检查，拒绝非法材料时不扣物品、不中止整场。新增按场地自动选择外围、模块包边和单独预览。保留 rc.3 的大图及区域设置和原十包。
