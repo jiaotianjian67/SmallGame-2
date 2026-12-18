@@ -20,6 +20,14 @@ class Board {
       this.scores.set(owner,(this.scores.get(owner)??0)+1)
     } else this.owners.delete(cell)
   }
+  adjacent(cell,owner) {
+    const x=cell%this.width
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+      if ((!dx&&!dz)||x+dx<0||x+dx>=this.width) continue
+      if (this.owners.get(cell+dx+dz*this.width)===owner) return true
+    }
+    return false
+  }
   tick(t,hits=[],{seats,tie=()=>null,expireFirst=true}={}) {
     if (this.frozen || t>this.deadline) {
       this.frozen=true
@@ -36,6 +44,7 @@ class Board {
       if (!owner || !Number.isFinite(d2) || d2<0) continue
       if (!Number.isInteger(cell)||cell<0||cell>=this.area) continue
       const old=this.owners.get(cell)
+      if (this.mode==='classic' && this.width && (old || !this.adjacent(cell,owner))) continue
       if (old && old!==owner && this.mode!=='steal' && !(expireFirst && due.has(cell))) continue
       if (!candidates.has(cell)) candidates.set(cell,new Map())
       const group=candidates.get(cell)
@@ -187,4 +196,28 @@ test('expiry and hit share a single net change; proposed ordering is isolated',(
   const renewal=b.tick(300,[[0,'a',1]])
   assert.equal(renewal.delta.size,0)
   assert.equal(renewal.changes[0].until,600)
+})
+
+test('classic frontier uses eight neighbours from the previous committed board',()=>{
+  const board=()=>{const b=new Board('classic',49); b.width=7; b.change(24,'a'); return b}
+  for(const i of [16,17,18,23,25,30,31,32]){
+    const b=board()
+    b.tick(1,[[i,'a',1]])
+    assert.equal(b.owners.get(i),'a')
+  }
+  for(const i of [8,22,26,40]){
+    const b=board()
+    b.tick(1,[[i,'a',1]])
+    assert.equal(b.owners.has(i),false)
+  }
+  const b=board()
+  b.tick(1,[[25,'a',1],[26,'a',1]])
+  assert.equal(b.owners.has(26),false)
+  b.tick(2,[[26,'a',1]])
+  assert.equal(b.owners.get(26),'a')
+  b.change(6,'b')
+  b.tick(3,[[7,'b',1],[17,'b',0],[17,'a',2]])
+  assert.equal(b.owners.has(7),false)
+  assert.equal(b.owners.get(17),'a')
+  b.audit()
 })
