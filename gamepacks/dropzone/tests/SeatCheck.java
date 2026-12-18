@@ -76,6 +76,23 @@ public final class SeatCheck {
         assert g.landing.player(ids.getFirst()).retries==1;
         assert g.landing.player(ids.get(1)).points==1 && g.landing.player(ids.get(2)).points==1;
     }
+    // #175 对照旧包。第一跳封住 (0,0)，第二跳中心已进蓝格，脚边仍压到 (0,0)。
+    static void mixed(Pack pack,Room.Mode mode,boolean legacy){
+        var id=new UUID(0,1);
+        var g=new Game(pack,List.of(id),0,1,mode);
+        var fx=new Paint();
+        var p=g.landing.player(id);
+        int lives=p.lives,tick=0;
+        for(double x:new double[]{.5,1.1}){
+            g.tick(++tick,Map.of(id,new Foot(x,2,.5,false)),fx);
+            g.tick(++tick,Map.of(id,new Foot(x,1,.5,true)),fx);
+        }
+        assert !g.done() && p.lives==lives;
+        assert p.points==(legacy?0:2) && p.failures==(legacy?1:0);
+        assert fx.marks.size()==(legacy?1:2) && fx.marks.containsKey(new Pos(0,0,0));
+        assert fx.marks.containsKey(new Pos(1,0,0))==!legacy;
+    }
+
     static void fast(Pack pack,Room.Mode mode){
         var id=new UUID(0,1);
         var g=new Game(pack,List.of(id),0,1,mode);
@@ -144,7 +161,7 @@ public final class SeatCheck {
         assert pack!=null && pack.version().equals("1.0.1") && Room.modes(pack).size()==3:report;
         for(var mode:Room.modes(pack)){
             for(int n=1;n<=16;n++) for(int fail=0;fail<3;fail++) check(pack,mode,n,fail);
-            tie(pack,mode); floor(pack,mode); fast(pack,mode); missed(pack,mode);
+            mixed(pack,mode,true); tie(pack,mode); floor(pack,mode); fast(pack,mode); missed(pack,mode);
             PackCheck.timeout(pack,mode);
             PackCheck.progress(pack,mode);
             for(int n=1;n<=16;n++){

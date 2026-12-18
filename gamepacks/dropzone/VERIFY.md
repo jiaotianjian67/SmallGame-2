@@ -117,3 +117,14 @@ node tests/check.mjs
 - 核心 4b509f3dc7c00170ce64ecd2ea309dc49a9f97bf，smallgame-0.1.0-rc.54.jar SHA-256 7D1BEFA322F7CE665CA7E2826923B3FDDECA57CE247B547D547B2679AFCC9655。交付目录与 6f74263 候选的 dropzone.zip 摘要均为 fcae9e60556556aa08cd21826107dc955e80d1c4887f7ca07b06c664874c7a61。
 - 沿用上节命令，改用该 JAR 和空输出目录，保留 rc.53 十包对照。SeatCheck 离线通过三模式 48 局耗尽、192 次换边、144 组按席配色及扣分保命、同格并列、零分下限、高速穿面、异常失误和超时。十包升级、损坏保留、回退和旧核心拒载通过。check.mjs 独立模拟通过 48 局及边界断言。
 - 本轮未连服。高延迟起跳闪回、换边连点、双端实际封格与回台待主线实机核验。
+
+## #174 / #175 混合落点改动前对照
+
+- 仅离线。沿用 1.0.1 原包和 rc.53 十包对照，0.1.0-rc.54 与 0.2.0-rc.5（982a948，JAR B2238DBBC46B9CEA43764307D05A90AEE0C927D991B57BB3064F0CF4B5026D30）分别按上节命令执行 SeatCheck，均退出 0。三模式先封 (0,0)，再落 (1.1,0.5)，中心在蓝格但积分 1→0，第二格未封，旧行为已复现。
+- 使用相同 $jar 和 $out 执行以下命令。前两条退出 0，两版核心均验证 1800 tick 截止，三人全零、独胜、两人并列且第三人落败、三人同分。末条是新需求的失败断言，在 0.2.0-rc.5 退出 1，格线中心 (1,0.5) 预期命中格 1，实际 CLOSED。待 #175 接入后以新策略重跑，旧包仍须通过原判定。
+
+~~~powershell
+javac -cp $jar -d $out tests/MixedCheck.java
+java -ea -cp "$jar;$out" io.github.jiaotianjian67.smallgame.MixedCheck
+java -ea -cp "$jar;$out" io.github.jiaotianjian67.smallgame.MixedCheck expect-mixed
+~~~
