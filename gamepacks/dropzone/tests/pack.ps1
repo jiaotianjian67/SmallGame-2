@@ -1,7 +1,9 @@
 param([Parameter(Mandatory)][ValidatePattern('^candidate-[0-9]{2}$')][string]$Candidate)
 $ErrorActionPreference='Stop'
 $base=Split-Path $PSScriptRoot
-$dest=Join-Path $base "releases/1.0.0/$Candidate"
+$version=(Get-Content "$base/src/manifest.json" -Raw | ConvertFrom-Json).version
+if($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$'){throw '玩法版本非法'}
+$dest=Join-Path $base "releases/$version/$Candidate"
 if(Test-Path $dest){throw '候选目录已存在，禁止覆盖'}
 $buffer=[IO.MemoryStream]::new()
 $zip=[IO.Compression.ZipArchive]::new($buffer,'Create',$true)

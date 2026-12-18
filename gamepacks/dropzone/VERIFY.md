@@ -67,3 +67,9 @@ java -ea -cp "$jar;$out" io.github.jiaotianjian67.smallgame.DropCheck
 - 实际 Packs/Game 加合成 Foot，三模式各 16 席。重复当前方向触发 16 个回台请求。台上短跳 y=41→41.42→41 被判失误，经典与竞速回台，一命淘汰。正常下坠到 y=15 时未触发回台。未实测客户端闪回，现场原因待核。见 #153。
 - 16 席同时命中不同格仍只有橙色。再次踩封格后经典与一命保留 1 分，竞速降至 0 分。见 #154。
 - model.mjs 单独模拟 16 种非水面标记、同距共享分、最低获分席位展示、逆序仲裁、再次踩格不改色。运行 node tests/check.mjs。现有 02 未变更，不将离线模拟视为加载支持。
+
+### #153 / #154 首批核心联调
+
+临时构建 SHA-256 0C09B4E1CC1D0E4DF0FAF0EC30B1EF9C1FB50A33EDA76F94E30B2B4C8A370FF6，非正式候选。运行 node tests/seat-fixture.mjs tests/build/seat-唯一编号，在该目录内复制 tests/pack.ps1 至同名相对子路径并运行 candidate-01。测试包位于该临时目录内的 releases/1.0.1/candidate-01，摘要 a9be49526a8ea2ef548dd389289d3356693e2331b3d6a8de9eafa449c45f8bac，禁止部署。
+
+用 Java 25、Gson 2.13.2、上述临时核心编译 tests/PackCheck.java 和 tests/SeatCheck.java，以 -ea 运行 io.github.jiaotianjian67.smallgame.SeatCheck，参数为临时目录和测试 ZIP。实际 Packs/Game 加合成 Foot 通过 144 组（3 模式 × 1–16 人 × 自色/轮换目标/出界）和 3 组同刻等距。仅测试假设为踩封格和池外扣 1 分、保留原命数规则。重选自身方向、原台短跳没有新增回台请求，离台优先于换向，时钟没有重置。尚无真人和双端结果。
