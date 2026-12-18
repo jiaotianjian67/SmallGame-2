@@ -106,7 +106,7 @@ public final class Game {
         int size=arena.has("territory")?Territory.side(arena.getAsJsonObject("territory"),players.size()):islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:ArenaGeometry.side(arena,players.size()), spacing=arena.get("spacing").getAsInt();
         int depth=effectiveLayers(arena,terrainPlayers), radius=size/2;
         String footprint=FloorMask.choose(arena,seed);
-        mask=footprint.equals("square")?null:new FloorMask(footprint,size,seed);
+        mask=!arena.has("shapePool")?null:new FloorMask(footprint,size,seed);
         int area=mask!=null?mask.cells.size():circle>0?ArenaGeometry.count(circle):size*size;
         arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
         materials=arena.has("materialStages")?new RoundMaterials(arena,seed):null;

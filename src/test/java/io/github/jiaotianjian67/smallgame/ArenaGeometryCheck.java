@@ -32,7 +32,7 @@ public final class ArenaGeometryCheck {
             """.formatted(radius,cap,cap==20?"20":"\"players * 2\"")).getAsJsonObject(),"demo");
     }
     public static void main(String[] args) throws Exception {
-        for(String type:List.of("diamond","circle","octagon"))for(int s=19;s<=25;s+=2){
+        for(String type:List.of("square","diamond","circle","octagon"))for(int s=19;s<=25;s+=2){
             var mask=new FloorMask(type,s,1234);
             var palette=List.of("a","b","c","d","e","f");
             var rng=new Random(7);
