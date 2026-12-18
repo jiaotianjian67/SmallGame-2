@@ -59,3 +59,11 @@ java -ea -cp "$jar;$out" io.github.jiaotianjian67.smallgame.DropCheck
 - 主对话回传的固定服实测：十包加载无隔离。自动原版与增强客户端 Opening 通过，核对实际开局修订、环绕、悬停、开局、双端 HUD 下发及离场释放。本旁路未连接服务器或重新部署。
 - 本旁路另用 rc.44 JAR、Java 25、Gson 2.13.2 直接编译运行 tests/PackCheck.java，以 rc.43 原七包加 01、02 顺序加载。48 局耗尽、192 次整房换边、进度与排名、三模式截止、损坏回退及撤包恢复均离线通过。
 - 未实测完整跳水与结算、真人换边和落点手感、同格争抢、真实生命与背包保护、高台重连、头像与 HUD 显示效果、多人满载。后续由主线协调三模式完整双端验收。
+
+## #152 1.0.1 开发前基线
+
+失败用例先登记于 #152。rc.47 核心 DFF0E49D9B6EEC00CB7834EFE2629A563646A4C81DCE15B9057349DF5BD1CE96 与原包 02。在包目录用 Java 25、核心和 Gson 2.13.2 编译 tests/PackCheck.java 与 tests/DeckRegression.java 到独立临时目录。以 -ea 运行 io.github.jiaotianjian67.smallgame.DeckRegression，参数为临时目录和 releases/1.0.0/candidate-02/dropzone.zip。此检查断言旧版行为，不能作为修复通过依据。
+
+- 实际 Packs/Game 加合成 Foot，三模式各 16 席。重复当前方向触发 16 个回台请求。台上短跳 y=41→41.42→41 被判失误，经典与竞速回台，一命淘汰。正常下坠到 y=15 时未触发回台。未实测客户端闪回，现场原因待核。见 #153。
+- 16 席同时命中不同格仍只有橙色。再次踩封格后经典与一命保留 1 分，竞速降至 0 分。见 #154。
+- model.mjs 单独模拟 16 种非水面标记、同距共享分、最低获分席位展示、逆序仲裁、再次踩格不改色。运行 node tests/check.mjs。现有 02 未变更，不将离线模拟视为加载支持。

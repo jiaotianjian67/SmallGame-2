@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Match,crossing,hit} from '../model.mjs'
+import {Match,crossing,hit,marks} from '../model.mjs'
 const jump=(id,attempt=1)=>({id,attempt,kind:'jump'})
 const land=(id,x,z,attempt=1)=>({id,x,z,attempt,kind:'land'})
 const pair=(m,...a)=>{m.step(a.map(e=>jump(e.id,e.attempt)));return m.step(a)}
@@ -54,4 +54,19 @@ while(c.tick<1798)c.step()
 assert.equal(c.players[0].points,0)
 pair(c,land(1,.5,.5,c.players[1].attempt))
 assert.deepEqual(c.result,{tick:1800,winners:[1]})
-console.log('PASS 48 full pools, boundaries, retries, timeout, wipe, deadline')
+const colors=new Match('classic',16)
+pair(colors,...colors.players.map(p=>land(p.id,p.id%4+.5,Math.floor(p.id/4)+.5)).reverse())
+assert.equal(new Set(colors.closed.values()).size,16)
+assert.ok(!marks.includes('blue_wool'))
+for(let id=0;id<16;id++)assert.equal(colors.closed.get(id%4+11*Math.floor(id/4)),marks[id])
+for(const reverse of [false,true]){
+  const m=new Match('classic',3)
+  const shared=[land(2,.4,.5),land(1,.6,.5),land(0,.3,.5)]
+  pair(m,...(reverse?shared.reverse():shared))
+  assert.equal(m.closed.get(0),marks[1])
+  assert.deepEqual(m.players.map(p=>p.points),[0,1,1])
+  pair(m,land(1,.5,.5,2),land(2,.5,.5,2))
+  assert.equal(m.closed.get(0),marks[1])
+  assert.equal(m.closed.size,1)
+}
+console.log('PASS 48 full pools, boundaries, retries, timeout, wipe, deadline, 16 owner markers')

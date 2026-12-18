@@ -1,5 +1,12 @@
 // 仅离线对照。服务器按 tick 交给模型完整的一批动作，每次传送后更换尝试号。
 const sides = ['N','E','S','W']
+// 1.0.1 配色提案，只供离线对照，不引入未注册的包字段。
+export const marks=Object.freeze([
+  'orange_wool','lime_wool','magenta_wool','yellow_wool',
+  'red_wool','white_wool','black_wool','purple_wool',
+  'green_wool','pink_wool','brown_wool','cyan_wool',
+  'light_gray_wool','gray_wool','light_blue_wool','gold_block'
+])
 const modes = new Map([['classic',3],['one',1],['race',Infinity]])
 export function crossing(a,b) {
   if (![a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite)) throw RangeError('位置无效')
@@ -25,7 +32,7 @@ export class Match {
   constructor(mode,n) {
     if(!modes.has(mode)||!Number.isInteger(n)||n<1||n>16) throw RangeError('模式或人数')
     this.mode=mode
-    this.closed=new Set()
+    this.closed=new Map()
     this.tick=0
     this.result=null
     this.players=Array.from({length:n},(_,id)=>({
@@ -64,7 +71,8 @@ export class Match {
     for(const [cell,list] of groups) {
       const min=Math.min(...list.map(x=>x.d))
       for(const {p,d} of list) outcomes.set(p,d===min?'成功':'重跳')
-      this.closed.add(cell)
+      const owner=Math.min(...list.filter(x=>x.d===min).map(x=>x.p.id))
+      this.closed.set(cell,marks[owner])
     }
     for(const [p,result] of outcomes) {
       if(result==='成功') {
