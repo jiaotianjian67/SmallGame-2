@@ -19,16 +19,22 @@ function Test-Phases([string]$text,[string]$room,[string]$revision){
     if(!$start.Success -or !$hold.Success -or !$play.Success -or $hold.Index -le $start.Index -or $play.Index -le $hold.Index){throw '阶段或开局修订不符'}
     $t=[long]$start.Groups[1].Value
     if(!$Replay -and (!$construction.Success -or [long]$construction.Groups[1].Value -ge $t)){throw '未确认运镜前分批建场'}
-    if(!$Replay){
+    if(!$Replay -or $text -match "SceneReady $key "){
         $build=[regex]::Match($text,"Construction $key tick=(\d+) columns=\d+ countdownEnd=(\d+)")
         $ready=[regex]::Match($text,"SceneReady $key tick=(\d+)")
-        if(!$build.Success -or !$ready.Success -or [long]$ready.Groups[1].Value -gt $t -or [long]$build.Groups[2].Value -gt $t){throw '未确认场地就绪与倒计时均先于运镜完成'}
+        if(!$build.Success -or !$ready.Success -or $ready.Index -le $build.Index -or $ready.Index -ge $start.Index -or [long]$ready.Groups[1].Value -gt $t -or [long]$build.Groups[2].Value -gt $t){throw '未确认场地就绪与倒计时均先于运镜完成'}
     }
     if([long]$hold.Groups[1].Value -ne ($t+120) -or [long]$hold.Groups[2].Value -ne ($t+180) -or
        [long]$play.Groups[1].Value -ne ($t+180) -or [long]$start.Groups[2].Value -ne ($t+180)){throw '阶段时钟不符'}
     if($Scene -eq 'Match'){
         $end=[regex]::Match($text,"Settlement $key tick=(\d+) returnAt=(\d+)")
         if(!$Replay -and ([long]$end.Groups[2].Value-[long]$end.Groups[1].Value) -ne 300){throw '终局旁观时长不符'}
+        if(!$Replay -or $text -match "SceneReady $key "){
+            $during=[regex]::Match($text.Substring($end.Index),"(?s)^.*?(?=Finish $key )")
+            foreach($type in 'vanilla','enhanced'){
+                if(!$during.Success -or $during.Value -notmatch "View $type result [^\r\n]*actions=3"){throw "缺少 $type 赛后即时菜单"}
+            }
+        }
         if(!$end.Success -or $end.Index -le $play.Index -or $text -notmatch "Finish $key .* (有冠军|无人获胜) tick=$($end.Groups[2].Value)\b"){throw '未确认正常结算'}
     }
 }
@@ -105,6 +111,8 @@ try{
         $output=$proc.StandardOutput.ReadToEndAsync()
     }
     foreach($n in $names){Wait-Event "\b$n joined the game" 100}
+    # Wait for the enhanced client to finish negotiation before its first room view.
+    if($native){Start-Sleep -Seconds 4}
     $null=Check-Players 0
     for($i=0;$i -lt $names.Count;$i++){Send-Test $names[$i] "join $($Game):$(1+[math]::Floor($i/2))"}
     # 协商结果由服务端首次渲染页面时记录。主城空闲时没有页面。
