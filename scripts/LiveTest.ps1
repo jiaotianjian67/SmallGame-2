@@ -152,7 +152,10 @@ try{
         Recovery {
             Add-Content $io 'SGV1 reconnect' -Encoding ascii
             Wait-Event '(?s)SGV1 left the game.*SGV1 joined the game' 20
-            $null=Check-Players 2
+            # A zero grace period releases the seat immediately, even in the waiting room.
+            $expectedSeats=if($grace -eq 0){1}else{2}
+            $null=Check-Players $expectedSeats
+            "Recovery grace=$grace seats=$expectedSeats"
         }
         HotReload {
             $null=Get-Reply $ctl @('sg reload') '目录 \d+ 个游戏，加载成功'
