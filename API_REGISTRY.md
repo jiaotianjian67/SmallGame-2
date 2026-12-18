@@ -101,6 +101,19 @@
 |items:field_pickups|动态覆盖层争夺道具 #173|0.2.0-rc.6|已实现|1|snowfight|—|
 |rules:mixed_landing|中心命中与脚印重跳 #175|0.2.0-rc.6|已实现|0|—|dropzone|
 |rules:landing_health|限时虚拟血量 #177|0.2.0-rc.6|已实现|0|—|dropzone|
+|[#169](https://github.com/jiaotianjian67/SmallGame-2/issues/169)|多层地板持续道具栏与地图拾取|—|待开发|0|—|tntrun|
+|[#176](https://github.com/jiaotianjian67/SmallGame-2/issues/176)|捕捉负分和按类型个人反馈|—|待开发|0|—|doghunt|
+|[#178](https://github.com/jiaotianjian67/SmallGame-2/issues/178)|区域工具独立原版图标|—|待开发|0|—|paintwar|
+|[#179](https://github.com/jiaotianjian67/SmallGame-2/issues/179)|八邻格领地扩张|—|待开发|0|—|paintwar|
+|[#180](https://github.com/jiaotianjian67/SmallGame-2/issues/180)|捕捉者受控冰冻和着火效果|—|待开发|0|—|doghunt|
+|[#181](https://github.com/jiaotianjian67/SmallGame-2/issues/181)|随持有者移动的加急警示音|—|待开发|0|—|hotpotato|
+|[#183](https://github.com/jiaotianjian67/SmallGame-2/issues/183)|扩大街巷与可进入藏位|—|待开发|0|—|blockhide|
+|[#184](https://github.com/jiaotianjian67/SmallGame-2/issues/184)|工具捕捉与个人胜负|—|待开发|0|—|blockhide|
+|[#185](https://github.com/jiaotianjian67/SmallGame-2/issues/185)|阵营一次性道具与烟雾|—|待开发|0|—|blockhide|
+|[#101](https://github.com/jiaotianjian67/SmallGame-2/issues/101)|单格基岩高柱与无中心布局扩展|—|待开发|0|—|luckypillars|
+|[#103](https://github.com/jiaotianjian67/SmallGame-2/issues/103)|全池单件保底与空背包首抽扩展|—|待开发|0|—|luckypillars|
+|[#106](https://github.com/jiaotianjian67/SmallGame-2/issues/106)|受控熔岩上涨和持续伤害扩展|—|待开发|0|—|luckypillars|
+|[#98](https://github.com/jiaotianjian67/SmallGame-2/issues/98)|单轮全员随机事件扩展|—|待开发|0|—|luckypillars|
 
 ### 潜在重复接口
 
