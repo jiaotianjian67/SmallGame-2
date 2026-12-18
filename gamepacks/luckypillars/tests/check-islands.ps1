@@ -1,9 +1,14 @@
-param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate,[switch]$Preview6,[switch]$Rc5,[string]$Dev103)
+param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate,[switch]$Preview6,[switch]$Rc5,[string]$Dev103,[string]$Dev101)
 $ErrorActionPreference='Stop'
 $probeArgs=@()
 if($Preview6 -and $Rc5){throw 'select one baseline'}
 $revisionArgs=@('legacy')
-if($Dev103){
+if($Dev101){
+  if($Dev103 -or $Preview6 -or $Rc5 -or $Candidate){throw 'dev101 is for isolated verification only'}
+  $jar=(Resolve-Path -LiteralPath $Dev101).Path
+  if((Get-FileHash $jar).Hash -ne '276CD6D1E7C1101620D47C01812302A00AAC9B0ED24A627915EA39FB05FD8891'){throw 'unexpected #101 JAR'}
+  $revisionArgs=@('pillars')
+} elseif($Dev103){
   if($Preview6 -or $Rc5 -or $Candidate){throw 'dev103 is for isolated verification only'}
   $jar=(Resolve-Path -LiteralPath $Dev103).Path
   if((Get-FileHash $jar).Hash -ne '0824B41EBC22469350E14C3102E5DA286759AB7AE61EF8D7B0351AF2A5D6BEFF'){throw 'unexpected #103 JAR'}
@@ -33,7 +38,7 @@ try {
     & node "$PSScriptRoot/$name.mjs"
     if($LASTEXITCODE){throw "$name failed"}
   }
-  & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp $cp "$PSScriptRoot/CoreProbe.java" "$PSScriptRoot/IslandProbe.java" "$PSScriptRoot/FoundationProbe.java" "$PSScriptRoot/SupplyProbe.java" "$PSScriptRoot/ClockProbe.java" "$PSScriptRoot/BuildProbe.java" "$PSScriptRoot/SurvivalProbe.java" "$PSScriptRoot/RewardProbe.java" "$PSScriptRoot/ViewProbe.java" "$PSScriptRoot/ActionProbe.java" "$PSScriptRoot/GrantPlacementProbe.java" "$PSScriptRoot/RevisionProbe.java"
+  & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp $cp "$PSScriptRoot/CoreProbe.java" "$PSScriptRoot/IslandProbe.java" "$PSScriptRoot/FoundationProbe.java" "$PSScriptRoot/SupplyProbe.java" "$PSScriptRoot/ClockProbe.java" "$PSScriptRoot/BuildProbe.java" "$PSScriptRoot/SurvivalProbe.java" "$PSScriptRoot/RewardProbe.java" "$PSScriptRoot/ViewProbe.java" "$PSScriptRoot/ActionProbe.java" "$PSScriptRoot/GrantPlacementProbe.java" "$PSScriptRoot/RevisionProbe.java" "$PSScriptRoot/PillarProbe.java"
   if($LASTEXITCODE){throw 'compile failed'}
   & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.GrantPlacementProbe @probeArgs
   if($LASTEXITCODE){throw 'grant/placement failed'}
@@ -43,6 +48,8 @@ try {
   if($LASTEXITCODE){throw 'storage replay failed'}
   & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.RevisionProbe @revisionArgs
   if($LASTEXITCODE){throw 'revision test failed'}
+  & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.PillarProbe @revisionArgs
+  if($LASTEXITCODE){throw 'pillar test failed'}
   $matrix=git -C $Core show 54254fb8fb9a7d986a0b680b7e07d5b238b607e0:scripts/ReadyMatrix.java
   if($LASTEXITCODE){throw 'pinned matrix source unavailable'}
   $matrix | Set-Content -Encoding utf8NoBOM ReadyMatrix.java

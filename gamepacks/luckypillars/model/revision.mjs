@@ -26,3 +26,12 @@ export function revision(){
   views.fields.find(x=>x.id==='void_line').label='岩浆高度'
   return {manifest,rules,views}
 }
+
+// #101 independent fixture. Keep the #103 fallback arena available for older loaders.
+export function pillarRevision(){
+  const draft=revision()
+  draft.manifest.requires.push('arena:pillars')
+  const {layers,spacing,palette,islands}=load('arena')
+  draft.arena={layers,spacing,palette,pillars:true,islands:islands.map(row=>({...row,width:0}))}
+  return draft
+}

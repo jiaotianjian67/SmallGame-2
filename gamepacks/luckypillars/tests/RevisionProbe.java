@@ -124,7 +124,7 @@ final class RevisionProbe implements SupplyClock.Sink {
             assert clean.all().isEmpty();
             System.out.println("BLOCKED #103 single item rejected; previous revision retained");
         }else{
-            assert args[0].equals("single"):status;
+            assert Set.of("single","pillars").contains(args[0]):status;
             check(next,true);
             rollback(file,loader,next);
         }

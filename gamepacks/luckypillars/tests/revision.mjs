@@ -3,7 +3,7 @@ import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
-import {revision} from '../model/revision.mjs'
+import {revision,pillarRevision} from '../model/revision.mjs'
 
 assert.equal(dirname(process.cwd()),resolve(dirname(fileURLToPath(import.meta.url)),'../.local'))
 const draft=revision()
@@ -13,5 +13,14 @@ for(const name of ['single','mixed','control']){
   // Change only the permanent fallback to isolate the loader's minimum.
   draft.rules.supply.pool.find(x=>x.id==='white_wool').max={single:1,mixed:2,control:12}[name]
   for(const [file,body] of Object.entries(draft))
+    writeFileSync(name+'/'+file+'.json',JSON.stringify(body),{flag:'wx'})
+}
+
+for(const name of ['pillars','undeclared','with-center']){
+  const next=pillarRevision()
+  if(name==='undeclared')next.manifest.requires=next.manifest.requires.filter(k=>k!=='arena:pillars')
+  if(name==='with-center')next.arena.islands[15].width=5
+  mkdirSync(name)
+  for(const [file,body] of Object.entries(next))
     writeFileSync(name+'/'+file+'.json',JSON.stringify(body),{flag:'wx'})
 }

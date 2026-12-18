@@ -87,3 +87,21 @@ for(const mode of rules.modes){
   assert(supply.phases.every(p=>p.interval===100))
 }
 console.log('draft PASS 122 entries, four single-quantity modes, no central HUD')
+
+import {pillarRevision} from '../model/revision.mjs'
+import {readFileSync} from 'node:fs'
+const original=JSON.parse(readFileSync(new URL('../src/arena.json',import.meta.url)))
+const draft=pillarRevision()
+assert.deepEqual(draft.manifest.requires,[...manifest.requires,'arena:pillars'])
+assert(draft.manifest.requires.includes('arena:islands'))
+assert.deepEqual(draft.arena.palette,original.palette)
+assert(draft.arena.pillars===true)
+for(const key of ['center','body','tops'])assert(!Object.hasOwn(draft.arena,key))
+assert.equal(draft.arena.islands.length,16)
+for(const [index,row] of draft.arena.islands.entries()){
+  assert.deepEqual(row,{...original.islands[index],width:0})
+  assert.deepEqual(row.seats.map(({x,z})=>[x,z]),arena(index+1,6).posts)
+}
+assert.deepEqual(draft.views,views)
+assert.deepEqual(draft.rules,rules)
+console.log('draft PASS #101 16 layouts, 136 unchanged seats, width zero')
