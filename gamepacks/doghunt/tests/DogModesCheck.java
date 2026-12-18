@@ -7,6 +7,19 @@ import io.github.jiaotianjian67.smallgame.CaptureRound.*;
 final class DogModesCheck {
     static final List<String> NAMES=List.of("NChacker","幼年 NChacker","极速 NChacker","黄金 NChacker","巨型 NChacker");
     static final int[] VALUES={1,2,3,10,2};
+    static int speed(int k){
+        if(!Boolean.getBoolean("doghunt.faster"))return k==2?150:100;
+        return switch(k){
+            case 0,7 -> 125;
+            case 1 -> 135;
+            case 2 -> 180;
+            case 3 -> 140;
+            case 4,5 -> 130;
+            case 6 -> 115;
+            case 8 -> 110;
+            default -> throw new AssertionError();
+        };
+    }
     static int rounds,hits,giants;
     static class Field implements World {
         final Map<UUID,Spawn> live=new LinkedHashMap<>();
@@ -20,7 +33,7 @@ final class DogModesCheck {
         public boolean remove(UUID id){return live.remove(id)!=null;}
         public UUID spawn(Spawn s,int expiry){
             int k=NAMES.indexOf(s.name());
-            assert k>=0 && s.speedPercent()==(k==2?150:100);
+            assert k>=0 && s.speedPercent()==speed(k==4?8:k);
             assert s.baby()==(k==1) && s.required()==(k==4?5:1);
             assert expiry==Math.min(now+(k==3?200:1800),1800);
             UUID id=new UUID(113,++serial);

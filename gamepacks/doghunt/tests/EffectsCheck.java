@@ -28,7 +28,7 @@ final class EffectsCheck {
         public UUID spawn(Spawn s,int expiry){
             int k=labels.indexOf(s.name());
             assert k>=0 && s.baby()==(k==1) && s.required()==(k==8?5:1);
-            assert s.scalePercent()==(k==8?175:100) && s.speedPercent()==(k==2?150:100);
+            assert s.scalePercent()==(k==8?175:100) && s.speedPercent()==DogModesCheck.speed(k);
             assert expiry==Math.min(now+(k==3?200:1800),1800);
             if(k==8)assert now>=400 && now<1500 && now%400<120;
             spawned[k]++;

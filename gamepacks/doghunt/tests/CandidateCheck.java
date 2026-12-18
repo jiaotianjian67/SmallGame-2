@@ -47,7 +47,7 @@ final class CandidateCheck {
         }
         var pack=loader.all().get("doghunt");
         assert pack!=null && loader.all().size()==6:report;
-        assert pack.hash().equalsIgnoreCase(args[1]) && pack.version().equals("1.0.0");
+        assert pack.hash().equalsIgnoreCase(args[1]) && pack.version().equals(args[2]);
         assert pack.alias().equals("doghunt") && pack.min()==1 && pack.max()==16;
         int runs=0;
         for(String mode:List.of("classic","party","team","gold","solo")){
