@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
 import {Round,end,release} from '../design/round.mjs'
-import {layout,pool} from '../design/town.mjs'
+import {layout,pool,enclosure} from '../design/town.mjs'
 const advance=(r,t)=>{while(r.t<t&&!r.winner)r.tick()}
 const check=(id,target)=>({op:'check',id,target,range:3,clear:true,empty:true})
+if(process.argv[2])writeFileSync(process.argv[2]+'/pool.txt',pool.join('\n'))
 for(const n of [1,17])assert.throws(()=>layout(n))
 for(const n of [2,6]){
   const m=layout(n)
@@ -20,10 +21,7 @@ for(const n of [2,6]){
     assert([[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>m.roads.has([x+a,z+b].join())))
   }
   if(process.argv[2]){
-    const arena={size:m.r*2+3,layers:1,spacing:4,palette:{stone:'路',glass:'墙'},
-      enclosure:{wall:4,floor:'stone',barrier:'glass',
-        obstacles:m.rects.map(([x0,z0,x1,z1,height])=>({x0,z0,x1,z1,height})),
-        starts:m.starts.map(([x,z])=>({x,z}))}}
+    const arena=enclosure(m)
     writeFileSync(process.argv[2]+'/'+arena.size+'.json',JSON.stringify(arena))
     if(n===2){
       arena.size=25

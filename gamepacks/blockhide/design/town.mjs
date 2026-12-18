@@ -1,6 +1,13 @@
 // Offline blueprint. All positions are room-local. No world writes.
 import town from './town.json' with {type:'json'}
 export const pool=town.pool
+// #129 geometry only. Decorative states and per-population selection remain separate.
+export function enclosure(m){
+  return {size:m.r*2+3,layers:1,spacing:4,palette:{stone:'路',glass:'墙'},
+    enclosure:{wall:4,floor:'stone',barrier:'glass',
+      obstacles:m.rects.map(([x0,z0,x1,z1,height])=>({x0,z0,x1,z1,height})),
+      starts:m.starts.map(([x,z])=>({x,z}))}}
+}
 export function layout(n){
   if(!Number.isInteger(n)||n<2||n>16) throw RangeError('人数')
   const {r,step,half}=town.sizes.find(s=>n<=s.max)

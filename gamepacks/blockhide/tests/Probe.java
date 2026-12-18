@@ -5,7 +5,7 @@ import java.util.zip.*;
 import static io.github.jiaotianjian67.smallgame.Api.Pos;
 
 public class Probe {
-    static void fixture(int size) throws Exception {
+    static void fixture(int size,boolean large,String change) throws Exception {
         try(var z=new ZipOutputStream(Files.newOutputStream(Path.of("packs/checksize.zip")))){
             for(String name:List.of("manifest","arena","rules","views")){
                 String json=switch(name){
@@ -24,7 +24,17 @@ public class Probe {
                          "buttons":[{"label":"离开房间","action":"leave","icon":"minecraft:barrier"}]}
                         """;
                 };
-                z.putNextEntry(new ZipEntry(name+".json"));
+                if(large && name.equals("manifest"))json=json.replace("room:modes\"","room:modes\",\"arena:large_enclosure\"");
+                if(name.equals("arena"))json=switch(change){
+                    case "even" -> json.replace("\"size\":39","\"size\":38");
+                    case "oversize" -> json.replace("\"size\":39","\"size\":41");
+                    case "layers" -> json.replace("\"layers\":1","\"layers\":2");
+                    case "budget" -> json.replace("\"wall\":4","\"wall\":5");
+                    default -> json;
+                };
+                var entry=new ZipEntry(name+".json");
+                entry.setTimeLocal(java.time.LocalDateTime.of(2020,1,1,0,0));
+                z.putNextEntry(entry);
                 z.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 z.closeEntry();
             }
@@ -32,6 +42,8 @@ public class Probe {
     }
     public static void main(String[] args) throws Exception {
         if(!Probe.class.desiredAssertionStatus()) throw new IllegalStateException("需要 -ea");
+        boolean dev=Boolean.parseBoolean(args[2]);
+        var plans=new HashMap<Integer,EnclosedLayout>();
         for(int n:new int[]{2,6})try(var input=new Scanner(Path.of(n+".txt"))){
             int r=input.nextInt(), count=input.nextInt();
             var rects=new ArrayList<EnclosedLayout.Rect>();
@@ -40,6 +52,7 @@ public class Probe {
             var seats=new ArrayList<Pos>();
             while(input.hasNextInt())seats.add(new Pos(input.nextInt(),0,input.nextInt()));
             var map=new EnclosedLayout(r,4,rects,seats);
+            plans.put(2*r+3,map);
             assert map.blocks.size()==(n==2?1815:3111);
             assert map.roads.size()==(n==2?744:1128);
             System.out.println("PASS enclosure "+map.blocks.size()+" blocks "+map.roads.size()+" roads");
@@ -62,16 +75,43 @@ public class Probe {
         original.forEach((id,hash)->{assert packs.all().get(id).hash().equals(hash);});
         if(expected==7){
             Files.delete(Path.of("packs/blockhide.zip"));
-            fixture(25);
+            fixture(25,false,"");
             log=packs.reload();
             if(!packs.all().containsKey("checksize"))throw new AssertionError(log);
             String prior=packs.all().get("checksize").hash();
             for(int size:List.of(31,39)){
-                fixture(size);
+                fixture(size,false,"");
                 log=packs.reload();
-                System.out.println(size+" "+log);
-                assert log.contains("size")&&log.contains("25")&&packs.all().get("checksize").hash().equals(prior);
+                assert (dev?log.contains("arena:large_enclosure"):log.contains("size")&&log.contains("25")):log;
+                assert packs.all().get("checksize").hash().equals(prior);
+                fixture(size,true,"");
+                log=packs.reload();
+                var current=packs.all().get("checksize");
+                if(dev){
+                    assert !current.hash().equals(prior):log;
+                    prior=current.hash();
+                    // rc.39 has no enclosure parser. Resolve only when exercising dev.3.
+                    var parser=Schema.class.getDeclaredMethod("enclosure",com.google.gson.JsonObject.class,int.class);
+                    var actual=(EnclosedLayout)parser.invoke(null,current.data().getAsJsonObject("arena"),16);
+                    var plan=plans.get(size);
+                    assert actual.blocks.equals(plan.blocks) && actual.spawns.equals(plan.spawns)
+                        && actual.roads.equals(plan.roads) && actual.wide.equals(plan.wide);
+                    System.out.println("PASS exact "+size+" "+prior);
+                }else assert log.contains("arena:large_enclosure")&&current.hash().equals(prior):log;
                 original.forEach((id,hash)->{assert packs.all().get(id).hash().equals(hash);});
+            }
+            if(dev)for(String change:List.of("even","oversize","layers","budget")){
+                fixture(39,true,change);
+                log=packs.reload();
+                String reason=switch(change){
+                    case "even" -> "奇数";
+                    case "oversize" -> "39";
+                    case "layers" -> "layers";
+                    default -> "3200";
+                };
+                assert log.contains(reason)&&packs.all().get("checksize").hash().equals(prior):log;
+                original.forEach((id,hash)->{assert packs.all().get(id).hash().equals(hash);});
+                System.out.println("PASS rejection "+change);
             }
         }
         System.out.println("PASS "+expected+" originals retained, incomplete draft rejected");

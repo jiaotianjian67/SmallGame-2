@@ -15,7 +15,9 @@
   "requires": [
     "core:1",
     "room:large",
-    "room:modes"
+    "room:modes",
+    "arena:enclosure",
+    "arena:large_enclosure"
   ],
   "optional": [],
   "depends": []

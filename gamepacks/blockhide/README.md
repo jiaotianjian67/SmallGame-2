@@ -1,6 +1,6 @@
 # 方块躲猫猫 · Block Hide 1.0.0
 
-Refs #124。独立 L1 设计稿，ID 与别名 blockhide。**暂不可安装**。src 只有清单草稿，未声明尚不存在的能力。design 是离线对照，禁止打进 ZIP。依赖 #125–130，另与 #116、#115、#97、#98、#108 协调。当前不改核心、协议或存档。
+Refs #124。独立 L1 设计稿，ID 与别名 blockhide。**暂不可安装**。src 只有清单草稿，未声明尚不存在的能力。design 是离线对照，禁止打进 ZIP。依赖 #125–130，另与 #116、#115、#97、#98、#108 协调。当前不改核心、协议或存档。dev.3 已对照两档街巷和离线角色逻辑，尚无完整 L1 接入。design/town.mjs 的 enclosure(layout(n)) 只生成单层街区几何，31 和 39 格都需 arena:enclosure 与 arena:large_enclosure。
 
 ## 星灯雪镇
 
