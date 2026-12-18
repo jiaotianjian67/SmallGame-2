@@ -17,6 +17,16 @@ public final class ReportCheck {
             var view=new SpectatorView(10,SpectatorView.overview(r,161));
             assert view.held(69)&&!view.held(70);
             var board=r.game.board();
+            assert SpectatorView.SETTLEMENT==300;
+            var build=SpectatorView.construction(board,1);
+            assert build.eye().y>161&&build.pitch()>0&&build.pitch()<=90;
+            assert Arenas.placementBatch(8173)==273&&Arenas.placementBatch(289)==10;
+            var next=r.nextRound(pack);
+            assert next.match!=r.match&&next.members.isEmpty()&&next.game==null&&next.ready.isEmpty();
+            assert next.minimum()==r.minimum()&&next.maximum()==r.maximum()&&next.modeLabel().equals(r.modeLabel());
+            assert r.nextRound(null)==null;
+            next.add(a,"A",pack);next.replay.add(a);next.ready(a,true,10);
+            assert next.ready.contains(a)&&next.replay.isEmpty();
             assert CameraPath.values().length>=20;
             var paths=new HashSet<List<SpectatorView.Shot>>();
             for(var path:CameraPath.values()){

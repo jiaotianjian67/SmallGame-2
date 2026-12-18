@@ -282,9 +282,14 @@ public final class Arenas {
                 int remaining=budget;
                 while(remaining-->0 && scan.hasNext()) inspect(scan.next());
                 if(scan.hasNext())return false;
-                build=board.cells().entrySet().iterator();
+                build=board.cells().entrySet().stream().sorted(Map.Entry.comparingByKey(
+                    java.util.Comparator.comparingInt(Pos::y)
+                        .thenComparingInt(p->Math.max(Math.abs(p.x()),Math.abs(p.z())))
+                        .thenComparingInt(Pos::x).thenComparingInt(Pos::z))).iterator();
             }
             int cost=columnCost();
+            // Pace only placement. Inspection and rollback retain their original budgets.
+            budget=Math.min(budget,placementBatch(board.cells().size())*cost);
             while(budget>=cost && build.hasNext()) {
                 var entry=build.next();
                 Pos p=entry.getKey();
@@ -598,6 +603,8 @@ public final class Arenas {
         if(field.board!=board)throw new IllegalStateException("场地已租用");
         return field.advance(budget);
     }
+
+    static int placementBatch(int columns){return Math.max(1,(columns+29)/30);}
 
     public void start(String game,int slot,Board board,List<ServerPlayer> players) {
         Room room = new Room(game,slot);

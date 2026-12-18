@@ -50,7 +50,7 @@ public final class InventoryLock {
                         ||panel.choices.containsKey((int)packet.slotNum())&&packet.buttonNum()==0
                         &&packet.containerInput()==ContainerInput.PICKUP))
                 panel.clicked(packet.slotNum(),packet.buttonNum(),packet.containerInput(),p);
-            else if(valid&&slot>=0&&!Wire.enhanced(p)&&!(menu instanceof Vanilla.Menu m&&!m.choices.isEmpty()))SmallGame.live.clickShortcut(p,slot);
+            else if(valid&&slot>=0&&(menu==p.inventoryMenu||!Wire.enhanced(p))&&!(menu instanceof Vanilla.Menu m&&!m.choices.isEmpty()))SmallGame.live.clickShortcut(p,slot);
         }finally{
             // Cancel vanilla prediction handling. Send only the post-action menu, including its cursor.
             if(p.containerMenu==menu)menu.sendAllDataToRemote();

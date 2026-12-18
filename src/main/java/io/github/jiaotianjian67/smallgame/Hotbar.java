@@ -114,6 +114,7 @@ public final class Hotbar {
         for(var viewer:PlayerLookup.tracking(p))viewer.connection.send(packet);
     }
 
+    private boolean replay;
     private SearchRound.Role shownRole;
     private AreaTools.Tool shownArea;
     private static final Identifier AREA_SPEED=Identifier.parse("smallgame:area_speed");
@@ -148,8 +149,9 @@ public final class Hotbar {
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
         boolean marked=waiting&&room.ready.contains(p.getUUID());
-        if(!fresh && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
-        shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;
+        boolean rematch=waiting&&room.replay.contains(p.getUUID());
+        if(!fresh && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
+        shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;replay=rematch;
         spectating=watching;
         if(fresh || locked!=active)InventoryLock.sync(p,active&&storage==null);
         belt=nextBelt;revision=belt==null?0:belt.revision();
@@ -199,8 +201,8 @@ public final class Hotbar {
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+reward.label+" · 右键使用"));
             }
             if(waiting&&(slot==4||slot==8)){
-                after=new ItemStack(slot==8?Items.BARRIER:marked?Items.ORANGE_DYE:Items.LIME_DYE);
-                after.set(DataComponents.CUSTOM_NAME,Component.literal(slot==8?"§c离开房间":marked?"§6取消准备":"§a准备"));
+                after=new ItemStack(slot==8?Items.BARRIER:rematch?Items.NETHER_STAR:marked?Items.ORANGE_DYE:Items.LIME_DYE);
+                after.set(DataComponents.CUSTOM_NAME,Component.literal(slot==8?"§c离开房间":rematch?"§a再来一局":marked?"§6取消准备":"§a准备"));
             }
             if(belt!=null&&slot<8){
                 int count=belt.count(slot);

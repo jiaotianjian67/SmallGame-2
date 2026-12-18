@@ -12,15 +12,18 @@ Set-Location "$PSScriptRoot/.."
 . "$PSScriptRoot/FixedServer.ps1"
 function Test-Phases([string]$text,[string]$room,[string]$revision){
     $key=[regex]::Escape($room)
+    $construction=[regex]::Match($text,"Construction $key tick=(\d+) columns=(\d+)")
     $start=[regex]::Match($text,"Preview $key .*? tick=(\d+) startAt=(\d+)")
     $hold=[regex]::Match($text,"Hover $key tick=(\d+) releaseAt=(\d+)")
     $play=[regex]::Match($text,"Started $key .*? revision (?i:$revision) layers \d+ tick=(\d+)")
     if(!$start.Success -or !$hold.Success -or !$play.Success -or $hold.Index -le $start.Index -or $play.Index -le $hold.Index){throw '阶段或开局修订不符'}
     $t=[long]$start.Groups[1].Value
+    if(!$Replay -and (!$construction.Success -or [long]$construction.Groups[1].Value -ge $t)){throw '未确认运镜前分批建场'}
     if([long]$hold.Groups[1].Value -ne ($t+120) -or [long]$hold.Groups[2].Value -ne ($t+180) -or
        [long]$play.Groups[1].Value -ne ($t+180) -or [long]$start.Groups[2].Value -ne ($t+180)){throw '阶段时钟不符'}
     if($Scene -eq 'Match'){
         $end=[regex]::Match($text,"Settlement $key tick=(\d+) returnAt=(\d+)")
+        if(!$Replay -and ([long]$end.Groups[2].Value-[long]$end.Groups[1].Value) -ne 300){throw '终局旁观时长不符'}
         if(!$end.Success -or $end.Index -le $play.Index -or $text -notmatch "Finish $key .* (有冠军|无人获胜) tick=$($end.Groups[2].Value)\b"){throw '未确认正常结算'}
     }
 }
@@ -140,6 +143,10 @@ try{
             foreach($type in 'vanilla','enhanced'){Wait-Event "View $type hud " 5}
             if($Scene -eq 'Match'){
                 Wait-Event " Finish $($Game):1 " $Timeout
+                $null=Check-Players 2
+                foreach($n in $names){
+                    $null=Get-Reply $ctl @("execute if entity @a[name=$n,gamemode=adventure] run time query gametime") 'The game time is'
+                }
                 foreach($c in $clients){
                     if(!(Select-String -LiteralPath "$($c.Directory)/logs/latest.log" -Pattern '◆ ')){throw '未找到客户端战报'}
                 }

@@ -13,7 +13,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -45,7 +44,7 @@ public final class ClientMod implements ClientModInitializer {
             if(player!=null)player.containerMenu=player.inventoryMenu;
             return true;
         }
-        return screen instanceof InventoryScreen;
+        return false;
     }
 
     @Override public void onInitializeClient() {

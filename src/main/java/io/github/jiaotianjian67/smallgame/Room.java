@@ -34,10 +34,12 @@ final class Room {
     final int slot;
     final String key;
     final Map<UUID,String> members=new LinkedHashMap<>();
+    final Set<UUID> replay=new HashSet<>();
     final Set<UUID> ready=new HashSet<>();
     final Map<UUID,Long> offline=new HashMap<>();
     final Map<UUID,Foot> suspended=new HashMap<>();
     final Map<UUID,SpectatorView> spectators=new HashMap<>();
+    final Map<UUID,SpectatorView> construction=new HashMap<>();
     OpeningCamera opening;
     long countdown,start,returnAt;
     Game game;
@@ -97,6 +99,16 @@ final class Room {
         modes=modes(pack);
         selected=modes.isEmpty()?null:modes.getFirst();
     }
+    Room nextRound(Pack current){
+        if(current==null||!pack.hash().equals(current.hash()))return null;
+        Room next=new Room(current,slot);
+        next.minimum=minimum;
+        next.maximum=maximum;
+        next.pvp=pvp;
+        if(selected!=null)next.selected=next.modes.get(modes.indexOf(selected));
+        return next;
+    }
+
     static List<Mode> modes(Pack pack){
         var array=pack.data().getAsJsonObject("rules").getAsJsonArray("modes");
         if(array==null)return List.of();
@@ -247,7 +259,7 @@ final class Room {
     }
     void ready(UUID id,boolean yes,long now){
         if(game!=null||!members.containsKey(id))throw new IllegalStateException("当前阶段无法准备");
-        if(yes)ready.add(id);else ready.remove(id);
+        if(yes){replay.remove(id);ready.add(id);}else ready.remove(id);
         evaluate(now);
     }
     void evaluate(long now){
@@ -257,7 +269,7 @@ final class Room {
     void remove(UUID id,long now){
         if(projection!=null)projection.detach(id);
         belts.remove(id);charges.remove(id);consumed.remove(id);notices.remove(id);
-        members.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
+        members.remove(id);replay.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
     }
     void begin(long now){
