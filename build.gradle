@@ -1,7 +1,7 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.16.3'
 }
-version = '0.1.0-dev.3'
+version = '0.1.0-rc.44'
 group = 'io.github.jiaotianjian67'
 loom {
     splitEnvironmentSourceSets()
@@ -15,6 +15,12 @@ dependencies {
 java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 processResources {
+    (9..32).each { n ->
+        from('src/main/resources/data/smallgame/dimension/arena_1.json') {
+            into 'data/smallgame/dimension'
+            rename { 'arena_' + n + '.json' }
+        }
+    }
     inputs.property 'version',project.version
     filesMatching('fabric.mod.json') { expand(version:project.version) }
 }
@@ -27,7 +33,7 @@ processResources {
     assemble.dependsOn zipTask
 }
 def checks=['MaterialsCheck','ZonesCheck','HandsCheck','LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
-            'ArenaGeometryCheck','TimedItemsCheck','GrantDisplayCheck','TimedArenaCheck','RoundOptionsCheck','LobbyCheck','StandingsCheck','ReportCheck','FootCheck','OverlayCheck','ShapeCheck','OwnershipCheck','InsetCheck','ContactCheck','RelayCheck','EnclosedLayoutCheck','CaptureCheck','EnclosedPackCheck','MatchFoundationCheck','IslandPackCheck','SupplyCheck','BuildingCheck','LandingCheck','LandingPackCheck','TerritoryCheck','SearchCheck']
+            'ArenaGeometryCheck','TimedItemsCheck','GrantDisplayCheck','TimedArenaCheck','RoundOptionsCheck','LobbyCheck','DimensionCheck','StandingsCheck','ReportCheck','FootCheck','OverlayCheck','ShapeCheck','OwnershipCheck','InsetCheck','ContactCheck','RelayCheck','EnclosedLayoutCheck','CaptureCheck','EnclosedPackCheck','MatchFoundationCheck','IslandPackCheck','SupplyCheck','BuildingCheck','LandingCheck','LandingPackCheck','TerritoryCheck','SearchCheck']
 checks.each { name ->
     def runCheck=tasks.register("verify${name}",JavaExec) {
         dependsOn testClasses

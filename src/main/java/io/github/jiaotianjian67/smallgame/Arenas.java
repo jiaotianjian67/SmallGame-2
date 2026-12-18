@@ -34,7 +34,8 @@ public final class Arenas {
     private final Map<Room,FieldState> games = new HashMap<>();
     private final Map<UUID,Snapshot> saved = new HashMap<>();
     private final Map<UUID,Room> waiting = new HashMap<>();
-    private int capacity = 8;
+    static final int DEFAULT_CAPACITY=32;
+    private int capacity = DEFAULT_CAPACITY;
     private boolean enabled;
     private boolean overworldRain;
     private String problem;
@@ -58,7 +59,7 @@ public final class Arenas {
         try {
             Path config = root.resolve("dimensions.properties");
             Files.createDirectories(root);
-            if (!Files.exists(config)) Files.writeString(config, "capacity=8\n", StandardOpenOption.CREATE_NEW);
+            if (!Files.exists(config)) Files.writeString(config, "capacity="+DEFAULT_CAPACITY+"\n", StandardOpenOption.CREATE_NEW);
             Properties limits = read(config);
             capacity = Integer.parseInt(limits.getProperty("capacity"));
             if (capacity < 1 || capacity > 64) throw new IllegalArgumentException("capacity 须在 1 到 64");
