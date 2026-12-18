@@ -216,6 +216,21 @@ public final class Arenas {
     private static final class FieldState implements Effects,BuildLedger.World {
         private final ArenaJournal journal;
         private SceneRules.Rule area;
+        private BlockPos waitingFloor,trimConflict;
+        private Map<BlockPos,BlockState> border=Map.of();
+        private Iterator<Map.Entry<BlockPos,BlockState>> borderScan;
+        private Iterator<Map.Entry<BlockPos,BlockState>> borderBuild;
+        private final Deque<BlockPos> trim=new ArrayDeque<>();
+        private void checkTrim(BlockPos pos){
+            if(area!=null&&!SceneRules.contains(area,pos))throw new IllegalArgumentException("比赛区域未覆盖包边 "+pos.toShortString());
+            check(world,pos);
+            if(Math.abs(pos.getX()-waitingFloor.getX())<=5&&Math.abs(pos.getZ()-waitingFloor.getZ())<=5
+                    &&pos.getY()>=waitingFloor.getY()&&pos.getY()<=waitingFloor.getY()+6)
+                throw new IllegalArgumentException("包边侵入等待区 "+pos.toShortString());
+            if(world.getBlockState(pos)!=Blocks.AIR.defaultBlockState()||
+                    !world.players().isEmpty()&&!world.getEntitiesOfClass(ServerPlayer.class,new net.minecraft.world.phys.AABB(pos)).isEmpty())
+                throw new IllegalArgumentException("包边位置被占用 "+pos.toShortString());
+        }
         private void within(BlockPos b){
             if(area!=null&&!SceneRules.contains(area,b))throw new IllegalStateException("写入超出比赛区域");
         }
@@ -344,6 +359,12 @@ public final class Arenas {
                 int remaining=budget;
                 while(remaining-->0 && scan.hasNext()) inspect(scan.next());
                 if(scan.hasNext())return false;
+                if(!border.isEmpty()){
+                    if(borderScan==null)borderScan=border.entrySet().iterator();
+                    while(remaining-->0&&borderScan.hasNext())checkTrim(center.offset(borderScan.next().getKey()));
+                    if(borderScan.hasNext())return false;
+                    borderBuild=border.entrySet().iterator();
+                }
                 firstPlacement=Math.min(elapsed,Arenas.PREPARE-1);
                 build=board.cells().entrySet().stream().sorted(Map.Entry.comparingByKey(
                     java.util.Comparator.comparingInt(Pos::y)
@@ -351,6 +372,15 @@ public final class Arenas {
                         .thenComparingInt(Pos::x).thenComparingInt(Pos::z))).iterator();
             }
             int cost=columnCost();
+            while(borderBuild!=null&&borderBuild.hasNext()&&budget>0){
+                var entry=borderBuild.next();
+                var block=center.offset(entry.getKey());
+                checkTrim(block);
+                trim.addLast(entry.getKey());
+                put(world,block,entry.getValue());
+                budget--;
+            }
+            if(borderBuild!=null&&borderBuild.hasNext())return false;
             // Invisible rails consume spare capacity throughout the build, not after the last column.
             int target=placementTarget(board.cells().size(),firstPlacement,elapsed);
             int allowance=Math.min(budget,Math.max(0,target-placed.size())*cost);
@@ -387,6 +417,9 @@ public final class Arenas {
         boolean clean(int budget) {
             budget=Math.min(budget,cleanLimit(board));
             live=false;
+            if(!trim.isEmpty())budget=ArenaBorder.clear(trim,border,budget,
+                p->world.getBlockState(center.offset(p)),p->put(world,center.offset(p),Blocks.AIR.defaultBlockState()),
+                p->trimConflict=center.offset(p));
             while(budget>0&&!installedRails.isEmpty()){
                 var pos=installedRails.getLast();
                 var block=at(pos);
@@ -407,7 +440,9 @@ public final class Arenas {
                 placed.removeLast();
                 budget-=cost;
             }
-            return installedRails.isEmpty()&&placed.isEmpty();
+            if(!trim.isEmpty()||!installedRails.isEmpty()||!placed.isEmpty())return false;
+            if(trimConflict!=null)throw new IllegalStateException("已保留外来包边方块并清理其他格 "+trimConflict.toShortString());
+            return true;
         }
         @Override public void sound(Pos pos,String sound) {
             require(pos);
@@ -725,6 +760,10 @@ public final class Arenas {
             try{
                 var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
                 next.area=limit;
+                next.waitingFloor=scenes.rules.waiting(game,slot,key.lobby());
+                next.border=scenes.border(game,board);
+                if(!next.border.isEmpty())SmallGame.LOG.info("Border {}:{} blocks={} fingerprint={}",
+                    game,slot,next.border.size(),ArenaBorder.fingerprint(next.border));
                 return next;
             }catch(RuntimeException failure){
                 // The constructor only validates. Later build failures must keep the lease through cleanup.
@@ -747,11 +786,11 @@ public final class Arenas {
         if(field==null)return clearing?3:WRITE_LIMIT;
         if(clearing){
             var board=field.board;
-            return Math.clamp(field.installedRails.size()+field.placed.size()*field.columnCost(),3,cleanLimit(board));
+            return Math.clamp(field.trim.size()+field.installedRails.size()+field.placed.size()*field.columnCost(),3,cleanLimit(board));
         }
         if(field.build==null)return WRITE_LIMIT;
         int target=placementTarget(field.board.cells().size(),field.firstPlacement,elapsed);
-        return field.rails.size()+Math.max(0,target-field.placed.size())*field.columnCost();
+        return field.border.size()-field.trim.size()+field.rails.size()+Math.max(0,target-field.placed.size())*field.columnCost();
     }
 
     private static int cleanLimit(Board board){

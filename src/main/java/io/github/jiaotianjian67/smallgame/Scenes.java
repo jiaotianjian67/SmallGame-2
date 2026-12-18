@@ -31,7 +31,16 @@ final class Scenes {
     private final Map<String,SceneStore> scenes=new TreeMap<>();
     private final Set<String> removing=new HashSet<>();
     private final Deque<SceneStore> replay=new ArrayDeque<>();
-    private CompletableFuture<Map<String,Model>> scan;
+    private record Catalog(Map<String,Model> models,Properties borders){}
+    private Properties borders=new Properties();
+    private boolean catalogReady;
+    private CompletableFuture<Catalog> scan;
+    Map<BlockPos,BlockState> border(String game,Api.Board board){
+        String profile=borders.getProperty("game."+game,"").trim();
+        if(profile.isEmpty())return Map.of();
+        if(!scanError.isEmpty())throw new IllegalArgumentException("包边配置读取失败");
+        return ArenaBorder.plan(ArenaBorder.Shape.of(board),profile,borders,models);
+    }
     private final CompletableFuture<List<SceneStore>> startup;
     private Iterator<Map.Entry<ArenaJournal.Cell,ArenaJournal.Entry>> recovery;
     private Job job;
@@ -91,11 +100,11 @@ final class Scenes {
                         result.put(name.replaceAll("[\\p{Cntrl}§]","_"),new Model(time,size,null,ex instanceof IOException?ex.getMessage():"格式或方块不兼容"));
                     }
                 }
-                return result;
+                return new Catalog(result,ArenaBorder.read(templates.resolveSibling("borders.properties")));
             }catch(IOException e){throw new UncheckedIOException(e);}
         },io);
     }
-    boolean locked(){return !started||!fault.isEmpty()||recovery!=null||!replay.isEmpty()||job!=null;}
+    boolean locked(){return !started||!catalogReady||!fault.isEmpty()||recovery!=null||!replay.isEmpty()||job!=null;}
     private Path path(String name,boolean remove){return dir.resolve(name+(remove?".remove":".scene"));}
     private ServerLevel world(String key){
         return Objects.requireNonNull(server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse(key))),"维度未加载");
@@ -120,6 +129,25 @@ final class Scenes {
             var item=models.get(name);var scene=scenes.get(name);
             return name+" "+(item==null?"":item.model==null?item.error:"有效 "+item.model.blocks().size()+" 跳过 "+item.model.skipped())
                 +(scene==null?item==null?"未找到":"":" 已绑定 "+scene.source()+" "+scene.dimension()+" "+scene.origin().toShortString()+(started?rules.describe(name):""));
+        }
+        if(a[1].equals("border")){
+            boolean here=a.length==11&&a[10].equals("here")&&player!=null;
+            if(!here&&a.length!=10)return "border 名称 游戏 房号 边长 半径 层数 层距 外沿 [here]";
+            if(locked()||!name.matches("[a-z0-9_-]{1,32}"))return "场景繁忙或名称无效";
+            String profile=borders.getProperty("game."+a[3],"").trim();
+            if(profile.isEmpty())return "未配置包边 "+a[3];
+            var shape=new ArenaBorder.Shape(Integer.parseInt(a[5]),Integer.parseInt(a[6]),
+                Integer.parseInt(a[7]),Integer.parseInt(a[8]),Integer.parseInt(a[9]));
+            var plan=ArenaBorder.plan(shape,profile,borders,models);
+            var builder=new SceneBlocks.Builder(plan.size());
+            for(var e:plan.entrySet()){
+                var q=e.getKey();builder.add(q.getX(),q.getY(),q.getZ(),builder.id(e.getValue()));
+            }
+            var at=arenas.anchor("arena",a[3],Integer.parseInt(a[4]));
+            drop(user);
+            if(drafts.size()>=8)return "预览已满";
+            var d=new SceneDraft(name,"@border",here?player.level():at.level(),here?player.blockPosition():at.pos(),builder.build());
+            drafts.put(user,d);return d.show(player,clock)+" 指纹 "+ArenaBorder.fingerprint(plan);
         }
         if(a[1].equals("cancel")){drop(user);return "已取消预览";}
         if(locked())return status();
@@ -148,6 +176,7 @@ final class Scenes {
         if(Set.of("show","move","rotate","clip","align","apply").contains(a[1])){
             var d=drafts.get(user);
             if(d==null||!d.name.equals(name))return "请先 preview";
+            if(d.source.equals("@border")&&!a[1].equals("show"))return "自动包边仅供预览，由开局按实际参数放置";
             d.clear(player);
             switch(a[1]){
                 case "align"->{
@@ -305,9 +334,9 @@ final class Scenes {
     }
     void tick(){
         if(scan!=null&&scan.isDone()){
-            try{models=scan.join();scanError="";}
-            catch(Exception ex){scanError=" 扫描失败，检查目录和文件数量";models=Map.of();}
-            scan=null;
+            try{var next=scan.join();models=next.models();borders=next.borders();scanError="";}
+            catch(Exception ex){scanError=" 扫描失败，保留旧目录，请检查数量、重名与包边配置";}
+            scan=null;catalogReady=true;
         }
         if(++clock%100==0)refresh(false);
         if(!drafts.isEmpty())for(UUID id:List.copyOf(drafts.keySet()))

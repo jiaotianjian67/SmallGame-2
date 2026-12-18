@@ -36,6 +36,41 @@
 
 存档 smallgame/scenes 保存带 SHA-256 的绑定快照，移除记录在空闲强制存盘后清理。arena.wal 在临时写入前记录各格的原空气和预期状态，每刻合并同步，空闲 save-all flush 后回收。恢复每刻最多 4096 步，目标 2 毫秒，单次区块加载可能超时。日志损坏时阻止新局，备份后检查。pending-inventory 保存玩家最近一次快照，原版玩家数据内 sg.return. 事务标记与背包同存。原维度缺失时保留记录，原位置不安全则用安全点。回退前必须完成清场及玩家恢复，连同玩家、世界和核心一起回退，勿混用不同时间快照。
 
+### 外围装饰的三种用法
+
+固定远景用原有 /sg scene preview、apply 或 set。随本局变化的外围用实际存档 smallgame/borders.properties，UTF-8。投影放在同一存档的 smallgame/templates/，配置内省略 .litematic。固定远景可以与动态外围同时使用，请留出彼此所需的空间。每款游戏可关联一个动态方案，多款游戏可共用方案。无配置时保持原有行为。
+
+以下示例中的模块需自行提供。保存配置后执行 /sg scene scan，再用 /sg scene list 检查扫描状态。运行中的房间保留原来的布局。
+
+```properties
+game.colorparty=pick
+pick.mode=select
+pick.square.19.1=castle19
+pick.square.21.1=castle21
+pick.square.23.1=castle23
+pick.square.25.1=castle25
+game.snowfight=winter
+game.tntrun=winter
+winter.mode=tile
+winter.wall=wall3
+winter.width=3
+winter.fill=unit
+winter.corner=turn
+winter.inside=inner
+winter.stand=stand3
+winter.every=4
+winter.sides=NESW
+winter.opening=3
+winter.gate=arch
+winter.gap=1
+```
+
+- select 选择整套外围。键为 方案.square或circle.实际边长或直径.层数，可再追加 .层距 优先匹配。圆场直径为半径×2+1。整图原点即比赛顶层中心，各层由整图提供。未匹配时明确提示并取消本次建场。
+- tile 自动包边。以顶层为 Y=0，各层按真实层距下移。方场沿四边，圆场沿离散圆周连续铺设。预留半边长或半径、外沿和 2 格保护带，再向外留 gap 格（1–16）。路径从北侧中央顺时针走，以本局实际生成参数为准。
+- 模块从投影原点沿 +X 排列，-Z 指向场外，Y 向上。墙、看台宽度为 width（1–16），转角、内角和余段填充为 1 格宽。转角以入边方向为准。每列在 Y=0、Z=0 保留连接格。向外最多延伸 16 格，Y=0–32，多层模块高度不得超过层距。每 every 段用一次看台。最简配置只需 mode=tile、width=1、wall 指向单格宽投影，转角默认复用墙。
+- sides 可选 N、E、S、W 的组合。opening 为 1–15 的奇数；不提供 gate 就直接留空。门楣模块宽度与开口相同，入口下方三格净空。取消入口时一并移除 sides、opening 和 gate。缺少转角时用单格填充，禁止重叠、缺格、重力及随机变化方块。
+- /sg scene border demo snowfight 1 73 36 1 4 3 here 在管理员周围预览。参数依次是预览名、游戏、房号、边长或直径、半径（方场 0）、层数、层距、外沿。省略 here 则定位到实际房间。/sg scene border demo tntrun 1 33 16 6 7 3 here 可预览六层场。预览只用于核对，开局会自动搭建，结束后自动拆除。每局最多 8192 格，预览沿用单人显示上限。请把自定义比赛区域扩到覆盖外围，保护等待区和出入口。
+
 ## 0.2.0-dev.1 预设场地租用
 
 场地开始预检前，主线程按世界维度和房间中心保留 X、Z 各 ±128 格的整列范围，边界格也归该局。最多 64 个维度各 4 个房间，共 256 份。区域重叠时拒绝新实例，维度不同可以复用相同坐标。初始化未写入时发生异常可释放；开始预检后必须等清场复核成功。异常隔离继续占用，旧租约不能释放后来者。

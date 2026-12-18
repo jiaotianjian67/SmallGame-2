@@ -1264,7 +1264,13 @@ final class Platform {
             SmallGame.LOG.info("Preview {} {} tick={} startAt={}",r.key,r.match,now,r.countdown);
         }catch(Exception e){
             if(r.finished){blocked.add(r.key);SmallGame.LOG.error("Quarantine "+r.key,e);}
-            else{SmallGame.LOG.error("Build aborted "+r.key,e);finish(r,false);}
+            else{
+                if(e instanceof IllegalArgumentException){
+                    announce(r,"场地预检失败 "+e.getMessage());
+                    SmallGame.LOG.warn("Build rejected {} {}",r.key,e.getMessage());
+                }else SmallGame.LOG.error("Build aborted "+r.key,e);
+                finish(r,false);
+            }
         }
     }
     void finish(Room r,boolean success){
