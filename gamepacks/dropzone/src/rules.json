@@ -1,0 +1,10 @@
+{
+  "variables": {},
+  "events": [{"on":"fall","actions":[{"op":"eliminate"}]}],
+  "end": "lastAlive", "tie": "none",
+  "modes": [
+    {"id":"classic","label":"经典","description":"3 条命，失误扣命。活到最后，池空比积分再比余命。","landing":{"window":100,"lives":3,"limit":0}},
+    {"id":"one","label":"一命","description":"失误即淘汰。活到最后，池空比积分。","landing":{"window":100,"lives":1,"limit":0}},
+    {"id":"race","label":"积分竞速","description":"90 秒不限命，失误扣 1 分，最低 0 分。最高分获胜。","landing":{"window":100,"lives":0,"limit":1800}}
+  ]
+}

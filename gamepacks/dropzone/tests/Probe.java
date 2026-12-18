@@ -34,7 +34,7 @@ class Probe {
             created.add(test);
             try(var zip=new ZipOutputStream(Files.newOutputStream(test,StandardOpenOption.CREATE_NEW))) {
                 zip.putNextEntry(new ZipEntry("manifest.json"));
-                Files.copy(Path.of("src/manifest.json"),zip);
+                zip.write(Files.readAllBytes(Path.of(args[1])));
                 zip.closeEntry();
             }
             status=packs.reload();
@@ -42,7 +42,7 @@ class Probe {
                         // Positive control only. Never ship the flat fixture.
             try(var zip=new ZipOutputStream(Files.newOutputStream(test))) {
                 zip.putNextEntry(new ZipEntry("manifest.json"));
-                Files.copy(Path.of("src/manifest.json"),zip);
+                zip.write(Files.readAllBytes(Path.of(args[1])));
                 zip.closeEntry();
                 add(zip,"arena","""
                     {"size":11,"layers":1,"spacing":4,"palette":{"blue_wool":"蓝色"}}

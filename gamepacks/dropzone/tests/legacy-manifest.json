@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "dropzone",
+  "alias": "dropzone",
+  "name": "极限跳水",
+  "version": "1.0.0",
+  "mode": "经典",
+  "description": "从高台跳入蓝色区域，避开已封闭的落点。",
+  "icon": "minecraft:water_bucket",
+  "min": 1,
+  "max": 16,
+  "countdown": 5,
+  "grace": 10,
+  "level": "L1",
+  "requires": [
+    "core:1",
+    "room:large"
+  ],
+  "optional": [],
+  "depends": []
+}

@@ -1,0 +1,5 @@
+{
+  "size": 11, "layers": 1, "spacing": 4,
+  "palette": {"blue_wool":"水面","stone":"跳台","orange_wool":"已封"},
+  "landing": {"height":40,"pool":"blue_wool","platform":"stone","seal":"orange_wool"}
+}

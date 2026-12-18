@@ -5,7 +5,7 @@
   "name": "极限跳水",
   "version": "1.0.0",
   "mode": "经典",
-  "description": "从高台跳入蓝色区域，避开已封闭的落点。",
+  "description": "右键第 1–4 格切换北、东、南、西跳台，5 秒内起跳。双脚落蓝得 1 分并封格，碰橙或出界失败。同格离中心最近者得分，等距共享，其余免费重跳。",
   "icon": "minecraft:water_bucket",
   "min": 1,
   "max": 16,
@@ -14,7 +14,7 @@
   "level": "L1",
   "requires": [
     "core:1",
-    "room:large"
+    "room:large", "arena:landing", "rules:landing", "room:modes"
   ],
   "optional": [],
   "depends": []
