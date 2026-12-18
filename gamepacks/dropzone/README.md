@@ -1,6 +1,6 @@
 # 极限跳水 Drop Zone 1.0.0
 
-#117 · dropzone · L1 联调候选 [candidate-02](releases/1.0.0/candidate-02/dropzone.zip)，已通过 dev.3 775090e 离线验证。旧构建 0910de8 和 926ab2a 使用保留的 candidate-01。rc.43 不支持。src/ 下四份 JSON 对应 ZIP 根目录。model.mjs 和 tests 只用于离线验证，严禁放入 ZIP。
+#117 · dropzone · L1 联调候选 [candidate-02](releases/1.0.0/candidate-02/dropzone.zip)，已随 rc.44 部署至固定服并通过自动双端开局验收，完整玩法待验。详见[验收记录](VERIFY.md)。旧构建 0910de8 和 926ab2a 使用保留的 candidate-01。rc.43 不支持。src/ 下四份 JSON 对应 ZIP 根目录。model.mjs 和 tests 只用于离线验证，严禁放入 ZIP。
 
 ## 首版规则
 
