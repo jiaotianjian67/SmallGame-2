@@ -7,6 +7,7 @@ import io.github.jiaotianjian67.smallgame.Api.Pos;
 final class BuildLedger {
     interface World {
         boolean empty(Pos p);
+        default boolean accepts(Pos p,String block){return true;}
         void place(Pos p,String block);
         void erase(Pos p);
     }
@@ -40,6 +41,9 @@ final class BuildLedger {
         int n=batch.size();
         if(n==0||n>25||last.getOrDefault(id,-1L)>=now||!budget(now)||writes+n>128
             ||cells.size()+n>4096||counts.getOrDefault(id,0)+n>512||!batch.keySet().stream().allMatch(this::legal))return false;
+        for(var e:batch.entrySet()){
+            if(e.getValue()==null||!e.getValue().equals("flow")&&!world.accepts(e.getKey(),e.getValue()))return false;
+        }
         long until=life==0?0:now+life;
         for(var e:batch.entrySet()){
             var p=e.getKey();

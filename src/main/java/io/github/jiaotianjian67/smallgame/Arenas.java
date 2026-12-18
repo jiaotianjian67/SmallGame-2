@@ -213,6 +213,22 @@ public final class Arenas {
         plan.keySet().forEach(lighting::checkBlock);
     }
 
+    static BlockState material(String block,net.minecraft.world.level.BlockGetter world,BlockPos b){
+        String name=block.startsWith("ladder:")?"ladder":block;
+        if(!SupplyRuntime.solid(name)||!name.matches("[a-z_]+")||name.equals("water_bucket"))return null;
+        var state=BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(name)).defaultBlockState();
+        if(state.isAir()||state.hasBlockEntity())return null;
+        if(state.is(Blocks.LADDER)){
+            if(!block.startsWith("ladder:"))return null;
+            var direction=net.minecraft.core.Direction.byName(block.substring(7).toLowerCase(Locale.ROOT));
+            if(direction==null||!direction.getAxis().isHorizontal())return null;
+            state=state.setValue(LadderBlock.FACING,direction);
+            return world instanceof net.minecraft.world.level.LevelReader level&&state.canSurvive(level,b)?state:null;
+        }
+        if(state.is(Blocks.ICE))state=Blocks.PACKED_ICE.defaultBlockState();
+        if(name.endsWith("_leaves"))state=state.setValue(LeavesBlock.PERSISTENT,true);
+        return state.is(Blocks.COBWEB)||state.is(Blocks.HONEY_BLOCK)||state.isCollisionShapeFullBlock(world,b)?state:null;
+    }
     private static final class FieldState implements Effects,BuildLedger.World {
         private final ArenaJournal journal;
         private SceneRules.Rule area;
@@ -467,19 +483,11 @@ public final class Arenas {
                 &&world.getBlockState(b).isAir()&&world.getEntities((net.minecraft.world.entity.Entity)null,new net.minecraft.world.phys.AABB(b),
                     entity->!entity.isSpectator()&&entity.isAlive()).isEmpty();
         }
+        public boolean accepts(Pos p,String block){return material(block,world,at(p))!=null;}
         public void place(Pos p,String block){
             if(!empty(p))throw new IllegalStateException("搭建位置已变化");
             var b=at(p);
-            String name=block.startsWith("ladder:")?"ladder":block;
-            var state=BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(name)).defaultBlockState();
-            if(name.equals("ladder")){
-                var direction=net.minecraft.core.Direction.valueOf(block.substring(7));
-                state=state.setValue(LadderBlock.FACING,direction);
-                if(!state.canSurvive(world,b))throw new IllegalStateException("梯子缺少支撑");
-            }
-            if(name.endsWith("_leaves"))state=state.setValue(LeavesBlock.PERSISTENT,true);
-            if(state.isAir()||state.hasBlockEntity()||!name.equals("ladder")&&!name.equals("cobweb")&&!state.isCollisionShapeFullBlock(world,b))
-                throw new IllegalStateException("非受控建材");
+            var state=Objects.requireNonNull(material(block,world,b),"搭建预检后材料变化");
             originals.put(p,world.getBlockState(b));placed.addLast(p);
             expected.put(p,state);
             put(world,b,state);

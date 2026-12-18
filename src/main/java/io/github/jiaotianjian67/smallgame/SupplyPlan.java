@@ -23,7 +23,7 @@ final class SupplyPlan {
     static final Set<String> powers=Set.of("coin","kit","feather","cloud","hourglass","dice","rewind","guard","magnet","wand","swap","rescue","box","miracle","star");
     static final Set<String> effects=Set.of("sprint","spring","drift","glide","air_step","dash","slow","repel");
     final Map<String,String> labels=new HashMap<>();
-    private static final Set<String> ordinary=Set.of(("""
+    static final Set<String> ordinary=Set.of(("""
         stone cobblestone oak_planks spruce_planks birch_planks dirt glass snow_block stone_bricks polished_andesite
         quartz_block bricks calcite ladder hay_block oak_leaves cherry_leaves moss_block pumpkin slime_block honey_block
         packed_ice ice cobweb wind_charge arrow apple bread carrot baked_potato cooked_chicken golden_apple poppy
