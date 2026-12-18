@@ -74,6 +74,7 @@ public final class LandingPackCheck {
             });
             assert writes.equals(List.of(new Pos(0,0,0)));
             for(UUID key:players)assert game.landing.player(key).points==1;
+            for(UUID key:players)assert game.rankingPoints(key)==1;
         }
         write(path,51);
         loader.reload();

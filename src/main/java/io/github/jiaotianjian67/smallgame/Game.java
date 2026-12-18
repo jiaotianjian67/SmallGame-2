@@ -160,6 +160,7 @@ public final class Game {
         if(limit!=0)limit=Math.addExact(limit,delay);
         if(deadline!=0)deadline=Math.addExact(deadline,delay);
         if(timer!=null)due=Math.addExact(due,delay);
+        standings=null;
         now=start=tick;
     }
     public int round() {return ownership==null?rounds:ownership.round();}
@@ -175,7 +176,30 @@ public final class Game {
         return deadline==0?limit:Math.min(deadline,limit);
     }
     public long score(UUID id) {return Math.max(0,eliminated.getOrDefault(id,now)-start);}
+    private Standings standings;
+    Standings standings(Map<UUID,String> members){
+        if(standings==null)standings=new Standings(this,members);
+        return standings;
+    }
+    String metric(){
+        if(territory!=null)return "占领格数";
+        if(landing!=null)return "落点积分";
+        if(targets!=null)return targets.teams()?"团队积分":"捕捉积分";
+        if(search!=null)return "发现与鸣铃";
+        return "生存 · 2秒+1";
+    }
+    long rankingPoints(UUID id){
+        if(territory!=null)return territory.points(id);
+        if(landing!=null)return landing.player(id).points;
+        if(targets!=null)return targets.points(id);
+        if(search!=null){
+            var stats=search.round.stats(search.index(id));
+            return stats.found()+stats.bells();
+        }
+        return score(id)/40;
+    }
     int rank(UUID id){
+        if(search!=null)return 1+(int)roster.stream().filter(o->rankingPoints(o)>rankingPoints(id)).count();
         if(territory!=null)return 1+(int)roster.stream().filter(this::alive)
             .filter(o->territory.points(o)>territory.points(id)).map(territory::owner).distinct().count();
         if(landing!=null){
@@ -198,10 +222,12 @@ public final class Game {
     public String title() {return str(views,"title");}
     public List<Button> buttons() {return buttons;}
     public void quit(UUID id,long tick) {
+        standings=null; // An already eliminated spectator may also leave.
         eliminate(id,tick,"离开比赛");
     }
     void eliminate(UUID id,long tick,String reason){
         if(done||!alive(id))return;
+        standings=null;
         eliminated.put(id,goal&&limit!=0?Math.min(tick,limit):tick);
         if(goal||zones!=null)reasons.put(id,reason);
         if(search!=null)search.round.leave(search.index(id));
@@ -356,6 +382,7 @@ public final class Game {
 
     public void tick(long tick,Map<UUID,Foot> feet,Effects effects) {
         if(done || tick<=now) return;
+        standings=null;
         now=goal&&limit!=0?Math.min(tick,limit):tick;
         writes=0;
         if(search!=null){

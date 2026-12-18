@@ -103,6 +103,7 @@ public final class TerritoryCheck {
             t.offer(ids.get(0),cell,1);
             game.tick(2,Map.of(),sink);
             assert t.points(ids.get(0))==1;
+            assert game.rankingPoints(ids.get(0))==1;
             t.offer(ids.get(1),cell,1);
             game.tick(3,Map.of(),sink);
             assert t.points(ids.get(1))==(policy.equals("steal")?1:0);

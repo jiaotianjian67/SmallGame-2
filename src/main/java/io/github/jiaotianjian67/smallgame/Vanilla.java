@@ -217,10 +217,15 @@ final class Vanilla {
             p.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR,side));
         }
         List<String> lines=new ArrayList<>();
+        boolean ranked=v.fields().stream().anyMatch(Standings::header);
         for(Field f:v.fields()){
-            if(f.id().equals("time"))continue;
-            if(lines.size()>=14)break;
+            if(f.id().equals("time")||Standings.contains(f))continue;
+            if(lines.size()>=(ranked?12:14))break;
             lines.add("§7"+f.label()+" §f"+f.value());
+        }
+        for(Field f:Standings.visible(v.fields(),15-lines.size())){
+            String color=Standings.header(f)?"§6":Standings.self(f)?"§b":"§f";
+            lines.add(color+f.label()+" §7"+f.value());
         }
         for(int i=0;i<lines.size();i++){
             if(i<previous.size()&&previous.get(i).equals(lines.get(i)))continue;

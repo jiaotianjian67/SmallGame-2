@@ -212,6 +212,7 @@ final class Pages {
                 HolderDisplay.fields(r,id,platform.now,fields);
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
                 else fields.add(f("out","已淘汰",r.game.ownership()!=null&&r.game.ownership().expired(id)?"持有到期 · /sg leave 退出":"自由旁观 · /sg leave 退出"));
+                r.game.standings(r.members).append(fields,id);
             }
             case "result"->{
                 var report=s.report;

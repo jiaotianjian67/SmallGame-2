@@ -105,6 +105,7 @@ public final class EnclosedPackCheck {
             assert game.done() && game.champions.equals(players.subList(0,delay==0?2:1));
             for(var id:players)assert game.fields(id).stream().anyMatch(f->f.id().equals("points")&&f.value().equals("3"));
             assert game.rank(players.get(1))==(delay==0?1:2);
+            for(var id:players)assert game.rankingPoints(id)==3;
         }
         var data=pack.data();
         data.getAsJsonObject("manifest").getAsJsonArray("requires").add("room:modes");

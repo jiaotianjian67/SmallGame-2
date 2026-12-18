@@ -302,6 +302,27 @@ public final class ClientMod implements ClientModInitializer {
         g.pose().translate(0,PanelMetrics.snap(-slide*6,guiScale()));
         try{drawHudContent(g);}finally{g.pose().popMatrix();}
     }
+    private static void rankRow(GuiGraphicsExtractor g,Field f,int x,int y,int width){
+        boolean header=Standings.header(f);
+        int color=header?GOLD:Standings.self(f)?MINT:TEXT;
+        card(g,x,y,width,14,header?0xee102236:Standings.self(f)?0xe523464b:0xd5112032);
+        int scoreWidth=Math.min(width/2,pixels(f.value()));
+        int edge=x+width-5-scoreWidth;
+        label(g,f.value(),edge,y+3,scoreWidth,color);
+        int split=f.label().indexOf(' ');
+        if(header||split<0){
+            label(g,f.label(),x+5,y+3,edge-x-8,color);
+            return;
+        }
+        String name=f.label().substring(split+1);
+        label(g,f.label().substring(0,split),x+4,y+3,22,color);
+        var connection=Minecraft.getInstance().getConnection();
+        var id=Standings.player(f);
+        var info=connection==null||id==null?null:connection.getPlayerInfo(id);
+        var skin=info==null?net.minecraft.client.resources.DefaultPlayerSkin.getDefaultSkin():info.getSkin();
+        net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,skin,x+27,y+2,10);
+        label(g,name,x+41,y+3,edge-x-44,color);
+    }
     private static void drawHudContent(GuiGraphicsExtractor g) {
         if(readyView(view())){
             readyCard(g,view(),1-ease(opened,210));
@@ -339,9 +360,24 @@ public final class ClientMod implements ClientModInitializer {
         if(rowW<32) return;
         int leftY=top,rightY=top,rightX=g.guiWidth()-rowW-5;
         int bottom=g.guiHeight()-48;
-        for(var f:view().fields()) {
+        int rightCount=0;
+        for(var f:view().fields()){
+            if(Standings.contains(f)||"left".equals(f.region()))continue;
             if(grant>0&&(GrantClock.end(f)>0||f.id().equals("sg:notice")))continue;
-            boolean left="left".equals(f.region());
+            rightCount++;
+        }
+        int available=bottom-top;
+        int slots=Math.min(available/15,Math.max(4,(available-rightCount*21)/15));
+        if(rowW>=100 && bottom-top>=30){
+            for(var f:Standings.visible(view().fields(),slots)){
+                rankRow(g,f,rightX,rightY,rowW);
+                rightY+=15;
+            }
+        }
+        for(var f:view().fields()) {
+            if(Standings.contains(f))continue;
+            if(grant>0&&(GrantClock.end(f)>0||f.id().equals("sg:notice")))continue;
+            boolean left="left".equals(f.region())||rightY+21>bottom;
             int x=left?5:rightX, y=left?leftY:rightY;
             if(y+21>bottom) continue;
             card(g,x,y,rowW,20,0xd5112032);
