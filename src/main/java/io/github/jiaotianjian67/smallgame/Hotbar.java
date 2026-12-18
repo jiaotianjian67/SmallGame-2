@@ -70,12 +70,13 @@ public final class Hotbar {
         return new ClientboundSetEquipmentPacket(owner.getId(),slots);
     }
 
-    private static ItemStack tool(boolean sustained){
+    private static ItemStack tool(boolean sustained,boolean spires){
         var stack=new ItemStack(Items.WOODEN_SHOVEL);
         // Keep the vanilla client in its mining state until release or target change.
         if(sustained)stack.set(DataComponents.TOOL,new net.minecraft.world.item.component.Tool(List.of(),.001f,0,false));
         var snow=BlockPredicate.Builder.block().of(BuiltInRegistries.BLOCK,Blocks.SNOW).build();
-        stack.set(DataComponents.CAN_BREAK,new AdventureModePredicate(List.of(snow)));
+        var allowed=spires?List.of(snow,BlockPredicate.Builder.block().of(BuiltInRegistries.BLOCK,Blocks.BLUE_ICE).build()):List.of(snow);
+        stack.set(DataComponents.CAN_BREAK,new AdventureModePredicate(allowed));
         stack.set(DataComponents.UNBREAKABLE,net.minecraft.util.Unit.INSTANCE);
         stack.set(DataComponents.TOOLTIP_DISPLAY,TooltipDisplay.DEFAULT
             .withHidden(DataComponents.CAN_BREAK,true).withHidden(DataComponents.UNBREAKABLE,true)
@@ -223,7 +224,7 @@ public final class Hotbar {
             }
             if(belt!=null&&slot<8){
                 int count=belt.count(slot);
-                after=slot==belt.spec.toolSlot()-1?tool(room.game.cover().segmented()):count>0?new ItemStack(Items.SNOWBALL,count):null;
+                after=slot==belt.spec.toolSlot()-1?tool(room.game.cover().segmented(),room.game.cover().hasIce()):count>0?new ItemStack(Items.SNOWBALL,count):null;
             }
             if(storage!=null&&slot<8)after=storage.show(p.getUUID(),slot);
             // GUI-only models on enhanced clients. Vanilla has one model for both
