@@ -1,6 +1,8 @@
 package io.github.jiaotianjian67.smallgame;
 
 import java.util.*;
+import io.github.jiaotianjian67.smallgame.mixin.EntityFlags;
+import net.minecraft.network.syncher.SynchedEntityData.DataValue;
 import com.mojang.datafixers.util.Pair;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -114,6 +116,7 @@ public final class Hotbar {
         for(var viewer:PlayerLookup.tracking(p))viewer.connection.send(packet);
     }
 
+    private int maskedSlot=-1;
     private boolean replay;
     private SearchRound.Role shownRole;
     private AreaTools.Tool shownArea;
@@ -144,18 +147,27 @@ public final class Hotbar {
                 AREA_SPEED,.3,net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             else speed.removeModifier(AREA_SPEED);
         }
-        boolean sameBelt=role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
+        boolean hidden=role==SearchRound.Role.HIDE;
+        int maskSlot=hidden&&!Wire.enhanced(p)?p.getInventory().getSelectedSlot():-1;
+        boolean sameBelt=maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
         boolean marked=waiting&&room.ready.contains(p.getUUID());
         boolean rematch=waiting&&room.replay.contains(p.getUUID());
         if(!fresh && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
+        boolean changeVisibility=hidden!=(shownRole==SearchRound.Role.HIDE)||fresh&&hidden;
+        maskedSlot=maskSlot;
         shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;replay=rematch;
         spectating=watching;
         if(fresh || locked!=active)InventoryLock.sync(p,active&&storage==null);
         belt=nextBelt;revision=belt==null?0:belt.revision();
         owner=p;locked=active;playing=match;target=next;
+        if(changeVisibility){
+            var flags=EntityFlags.smallgameFlags();
+            p.connection.send(new ClientboundSetEntityDataPacket(p.getId(),
+                List.of(DataValue.create(flags,p.getEntityData().get(flags)))));
+        }
         if(!kind.equals(item)||fresh&&!kind.isEmpty()){
             item=kind;
             boolean feather=kind.equals("double_jump_feather");
@@ -209,6 +221,12 @@ public final class Hotbar {
                 after=slot==belt.spec.toolSlot()-1?tool(room.game.cover().segmented()):count>0?new ItemStack(Items.SNOWBALL,count):null;
             }
             if(storage!=null&&slot<8)after=storage.show(p.getUUID(),slot);
+            // GUI-only models on enhanced clients. Vanilla has one model for both
+            // hand and GUI, so mask only the selected item and keep it usable.
+            if(hidden&&after!=null&&!after.isEmpty()){
+                if(slot==maskedSlot)after.set(DataComponents.ITEM_MODEL,Identifier.withDefaultNamespace("air"));
+                else if(maskedSlot<0)after.set(DataComponents.ITEM_MODEL,Identifier.parse("smallgame:tool_"+slot));
+            }
             overlay[slot]=after;
             if(before==null && after==null)continue;
             if(!fresh && before!=null && after!=null && ItemStack.matches(before,after))continue;
@@ -218,6 +236,22 @@ public final class Hotbar {
 
     // Vanilla resends all slots after menu interaction, teleport and rejected inventory actions.
     public static Packet<?> project(ServerPlayer p,Packet<?> packet){
+        // Project invisibility only to the owner. Preserve crouching, sprinting and
+        // all other flags, including changes sent after the initial transition.
+        if(packet instanceof ClientboundSetEntityDataPacket data&&data.id()==p.getId()
+                &&SmallGame.live!=null&&p.level().getServer().isSameThread()){
+            var session=SmallGame.live.sessions.get(p.getUUID());
+            if(session!=null&&session.bar.owner==p&&session.bar.shownRole==SearchRound.Role.HIDE){
+                var flags=EntityFlags.smallgameFlags();
+                for(int i=0;i<data.packedItems().size();i++){
+                    var value=data.packedItems().get(i);
+                    if(value.id()!=flags.id()||!(value.value() instanceof Byte bits))continue;
+                    var values=new ArrayList<>(data.packedItems());
+                    values.set(i,DataValue.create(flags,(byte)(bits|0x20)));
+                    return new ClientboundSetEntityDataPacket(p.getId(),values);
+                }
+            }
+        }
         // Vanilla can also announce real equipment while a virtual hand is active.
         if(packet instanceof ClientboundSetEquipmentPacket gear){
             var platform=SmallGame.live;

@@ -100,10 +100,17 @@ final class SearchRound {
         Seat s=seats[target];
         return new View(s.shape,s.fixed,hiding(viewer));
     }
-    boolean copy(int i,Shape source){
-        if(!hiding(i)||finish>=0||source==null)return false;
+    String copyError(int i,Shape source){
+        if(!hiding(i)||finish>=0)return "当前不能复制";
         Seat s=seats[i];
-        if(s.copied||s.fixed!=null||source.equals(s.shape))return false;
+        if(s.fixed!=null)return "请先解除固定";
+        if(source==null)return "只能复制场内允许的方块";
+        if(source.equals(s.shape))return "已是相同外观和朝向";
+        return s.copied?"本次寻找阶段的复制次数已用完":"";
+    }
+    boolean copy(int i,Shape source){
+        if(!copyError(i,source).isEmpty())return false;
+        Seat s=seats[i];
         s.shape=source;
         s.copied=tick>=700;
         return true;

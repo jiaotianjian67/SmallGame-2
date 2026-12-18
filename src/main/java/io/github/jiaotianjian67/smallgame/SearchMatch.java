@@ -11,6 +11,7 @@ final class SearchMatch {
     final List<UUID> ids;
     final SearchRound round;
     final Map<Pos,Shape> decor;
+    final List<Shape> pool;
     final EnclosedLayout town;
     Runnable input;
     String reveal="";
@@ -67,6 +68,7 @@ final class SearchMatch {
         var spec=rules.getAsJsonObject("search");
         var plan=parse(spec,layout,small(spec,players.size()));
         decor=plan.blocks;
+        pool=plan.pool;
         var row=rules.getAsJsonArray("modes").asList().stream().map(JsonElement::getAsJsonObject)
             .filter(m->str(m,"id").equals(mode)).findFirst().orElseThrow();
         round=new SearchRound(ids.size(),str(row,"caught").equals("convert"),seed,plan.pool);

@@ -53,9 +53,16 @@ abstract class InventoryMixin {
         if(InventoryLock.intercept(player,packet))ci.cancel();
     }
 
+    @Inject(method="handlePickItemFromBlock",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$pick(ServerboundPickItemFromBlockPacket packet,CallbackInfo ci){
+        if(!SmallGame.locked(player))return;
+        if(!SmallGame.pickShape(player,packet.pos()))player.containerMenu.sendAllDataToRemote();
+        ci.cancel();
+    }
+
     @Inject(method={"handleSetCreativeModeSlot","handlePlaceRecipe","handleContainerButtonClick",
-        "handleBundleItemSelectedPacket","handlePickItemFromBlock","handlePickItemFromEntity",
-        "handleContainerSlotStateChanged"},require=7,
+        "handleBundleItemSelectedPacket","handlePickItemFromEntity",
+        "handleContainerSlotStateChanged"},require=6,
         at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$edit(CallbackInfo ci){
         if(SmallGame.locked(player)){

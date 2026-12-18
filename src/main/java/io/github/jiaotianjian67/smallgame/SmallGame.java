@@ -91,6 +91,10 @@ public final class SmallGame implements ModInitializer {
         return m.round.hiding(m.index(subject.getUUID()))||r!=live.seats.get(viewer.getUUID())||
             r.search!=null&&r.search.roles.get(viewer.getUUID())==SearchRound.Role.WAIT;
     }
+    public static boolean pickShape(ServerPlayer p,BlockPos pos){
+        Room r=live==null?null:live.seats.get(p.getUUID());
+        return r!=null&&r.search!=null&&r.search.pick(p,pos);
+    }
     public static void inspect(ServerPlayer p){
         Room r=live==null?null:live.seats.get(p.getUUID());
         if(r!=null&&r.search!=null)r.search.input(p,true);

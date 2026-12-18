@@ -20,6 +20,7 @@ public final class SearchCheck {
             var p=new Cell(1,1,1);
             r.pose(b,true,false,p,true);
             r.pose(b,false,false,p,true);
+            assert r.copyError(b,new Shape("green_wool","")).contains("固定");
             assert r.view(b,b).fixed().equals(p)&&r.view(b,b).marked();
             if(hidden.size()>1){
                 int c=hidden.get(1);
@@ -32,7 +33,9 @@ public final class SearchCheck {
             assert r.inspect(a,b,false,1,true)==Hit.REJECT;
             advance(r,700);
             assert !r.view(a,b).marked()&&!r.copy(b,wood)&&!r.seats[b].copied;
+            assert r.copyError(b,wood).contains("相同")&&r.copyError(b,null).contains("场内");
             assert r.copy(b,new Shape("spruce_log","y"))&&!r.copy(b,wood);
+            assert r.copyError(b,wood).contains("用完");
             assert r.boost(b)&&!r.boost(b)&&r.ring(b)&&!r.ring(b);
             assert r.decoy(b,p,true)&&r.inspect(a,b,true,3,true)==Hit.DECOY;
             assert r.inspect(a,b,false,3,true)==Hit.REJECT;

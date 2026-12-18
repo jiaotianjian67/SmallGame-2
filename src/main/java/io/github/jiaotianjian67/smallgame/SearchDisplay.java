@@ -26,6 +26,7 @@ final class SearchDisplay {
     final Map<UUID,Map<Integer,Display.BlockDisplay>> models=new HashMap<>();
     final Map<Integer,Cell> occupied=new HashMap<>();
     final Set<Integer> clicks=new LinkedHashSet<>();
+    final Map<Integer,BlockPos> picks=new LinkedHashMap<>();
     final Set<Integer> uses=new LinkedHashSet<>();
     final ServerLevel world;
     SearchDisplay(Room r,Effects field){
@@ -101,15 +102,37 @@ final class SearchDisplay {
             &&world.getBlockState(b.below()).isCollisionShapeFullBlock(world,b.below())
             &&world.getEntities(p,new AABB(b)).isEmpty();
     }
+    boolean pick(ServerPlayer p,BlockPos requested){
+        int i=match.index(p.getUUID());
+        if(!round.hiding(i)||p.level()!=world||p.isSpectator()||p.containerMenu!=p.inventoryMenu)return false;
+        picks.putIfAbsent(i,requested.immutable());
+        return true;
+    }
+    void copy(int i,ServerPlayer p,BlockPos requested){
+        Vec3 eye=p.getEyePosition();
+        var ray=world.clip(new ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),
+            ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
+        if(ray.getType()!=HitResult.Type.BLOCK){note(p,"请瞄准 4.5 格内的方块");return;}
+        var hit=ray.getBlockPos();
+        if(requested!=null&&!requested.equals(hit)){note(p,"目标被遮挡或准星已移开");return;}
+        var b=hit.subtract(center);
+        Pos local=new Pos(b.getX(),b.getY(),b.getZ());
+        Shape source=null;
+        var state=world.getBlockState(hit);
+        String original=room.game.board().cells().get(local);
+        if(original!=null&&original.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString())){
+            source=match.decor.get(local);
+            if(source==null)for(var shape:match.pool)if(block(shape).equals(state)){source=shape;break;}
+        }
+        if(!round.copy(i,source)){note(p,round.copyError(i,source));return;}
+        p.connection.send(new ClientboundSetActionBarTextPacket(Component.literal("已复制 ")
+            .append(block(source).getBlock().getName()).append(round.tick<700?" · 躲藏阶段不限次数":" · 剩余 0 次")));
+    }
     void use(int i,ServerPlayer p){
         int slot=p.getInventory().getSelectedSlot();
         if(round.hiding(i)){
             if(slot==0){
-                var eye=p.getEyePosition();
-                var ray=world.clip(new ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
-                var b=ray.getBlockPos().subtract(center);
-                if(ray.getType()==HitResult.Type.BLOCK&&round.copy(i,match.decor.get(new Pos(b.getX(),b.getY(),b.getZ()))))
-                    note(p,"已更换外观");
+                copy(i,p,null);
             }else if(slot==1){
                 var b=p.blockPosition().relative(p.getDirection()).subtract(center);
                 Cell c=new Cell(b.getX(),1,b.getZ());
@@ -168,6 +191,7 @@ final class SearchDisplay {
                 var viewer=player(j);
                 if(viewer!=null&&viewer!=p)viewer.connection.send(new ClientboundRemoveEntitiesPacket(p.getId()));
             }
+            if(role==Role.HIDE)note(p,"中键或第一格右键复制 · 蹲下固定");
             if(role==Role.WAIT){
                 Arenas.teleport(p,world,center.getX()+.5,center.getY()+7,center.getZ()-39.5,180,0);
                 note(p,"等待放行");
@@ -207,7 +231,7 @@ final class SearchDisplay {
                     viewer.connection.send(ClientboundEntityPositionSyncPacket.of(e));
                 }
                 e.setBlockState(block(shape));
-                e.setGlowingTag(v.marked()&&pass==0);
+                e.setGlowingTag(i!=j&&v.marked()&&pass==0);
                 var data=e.getEntityData().packDirty();
                 if(data!=null)viewer.connection.send(new ClientboundSetEntityDataPacket(e.getId(),data));
             }
@@ -225,7 +249,14 @@ final class SearchDisplay {
             transition(i,p);
             if(round.hiding(i))pose(i,p);
         }
-        for(int i:uses)if(player(i)!=null)use(i,player(i));
+        for(var entry:picks.entrySet()){
+            int i=entry.getKey();
+            var p=player(i);
+            if(p!=null&&round.hiding(i)&&p.level()==world&&!p.isSpectator()&&p.containerMenu==p.inventoryMenu)
+                copy(i,p,entry.getValue());
+        }
+        for(int i:uses)if(!picks.containsKey(i)&&player(i)!=null)use(i,player(i));
+        picks.clear();
         for(int i:clicks)if(!uses.contains(i)&&player(i)!=null&&round.seeking(i))inspect(i,player(i));
         uses.clear();clicks.clear();
         if(round.tick==5500){
@@ -247,7 +278,7 @@ final class SearchDisplay {
         if(i<0)return;
         release(i);
         roles.remove(id);
-        uses.remove(i);clicks.remove(i);
+        uses.remove(i);clicks.remove(i);picks.remove(i);
         var slots=models.remove(id);
         if(slots!=null&&!slots.isEmpty())p.connection.send(new ClientboundRemoveEntitiesPacket(slots.values().stream().mapToInt(Entity::getId).toArray()));
         if(p.hasDisconnected())return;
