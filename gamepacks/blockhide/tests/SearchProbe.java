@@ -56,7 +56,11 @@ public final class SearchProbe {
         int bells=0,warnings=0;
         for(int t=1;t<=5500;t++){
             r.begin(t);
-            if(t<=pool.size())assert r.copy(h,pool.get(t-1));
+            if(t<=pool.size()){
+                var next=pool.get(t-1);
+                boolean changed=!r.seats[h].shape.equals(next);
+                assert r.copy(h,next)==changed && r.seats[h].shape.equals(next) && !r.seats[h].copied;
+            }
             if(t==40){
                 r.pose(h,true,false,pos,true);
                 r.pose(b,true,false,pos,true);
@@ -93,11 +97,7 @@ public final class SearchProbe {
         for(int t=1;t<=700;t++){
             same.begin(t);
             if(t==700){
-                boolean accepted=same.copy(id,same.seats[id].shape);
-                if(accepted||same.seats[id].copied){
-                    System.out.println("KNOWN FAILURE #129 same shape accepted="+accepted+", consumed="+same.seats[id].copied);
-                    if(Boolean.getBoolean("strictCopy"))throw new AssertionError("same shape consumed");
-                }
+                assert !same.copy(id,same.seats[id].shape) && !same.seats[id].copied;
             }
             same.settle();
         }
@@ -115,6 +115,24 @@ public final class SearchProbe {
         assert pool.size()==23;
         for(int n=2;n<=16;n++)for(int seed=0;seed<8;seed++)for(boolean mode:List.of(false,true))run(n,mode,seed);
         tools();
+        int rotations=0;
+        for(Shape initial:pool)for(Shape rotated:pool){
+            if(!initial.block().equals(rotated.block())||initial.equals(rotated))continue;
+            var round=new SearchRound(2,false,1,pool);
+            int id=seat(round,false,0);
+            for(int t=1;t<=703;t++){
+                round.begin(t);
+                if(t==699&&!initial.equals(round.seats[id].shape))assert round.copy(id,initial);
+                if(t==700)assert !round.copy(id,new Shape(initial.block(),initial.facing()))&&!round.seats[id].copied;
+                if(t==701)assert round.copy(id,rotated)&&round.seats[id].copied;
+                if(t==702)assert !round.copy(id,initial);
+                if(t==703)assert !round.copy(id,pool.getFirst())&&rotated.equals(round.seats[id].shape);
+                round.settle();
+            }
+            rotations++;
+        }
+        assert rotations==42;
+        System.out.println("PASS 42 orientation changes, same-state rejects and second-use rejects");
         System.out.println("PASS 240 rounds + tools, 23 states");
     }
 }

@@ -26,11 +26,11 @@ try {
     & node "$PSScriptRoot/check.mjs" $tmp.FullName
     if($LASTEXITCODE){throw '模型失败'}
     if($Search -or $StrictCopy){
-        $searchJar="$base/.local/checks/search-127/core.jar"
-        if((Get-FileHash $searchJar).Hash -ne '0F37B12476A976836F3B5E4D0C4F68AA3E579115CFA132A4D3AFAE99B690CF45'){throw 'SearchRound 摘要错误'}
+        $searchJar="$base/.local/checks/views-86/core.jar"
+        if((Get-FileHash $searchJar).Hash -ne 'A984BD00E294DAF6703D3C4AAC41CBF2F5FE29EDBD6F4A5B698A84F59F1E3907'){throw 'SearchRound 摘要错误'}
         & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -cp $searchJar -d . "$PSScriptRoot/SearchProbe.java"
         if($LASTEXITCODE){throw 'SearchProbe 编译失败'}
-        & "$JavaHome/bin/java.exe" -ea "-DstrictCopy=$($StrictCopy.IsPresent)" -cp ".;$searchJar" io.github.jiaotianjian67.smallgame.SearchProbe
+        & "$JavaHome/bin/java.exe" -ea -cp ".;$searchJar" io.github.jiaotianjian67.smallgame.SearchProbe
         if($LASTEXITCODE){throw 'SearchProbe 失败'}
     }
     $extra=@()
