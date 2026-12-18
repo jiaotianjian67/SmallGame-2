@@ -233,6 +233,7 @@ final class Platform {
     final Map<String,Room> rooms=new HashMap<>();
     final Set<String> blocked=new HashSet<>();
     final Map<UUID,Session> sessions=new HashMap<>();
+    private final MatchReport.Inbox reports=new MatchReport.Inbox();
     final Map<UUID,Room> seats=new HashMap<>();
     static final class Session {
         final Vanilla vanilla=new Vanilla();
@@ -319,6 +320,9 @@ final class Platform {
             cancelDig(id);
         }
         if(start && s.acceptUse(sequence)){
+            // Repeated START while the same verified block is held must not starve a slow tool.
+            if(s.dig!=null&&s.dig.room==r&&s.dig.owner==p&&s.dig.pos.equals(pos)
+                    &&!s.dig.expired(now)&&canDig(p,r,s,pos,s.dig.cell)&&aimed(p,pos))return;
             cancelDig(id);
             Pos cell=new Pos(pos.getX()-512*r.slot,0,pos.getZ());
             if(now>=s.nextDig && canDig(p,r,s,pos,cell)){
@@ -371,7 +375,12 @@ final class Platform {
         int layers=cover.layers(d.cell);
         if(d.expired(now)){cancelDig(id);return;}
         if(!aimed(p,d.pos)){
-            if(!d.waiting())cancelDig(id);
+            // A packet can precede its rotation. Drop progress immediately, never retarget
+            // without START, and allow only a short, non-renewable revalidation interval.
+            if(!d.waiting()){
+                d.feedback(-1,false);
+                d.miss(now);
+            }
             return;
         }
         if(d.waiting()){
@@ -386,6 +395,7 @@ final class Platform {
         }
         int stage=d.stage(now);
         if(stage<10){d.feedback(stage,false);return;}
+        if(harvestWrites+3>Arenas.WRITE_LIMIT)return;
         if(!harvest(p,r,s,d.cell)){cancelDig(id);return;}
         d.feedback(-1,true);
         if(cover.layers(d.cell)==0||160+cover.targetY(d.cell)!=d.pos.getY())s.dig=null;
@@ -911,8 +921,19 @@ final class Platform {
         try{
             arenas.restore(p);
             arenas.hub.home(p);
-            if(r==null||!r.offline.containsKey(id))return;
-            if(r.returnAt!=0){remove(r,id,null);return;}
+            var report=reports.take(id,now);
+            if(r==null||!r.offline.containsKey(id)){
+                if(r==null&&report!=null){
+                    session(p).report=report;
+                    tell(p,"上局个人战报仍有效 · /sg report");
+                }
+                return;
+            }
+            if(r.returnAt!=0){
+                remove(r,id,null);
+                if(report!=null){session(p).report=report;tell(p,"上局个人战报仍有效 · /sg report");}
+                return;
+            }
             if(r.offline.get(id)<=now){remove(r,id,null);return;}
             String reason=arenas.enter(p,r.pack.id(),r.slot);
             if(!reason.isEmpty())throw new IllegalStateException(reason);
@@ -927,6 +948,8 @@ final class Platform {
     }
     void disconnect(ServerPlayer p){
         arrivals.remove(p);
+        var receipt=sessions.get(p.getUUID());
+        if(receipt!=null)reports.save(p.getUUID(),receipt.report,now);
         cancelDig(p.getUUID());
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
@@ -947,6 +970,7 @@ final class Platform {
     void tick(){
         now++;
         long t=System.nanoTime();
+        if(now%200==0)reports.expire(now);
         if(!arrivals.isEmpty()){
             var joined=List.copyOf(arrivals);
             arrivals.clear();
@@ -1121,7 +1145,10 @@ final class Platform {
             r.items.clear();
             var shot=shot(r);
             SmallGame.LOG.info("Settlement {} tick={} returnAt={}",r.key,now,r.returnAt);
-            for(UUID id:r.members.keySet())if(!r.offline.containsKey(id))watch(r,id,shot,true);
+            for(UUID id:r.members.keySet()){
+                if(r.offline.containsKey(id))reports.save(id,MatchReport.create(r,id,now),now);
+                else watch(r,id,shot,true);
+            }
             return;
         }
         if(r.game.winner()!=null&&r.lockedWinnerName==null){
@@ -1192,11 +1219,14 @@ final class Platform {
         if(jobs==0||budget<3)return;
         if(shares.length<jobs)shares=new int[jobs];
         int i=0;
+        boolean triple=true;
         for(Room r:terrain){
             int elapsed=(int)Math.min(Arenas.PREPARE,now-r.start);
-            shares[i++]=r.sceneReady&&!r.finished?0:arenas.demand(r.pack.id(),r.slot,elapsed,r.finished);
+            int demand=r.sceneReady&&!r.finished?0:arenas.demand(r.pack.id(),r.slot,elapsed,r.finished);
+            if(demand>0&&(!arenas.tripleCost(r.pack.id(),r.slot)||demand%3!=0))triple=false;
+            shares[i++]=demand;
         }
-        int count=TerrainBudget.allocate(shares,jobs,budget);
+        int count=TerrainBudget.allocate(shares,jobs,budget,triple);
         for(i=0;i<count;i++){
             Room job=terrain.removeFirst();
             if(shares[i]==0&&!job.finished&&!job.sceneReady)terrain.addLast(job);

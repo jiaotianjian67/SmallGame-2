@@ -11,6 +11,24 @@ import net.minecraft.sounds.*;
 /** A single player's immutable receipt. Never retain a room, world or player here. */
 record MatchReport(String ticket,long expires,String room,String title,String outcome,
                    String place,String survival,String personal,Result result,List<String> breakdown) {
+    MatchReport {
+        breakdown=List.copyOf(breakdown);
+    }
+    // An immutable, private receipt can survive a disconnect, never a restart or another match.
+    static final class Inbox {
+        private final LinkedHashMap<UUID,MatchReport> pending=new LinkedHashMap<>();
+        void save(UUID id,MatchReport report,long now){
+            if(report==null||report.expires<=now)return;
+            pending.putLast(id,report);
+            if(pending.size()>1024)pending.pollFirstEntry();
+        }
+        MatchReport take(UUID id,long now){
+            var report=pending.remove(id);
+            return report!=null&&report.expires>now?report:null;
+        }
+        void expire(long now){pending.values().removeIf(report->report.expires<=now);}
+    }
+
     enum Result {
         SOLO("个人成绩",ChatFormatting.AQUA),WIN("胜利",ChatFormatting.GOLD),LOSS("失败",ChatFormatting.RED),DRAW("无人获胜",ChatFormatting.AQUA);
         final String label;
@@ -76,7 +94,9 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
             game.supply==null?List.of():supplies(game.supplyStats.getOrDefault(id,new int[11])));
     }
     static List<String> supplies(int[] n){
-        return List.of("物资·普通 "+n[0]+" 优秀 "+n[1]+" 稀有 "+n[2]+" 史诗 "+n[3]+" 传说 "+n[4],
+        if(n.length!=11||Arrays.stream(n).anyMatch(value->value<0))throw new IllegalArgumentException("物资战报计数无效");
+        return List.of("物资·普通 "+n[0]+" 优秀 "+n[1]+" 稀有 "+n[2],
+            "物资·史诗 "+n[3]+" 传说 "+n[4],
             "物资·搭建 "+n[5]+" 拆除 "+n[6]+" 使用 "+n[7],
             "物资·中央 "+n[8]+" 遗物 "+n[9]+" 救援 "+n[10]);
     }

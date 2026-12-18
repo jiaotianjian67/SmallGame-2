@@ -198,7 +198,8 @@ public final class Arenas {
         final Iterator<Map.Entry<Pos,String>> scan;
         final Map<UUID,Long> heard = new HashMap<>();
         final Set<UUID> participants = new HashSet<>();
-        final List<Packet<? super ClientGamePacketListener>> removedPairs=new ArrayList<>();
+        final List<BlockPos> removedPairs=new ArrayList<>();
+        final Deque<List<BlockPos>> recentRemovals=new ArrayDeque<>();
         final Deque<Pos> placed = new ArrayDeque<>();
         Iterator<Map.Entry<Pos,String>> build;
         final Deque<Pos> rails=new ArrayDeque<>();
@@ -467,17 +468,40 @@ public final class Arenas {
             // Section broadcasts may separate y=16n and y=16n-1. Publish both verified
             // states in the same client task, support first, before the normal deltas.
             if(built&&next.isAir()&&cover==null&&supports.containsKey(p)){
-                removedPairs.add(new ClientboundBlockUpdatePacket(world,b.below()));
-                removedPairs.add(new ClientboundBlockUpdatePacket(world,b));
+                removedPairs.add(b);
             }
         }
+        private ClientboundBundlePacket removalBundle(List<BlockPos> positions,boolean boundaryOnly){
+            List<Packet<? super ClientGamePacketListener>> packets=new ArrayList<>();
+            for(var b:positions){
+                if(boundaryOnly&&!crossSection(b.getY()))continue;
+                // Re-read both blocks. Never replay stale air over a restored or edited pair.
+                if(!world.getBlockState(b).isAir()||!world.getBlockState(b.below()).isAir())continue;
+                packets.add(new ClientboundBlockUpdatePacket(world,b.below()));
+                packets.add(new ClientboundBlockUpdatePacket(world,b));
+            }
+            return packets.isEmpty()?null:new ClientboundBundlePacket(packets);
+        }
         @Override public void flushRemovals(){
-            if(removedPairs.isEmpty())return;
-            var bundle=new ClientboundBundlePacket(List.copyOf(removedPairs));
+            if(removedPairs.isEmpty()&&recentRemovals.isEmpty())return;
+            var fresh=List.copyOf(removedPairs);
             removedPairs.clear();
+            var retry=recentRemovals.size()==4?recentRemovals.removeFirst():List.<BlockPos>of();
+            recentRemovals.addLast(fresh);
+            if(fresh.isEmpty()&&recentRemovals.stream().allMatch(List::isEmpty))recentRemovals.clear();
+            if(fresh.isEmpty()&&retry.isEmpty())return;
+            var bundle=removalBundle(fresh,false);
+            var boundaries=removalBundle(retry,true);
+            ClientboundBundlePacket delayed=null;
+            boolean checked=false;
             for(UUID id:participants){
                 var p=world.getServer().getPlayerList().getPlayer(id);
-                if(p!=null&&p.level()==world&&!p.hasDisconnected())p.connection.send(bundle);
+                if(p==null||p.level()!=world||p.hasDisconnected())continue;
+                if(bundle!=null)p.connection.send(bundle);
+                if(p.connection.latency()>=150){
+                    if(!checked){delayed=removalBundle(retry,false);checked=true;}
+                    if(delayed!=null)p.connection.send(delayed);
+                }else if(boundaries!=null)p.connection.send(boundaries);
             }
         }
         @Override public void replace(Map<Pos,String> cells) {
@@ -646,6 +670,11 @@ public final class Arenas {
         return field.advance(budget,elapsed);
     }
 
+    boolean tripleCost(String game,int slot){
+        var field=games.get(new Room(game,slot));
+        return field!=null&&field.build!=null&&field.columnCost()==3;
+    }
+
     // Estimate only. advance() still rechecks the world before every write.
     int demand(String game,int slot,int elapsed,boolean clearing){
         var field=games.get(new Room(game,slot));
@@ -663,6 +692,7 @@ public final class Arenas {
         return board.islandBoundary()>0||board.perimeter()||board.size()>25&&!board.starts().isEmpty()?128:WRITE_LIMIT;
     }
 
+    static boolean crossSection(int y){return (y&15)==0;}
     static final int WRITE_LIMIT=1024;
     static final int PREPARE=100;
     static int placementTarget(int columns,int first,int elapsed){

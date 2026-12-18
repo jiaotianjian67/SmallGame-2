@@ -19,7 +19,7 @@ public final class DimensionCheck {
                 int cells=i<large?8173:361;
                 grants[i]=(Arenas.placementTarget(cells,0,tick)-placed[i])*(i<large?3:1);
             }
-            if(shared)assert TerrainBudget.allocate(grants,32,1024)==32;
+            if(shared)assert TerrainBudget.allocate(grants,32,1024,large==32)==32;
             else for(int i=0;i<32;i++)grants[i]=Math.min(1024/active,grants[i]);
             int writes=0;
             active=0;
@@ -32,6 +32,11 @@ public final class DimensionCheck {
             }
             assert writes<=1024;
             if(active==0)return tick;
+            if(large==32&&shared){
+                int first=placed[0];
+                System.arraycopy(placed,1,placed,0,31);
+                placed[31]=first;
+            }
         }
         throw new AssertionError("建场未完成");
     }
@@ -39,7 +44,7 @@ public final class DimensionCheck {
     public static void main(String[] args)throws IOException{
         assert Arenas.DEFAULT_CAPACITY==32;
         int mixedTicks=completion(1,true),fixedTicks=completion(1,false),heavyTicks=completion(32,true);
-        assert mixedTicks==100&&fixedTicks>mixedTicks&&heavyTicks>100;
+        assert mixedTicks==100&&fixedTicks>mixedTicks&&heavyTicks>100&&heavyTicks<818;
         System.out.println("32 jobs, synthetic ticks: mixed="+mixedTicks+" fixed="+fixedTicks+" heavy="+heavyTicks);
         var limits=new java.util.Properties();
         for(String value:new String[]{"","0","-1","65","3.5","bad"}){

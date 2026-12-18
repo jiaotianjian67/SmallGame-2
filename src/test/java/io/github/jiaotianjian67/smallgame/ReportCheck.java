@@ -89,6 +89,13 @@ public final class ReportCheck {
             assert r.game.done()&&r.finish()&&!r.finish();
             var one=MatchReport.create(r,a,3);
             var two=MatchReport.create(r,b,3);
+            var inbox=new MatchReport.Inbox();
+            inbox.save(a,one,4);
+            assert inbox.take(b,5)==null;
+            assert inbox.take(a,5)==one&&inbox.take(a,6)==null;
+            inbox.save(a,one,8);
+            inbox.expire(6003);
+            assert inbox.take(a,6003)==null;
             assert one.result()==(tie?DRAW:LOSS)&&two.result()==(tie?DRAW:WIN);
             assert one.place().equals(tie?"不排名":"第 2 名");
             assert two.place().equals(tie?"不排名":"第 1 名");

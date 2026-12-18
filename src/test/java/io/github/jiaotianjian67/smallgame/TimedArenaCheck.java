@@ -17,6 +17,7 @@ public final class TimedArenaCheck {
         return data.getAsJsonObject("rules").getAsJsonArray("modes").get(1).getAsJsonObject().getAsJsonObject("grant");
     }
     public static void main(String[] args)throws Exception{
+        for(int y=-64;y<320;y++)assert Arenas.crossSection(y)==(Math.floorDiv(y,16)!=Math.floorDiv(y-1,16));
         var data=ArenaGeometryCheck.sample(16,20).data().deepCopy();
         var m=data.getAsJsonObject("manifest");
         for(String key:new String[]{"id","alias"})m.addProperty(key,"course_sample");

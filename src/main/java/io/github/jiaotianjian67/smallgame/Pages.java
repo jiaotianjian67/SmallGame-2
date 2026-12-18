@@ -237,7 +237,7 @@ final class Pages {
                 int index=0;
                 for(String line:report.breakdown()){
                     fields.add(line.startsWith("物资·")?f("supply"+index,"物资",line.substring(3)):
-                        f("capture"+index,index==0?"连击":"捕捉",line));
+                        f("stat"+index,"本局明细",line));
                     index++;
                 }
                 if(r!=null&&r.returnAt>platform.now){

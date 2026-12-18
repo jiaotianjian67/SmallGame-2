@@ -21,7 +21,9 @@ final class DigProgress {
     private boolean pending;
     void awaitAim(){pending=true;}
     boolean waiting(){return pending;}
-    boolean expired(long now){return pending&&now-since>2;}
+    void miss(long now){pending=true;since=now;}
+    static boolean timedOut(long since,long now){return now-since>4;}
+    boolean expired(long now){return pending&&timedOut(since,now);}
     void confirm(long now,int layers){pending=false;restart(now,layers);}
 
     DigProgress(Room room,ServerPlayer owner,BlockPos pos,Api.Pos cell,long now){

@@ -96,6 +96,10 @@ public final class SupplyCheck {
         assert bag.grant(id,new Stack("shield",1));
         bag.damage(id,2,10);
         assert bag.grant(id,new Stack("shield",1))&&bag.get(id,2).wear()==1&&bag.get(id,3).wear()==0;
+        try{MatchReport.supplies(new int[10]);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        var invalidStats=new int[11];
+        invalidStats[10]=-1;
+        try{MatchReport.supplies(invalidStats);throw new AssertionError();}catch(IllegalArgumentException expected){}
         assert MatchReport.supplies(new int[]{1,2,3,4,5,6,7,8,9,10,11}).getLast().endsWith("救援 11");
         var hazard=spec.deepCopy();
         hazard.addProperty("building",true);

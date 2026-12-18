@@ -134,8 +134,8 @@ final class SupplyRuntime implements SupplyClock.Sink {
         var parts=new ArrayList<String>();
         for(var stack:groups){
             var entry=plan.entries.stream().filter(x->x.key().equals(stack.key())).findFirst().orElse(null);
-            int level=entry==null?0:entry.tier();
-            count(id,level);
+            int level=tier>=0?tier:entry==null?0:entry.tier();
+            if(tier>=0)count(id,level); // Only scheduled draws, not relic or centre prize stacks.
             String name=plan.labels.getOrDefault(stack.key(),render(stack).getHoverName().getString());
             String hint=stack.key().equals("rescue")?"自动":stack.key().equals("dice")?"重抽副手":
                 solid(stack.key())?"搭建":SupplyPlan.powers.contains(stack.key())||SupplyPlan.effects.contains(stack.key())?"右键":"";

@@ -145,6 +145,7 @@ public final class LargeCheck {
         reject(segmented,x->x.getAsJsonObject("arena").getAsJsonObject("cover").addProperty("lowerLayers",7));
         reject(segmented,x->x.getAsJsonObject("arena").getAsJsonObject("cover").addProperty("cooldownTicks",1));
         for(int ticks=1;ticks<=40;ticks++){
+            assert !DigProgress.timedOut(17,21)&&DigProgress.timedOut(17,22);
             assert DigProgress.progress(ticks-1,ticks)<10;
             assert DigProgress.progress(ticks,ticks)==10;
         }
