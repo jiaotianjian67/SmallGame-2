@@ -4,9 +4,9 @@ param([switch]$Write)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $root=Split-Path $PSScriptRoot
-if((Get-Content "$root/build.gradle" -Raw) -notmatch "(?m)^version\s*=\s*'(0\.1\.0-rc\.(\d+))'"){throw '无法确定候选版本'}
+if((Get-Content "$root/build.gradle" -Raw) -notmatch "(?m)^version\s*=\s*'(0\.[12]\.0-rc\.(\d+))'"){throw '无法确定候选版本'}
 $version=$Matches[1]
-$rc=[int]$Matches[2]
+$rc=if($version.StartsWith('0.2.0-')){54}else{[int]$Matches[2]}
 $dir="$root/dist/$version"
 $schema=Get-Content "$root/src/main/java/io/github/jiaotianjian67/smallgame/Schema.java" -Raw
 if($schema -cnotmatch 'CAPABILITIES = Set\.of\((["a-z0-9_:,\s]+)\);'){throw '请核对 Schema 能力白名单格式'}

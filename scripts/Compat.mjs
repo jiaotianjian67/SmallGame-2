@@ -21,7 +21,7 @@ export function compatibility({version,args,step,dir}){
     assert.ok(!override.length||override.length===1&&version.includes('-dev.')&&/^--previous=0\.1\.0-rc\.[1-9]\d*$/.test(override[0]),
         '只有开发版可显式对照一个 0.1.0-rc.N');
     args=args.filter(a=>!override.includes(a));
-    const previous=override.length?override[0].slice('--previous='.length):version.replace(/\d+$/,n=>String(+n-1));
+    const previous=override.length?override[0].slice('--previous='.length):version==='0.2.0-rc.1'?'0.1.0-rc.54':version.replace(/\d+$/,n=>String(+n-1));
     // Development worktrees use read-only originals from the registered primary worktree.
     const originals=override.length?resolve(git('rev-parse','--path-format=absolute','--git-common-dir'),'..'):resolve('.');
     const sources=[join(originals,'dist',previous),join(originals,'.local/server/world/smallgame/packs'),...args.filter(a=>a!=='--reuse')];
