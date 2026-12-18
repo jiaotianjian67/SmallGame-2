@@ -3,13 +3,13 @@
 先查下表，再查[需求池](API_REQUESTS.md)和对应 Issue。实际可用范围由加载器和运行时代码决定。下方历史分段保留原始契约。
 
 <!-- usage:start -->
-## 0.1.0-rc.53 接口复用统计
+## 0.1.0-rc.54 接口复用统计
 
-交付 10 款，已实现 62 项，跨游戏复用 10 项，单游戏使用 46 项，未使用 6 项。
+交付 10 款，已实现 63 项，跨游戏复用 10 项，单游戏使用 51 项，未使用 2 项。
 
 按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
 
-未使用接口　rules:exclude_previous、targets:pick、targets:wander、arena:seat_seals、rules:landing_penalty、rules:zone_terrain
+未使用接口　rules:exclude_previous、rules:zone_terrain
 
 ### 按游戏查找
 
@@ -18,8 +18,8 @@
 |blockhide|arena:enclosure、core:1、room:large、room:modes|arena:large_enclosure、rules:search、views:disguise|
 |blockrain|arena:circle、arena:inner_margin、arena:radius_steps、core:1、room:large、rules:survival_goal|effects:zone_materials、effects:zone_projection、rules:zones|
 |colorparty|core:1、items:knockback_snowball、room:modes|arena:material_stages、arena:patterns、arena:scatter、arena:size_steps、items:repeat_from、room:sparse_stages、room:target_distance、rules:repeat_chance、views:hotbar|
-|doghunt|arena:enclosure、core:1、room:modes|scores:events、targets:agility、targets:armor、targets:capture、targets:effects、targets:events、targets:wolf|
-|dropzone|core:1、room:large、room:modes|arena:landing、rules:landing|
+|doghunt|arena:enclosure、core:1、room:modes|scores:events、targets:agility、targets:armor、targets:capture、targets:effects、targets:events、targets:pick、targets:wander、targets:wolf|
+|dropzone|core:1、room:large、room:modes|arena:landing、arena:seat_seals、rules:landing、rules:landing_life、rules:landing_penalty|
 |hotpotato|arena:circle、arena:inner_margin、arena:radius_steps、core:1、room:large、room:modes|items:holder_speed、rules:holder_reach、rules:ownership|
 |luckypillars|core:1、room:large、room:modes、rules:survival_goal|arena:islands、items:building、items:rewards、items:storage、items:supply、rules:survival_curve|
 |paintwar|core:1、room:modes|arena:territory、items:area_tools、items:floor_tool、rules:area_events、rules:territory|
@@ -88,10 +88,11 @@
 |items:area_tools|区域道具及探测 #97 #130|rc.44|已实现|1|paintwar|—|
 |rules:area_events|互斥事件 #98|rc.44|已实现|1|paintwar|—|
 |rules:zone_terrain|受控临时地形 #66|rc.44|已实现|0|—|—|
-|targets:pick|双键选取与交互距离 #155|rc.48|已实现|0|—|—|
-|targets:wander|多方向漫步与自主跳 #156|rc.48|已实现|0|—|—|
-|arena:seat_seals|按席封格 #154|rc.48|已实现|0|—|—|
-|rules:landing_penalty|落点失误扣分 #154|rc.48|已实现|0|—|—|
+|targets:pick|双键选取与交互距离 #155|rc.48|已实现|1|doghunt|—|
+|targets:wander|多方向漫步与自主跳 #156|rc.48|已实现|1|doghunt|—|
+|arena:seat_seals|按席封格 #154|rc.48|已实现|1|dropzone|—|
+|rules:landing_penalty|落点失误扣分 #154|rc.48|已实现|1|dropzone|—|
+|rules:landing_life|封格和越界免扣命 #154|rc.54|已实现|1|dropzone|—|
 
 ### 潜在重复接口
 
@@ -99,7 +100,7 @@
 
 - 场地扩容　arena:radius_steps、arena:size_steps、arena:large_cover、arena:territory
 - 定时发放　items:timed、items:repeat_from、items:supply
-- 封格仲裁　rules:landing、rules:territory、arena:seat_seals
+- 封格仲裁　rules:landing、rules:territory、arena:seat_seals、rules:landing_life
 - 高台　arena:islands、arena:landing
 - 目标检查　targets:capture、rules:search、targets:pick
 - 目标重复　rules:exclude_previous、rules:repeat_chance
