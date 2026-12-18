@@ -1,6 +1,6 @@
 # 涂色大战 Paint Battle
 
-任务 #82，目标版本 1.0.0，ID 与 alias 为 paintwar。dev/dev.3-03/paintwar.zip 已含六种玩法入口，部分道具与主题效果待补，禁止当作六模式候选部署。测试脚本不得进入 L1 包。主线负责核心接口和固定服验收。
+任务 #82，玩法版本 1.0.0，ID 与 alias 为 paintwar。[rc.44 验收候选 01](releases/1.0.0/candidate-01/README.md) 沿用 dev.3-03 原始 ZIP，待最终核心及双端验收。测试脚本不得进入 L1 包。主线负责核心接口和固定服验收。
 
 ## 已确认玩法
 
