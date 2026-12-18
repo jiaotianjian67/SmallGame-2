@@ -133,6 +133,9 @@ final class Scenes {
         if(n < -256||n>256)throw new IllegalArgumentException("偏移超出 ±256");
         return n;
     }
+    static boolean writable(boolean remove,BlockState actual,BlockState template){
+        return actual==(remove?template:Blocks.AIR.defaultBlockState());
+    }
     private final class Job {
         final SceneStore s;
         final ServerLevel level;
@@ -181,7 +184,7 @@ final class Scenes {
             var actual=level.getBlockState(pos);
             var next=remove?Blocks.AIR.defaultBlockState():e.getValue();
             if((restore||remove)&&actual==next)return false;
-            if(actual!=(remove?e.getValue():Blocks.AIR)||!level.getEntitiesOfClass(net.minecraft.server.level.ServerPlayer.class,new AABB(pos)).isEmpty()){
+            if(!writable(remove,actual,e.getValue())||!level.getEntitiesOfClass(net.minecraft.server.level.ServerPlayer.class,new AABB(pos)).isEmpty()){
                 if(restore||phase==1){conflicts++;return false;}
                 throw new IllegalStateException("位置被占用 "+pos.toShortString());
             }

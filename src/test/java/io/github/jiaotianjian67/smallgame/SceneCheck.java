@@ -44,6 +44,12 @@ public final class SceneCheck {
         SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
         Path dir=Files.createTempDirectory("sg-recovery");
         try{
+            var stone=Blocks.STONE.defaultBlockState();
+            assert Scenes.writable(false,Blocks.AIR.defaultBlockState(),stone);
+            assert !Scenes.writable(false,stone,stone);
+            assert !Scenes.writable(false,Blocks.CAVE_AIR.defaultBlockState(),stone);
+            assert Scenes.writable(true,stone,stone);
+            assert !Scenes.writable(true,Blocks.DIRT.defaultBlockState(),stone);
             var model=dir.resolve("sample.litematic");
             var tag=new CompoundTag();tag.putInt("Version",6);
             var regions=new CompoundTag();var part=region();regions.put("one",part);tag.put("Regions",regions);
