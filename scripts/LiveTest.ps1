@@ -1,7 +1,7 @@
 #requires -Version 7.2
 # 主工作区独立测试角色。默认只输出计划，-Replay 纯离线。
 param(
- [ValidateSet('Lobby','Opening','Match','Recovery','HotReload','Network','MultiRoom','Compatibility')]
+ [ValidateSet('Lobby','Opening','Match','Recovery','HotReload','Network','MultiRoom','ConstructionLoad','Compatibility')]
  [string]$Scene='Opening',
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Game,
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Mode,
@@ -22,7 +22,7 @@ function Test-Phases([string]$text,[string]$room,[string]$revision){
     if(!$Replay -or $text -match "SceneReady $key "){
         $build=[regex]::Match($text,"Construction $key tick=(\d+) columns=\d+ countdownEnd=(\d+)")
         $ready=[regex]::Match($text,"SceneReady $key tick=(\d+)")
-        if(!$Replay -and ($t-[long]$build.Groups[1].Value -ne 100 -or [long]$ready.Groups[1].Value -ne $t)){throw '单房未在第 100 tick 完成建场并进入运镜'}
+        if(!$Replay -and $Scene -ne 'ConstructionLoad' -and ($t-[long]$build.Groups[1].Value -ne 100 -or [long]$ready.Groups[1].Value -ne $t)){throw '单房未在第 100 tick 完成建场并进入运镜'}
         if(!$build.Success -or !$ready.Success -or $ready.Index -le $build.Index -or $ready.Index -ge $start.Index -or [long]$ready.Groups[1].Value -gt $t -or [long]$build.Groups[2].Value -gt $t){throw '未确认场地就绪与倒计时均先于运镜完成'}
     }
     if([long]$hold.Groups[1].Value -ne ($t+120) -or [long]$hold.Groups[2].Value -ne ($t+180) -or
@@ -94,7 +94,7 @@ function Check-Players([int]$seats){
 }
 function Send-Test($role,$cmd){Add-Content $ctl.Commands "execute as $role at @s run sg $cmd" -Encoding ascii}
 $native=$Scene -in 'Opening','Match','Lobby'
-$names=if($native){'SGVanilla','SGEnhanced'}elseif($Scene -eq 'MultiRoom'){'SGV1','SGE1','SGV2','SGE2'}else{'SGV1','SGE1'}
+$names=if($native){'SGVanilla','SGEnhanced'}elseif($Scene -eq 'ConstructionLoad'){'SGV1','SGE1','SGV2','SGE2','SGV3','SGE3','SGV4','SGE4'}elseif($Scene -eq 'MultiRoom'){'SGV1','SGE1','SGV2','SGE2'}else{'SGV1','SGE1'}
 $clients=@();$proc=$null
 $kind=if($native){'CLIENT'}else{'PROTOCOL'}
 try{
@@ -128,6 +128,27 @@ try{
         if(!(Select-String -LiteralPath "$($clients[0].Directory)/logs/latest.log" -Pattern '模式已切换')){throw '模式未确认'}
     }
     switch($Scene){
+        ConstructionLoad {
+            foreach($slot in 1..4){
+                if($state -notmatch "\b$($Game):$slot\b"){throw "缺少房间 $slot"}
+            }
+            foreach($n in $names){Send-Test $n 'ready'}
+            foreach($slot in 1..4){Wait-Event "Started $($Game):$slot " $Timeout}
+            $text=Recent
+            $ends=@()
+            $starts=@()
+            foreach($slot in 1..4){
+                $room="$($Game):$slot"
+                Test-Phases $text $room $revision
+                $begin=[regex]::Match($text,"Construction $room tick=(\d+) columns=(\d+)")
+                $end=[regex]::Match($text,"SceneReady $room tick=(\d+)")
+                $starts+=[int]$begin.Groups[1].Value
+                $ends+=[int]$end.Groups[1].Value
+                "$room columns=$($begin.Groups[2].Value) ticks=$($ends[-1]-$starts[-1])"
+            }
+            if(($starts|Measure-Object -Maximum).Maximum -ge ($ends|Measure-Object -Minimum).Minimum){throw '四房建场未重叠'}
+            $null=Check-Players 8
+        }
         Recovery {
             Add-Content $io 'SGV1 reconnect' -Encoding ascii
             Wait-Event '(?s)SGV1 left the game.*SGV1 joined the game' 20

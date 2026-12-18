@@ -6,7 +6,7 @@ param(
  [Parameter(ParameterSetName='Live',Mandatory)][switch]$Apply,
  [string]$PackSource,[string]$Evidence,
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Game,
- [ValidateSet('Lobby','Opening','Match','Recovery','HotReload','Network','MultiRoom','Compatibility')]
+ [ValidateSet('Lobby','Opening','Match','Recovery','HotReload','Network','MultiRoom','ConstructionLoad','Compatibility')]
  [string[]]$Scene=@('Opening'))
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
