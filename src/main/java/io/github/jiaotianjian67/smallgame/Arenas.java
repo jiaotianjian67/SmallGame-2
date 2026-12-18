@@ -61,8 +61,7 @@ public final class Arenas {
             Files.createDirectories(root);
             if (!Files.exists(config)) Files.writeString(config, "capacity="+DEFAULT_CAPACITY+"\n", StandardOpenOption.CREATE_NEW);
             Properties limits = read(config);
-            capacity = Integer.parseInt(limits.getProperty("capacity"));
-            if (capacity < 1 || capacity > 64) throw new IllegalArgumentException("capacity 须在 1 到 64");
+            capacity = capacity(limits);
             if (Files.exists(file)) {
                 Properties p = read(file);
                 for (String k : p.stringPropertyNames()) {
@@ -74,6 +73,15 @@ public final class Arenas {
                 enabled = Boolean.parseBoolean(p.getProperty("enabled"));
             }
         } catch (Exception ex) { problem = "场地配置错误：" + ex.getMessage(); }
+    }
+
+    static int capacity(Properties limits) {
+        String value=limits.getProperty("capacity","").strip();
+        try {
+            int result=Integer.parseInt(value);
+            if(result>=1 && result<=64)return result;
+        } catch(NumberFormatException ignored) { }
+        throw new IllegalArgumentException("capacity 须在 1 到 64");
     }
 
     private static Properties read(Path path) throws IOException {
@@ -302,6 +310,7 @@ public final class Arenas {
             // Invisible rails consume spare capacity throughout the build, not after the last column.
             int target=placementTarget(board.cells().size(),firstPlacement,elapsed);
             int allowance=Math.min(budget,Math.max(0,target-placed.size())*cost);
+            allowance-=allowance%cost;
             budget-=allowance;
             while(allowance>=cost && build.hasNext()) {
                 var entry=build.next();
@@ -332,7 +341,7 @@ public final class Arenas {
         }
         int columnCost(){return bases.isEmpty()?(supports.isEmpty()?1:2):3;}
         boolean clean(int budget) {
-            if(board.islandBoundary()>0||board.perimeter()||board.size()>25&&!board.starts().isEmpty())budget=Math.min(budget,128);
+            budget=Math.min(budget,cleanLimit(board));
             live=false;
             while(budget>0&&!installedRails.isEmpty()){
                 var pos=installedRails.getLast();
@@ -637,11 +646,29 @@ public final class Arenas {
         return field.advance(budget,elapsed);
     }
 
+    // Estimate only. advance() still rechecks the world before every write.
+    int demand(String game,int slot,int elapsed,boolean clearing){
+        var field=games.get(new Room(game,slot));
+        if(field==null)return clearing?3:WRITE_LIMIT;
+        if(clearing){
+            var board=field.board;
+            return Math.clamp(field.installedRails.size()+field.placed.size()*field.columnCost(),3,cleanLimit(board));
+        }
+        if(field.build==null)return WRITE_LIMIT;
+        int target=placementTarget(field.board.cells().size(),field.firstPlacement,elapsed);
+        return field.rails.size()+Math.max(0,target-field.placed.size())*field.columnCost();
+    }
+
+    private static int cleanLimit(Board board){
+        return board.islandBoundary()>0||board.perimeter()||board.size()>25&&!board.starts().isEmpty()?128:WRITE_LIMIT;
+    }
+
+    static final int WRITE_LIMIT=1024;
     static final int PREPARE=100;
     static int placementTarget(int columns,int first,int elapsed){
         if(elapsed>=Arenas.PREPARE)return columns;
         if(elapsed<first||columns<2)return 0;
-        return 1+(columns-1)*(elapsed-first)/(Arenas.PREPARE-first);
+        return 1+(int)((long)(columns-1)*(elapsed-first)/(Arenas.PREPARE-first));
     }
 
     public void start(String game,int slot,Board board,List<ServerPlayer> players) {
@@ -747,7 +774,7 @@ public final class Arenas {
     }
 
     public void clear(String game,int slot) {
-        clearStep(game,slot,Integer.MAX_VALUE);
+        while(!clearStep(game,slot,WRITE_LIMIT)){ /* Drain all batches before server shutdown. */ }
     }
 
     public boolean clearStep(String game,int slot,int budget) {

@@ -342,7 +342,7 @@ final class Platform {
     }
     private boolean harvest(ServerPlayer p,Room r,Session s,Pos cell){
         int cost=r.game.cover().segmented()?3:2;
-        if(harvestWrites+cost>1024)return false;
+        if(harvestWrites+cost>Arenas.WRITE_LIMIT)return false;
         harvestWrites+=cost;
         try{
             int before=r.game.cover().layers(cell);
@@ -1184,16 +1184,25 @@ final class Platform {
     private final Set<String> clearing=new HashSet<>();
     private final Deque<Room> terrain=new ArrayDeque<>();
     // One shared budget for construction and teardown, rotating across active jobs.
+    private int[] shares=new int[0];
     private void terrainStep(){
-        int budget=1024-harvestWrites;
+        int budget=Arenas.WRITE_LIMIT-harvestWrites;
         harvestWrites=0;
         int jobs=terrain.size();
-        for(int i=0;i<jobs&&budget>=3;i++){
-            Room job=terrain.removeFirst();
-            int share=Math.min(budget,Math.max(3,budget/(jobs-i)));
-            advanceTerrain(job,share);
-            budget-=share;
+        if(jobs==0||budget<3)return;
+        if(shares.length<jobs)shares=new int[jobs];
+        int i=0;
+        for(Room r:terrain){
+            int elapsed=(int)Math.min(Arenas.PREPARE,now-r.start);
+            shares[i++]=r.sceneReady&&!r.finished?0:arenas.demand(r.pack.id(),r.slot,elapsed,r.finished);
         }
+        int count=TerrainBudget.allocate(shares,jobs,budget);
+        for(i=0;i<count;i++){
+            Room job=terrain.removeFirst();
+            if(shares[i]==0&&!job.finished&&!job.sceneReady)terrain.addLast(job);
+            else advanceTerrain(job,shares[i]);
+        }
+        if(count==jobs&&terrain.size()>1)terrain.addLast(terrain.removeFirst());
     }
     private void advanceTerrain(Room r,int budget){
         try{
