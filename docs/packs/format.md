@@ -396,3 +396,8 @@ rules:zone_terrain 允许 rules.zones.terrain 取 raise 或 collapse。限单层
 ## 0.2.0-rc.6 限时生存
 
 普通 survival 的 rules.end 可声明布尔 finishOnLastAlive，出现时 requires 需含 rules:finish_on_last_alive，不与 targets 共用。true 时按开赛名单确定多人局，合并同 tick 退出与跌落后仅剩一人立即结算。timeout 保持有效，截止时仅一人存活则获胜，全灭或仍有多人均无冠军。单人不会自动获胜。缺省或 false 保留双人锁胜后继续的行为。
+
+## 0.2.0-rc.6 图案地板轮廓
+
+arena.shapePool 需 arena:shape_pool、arena:patterns 和 sizeSteps。1–4 个不重复的 square、circle、diamond、octagon。每局从独立种子均匀抽一次，省略沿用方场。单层，至多 16 人和 8 色，各档奇数边长 19–25，r 为半边向下取整。外接方形内以中心格为原点，圆场 x²+z²≤r²，菱形 |x|+|z|≤r，八边形 |x|+|z|≤round(√2 r)。
+非方场稀疏目标为 round(safeCells × 有效面积 / arena.size²)，下限为非空分区数，上限为有效面积除以颜色数向下取整。每轴按 floor(格序 × ceil(边长 / 5) / 边长) 分区，分区随轮次旋转。每区可由邻区锚点覆盖，中心距至多 √13，兼顾与玩家的距离和连续站立支撑。包边按轮廓名选图，scene border 命令可在半径位置填轮廓名。

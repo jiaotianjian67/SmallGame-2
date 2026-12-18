@@ -32,6 +32,31 @@ public final class ArenaGeometryCheck {
             """.formatted(radius,cap,cap==20?"20":"\"players * 2\"")).getAsJsonObject(),"demo");
     }
     public static void main(String[] args) throws Exception {
+        for(String type:List.of("diamond","circle","octagon"))for(int s=19;s<=25;s+=2){
+            var mask=new FloorMask(type,s,1234);
+            var palette=List.of("a","b","c","d","e","f");
+            var rng=new Random(7);
+            var common=new HashSet<Pos>();
+            for(int round=0;round<20;round++){
+                var base=RoundLayouts.build(s,palette,"rings","a",false,rng);
+                var map=mask.apply(base,palette,"a",17,1,20,List.of(new Foot(.5,1,.5,true)));
+                var b=new Board(s,1,4,map,"",0,0,0,List.of(),0,false,type);
+                ArenaGeometry.validate(b);
+                for(int n=1;n<=16;n++)for(int k=0;k<n;k++)assert map.containsKey(ArenaGeometry.spawn(b,k,n));
+                assert new HashSet<>(map.values()).size()==palette.size();
+                assert Collections.frequency(map.values(),"a")==mask.groups.size();
+                var safe=new HashSet<Pos>();
+                for(var p:map.keySet())if(map.get(p).equals("a"))safe.add(p);
+                for(var p:map.keySet())assert safe.stream().anyMatch(q->{
+                    int x=p.x()-q.x(),z=p.z()-q.z();return x*x+z*z<=13;
+                });
+                var supported=new HashSet<Pos>();
+                for(var p:safe)for(int x=0;x<=1;x++)for(int z=0;z<=1;z++)
+                    supported.add(new Pos(p.x()-x,0,p.z()-z));
+                if(round==0)common.addAll(supported);else common.retainAll(supported);
+            }
+            assert common.isEmpty():type+s+common;
+        }
         require(ArenaGeometry.count(16)==797,"circle count");
         List<UUID> players=new ArrayList<>();
         for(int i=0;i<8;i++)players.add(new UUID(0,i));

@@ -42,6 +42,7 @@ final class ArenaGeometry {
     static boolean inside(Board board,double x,double z) {
         double dx=x-.5, dz=z-.5;
         if(board.islandBoundary()>0)return Math.hypot(dx,dz)<=board.islandBoundary();
+        if(board.masked())return FloorMask.inside(board.footprint(),board.size()/2,(int)Math.floor(x),(int)Math.floor(z));
         if(board.radius()==0)return Math.max(Math.abs(dx),Math.abs(dz))<=board.size()*.5;
         int limit=limit(board);
         return dx*dx+dz*dz<=limit*limit;
@@ -72,7 +73,10 @@ final class ArenaGeometry {
             if(total>board.starts().size())throw new IllegalArgumentException("封闭场地出生点不足");
             return board.starts().get(index*board.starts().size()/total);
         }
-        return spawn(board.size(),index,total,board.innerMargin());
+        var p=spawn(board.size(),index,total,board.innerMargin());
+        if(board.masked()&&!board.cells().containsKey(p))
+            throw new IllegalArgumentException("出生位置超出轮廓");
+        return p;
     }
     private static Pos spawn(int size,int index,int total,int innerMargin){
         if(total>16){
@@ -109,6 +113,18 @@ final class ArenaGeometry {
     }
     static void validate(Board board) {
         validateHeight(board.radius()!=0,board.layers(),board.spacing());
+        if(board.masked()){
+            int s=board.size(),r=s/2;
+            if(s<19||s>25||s%2==0||board.layers()!=1||!board.underlay().isEmpty()||!board.starts().isEmpty())
+                throw new IllegalArgumentException("非法图案轮廓");
+            int count=0;
+            for(int z=-r;z<=r;z++)for(int x=-r;x<=r;x++)if(FloorMask.inside(board.footprint(),r,x,z)){
+                if(!board.cells().containsKey(new Pos(x,0,z)))throw new IllegalArgumentException("轮廓缺格");
+                count++;
+            }
+            if(count!=board.cells().size())throw new IllegalArgumentException("轮廓多格");
+            return;
+        }
         if(board.islandBoundary()!=0){
             if(board.islandBoundary()<19 || board.islandBoundary()>37 || board.size()!=2*(board.islandBoundary()-11)+1
                     || board.radius()!=0 || board.layers()!=1 || !board.underlay().isEmpty()
@@ -147,6 +163,7 @@ final class ArenaGeometry {
     }
     static boolean perimeter(Board board){return board.perimeter();}
     static boolean contains(Board board,Pos p) {
+        if(board.masked())return board.cells().containsKey(p);
         int half=board.size()/2;
         if(!board.perimeter()&&!board.starts().isEmpty())return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
                 && (board.islandBoundary()>0?p.y()>=-19 && p.y()<=0:p.y()>=0 && (p.y()<=6 || p.y()>=30 && p.y()<=50 && board.starts().getFirst().y()==p.y())) && board.cells().containsKey(p);

@@ -41,6 +41,7 @@ public final class Game {
     private final Ownership ownership;
     final Zones zones;
     private Zones.Sink projection;
+    private final FloorMask mask;
     private final boolean goal,finishOnLastAlive;
     private final Map<UUID,String> reasons=new HashMap<>();
     boolean soloGoal(){return goal&&roster.size()==1;}
@@ -104,7 +105,9 @@ public final class Game {
         int margin=arena.has("outerMargin")?arena.get("outerMargin").getAsInt():(circle>0?3:0);
         int size=arena.has("territory")?Territory.side(arena.getAsJsonObject("territory"),players.size()):islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:ArenaGeometry.side(arena,players.size()), spacing=arena.get("spacing").getAsInt();
         int depth=effectiveLayers(arena,terrainPlayers), radius=size/2;
-        int area=circle>0?ArenaGeometry.count(circle):size*size;
+        String footprint=FloorMask.choose(arena,seed);
+        mask=footprint.equals("square")?null:new FloorMask(footprint,size,seed);
+        int area=mask!=null?mask.cells.size():circle>0?ArenaGeometry.count(circle):size*size;
         arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
         materials=arena.has("materialStages")?new RoundMaterials(arena,seed):null;
         var floor=new LinkedHashMap<Pos,String>();
@@ -141,13 +144,13 @@ public final class Game {
             Collections.shuffle(layer,random);
             for(int i=0,index=0;i<size*size;i++){
                 int x=i%size-radius,z=i/size-radius;
-                if(circle==0 || ArenaGeometry.tile(x,z,circle))
+                if(mask!=null?FloorMask.inside(footprint,radius,x,z):circle==0 || ArenaGeometry.tile(x,z,circle))
                     floor.put(new Pos(x,-spacing*l,z),layer.get(index++));
             }
         }
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
-                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary,territory!=null);
+                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary,territory!=null,circle>0||islands!=null?"circle":footprint);
         zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
         if(zones!=null&&rules.getAsJsonObject("zones").has("terrain"))zones.terrain=str(rules.getAsJsonObject("zones"),"terrain");
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
@@ -290,7 +293,9 @@ public final class Game {
             var players=distanceOrder.isEmpty()?List.<Foot>of():distanceOrder.stream().filter(this::alive)
                 .map(feet::get).filter(Objects::nonNull).toList();
             BitSet overlap=commonTargets;
-            if(requested>0 && !players.isEmpty()){
+            if(mask!=null){
+                cells=mask.apply(cells,palette,logical,reference,stage==null?-1:stage.safeCells(),requested,players);
+            }else if(requested>0 && !players.isEmpty()){
                 var layout=TargetDistance.apply(board.size(),cells,logical,players,requested,commonTargets,distanceRandom);
                 cells=layout.cells();
                 overlap=layout.common();
@@ -310,7 +315,7 @@ public final class Game {
                     round,Collections.frequency(cells.values(),next),requested,actual,degraded);
             }
             currentPattern=pattern;
-            board=new Board(board.size(),1,board.spacing(),cells);
+            board=new Board(board.size(),1,board.spacing(),cells,"",0,0,0,List.of(),0,false,board.footprint());
             missing.clear();
         }
         target=next;

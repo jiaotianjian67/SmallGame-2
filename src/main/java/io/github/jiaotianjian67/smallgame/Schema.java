@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","items:holder_speed",
-                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
+                "targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:survival_curve","items:building","items:storage","items:supply","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -198,9 +198,20 @@ final class Schema {
                     check(min>=2&&required.containsAll(Set.of("rules:search","views:disguise")),"寻找阵营需两人及规则和外观能力");
                     SearchMatch.validate(a,rule.getAsJsonObject("search"),plan);
                 }
-            }else keys(a,"size sizeSteps layers spacing palette underlay cover materialStages");
+            }else keys(a,"size sizeSteps shapePool layers spacing palette underlay cover materialStages");
             int size=a.has("islands")||a.has("territory")?9:number(a,"size",9,a.has("enclosure")?39:25);
             check(size%2==1,"arena.size 需要奇数");
+            if(a.has("shapePool")){
+                check(a.has("sizeSteps")&&required.contains("arena:shape_pool")&&required.contains("arena:patterns")
+                    &&max<=16&&a.get("shapePool").isJsonArray(),"arena.shapePool 需要单层人数图案地板及 arena:shape_pool，最多 16 人");
+                var pool=a.getAsJsonArray("shapePool");
+                var used=new HashSet<String>();
+                check(pool.size()>0&&pool.size()<=4,"arena.shapePool 需 1–4 个轮廓");
+                for(var item:pool){
+                    String shape=text(item,16,"shapePool");
+                    check(FloorMask.TYPES.contains(shape)&&used.add(shape),"arena.shapePool 未知或重复轮廓");
+                }
+            }
             if(a.has("sizeSteps")){
                 check(required.contains("arena:size_steps")&&required.contains("room:sparse_stages")
                     &&exact(a,"layers",1,1)==1&&!covered&&!a.has("underlay"),"人数边长仅限单层稀疏图案");
@@ -213,6 +224,8 @@ final class Schema {
                     last=exact(step,"from",last+1,last==0?1:128);
                     side=exact(step,"size",side+2,25);
                     check(side%2==1&&side>=a.getAsJsonObject("palette").size()*2-2,"边长或调色板不匹配");
+                    if(a.has("shapePool"))check(side>=19&&a.getAsJsonObject("palette").size()<=8,
+                        "arena.shapePool 边长须 19–25 且颜色不超过 8");
                     ArenaGeometry.validateSpawns(side,last);
                 }
             }

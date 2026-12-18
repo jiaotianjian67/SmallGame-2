@@ -11,19 +11,22 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Server-owned scenery. All coordinates are relative to the live board centre. */
 final class ArenaBorder {
     static final int MAX=8192;
-    record Shape(int side,int radius,int layers,int spacing,int margin){
+    record Shape(int side,int radius,int layers,int spacing,int margin,String footprint){
+        Shape(int side,int radius,int layers,int spacing,int margin){
+            this(side,radius,layers,spacing,margin,radius>0?"circle":"square");
+        }
         Shape{
-            if(side<3||side>129||(side&1)==0||radius<0||radius>0&&side!=radius*2+1
+            if(!FloorMask.TYPES.contains(footprint)||radius>0&&!footprint.equals("circle")||side<3||side>129||(side&1)==0||radius<0||radius>0&&side!=radius*2+1
                     ||layers<1||layers>(radius>0?20:16)||spacing<1||spacing>64||margin<0||margin>24)
                 throw new IllegalArgumentException("包边尺寸或层距无效");
         }
         static Shape of(Api.Board b){
             int r=Math.max(b.radius(),b.islandBoundary());
-            return new Shape(r==0?b.size():2*r+1,r,b.layers(),Math.max(1,b.spacing()),b.outerMargin());
+            return new Shape(r==0?b.size():2*r+1,r,b.layers(),Math.max(1,b.spacing()),b.outerMargin(),b.footprint());
         }
         boolean round(){return radius>0;}
         int guard(){return side/2+margin+2;}
-        String key(){return (round()?"circle":"square")+"."+side+"."+layers;}
+        String key(){return footprint+"."+side+"."+layers;}
     }
     static Properties read(Path path)throws IOException{
         var p=new Properties();
@@ -68,7 +71,7 @@ final class ArenaBorder {
     }
     private void add(BlockPos p,BlockState s){
         int x=p.getX(),z=p.getZ(),g=shape.guard();
-        boolean inside=shape.round()?ArenaGeometry.tile(x,z,g):Math.max(Math.abs(x),Math.abs(z))<=g;
+        boolean inside=FloorMask.inside(shape.footprint(),g,x,z);
         if(inside||Math.abs(x)>128||Math.abs(z)>128||p.getY()>80||p.getY()< -160)
             throw new IllegalArgumentException("包边侵入赛场或越界 "+p.toShortString());
         if(opening>0&&p.getY()<=2){
@@ -111,12 +114,19 @@ final class ArenaBorder {
     }
     // A four-connected cycle. Horizontal steps precede vertical steps in each quadrant.
     static List<BlockPos> path(int r,boolean round){
+        return path(r,round?"circle":"square");
+    }
+    static List<BlockPos> path(int r,String type){
         var quarter=new ArrayList<BlockPos>();
-        if(round){
+        if(!type.equals("square")){
             int z=-r;
             for(int x=1;x<=r;x++){
                 quarter.add(new BlockPos(x-1,0,z));
-                int next=-(int)Math.ceil(Math.sqrt(r*r-x*x));
+                int next=switch(type){
+                    case "diamond" -> x-r;
+                    case "octagon" -> x==r?0:Math.max(-r,x-(int)Math.round(Math.sqrt(2)*r));
+                    default -> -(int)Math.ceil(Math.sqrt(r*r-x*x));
+                };
                 while(z<next)quarter.add(new BlockPos(x,0,z++));
             }
         }else{
@@ -163,7 +173,7 @@ final class ArenaBorder {
         opening=number("opening",sides.isEmpty()?0:3,0,15);
         if(!sides.matches("[NESW]*")||opening>0&&(opening%2==0||sides.isEmpty())||opening==0&&!sides.isEmpty())
             throw new IllegalArgumentException("入口需 NESW 方位与奇数宽度");
-        var path=path(r,shape.round());
+        var path=path(r,shape.footprint());
         int n=path.size();
         boolean[] used=new boolean[n];
         int[] dir=new int[n];

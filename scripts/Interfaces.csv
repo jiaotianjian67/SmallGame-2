@@ -63,3 +63,4 @@ arena:seat_seals,48,按席封格 #154,,封格仲裁
 rules:landing_penalty,48,落点失误扣分 #154,,
 rules:landing_life,54,封格和越界免扣命 #154,dropzone,封格仲裁
 rules:finish_on_last_alive,0.2.0-rc.6,限时生存剩一人即终局 #170,snowfight,
+arena:shape_pool,0.2.0-rc.6,按局固定图案轮廓 #171,colorparty,

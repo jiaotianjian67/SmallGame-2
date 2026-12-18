@@ -132,12 +132,13 @@ final class Scenes {
         }
         if(a[1].equals("border")){
             boolean here=a.length==11&&a[10].equals("here")&&player!=null;
-            if(!here&&a.length!=10)return "border 名称 游戏 房号 边长 半径 层数 层距 外沿 [here]";
+            if(!here&&a.length!=10)return "border 名称 游戏 房号 边长 半径或轮廓 层数 层距 外沿 [here]";
             if(locked()||!name.matches("[a-z0-9_-]{1,32}"))return "场景繁忙或名称无效";
             String profile=borders.getProperty("game."+a[3],"").trim();
             if(profile.isEmpty())return "未配置包边 "+a[3];
-            var shape=new ArenaBorder.Shape(Integer.parseInt(a[5]),Integer.parseInt(a[6]),
-                Integer.parseInt(a[7]),Integer.parseInt(a[8]),Integer.parseInt(a[9]));
+            var shape=new ArenaBorder.Shape(Integer.parseInt(a[5]),FloorMask.TYPES.contains(a[6])?0:Integer.parseInt(a[6]),
+                Integer.parseInt(a[7]),Integer.parseInt(a[8]),Integer.parseInt(a[9]),
+                FloorMask.TYPES.contains(a[6])?a[6]:Integer.parseInt(a[6])>0?"circle":"square");
             var plan=ArenaBorder.plan(shape,profile,borders,models);
             var builder=new SceneBlocks.Builder(plan.size());
             for(var e:plan.entrySet()){
