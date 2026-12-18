@@ -19,6 +19,11 @@ public final class EnclosedPackCheck {
                     {"variables":{},"events":[{"on":"fall","actions":[{"op":"eliminate"}]}],
                      "end":{"type":"survival","timeout":1800},"tie":"none"}
                     """;
+                if(capability.contains("rules:search")&&part.equals("rules"))json="""
+                    {"variables":{},"events":[{"on":"fall","actions":[{"op":"eliminate"}]}],
+                     "end":"lastAlive","tie":"none","search":{"pool":[{"block":"snow_block"}],"decor":[{"x":12,"y":1,"z":0,"index":0}]},
+                     "modes":[{"id":"classic","label":"经典","caught":"watch"},{"id":"convert","label":"感染","caught":"convert"}]}
+                    """;
                 if(targets!=null){
                     if(part.equals("manifest"))json=json.replace("\"arena:enclosure\"",
                             "\"arena:enclosure\",\"targets:wolf\",\"targets:capture\",\"scores:events\"");
@@ -242,6 +247,15 @@ public final class EnclosedPackCheck {
             assert packs.all().get(pack.id()).hash().equals(pack.hash()):i;
         }
         capture(packs,path,arena);
+        write(path,arena,"arena:enclosure\",\"rules:search\",\"views:disguise\",\"room:modes",false);
+        var check=packs.reload();
+        var searchPack=packs.all().get(pack.id());
+        assert searchPack.data().getAsJsonObject("rules").has("search"):check;
+        for(var mode:Room.modes(searchPack)){
+            var match=new Game(searchPack,ids,0,7,mode);
+            match.tick(5500,Map.of(),null);
+            assert match.done()&&match.champions.size()==13;
+        }
         String large="arena:enclosure\",\"arena:large_enclosure";
         for(int size:new int[]{31,39}){
             write(path,arena.replace("size\":25","size\":"+size),large,false);

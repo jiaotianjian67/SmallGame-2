@@ -104,6 +104,11 @@ abstract class InventoryMixin {
         ci.cancel();
     }
 
+    @Inject(method="handleAnimate",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER))
+    private void smallgame$inspect(ServerboundSwingPacket packet,CallbackInfo ci){
+        if(packet.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND)SmallGame.inspect(player);
+    }
+
     @Inject(method="handleAttack",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$attack(ServerboundAttackPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player)||SmallGame.vanillaAttack(player,packet.entityId()))return;

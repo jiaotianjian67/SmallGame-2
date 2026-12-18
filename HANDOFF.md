@@ -96,3 +96,5 @@ dev.3 #97 #98 首批单槽拾取、范围合并及调度。TerritoryCheck、Hand
 dev.3 #66 首批落点后地形增减。ZonesCheck 两类各599刻离线通过，未验世界清场、异常重启和重连。
 
 dev.3 #97 #98 追加受控颜料投射、分段冲刺、节日声光与冰面惯性。实机效果待验。
+
+dev.3 #125–130 首次 T2 因动作栏旧方法编译失败，改原版动作栏包后 SearchCheck、EnclosedPackCheck、OverlayCheck 通过。世界追踪、容器外观、支撑、输入及重连未实测。

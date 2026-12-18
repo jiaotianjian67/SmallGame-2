@@ -31,6 +31,7 @@ public final class Game {
     final TargetMatch targets;
     final LandingMatch landing;
     final Territory territory;
+    final SearchMatch search;
     final SupplyPlan supply;
     final Map<UUID,String> previewTier=new HashMap<>();
     long nextCenter=-1;
@@ -90,7 +91,9 @@ public final class Game {
         }
         rules.getAsJsonObject("variables").entrySet().forEach(e -> variables.put(e.getKey(),e.getValue().getAsInt()));
         for(var e:rules.getAsJsonArray("events")) events.put(str(e.getAsJsonObject(),"on"),e.getAsJsonObject());
-        var arena=data.getAsJsonObject("arena");
+        boolean compact=rules.has("search")&&SearchMatch.small(rules.getAsJsonObject("search"),players.size());
+        var baseArena=data.getAsJsonObject("arena");
+        var arena=compact?SearchMatch.smaller(baseArena,rules.getAsJsonObject("search")):baseArena;
         reference=arena.has("sizeSteps")?arena.get("size").getAsInt():0;
         // Outside the pack's initial range keep terrain inside its validated budgets.
         int terrainPlayers=Math.clamp(players.size(),pack.min(),pack.max());
@@ -105,13 +108,14 @@ public final class Game {
         var floor=new LinkedHashMap<Pos,String>();
         var colors=new ArrayList<>(names.keySet());
         var starts=List.<Pos>of();
-        var layout=arena.has("enclosure")?Schema.enclosure(arena,pack.max()):null;
+        var layout=arena.has("enclosure")?Schema.enclosure(arena,compact?players.size():pack.max()):null;
         supply=rules.has("supply")?SupplyPlan.read(rules,mode==null?"":mode.id()):null;
         supplySeed=seed;
         if(supply!=null&&supply.survival!=null)
             limit=start+supply.survival.duration()+(soloGoal()?0:supply.survival.overtime());
         targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
         landing=arena.has("landing")?new LandingMatch(arena,rules,mode.id(),players,floor):null;
+        search=rules.has("search")?new SearchMatch(rules,mode.id(),players,seed,layout):null;
         territory=arena.has("territory")?new Territory(arena,rules,mode.id(),players,floor,seed):null;
         if(territory!=null){
             circle=territory.radius;
@@ -200,6 +204,7 @@ public final class Game {
         if(done||!alive(id))return;
         eliminated.put(id,goal&&limit!=0?Math.min(tick,limit):tick);
         if(goal||zones!=null)reasons.put(id,reason);
+        if(search!=null)search.round.leave(search.index(id));
         if(ownership!=null)ownership.leave(id,tick);
     }
 
@@ -353,6 +358,21 @@ public final class Game {
         if(done || tick<=now) return;
         now=goal&&limit!=0?Math.min(tick,limit):tick;
         writes=0;
+        if(search!=null){
+            var round=search.round;
+            while(round.finish<0&&round.tick<now-start){
+                round.begin(round.tick+1);
+                if(search.input!=null)search.input.run();
+                for(var e:feet.entrySet())if(e.getValue().y()<-2)eliminate(e.getKey(),now,"越界");
+                round.settle();
+            }
+            done=round.finish>=0;
+            if(done){
+                champions=search.ids.stream().filter(id->round.won(search.index(id))).toList();
+                if(champions.size()==1)winner=champions.getFirst();
+            }
+            return;
+        }
         if(territory!=null){
             for(var e:feet.entrySet())if(e.getValue().y()<-2)eliminate(e.getKey(),now,"越界");
             var active=new HashSet<>(roster);
@@ -435,7 +455,8 @@ public final class Game {
             if(visible.equals("alive") && !alive(player)) continue;
             if(visible.equals("eliminated") && !eliminated.containsKey(player)) continue;
             String id=str(f,"id");
-            String value=territory!=null&&id.equals("points")?""+territory.points(player):
+            String value=search!=null&&SearchMatch.FIELDS.contains(id)?search.value(id,player):
+                territory!=null&&id.equals("points")?""+territory.points(player):
                 territory!=null&&id.equals("event")?(territory.tools==null?"无":territory.tools.event.label):
                 territory!=null&&id.equals("countdown")?Math.max(0,(limit-now+19)/20)+" 秒":
                 territory!=null&&id.equals("share")?territory.share(player):

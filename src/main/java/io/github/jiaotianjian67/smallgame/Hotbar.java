@@ -114,6 +114,7 @@ public final class Hotbar {
         for(var viewer:PlayerLookup.tracking(p))viewer.connection.send(packet);
     }
 
+    private SearchRound.Role shownRole;
     private AreaTools.Tool shownArea;
     private static final Identifier AREA_SPEED=Identifier.parse("smallgame:area_speed");
     private void updateOverlay(ServerPlayer p,boolean active,Room room){
@@ -132,19 +133,23 @@ public final class Hotbar {
         var area=active&&match&&room.game.territory!=null&&room.game.alive(p.getUUID())?room.game.territory.tools:null;
         var rewardArea=area==null?null:area.held.get(p.getUUID());
         var speed=p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
-        boolean boosted=area!=null&&area.fast(p.getUUID());
+        var search=active&&match&&!room.game.done()?room.game.search:null;
+        int index=search==null?-1:search.index(p.getUUID());
+        var seat=index<0?null:search.round.seats[index];
+        var role=seat==null?null:seat.role;
+        boolean boosted=area!=null&&area.fast(p.getUUID())||seat!=null&&seat.boostUntil>search.round.tick;
         if(speed!=null&&boosted!=(speed.getModifier(AREA_SPEED)!=null)){
             if(boosted)speed.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
                 AREA_SPEED,.3,net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             else speed.removeModifier(AREA_SPEED);
         }
-        boolean sameBelt=shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
+        boolean sameBelt=role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
         boolean marked=waiting&&room.ready.contains(p.getUUID());
         if(!fresh && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
-        shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;
+        shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;
         spectating=watching;
         if(fresh || locked!=active)InventoryLock.sync(p,active&&storage==null);
         belt=nextBelt;revision=belt==null?0:belt.revision();
@@ -172,6 +177,18 @@ public final class Hotbar {
             if(active&&match&&!watching&&room.game.landing!=null&&slot<4){
                 after=new ItemStack(Items.ARROW);
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+("北东南西".charAt(slot))+"侧跳台 · 右键换边"));
+            }
+            if(role!=null&&slot<8){
+                after=ItemStack.EMPTY;
+                String label=switch(role){
+                    case HIDE -> switch(slot){case 1->"诱饵";case 2->"加速";case 3->"响铃";default->"";};
+                    case SEEK -> slot==1?"罗盘":slot==2?"末段探测":"";
+                    default -> "";
+                };
+                if(!label.isEmpty()){
+                    after=new ItemStack(slot==1?Items.COMPASS:slot==2?Items.FEATHER:Items.BELL);
+                    after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+label+" · 右键使用"));
+                }
             }
             if(shownArea!=null&&slot==1){
                 after=new ItemStack(Items.BRUSH);

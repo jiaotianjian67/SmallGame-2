@@ -384,3 +384,5 @@ rules.json 示例
 rules:zone_terrain 允许 rules.zones.terrain 取 raise 或 collapse。限单层无托底≤1024格，需 heightTenths。命中后逐列最多加一或撤一，每房每刻最多检查16列。跳过预警及邻格、玩家占位、割裂路径与外来方块；增高后跳跃阈值相对新顶面。正常清场沿用本局原块记录。
 
 活动池追加 SHOT 与 DASH。服务端最多 36 段预测无伤抛物线，命中地板顶面才接受，落点 3×3。冲刺每 0.25 格查支撑与净空，最多 6 格。winter 增加 ICE 事件及同房雪花、礼物光点和铃声，冰面通过短时惯性实现，不替换地板。
+
+单层 enclosure 搜寻模式追加 rules:search、views:disguise、room:modes。rules.search.pool 为 1–64 个不同的 {block,facing?}，取 SearchRound.Shape 白名单，原木 x/y/z，容器四方位。decor 为 [{x,y,z,index}]，仅替换已有障碍外观，索引从 0 起，禁止相邻箱。可选 compact={max,size,enclosure,decor} 切换小图。每模式 caught=watch 或 convert，空 variables、单一 fall 淘汰、lastAlive。视图 role,status,clock,hidden,found。第1槽左键3格检查、右键4.5格复制，蹲键固定，第2–4槽阵营道具。700刻后放行，5500刻先检查后结算，感染等待160刻。开局身份判胜，结算100刻。仅开发版验证。

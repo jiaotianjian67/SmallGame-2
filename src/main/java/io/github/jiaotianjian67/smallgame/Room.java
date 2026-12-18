@@ -42,6 +42,7 @@ final class Room {
     long countdown,start,returnAt;
     Game game;
     String lockedWinnerName;
+    SearchDisplay search;
     boolean finished,building;
     final UUID match=UUID.randomUUID();
     private int minimum,maximum;
@@ -49,7 +50,7 @@ final class Room {
     boolean pvp(){return pvp;}
     String pvpLabel(){return pvp?"允许":"禁止";}
     boolean canFight(UUID from,UUID target){
-        return pvp&&opening==null&&!from.equals(target)
+        return pvp&&(game==null||game.search==null)&&opening==null&&!from.equals(target)
             &&(game==null||game.ownership()==null||!game.ownership().holds(from))
             &&MatchItems.present(this,from)&&MatchItems.present(this,target);
     }
@@ -75,6 +76,7 @@ final class Room {
         var arena=pack.data().getAsJsonObject("arena");
         if(arena.has("territory")&&(min<2||max>arena.getAsJsonObject("territory").getAsJsonArray("colors").size()))
             throw new IllegalArgumentException("领地模式至少两人且不能超出色板");
+        if(pack.data().getAsJsonObject("rules").has("search")&&min<2)throw new IllegalArgumentException("阵营至少需两人");
         if(arena.has("landing")&&max>16)throw new IllegalArgumentException("跳台最多16人");
         if(arena.has("islands")&&max>16)throw new IllegalArgumentException("独立柱体最多支持16人");
         if(arena.has("enclosure") && max>arena.getAsJsonObject("enclosure").getAsJsonArray("starts").size())

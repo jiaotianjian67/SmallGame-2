@@ -83,6 +83,18 @@ public final class SmallGame implements ModInitializer {
     public static boolean locked(ServerPlayer p){
         return live!=null && live.locked(p);
     }
+    public static boolean concealed(ServerPlayer subject,ServerPlayer viewer){
+        if(live==null||subject==viewer)return false;
+        Room r=live.seats.get(subject.getUUID());
+        if(r==null||r.game==null||r.game.search==null||r.game.done())return false;
+        var m=r.game.search;
+        return m.round.hiding(m.index(subject.getUUID()))||r!=live.seats.get(viewer.getUUID())||
+            r.search!=null&&r.search.roles.get(viewer.getUUID())==SearchRound.Role.WAIT;
+    }
+    public static void inspect(ServerPlayer p){
+        Room r=live==null?null:live.seats.get(p.getUUID());
+        if(r!=null&&r.search!=null)r.search.input(p,true);
+    }
     public static boolean previewing(ServerPlayer viewer){
         Room room=live==null?null:live.seats.get(viewer.getUUID());
         return room!=null&&room.opening!=null&&!room.opening.hovering();
@@ -95,6 +107,7 @@ public final class SmallGame implements ModInitializer {
         if(live==null)return false;
         Room r=live.seats.get(p.getUUID());
         if(r==null)return false;
+        if(r.search!=null&&r.search.locked(p.getUUID()))return true;
         if(r.opening!=null)return true;
         var view=r.spectators.get(p.getUUID());
         return view!=null&&(!lockedOnly||view.locked());
@@ -391,6 +404,10 @@ final class Platform {
             return;
         }
         if(playing && p.getInventory().getSelectedSlot()!=8){
+            if(r.search!=null){
+                if(sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND)r.search.input(p,false);
+                return;
+            }
             if(r.game.territory!=null){
                 if(sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND&&p.getInventory().getSelectedSlot()==1
                     &&r.game.territory.tools!=null&&!r.finished&&MatchItems.present(r,p.getUUID())&&p.level()==r.matchLevel
@@ -837,6 +854,7 @@ final class Platform {
     private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){remove(r,id,p,toHall,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall,boolean transferring){
+        if(r.search!=null&&p!=null)r.search.detach(p);
         if(r.supplies!=null)r.supplies.leave(id);
         if(r.opening!=null)r.opening.detach(p);
         var view=r.spectators.remove(id);
@@ -884,6 +902,7 @@ final class Platform {
         try{
             if(r!=null && r.wolves!=null)r.wolves.reset(p);
             if(r!=null&&r.supplies!=null){r.supplies.present.remove(id);r.supplies.waterViewsOnDisconnect(id);}
+            if(r!=null&&r.search!=null)r.search.detach(p);
             if(r!=null&&r.projection!=null)r.projection.disconnect(id);
             if(r!=null){r.items.remove(id);r.offlineItems(id);}
             if(r!=null&&r.returnAt==0&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id))){
@@ -965,6 +984,7 @@ final class Platform {
         if(!notice.isEmpty())announce(r,notice,true);
     }
     private static void closeTargets(Room r){
+        if(r.search!=null){r.search.close();r.search=null;r.game.search.input=null;}
         if(r.wolves!=null){r.wolves.close();r.wolves=null;}
     }
     private void advance(Room r){
@@ -1001,6 +1021,11 @@ final class Platform {
                 if(r.game.zones!=null){
                     r.projection=new ZoneDisplay(r);
                     r.game.project(r.projection);
+                }
+                if(r.game.search!=null){
+                    r.search=new SearchDisplay(r,arenas.effects(r.pack.id(),r.slot));
+                    r.game.search.input=r.search::tick;
+                    r.search.tick();
                 }
                 if(r.game.landing!=null)resetLanding(r);
                 r.grantItems(now);
@@ -1049,7 +1074,7 @@ final class Platform {
         }
         if(r.game.done()){
             closeTargets(r);
-            r.returnAt=now+SpectatorView.DURATION;
+            r.returnAt=now+(r.game.search==null?SpectatorView.DURATION:100);
             r.items.clear();
             var shot=shot(r);
             SmallGame.LOG.info("Settlement {} tick={} returnAt={}",r.key,now,r.returnAt);
@@ -1098,6 +1123,7 @@ final class Platform {
         if(terminal){
             s.report=MatchReport.create(r,id,now);
             s.report.scene(p);
+            if(r.game.search!=null&&!r.game.search.reveal.isEmpty())tell(p,"幸存藏点（相对场心） "+r.game.search.reveal);
         }else MatchReport.eliminated(p,r.game,id);
     }
     private void observe(Room r){

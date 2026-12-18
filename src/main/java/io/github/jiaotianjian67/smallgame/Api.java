@@ -39,6 +39,7 @@ public final class Api {
     public interface Effects {
         void block(Pos pos,String id);
         default void replace(Map<Pos,String> cells){cells.forEach(this::block);}
+        default boolean support(Pos cell,boolean add){return false;}
         default boolean terrain(Pos floor,boolean raise){return false;}
         default void flushRemovals(){}
         void particle(Pos pos);

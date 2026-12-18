@@ -368,6 +368,22 @@ public final class Arenas {
             if (!live || !originals.containsKey(p)) throw new IllegalStateException("无效场地写入");
         }
         private final Set<Pos> altered=new HashSet<>();
+        private final Set<Pos> platforms=new HashSet<>();
+        @Override public boolean support(Pos p,boolean add){
+            if(!live||!built||expected==null||p.y()!=1||!board.cells().containsKey(new Pos(p.x(),0,p.z())))return false;
+            BlockPos b=at(p);
+            if(!add){
+                if(!platforms.contains(p))return false;
+                erase(p);platforms.remove(p);altered.remove(p);
+                return true;
+            }
+            if(platforms.size()>=16||originals.containsKey(p)||!world.getBlockState(b).isAir())return false;
+            var state=Blocks.BARRIER.defaultBlockState();
+            originals.put(p,world.getBlockState(b));
+            placed.addLast(p);expected.put(p,state);altered.add(p);platforms.add(p);
+            put(world,b,state);
+            return true;
+        }
         @Override public boolean terrain(Pos p,boolean raise){
             if(!built||!live||p.y()!=0||expected==null||!board.cells().containsKey(p)||altered.contains(p))return false;
             var base=expected.get(p);

@@ -82,7 +82,7 @@ final class SpectatorView {
             var feet=shot.eye.subtract(0,p.getEyeHeight(),0);
             if(p.level()!=r.matchLevel||p.position().distanceToSqr(feet)>.001)
                 move(p,r,feet,shot.yaw,shot.pitch);
-            if(held(now))return false;
+            if(held(now)||r.game!=null&&r.game.search!=null&&now<r.returnAt)return false;
             detach(p);
             return true;
         }

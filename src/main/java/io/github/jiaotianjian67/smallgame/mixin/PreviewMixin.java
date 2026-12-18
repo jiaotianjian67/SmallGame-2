@@ -10,6 +10,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class PreviewMixin {
     @Inject(method="broadcastToPlayer",at=@At("HEAD"),cancellable=true)
     private void smallgame$hideDuringPreview(ServerPlayer viewer,CallbackInfoReturnable<Boolean> result){
-        if(SmallGame.previewing(viewer))result.setReturnValue(false);
+        if(SmallGame.previewing(viewer)||SmallGame.concealed((ServerPlayer)(Object)this,viewer))result.setReturnValue(false);
     }
 }
