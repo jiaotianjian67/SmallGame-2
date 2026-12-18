@@ -32,6 +32,8 @@ final class Room {
     private final Map<UUID,Long> consumed=new HashMap<>();
     final Pack pack;
     final int slot;
+    int shiftX,shiftZ;
+    int centerX(){return slot*512+shiftX;}
     final String key;
     final Map<UUID,String> members=new LinkedHashMap<>();
     final Set<UUID> replay=new HashSet<>();

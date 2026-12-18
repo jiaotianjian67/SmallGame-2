@@ -236,7 +236,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
                 var p=present.get(id);
                 if(lava==null&&p!=null&&f.y()<build.bottom&&rewards.rescue(p,tick)){
                     var v=p.position();
-                    e.setValue(new Api.Foot(v.x-room.slot*512,v.y-160,v.z,true));continue;
+                    e.setValue(new Api.Foot(v.x-room.centerX(),v.y-160,v.z-room.shiftZ,true));continue;
                 }
                 if(p!=null)rewards.remember(p,tick);
             }
@@ -273,7 +273,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         var all=new HashSet<>(old);all.addAll(next);
         for(var pos:all){
             if(old.contains(pos)==next.contains(pos))continue;
-            var b=Arenas.center(room.slot).offset(pos.x(),pos.y(),pos.z());
+            var b=Arenas.center(room.slot).offset(pos.x()+room.shiftX,pos.y(),pos.z()+room.shiftZ);
             if(p.level()==room.matchLevel)p.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(b,
                 next.contains(pos)?net.minecraft.world.level.block.Blocks.WATER.defaultBlockState():p.level().getBlockState(b)));
         }
@@ -288,7 +288,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         bags.leave(id);
     }
     Api.Pos local(net.minecraft.core.BlockPos b){
-        return new Api.Pos(b.getX()-room.slot*512,b.getY()-160,b.getZ());
+        return new Api.Pos(b.getX()-room.centerX(),b.getY()-160,b.getZ()-room.shiftZ);
     }
     private net.minecraft.world.phys.BlockHitResult ray(ServerPlayer p){
         var eye=p.getEyePosition();

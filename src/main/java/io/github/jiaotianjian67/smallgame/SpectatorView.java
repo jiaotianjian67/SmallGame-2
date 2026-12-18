@@ -33,7 +33,7 @@ final class SpectatorView {
         double height=161-layer*board.spacing();
         double back=Math.min(9,board.size()*.4);
         double rise=layer==0?Math.max(4,back*.8):Math.min(board.spacing()-2,4);
-        return new Shot(new Vec3(512*r.slot+.5,height+rise,.5-back),0,
+        return new Shot(new Vec3(r.centerX()+.5,height+rise,r.shiftZ+.5-back),0,
             (float)Math.toDegrees(Math.atan2(rise,back)));
     }
 
@@ -41,7 +41,7 @@ final class SpectatorView {
         double cx=512*slot+.5,cz=.5,x=point.x-cx,z=point.z-cz;
         double limit=128;
         double distance=Math.hypot(x,z);
-        double low=32,high=288;
+        double low=32,high=b.pillars()?352:288;
         if(distance<=limit&&point.y>=low&&point.y<=high)return point;
         double scale=distance<=limit?1:(limit-2)/distance;
         return new Vec3(cx+x*scale,Math.clamp(point.y,low,high),cz+z*scale);

@@ -46,7 +46,7 @@ final class OpeningCamera {
 
     private void position(Room r,double t){
         var shot=path.sample(r.game.board(),r.slot,t);
-        anchor.snapTo(shot.eye().x,shot.eye().y,shot.eye().z,shot.yaw(),shot.pitch());
+        anchor.snapTo(shot.eye().x+r.shiftX,shot.eye().y,shot.eye().z+r.shiftZ,shot.yaw(),shot.pitch());
     }
     void attach(){
         for(var p:viewers){
@@ -85,7 +85,7 @@ final class OpeningCamera {
                 p.setGameMode(GameType.ADVENTURE);
                 if(p.gameMode()!=GameType.ADVENTURE)throw new IllegalStateException("无法退出开场旁观");
                 var at=spawns.get(p);
-                float yaw=(float)Math.toDegrees(Math.atan2(at.x-(512*r.slot+.5),.5-at.z));
+                float yaw=(float)Math.toDegrees(Math.atan2(at.x-(r.centerX()+.5),r.shiftZ+.5-at.z));
                 var held=p.getAbilities();
                 held.apply(abilities.get(p));
                 held.mayfly=true;

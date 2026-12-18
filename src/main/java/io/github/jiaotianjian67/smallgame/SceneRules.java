@@ -79,15 +79,43 @@ final class SceneRules {
         return p.getX()>=r.min.getX()&&p.getX()<=r.max.getX()&&p.getY()>=r.min.getY()
             &&p.getY()<=r.max.getY()&&p.getZ()>=r.min.getZ()&&p.getZ()<=r.max.getZ();
     }
+    private static boolean clear(int x,int z,BlockPos wait,int radius){
+        long dx=Math.max(0,Math.abs((long)x-wait.getX())-5);
+        long dz=Math.max(0,Math.abs((long)z-wait.getZ())-5);
+        return Math.hypot(dx,dz)>radius+1;
+    }
+    BlockPos origin(String game,int slot,Board board){
+        var base=Arenas.center(slot);
+        if(!board.pillars())return base;
+        var lobby=base.offset(0,6,-40);
+        var wait=waiting(game,slot,lobby);
+        var area=rules.get(game+"."+slot+".-1");
+        int r=board.islandBoundary(),best=Integer.MAX_VALUE;
+        BlockPos chosen=null;
+        // One bounded search per lease, before any world writes. Never move the saved scene.
+        for(int dx=r-128;dx<=128-r;dx++)for(int z=r-128;z<=128-r;z++){
+            int d=dx*dx+z*z,x=base.getX()+dx;
+            if(d>=best||area!=null&&(x-r<area.min.getX()||x+r>area.max.getX()
+                ||z-r<area.min.getZ()||z+r>area.max.getZ()))continue;
+            if(!clear(x,z,lobby,r)||!clear(x,z,wait,r))continue;
+            if(d==0)return base;
+            best=d;
+            chosen=base.offset(dx,0,z);
+        }
+        if(chosen==null)throw new IllegalStateException("柱群无法避开等待区");
+        return chosen;
+    }
     Rule area(String game,int slot,Board board){
+        return area(game,slot,board,origin(game,slot,board));
+    }
+    Rule area(String game,int slot,Board board,BlockPos c){
         Rule r=rules.get(game+"."+slot+".-1");
         if(r==null)return null;
-        var c=Arenas.center(slot);
         int radius=Math.max(board.islandBoundary(),board.size()/2+board.outerMargin());
         int bottom=160-(board.layers()-1)*board.spacing()-(board.underlay().isEmpty()?0:2);
         int top=board.starts().stream().mapToInt(Pos::y).max().orElse(0)+164;
-        if(r.min.getX()>c.getX()-radius||r.max.getX()<c.getX()+radius||r.min.getZ()>-radius
-                ||r.max.getZ()<radius||r.min.getY()>bottom||r.max.getY()<top)
+        if(r.min.getX()>c.getX()-radius||r.max.getX()<c.getX()+radius||r.min.getZ()>c.getZ()-radius
+                ||r.max.getZ()<c.getZ()+radius||r.min.getY()>bottom||r.max.getY()<top)
             throw new IllegalStateException("比赛区域不足，拒绝越界建场");
         for(Pos cell:board.cells().keySet()){
             var b=c.offset(cell.x(),cell.y(),cell.z());

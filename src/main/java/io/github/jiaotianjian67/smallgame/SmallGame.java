@@ -313,7 +313,7 @@ final class Platform {
         if(!MatchItems.present(r,id)||r.matchLevel!=p.level()||!p.isAlive()||p.isSpectator()||p.hasDisconnected()
             ||p.containerMenu!=p.inventoryMenu||(!s.page.isEmpty()&&!s.page.equals("hud"))
             ||!r.isTool(id,p.getInventory().getSelectedSlot())
-            ||!MatchItems.inside(r,MatchItems.bounds(r.slot,r.game.board()),p.position()))return false;
+            ||!MatchItems.inside(r,MatchItems.bounds(r),p.position()))return false;
         var cover=r.game.cover();
         if(cover==null||cover.layers(cell)==0||(cover.ice(cell)>0?!cover.frozen(cell,pos.getY()-160):pos.getY()!=160+cover.targetY(cell)))return false;
         return pos.closerToCenterThan(p.getEyePosition(),5.5);
@@ -1293,6 +1293,9 @@ final class Platform {
             }
             var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
             arenas.start(r.pack.id(),r.slot,r.game.board(),players);
+            var origin=arenas.origin(r.pack.id(),r.slot);
+            r.shiftX=origin.getX()-512*r.slot;
+            r.shiftZ=origin.getZ();
             r.matchLevel=players.getFirst().level();
             r.countdown=now+OpeningCamera.ORBIT+OpeningCamera.HOLD;
             r.opening=new OpeningCamera(r,players,now);

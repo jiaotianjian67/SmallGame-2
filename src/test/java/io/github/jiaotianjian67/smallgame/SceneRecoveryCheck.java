@@ -82,6 +82,17 @@ public final class SceneRecoveryCheck {
             catch(IllegalStateException expected){}
             try{second.area("demo",1,new Api.Board(17,1,1,Map.of(new Api.Pos(0,-21,0),"stone")));
                 throw new AssertionError();}catch(IllegalStateException expected){}
+            var columns=new Api.Board(61,1,4,Map.of(),"",0,0,0,List.of(),30,false);
+            var fixed=Arenas.center(1);
+            assert second.origin("columns",1,columns).equals(fixed);
+            var seat=fixed.offset(0,6,-25);
+            second.bind("columns",1,0,"one",seat,seat);
+            var shifted=second.origin("columns",1,columns);
+            assert shifted.equals(fixed.offset(0,0,12)):shifted;
+            assert second.origin("columns",2,columns).equals(Arenas.center(2));
+            second.bind("columns",1,-1,"one",fixed.offset(-30,-25,-30),fixed.offset(30,159,30));
+            try{second.origin("columns",1,columns);throw new AssertionError();}
+            catch(IllegalStateException expected){}
             second.forget("one");assert second.spawn("demo",1,0,null)==null;
             System.out.println("SceneRecoveryCheck PASS");
         }finally{

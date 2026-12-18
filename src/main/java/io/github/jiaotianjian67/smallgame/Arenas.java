@@ -791,18 +791,15 @@ public final class Arenas {
         if(!available(game))throw new IllegalStateException("场地未就绪");
         var field=games.computeIfAbsent(room,key->{
             var world=level(game);
-            var origin=key.center();
-            int x=origin.getX(),z=origin.getZ();
-            var limit=scenes.rules.area(game,slot,board);
+            var origin=scenes.rules.origin(game,slot,board);
+            int x=key.center().getX(),z=key.center().getZ();
+            var limit=scenes.rules.area(game,slot,board,origin);
             var lease=leases.acquire(limit==null?new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128)
                     :new ArenaLeases.Region<>(world.dimension(),limit.min().getX(),limit.min().getZ(),limit.max().getX(),limit.max().getZ()));
             try{
                 var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
                 next.area=limit;
                 next.waitingFloor=scenes.rules.waiting(game,slot,key.lobby());
-                if(board.pillars()&&Math.hypot(Math.max(0,Math.abs(next.waitingFloor.getX()-x)-5),
-                        Math.max(0,Math.abs(next.waitingFloor.getZ()-z)-5))<=30)
-                    throw new IllegalArgumentException("柱群侵入等待区");
                 next.border=scenes.border(game,board);
                 if(!next.border.isEmpty())SmallGame.LOG.info("Border {}:{} blocks={} fingerprint={}",
                     game,slot,next.border.size(),ArenaBorder.fingerprint(next.border));
@@ -910,9 +907,13 @@ public final class Arenas {
             c.getZ()+.5+(z-.5)*radius/distance,.16f,.3f,.16f,0f,4));
     }
 
+    BlockPos origin(String game,int slot){
+        var field=games.get(new Room(game,slot));
+        return field==null?center(slot):field.center;
+    }
     public Foot foot(ServerPlayer p,String game,int slot) {
         Room room=new Room(game,slot);
-        BlockPos c=room.center();
+        BlockPos c=origin(game,slot);
         if (p.level()!=level(game)) return new Foot(0,-200,0,false);
         var field=games.get(room);
         if(field!=null && field.live && field.built && field.board.islandBoundary()>0 && field.participants.contains(p.getUUID())){
@@ -943,7 +944,7 @@ public final class Arenas {
         Room room = new Room(game,slot);
         if (!room.equals(waiting.get(p.getUUID())) || !games.containsKey(room))
             throw new IllegalStateException("重连席位已失效");
-        BlockPos c = room.center();
+        BlockPos c=origin(game,slot);
         int ceiling=games.get(room).board.pillars()?224:games.get(room).board.starts().stream().mapToInt(Pos::y).max().orElse(0)+12;
         if (!(Math.abs(f.x()) < 64 && Math.abs(f.z()) < 64 && f.y() > -128 && f.y() < Math.max(12,ceiling)))
             throw new IllegalArgumentException("重连位置越界");

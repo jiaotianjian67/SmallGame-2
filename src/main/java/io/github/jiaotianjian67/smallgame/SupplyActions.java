@@ -66,7 +66,7 @@ final class SupplyActions {
         return true;
     }
     void tick(long tick){
-        var level=run.room.matchLevel;var bounds=MatchItems.bounds(run.room.slot,run.room.game.board());
+        var level=run.room.matchLevel;var bounds=MatchItems.bounds(run.room);
         for(var it=shots.listIterator();it.hasNext();){
             var shot=it.next();var shooter=run.present.get(shot.owner);
             if(shooter==null||tick-shot.born>=40||!bounds.contains(shot.pos)){it.remove();continue;}

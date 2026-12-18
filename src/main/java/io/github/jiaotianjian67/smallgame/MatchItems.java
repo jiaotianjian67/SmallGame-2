@@ -34,6 +34,9 @@ final class MatchItems {
         Flight step(){return new Flight(owner,pos.add(velocity),velocity.scale(.99).add(0,-.03,0),born,display,impact);}
     }
 
+    static AABB bounds(Room room){
+        return bounds(room.slot,room.game.board()).move(room.shiftX,0,room.shiftZ);
+    }
     static AABB bounds(int slot,Api.Board board){
         int x=slot*512, radius=board.size()/2+board.outerMargin();
         if(board.islandBoundary()>0){
@@ -55,7 +58,7 @@ final class MatchItems {
     }
 
     static boolean inside(Room r,AABB area,Vec3 point){
-        return area.contains(point)&&ArenaGeometry.inside(r.game.board(),point.x-r.slot*512,point.z);
+        return area.contains(point)&&ArenaGeometry.inside(r.game.board(),point.x-r.centerX(),point.z-r.shiftZ);
     }
 
     static Vec3 clipExit(Room r,AABB area,Vec3 from,Vec3 to){
@@ -83,7 +86,7 @@ final class MatchItems {
         UUID id=p.getUUID();
         int slot=p.getInventory().getSelectedSlot();
         if(slot<0||slot>=8||!r.hasItem(id))return false;
-        AABB area=bounds(r.slot,r.game.board());
+        AABB area=bounds(r);
         if(!eligible(r,p,area))return false;
         if(r.item(id).equals("double_jump_feather")){
             if(!jump(r,id,now,!p.onGround()&&!supported(p)))return false;
@@ -101,7 +104,7 @@ final class MatchItems {
     boolean swap(Room r,ServerPlayer p,long now){
         var pool=r.game.pickups;
         var id=p.getUUID();
-        if(pool==null||now<r.start||!eligible(r,p,bounds(r.slot,r.game.board())))return false;
+        if(pool==null||now<r.start||!eligible(r,p,bounds(r)))return false;
         switch(pool.item(id)){
             case "guard" -> {if(pool.scale(id,now)<1)return false;}
             case "double_jump" -> {
@@ -112,7 +115,7 @@ final class MatchItems {
             }
             case "impact" -> {
                 var eye=p.getEyePosition();
-                if(!inside(r,bounds(r.slot,r.game.board()),eye)||active.size()>=32
+                if(!inside(r,bounds(r),eye)||active.size()>=32
                     ||active.stream().filter(f->f.owner.equals(id)).count()>=2)return false;
                 active.add(new Flight(id,eye,p.getLookAngle().scale(1.3),now,new FlightDisplay(r,eye),true));
             }
@@ -170,7 +173,7 @@ final class MatchItems {
     void tick(Room r,MinecraftServer server,long now){
         if(active.isEmpty()&&jumped.isEmpty())return;
         if(r.finished||r.game==null||r.game.done()||r.matchLevel==null){clear();return;}
-        AABB area=bounds(r.slot,r.game.board());
+        AABB area=bounds(r);
         for(UUID id:List.copyOf(jumped)){
             var p=server.getPlayerList().getPlayer(id);
             if(!r.game.alive(id)||!r.members.containsKey(id)||

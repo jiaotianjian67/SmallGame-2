@@ -31,7 +31,7 @@ final class SupplyRewards {
         var b=BlockPos.containing(point.x,point.y-.01,point.z);
         if(!p.level().hasChunkAt(b)||!p.level().getBlockState(b).isCollisionShapeFullBlock(p.level(),b))return false;
         if(!p.level().noCollision(p,p.getBoundingBox().move(point.subtract(p.position()))))return false;
-        var f=new Api.Foot(point.x-run.room.slot*512,point.y-160,point.z,true);
+        var f=new Api.Foot(point.x-run.room.centerX(),point.y-160,point.z-run.room.shiftZ,true);
         return plan.survival.danger(now-run.room.start,f,run.room.game.board().islandBoundary()).isEmpty()
             &&f.y()-1>=plan.survival.bottom(now-run.room.start);
     }

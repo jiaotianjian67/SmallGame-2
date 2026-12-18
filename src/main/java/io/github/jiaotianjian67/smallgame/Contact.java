@@ -74,7 +74,7 @@ final class Contact {
         if(!MatchItems.present(r,from)||!first(from,tick))return false;
         if(holder ? !state.transferable(from,tick) : r.pvp()||r.supplies==null)return false;
         int range=holder?state.rangeTenths():30;
-        var bounds=MatchItems.bounds(r.slot,r.game.board());
+        var bounds=MatchItems.bounds(r);
         if(!eligible(r,p,bounds)||!p.connection.hasClientLoaded()
             ||p.containerMenu!=p.inventoryMenu||targetEntityId==p.getId())return false;
         Vec3 eye=p.getEyePosition(),look=p.getLookAngle();

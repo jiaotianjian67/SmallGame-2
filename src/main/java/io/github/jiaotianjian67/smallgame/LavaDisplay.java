@@ -27,7 +27,7 @@ final class LavaDisplay {
             e.setBlockState(Blocks.MAGMA_BLOCK.defaultBlockState());
             e.setTransformation(new Transformation(null,null,new Vector3f(2*half+1,.125f,1),null));
             e.setPosRotInterpolationDuration(10);
-            e.snapTo(room.slot*512-half,136,z,0,0);
+            e.snapTo(room.centerX()-half,136,z+room.shiftZ,0,0);
             strips.add(e);
         }
     }
@@ -60,11 +60,11 @@ final class LavaDisplay {
                 }
                 p.connection.send(spawn);
             }else if(moved)p.connection.send(motion);
-            double cx=room.slot*512+.5, angle=Math.atan2(p.getZ()-.5,p.getX()-cx);
+            double cx=room.centerX()+.5, angle=Math.atan2(p.getZ()-room.shiftZ-.5,p.getX()-cx);
             for(int i=-2;i<=2;i++){
                 double a=angle+i/radius;
                 p.level().sendParticles(p,ParticleTypes.FLAME,false,false,cx+radius*Math.cos(a),p.getY()+.5,
-                    .5+radius*Math.sin(a),3,.05,.6,.05,0);
+                    room.shiftZ+.5+radius*Math.sin(a),3,.05,.6,.05,0);
             }
         }
     }
