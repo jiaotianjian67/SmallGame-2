@@ -15,7 +15,7 @@ final class SupplyPlan {
     final List<Phase> phases=new ArrayList<>();
     final List<Stack> initial=new ArrayList<>();
     final Map<Integer,List<Stack>> bySeat=new HashMap<>();
-    final int buildReduction;
+    final int buildReduction,guaranteedBuild;
     final SurvivalPlan survival;
     final Map<String,Item> allowed=new HashMap<>();
     final boolean shared,building,rewards;
@@ -113,6 +113,8 @@ final class SupplyPlan {
             check(!powers.contains(key)&&!effects.contains(key),"初始能力非法");
             initial.add(new Stack(key,exact(o,"count",1,allowed.computeIfAbsent(key,SupplyPlan::item).limit())));
         }
+        // Apply after mode filtering. Mixed pools retain the original stack guarantee.
+        guaranteedBuild=entries.stream().allMatch(x->x.min==1&&x.max==1)?1:12;
         int prev=-1;
         for(var e:array(mode!=null&&mode.has("phases")?mode:spec,"phases",1,5)){
             var o=e.getAsJsonObject();keys(o,"from interval weights");
@@ -125,9 +127,9 @@ final class SupplyPlan {
             phases.add(new Phase(from,exact(o,"interval",30,100),w));
             // A permanent build fallback and a non-build option guarantee progress.
             var base=entries.stream().filter(x->x.after==0&&x.until==Integer.MAX_VALUE&&x.tier<3&&w[x.tier]>0).toList();
-            check(base.stream().anyMatch(x->x.category.equals("build")&&x.max>=12)
+            check(base.stream().anyMatch(x->x.category.equals("build")&&x.max>=guaranteedBuild)
                 && base.stream().anyMatch(x->!Set.of("build","fun").contains(x.category)),
-                "rules.supply 每阶段须有常驻低档建筑(≥12)与非娱乐非建筑候选");
+                "rules.supply 每阶段须有常驻低档建筑(≥"+guaranteedBuild+")与非娱乐非建筑候选");
         }
     }
     static SupplyPlan read(JsonObject rules,String mode){
@@ -185,7 +187,7 @@ final class SupplyPlan {
             var eligible=new ArrayList<Entry>();
             for(var x:entries){
                 if(tick<x.after||tick>=x.until||w[x.tier]==0||last==x)continue;
-                if(force&&(!x.category.equals("build")||x.max<12))continue;
+                if(force&&(!x.category.equals("build")||x.max<guaranteedBuild))continue;
                 if(previous!=null&&last.category.equals(x.category)&&previous.category.equals(x.category))continue;
                 if(x.category.equals("fun")&&history.stream().limit(3).anyMatch(y->y.category.equals("fun")))continue;
                 if(x.tier>=3&&history.stream().limit(x.tier==3?2:6).anyMatch(y->y.tier==x.tier))continue;
@@ -198,7 +200,7 @@ final class SupplyPlan {
             n=rng.nextInt(totals[tier]);
             for(var x:eligible)if(x.tier==tier&&(n-=x.weight)<0){
                 history.addFirst(x);if(history.size()>6)history.removeLast();
-                int low=force?Math.max(x.min,12):x.min;
+                int low=force?Math.max(x.min,guaranteedBuild):x.min;
                 int high=x.category.equals("build")?Math.max(low,x.max-buildReduction):x.max;
                 return new Award(new Stack(x.key,rng.nextInt(low,high+1)),tier);
             }

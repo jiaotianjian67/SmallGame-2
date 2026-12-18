@@ -24,6 +24,32 @@ public final class SupplyCheck {
         var packs=new Packs(root);packs.reload();
         var path=root.resolve("packs/supply.zip");
         var spec=spec();
+        var single=spec.deepCopy();
+        single.add("initial",new JsonArray());
+        for(var raw:single.getAsJsonArray("pool")){
+            var entry=raw.getAsJsonObject();
+            entry.addProperty("min",1);
+            entry.addProperty("max",1);
+        }
+        var singlePlan=new SupplyPlan(single,null,"solo",Set.of("solo"));
+        assert singlePlan.initial.isEmpty();
+        var singleDeck=singlePlan.new Deck(42);
+        int forced=0;
+        for(int i=0;i<5000;i++){
+            var previous=singleDeck.history.stream().limit(2).toList();
+            boolean force=previous.size()==2&&previous.stream().noneMatch(e->e.category().equals("build"));
+            var award=singleDeck.draw(i*100L);
+            assert award.stack().count()==1;
+            if(force){
+                assert award.stack().key().equals("stone");
+                forced++;
+            }
+        }
+        assert forced>0;
+        var mixed=single.deepCopy();
+        mixed.getAsJsonArray("pool").get(1).getAsJsonObject().addProperty("max",2);
+        try{new SupplyPlan(mixed,null,"solo",Set.of("solo"));throw new AssertionError("mixed");}
+        catch(IllegalArgumentException expected){assert expected.getMessage().contains("≥12");}
         var items="0,".repeat(149)+"0";
         assert Schema.parse("{\"supply\":{\"pool\":["+items+"]}}").isJsonObject();
         try{Schema.parse("["+items+"]");throw new AssertionError();}catch(IllegalArgumentException expected){}

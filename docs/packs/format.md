@@ -415,3 +415,7 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 模式 landing.mixedLanding 为可选布尔，出现须声明 rules:mixed_landing。true 时按穿面中心向下取整，命中水格只参与该格原仲裁。中心封闭或越界时，若脚印与任一有效水格有正面积交集，免费重跳，不加减分、不扣命、不封格。贴边不算。按同刻封格前状态计算。缺省或 false 沿用完整脚印检查。
 
 模式 landing 可同时设置 health（1–100）和 damage（1–health），需 rules:landing_health 和限时模式 lives=0，不与 keepLifeOnBadLanding 同用。lives 视图展示虚拟血量。无水的封格和池外扣血，失误和超时不扣血，原计分保留。血量为零淘汰，剩一人继续，全灭无冠军。截止刻先结算当刻落点，再按未离场存活者积分并列判胜，余血不破同分。
+
+## 0.2.0-dev.2 单件补给
+
+沿用 items:supply。按模式过滤后的完整候选池若每条 min=max=1，连续两次非建筑后的下一次仅选建筑且只发一件。仍须每阶段有可用的常驻低档建筑和非娱乐非建筑候选。任何条目允许多件时，保底建筑仍要求上限至少 12，原数量和权重规则不变。initial 可为空，首抽从第 0 tick 开始。此项不改变独立的额外奖励。
