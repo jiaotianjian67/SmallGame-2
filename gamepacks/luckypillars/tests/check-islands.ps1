@@ -7,7 +7,7 @@ if($Candidate -and !$Dev98){throw '1.0.1 requires the event baseline'}
 if($Dev98){
   if($Dev106 -or $Dev101 -or $Dev103 -or $Preview6 -or $Rc5){throw 'select one baseline'}
   $jar=(Resolve-Path -LiteralPath $Dev98).Path
-  if((Get-FileHash $jar).Hash -notin @('88867DBC62F22E75DB32B34323019A82DC8ED2B7E63AA36650067F55C41C550C','DCC52B2214F704CC14D3A25E790E81408C65D50CD64F023DEE46997294BCD0A3')){throw 'unexpected #98 JAR'}
+  if((Get-FileHash $jar).Hash -notin @('88867DBC62F22E75DB32B34323019A82DC8ED2B7E63AA36650067F55C41C550C','DCC52B2214F704CC14D3A25E790E81408C65D50CD64F023DEE46997294BCD0A3','BD0F71426E742E45F7BC5647DDBA9E6CA7178FFE1EE82F437B7851C06D8858A3')){throw 'unexpected #98 JAR'}
   $revisionArgs=@('pillars')
 } elseif($Dev106){
   if($Dev101 -or $Dev103 -or $Preview6 -or $Rc5 -or $Candidate){throw 'dev106 is for isolated verification only'}
