@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Core,
     [Parameter(Mandatory)][string]$Dependencies,
     [Parameter(Mandatory)][string]$Jdk,
-    [string]$PackageDir='releases/1.0.0/candidate-02'
+    [string]$PackageDir='releases/1.0.0/candidate-03'
 )
 $ErrorActionPreference='Stop'
 $jar=(Resolve-Path $Core).Path
@@ -15,7 +15,7 @@ try{
     $zip=Join-Path $PackageDir 'blockrain.zip'
     $hash=(Get-FileHash $zip).Hash.ToLowerInvariant()
     if((Get-Content (Join-Path $PackageDir SHA256SUMS.txt) -Raw).Trim() -cne "$hash  blockrain.zip"){throw 'ZIP SHA mismatch'}
-    if((Split-Path $PackageDir -Leaf) -eq 'candidate-02'){
+    if((Split-Path $PackageDir -Leaf) -in 'candidate-02','candidate-03'){
         function Read-BlockRainArchive([string]$path){
             $archive=[IO.Compression.ZipFile]::OpenRead((Resolve-Path $path).Path)
             try{
@@ -32,23 +32,31 @@ try{
                 return $result
             }finally{$archive.Dispose()}
         }
-        $old=Read-BlockRainArchive 'releases/1.0.0/candidate-01/blockrain.zip'
-        $new=Read-BlockRainArchive $zip
-        $zones=$new['rules.json'].zones
-        if($zones.ContainsKey('material') -or ($zones.materials.material -join ',') -cne 'anvil,pointed_dripstone' -or
-           ($zones.materials.weight -join ',') -ne '95,5'){throw 'Wrong material selection'}
-        $old['rules.json'].zones.Remove('material')
-        $zones.Remove('materials')
-        $m=$new['manifest.json']
-        if($m.icon -cne 'minecraft:anvil' -or $m.requires -cnotcontains 'effects:zone_materials'){throw 'Missing icon or capability'}
-        $m.icon=$old['manifest.json'].icon
-        $m.requires=@($m.requires | Where-Object {$_ -cne 'effects:zone_materials'})
+        if((Split-Path $PackageDir -Leaf) -eq 'candidate-03'){
+            $old=Read-BlockRainArchive 'releases/1.0.0/candidate-02/blockrain.zip'
+            $new=Read-BlockRainArchive $zip
+            $old['arena.json'].radiusSteps=$new['arena.json'].radiusSteps
+            $old['rules.json'].zones.stages[0].percent=3
+            $old['rules.json'].zones.stages[1].percent=4
+        }else{
+            $old=Read-BlockRainArchive 'releases/1.0.0/candidate-01/blockrain.zip'
+            $new=Read-BlockRainArchive $zip
+            $zones=$new['rules.json'].zones
+            if($zones.ContainsKey('material') -or ($zones.materials.material -join ',') -cne 'anvil,pointed_dripstone' -or
+               ($zones.materials.weight -join ',') -ne '95,5'){throw 'Wrong material selection'}
+            $old['rules.json'].zones.Remove('material')
+            $zones.Remove('materials')
+            $m=$new['manifest.json']
+            if($m.icon -cne 'minecraft:anvil' -or $m.requires -cnotcontains 'effects:zone_materials'){throw 'Missing icon or capability'}
+            $m.icon=$old['manifest.json'].icon
+            $m.requires=@($m.requires | Where-Object {$_ -cne 'effects:zone_materials'})
+        }
         foreach($key in $old.Keys){
             if((ConvertTo-Json $old[$key] -Depth 20 -Compress) -cne (ConvertTo-Json $new[$key] -Depth 20 -Compress)){
                 throw "Unexpected gameplay change in $key"
             }
         }
-        Write-Output 'PASS candidate-02 material-only delta'
+        Write-Output 'PASS expected archive delta'
     }
     $classes=Join-Path $PSScriptRoot ('classes-'+[guid]::NewGuid().ToString('N'))
     try{

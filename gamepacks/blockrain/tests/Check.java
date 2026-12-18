@@ -24,7 +24,10 @@ public final class Check {
     }
     static int duplicateCells;
     static final int SEEDS=12;
-    static final int[][] coverage=new int[4][5];
+    static int[] radii={8,8,9,9,10,10,10,10,11,11,11,12,12,13,13,13};
+    static final int[] CELLS={113,149,197,253,317,377,441,529};
+    static final int[][] coverage=new int[6][5];
+    static final int[] runs=new int[6];
     static int peak, skipped, batches, pairs, longest;
     static int phase(long t){
         int i=0;
@@ -49,7 +52,7 @@ public final class Check {
             expected.computeIfAbsent(b.due(),k->new HashSet<>()).addAll(b.cells());
             for(var p:b.cells()){
                 assert board.cells().containsKey(p);
-                assert reachable(p,board.radius()-1);
+                assert reachable(p,board.radius());
                 longest=Math.max(longest,(int)(b.start()-seen.getOrDefault(p,0L)));
                 seen.put(p,b.start());
             }
@@ -65,7 +68,7 @@ public final class Check {
                 for(var p:landed){
                     boolean exit=false;
                     for(int d:new int[]{1,-1})for(Pos q:List.of(new Pos(p.x()+d,0,p.z()),new Pos(p.x(),0,p.z()+d)))
-                        if(!landed.contains(q)&&board.cells().containsKey(q)&&ArenaGeometry.inside(board,q.x()+.5,q.z()+.5))exit=true;
+                        if(!landed.contains(q)&&board.cells().containsKey(q)&&ArenaGeometry.supported(board,q.x()+.5,q.z()+.5))exit=true;
                     assert exit;
                 }
             }
@@ -83,12 +86,12 @@ public final class Check {
         long visibleFrom;
         public void clear(){clears++;active=List.of();expected.clear();reserved.clear();}
         Foot target(long due,double y){
-            var p=expected.get(due).stream().filter(q->ArenaGeometry.inside(board,q.x()+.5,q.z()+.5)).findFirst().orElseThrow();
+            var p=expected.get(due).stream().filter(q->ArenaGeometry.supported(board,q.x()+.5,q.z()+.5)).findFirst().orElseThrow();
             return new Foot(p.x()+.5,y,p.z()+.5,y==1);
         }
     }
     static boolean reachable(Pos p,int limit){
-        return Math.hypot(Math.max(0,Math.abs(p.x())-.5),Math.max(0,Math.abs(p.z())-.5))<=limit;
+        return p.x()*p.x()+p.z()*p.z()<=limit*limit;
     }
     // Walk one block in eight ticks, starting only after the warning has been visible for eight ticks.
     static class Walker {
@@ -99,7 +102,7 @@ public final class Check {
                 var danger=s.expected.get((long)t+7);
                 if(danger!=null&&danger.contains(here)){
                     for(int d:new int[]{1,-1})for(Pos q:List.of(new Pos(here.x()+d,0,here.z()),new Pos(here.x(),0,here.z()+d)))
-                        if(ArenaGeometry.inside(s.board,q.x()+.5,q.z()+.5)&&!danger.contains(q))target=q;
+                        if(ArenaGeometry.supported(s.board,q.x()+.5,q.z()+.5)&&!danger.contains(q))target=q;
                     assert !target.equals(here);
                     remaining=8;
                 }
@@ -116,10 +119,13 @@ public final class Check {
         var room=new Room(pack,1);
         var g=room.game=new Game(pack,ids,0,seed);
         var board=g.board();
-        assert board.radius()==6+(n-1)/4&&board.innerMargin()==1&&board.layers()==1;
+        assert board.radius()==radii[n-1]&&board.innerMargin()==1&&board.layers()==1;
         var s=new Probe(g);
         g.project(s);
         var walker=new Walker();
+        int tier=board.radius()-radii[0];
+        assert board.cells().size()==CELLS[board.radius()-6];
+        if(n>1)runs[tier]++;
         int end=n==1?2400:3600;
         for(int t=0;t<end;t++){
             if(t>0)g.tick(t,Map.of(A,walker.step(t,s)),null);
@@ -132,7 +138,7 @@ public final class Check {
             int same=0;
             for(var b:s.active){
                 if(b.start()==t){
-                    if(n>1)coverage[(n-1)/4][phase(t)]+=b.cells().size();
+                    if(n>1)coverage[tier][phase(t)]+=b.cells().size();
                     recordBatch(n,seed,b);
                     batches++;
                 }
@@ -140,7 +146,7 @@ public final class Check {
             }
             if(t==2400&&same==2)pairs++;
         }
-        for(var p:board.cells().keySet())if(reachable(p,board.radius()-1)){
+        for(var p:board.cells().keySet())if(reachable(p,board.radius())){
             assert s.seen.containsKey(p):List.of(n,seed,p);
             longest=Math.max(longest,end-s.seen.get(p).intValue());
         }
@@ -170,7 +176,7 @@ public final class Check {
                 case 2->s.target(40,Math.nextDown(1.8));
                 case 4->{
                     Pos p=g.board().cells().keySet().stream().filter(q->!s.expected.get(40L).contains(q)
-                        &&ArenaGeometry.inside(g.board(),q.x()+.5,q.z()+.5)).findFirst().orElseThrow();
+                        &&ArenaGeometry.supported(g.board(),q.x()+.5,q.z()+.5)).findFirst().orElseThrow();
                     yield new Foot(p.x()+.5,1,p.z()+.5,true);
                 }
                 default->hit;
@@ -229,22 +235,27 @@ public final class Check {
             var status=loader.reload();
             var pack=Objects.requireNonNull(loader.all().get("blockrain"),status);
             assert pack.min()==1&&pack.max()==16&&pack.version().equals("1.0.0");
+            boolean legacy=pack.hash().equalsIgnoreCase("3f3d136418aafc1973dbfbbb5a39f24aeba17fb6813bdbea852f41245400ada2")
+                ||pack.hash().equalsIgnoreCase("47774a2196040e506a94060224eadedfc15eeb2b8b6eb81bc40554a899cc7a80");
+            if(legacy)radii=new int[]{6,6,6,6,7,7,7,7,8,8,8,8,9,9,9,9};
             cases(pack);
             for(int n=1;n<=16;n++)for(int seed=0;seed<SEEDS;seed++)endurance(pack,n,seed);
             assert pairs>0;
             String trace=HexFormat.of().formatHex(schedule.digest());
-            assert trace.equals("4a938068095451d20812e2088a689af8f3107e012931254fe3b8afcde033854b"):"candidate-01 schedule changed: "+trace;
+            assert trace.equals(legacy?"3ecac3f9226aa56643633c6d6560b4b973dc2524935134c0cf95ca6593ae9a13":
+                "8aa1e5b080c47ec01fbe87f67dfcd7adb03d44ca375a49e70e87bdcc2c01b8bc"):trace;
             assert duplicateCells>0;
             System.out.println("schedule SHA256 "+trace+" duplicate cells="+duplicateCells);
-            for(var row:coverage)for(int i=1;i<5;i++)
-                assert row[i]*(FROM[i]-FROM[i-1])>row[i-1]*(FROM[i+1]-FROM[i]):Arrays.toString(row);
-            System.out.println("PASS "+pack.hash()+" batches="+batches+" peak="+peak+" skipped="+skipped+
+            System.out.println("pack "+pack.hash()+" batches="+batches+" peak="+peak+" skipped="+skipped+
                 " paired="+pairs+" maxGap="+longest);
-            for(int r=0;r<4;r++){
-                System.out.print("radius "+(r+6));
-                for(int i=0;i<5;i++)System.out.printf(Locale.ROOT," %.2f",coverage[r][i]*20.0/(r==0?3:4)/SEEDS/(FROM[i+1]-FROM[i]));
+            for(int r=0;r<=radii[15]-radii[0];r++){
+                System.out.print("radius "+(r+radii[0]));
+                for(int i=0;i<5;i++)System.out.printf(Locale.ROOT," %.2f",coverage[r][i]*20.0/runs[r]/(FROM[i+1]-FROM[i]));
                 System.out.println();
             }
+            for(var row:coverage)if(row[0]>0)for(int i=1;i<5;i++)
+                assert row[i]*(FROM[i]-FROM[i-1])>row[i-1]*(FROM[i+1]-FROM[i]):Arrays.toString(row);
+            System.out.println("PASS arena, schedule and outcomes");
         }finally{
             Files.deleteIfExists(zip);Files.deleteIfExists(packs);Files.deleteIfExists(root);
         }

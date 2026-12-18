@@ -8,8 +8,8 @@
       {"material": "pointed_dripstone", "weight": 5}
     ],
     "stages": [
-      {"from": 0, "label": "热身", "intervalTicks": 32, "warningTicks": 40, "descentTicks": 18, "percent": 5, "patterns": ["scatter"]},
-      {"from": 400, "label": "加速", "intervalTicks": 25, "warningTicks": 34, "descentTicks": 16, "percent": 6, "patterns": ["scatter", "line"]},
+      {"from": 0, "label": "热身", "intervalTicks": 32, "warningTicks": 40, "descentTicks": 18, "percent": 3, "patterns": ["scatter"]},
+      {"from": 400, "label": "加速", "intervalTicks": 25, "warningTicks": 34, "descentTicks": 16, "percent": 4, "patterns": ["scatter", "line"]},
       {"from": 900, "label": "密集", "intervalTicks": 20, "warningTicks": 29, "descentTicks": 14, "percent": 9, "patterns": ["scatter", "line", "sweep", "rectangle"]},
       {"from": 1500, "label": "极限", "intervalTicks": 16, "warningTicks": 20, "descentTicks": 11, "percent": 13, "patterns": ["scatter", "line", "sweep", "cross"]},
       {"from": 2400, "label": "决胜", "intervalTicks": 12, "warningTicks": 16, "descentTicks": 9, "percent": 15, "patterns": ["scatter", "line", "sweep"]}
