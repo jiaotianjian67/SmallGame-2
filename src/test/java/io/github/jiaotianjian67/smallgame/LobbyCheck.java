@@ -131,6 +131,15 @@ public final class LobbyCheck {
         var compact=Pages.readyCard(a,10);
         assert compact.title().endsWith(a.slot+"号房");
         assert compact.fields().size()==7&&compact.fields().stream().noneMatch(f->Set.of("area","hint").contains(f.id()));
+        for(int[] screen:new int[][]{{1280,720},{1920,1080},{2560,1440},{3440,1440},{3840,2160},{1080,1920},{854,480}}){
+            float base=PanelMetrics.zoom(screen[0],screen[1],1);
+            for(int scale=1;scale<=screen[1]/240&&scale<=screen[0]/320;scale++){
+                int w=screen[0]/scale,h=screen[1]/scale;
+                float zoom=PanelMetrics.zoom(w,h,scale);
+                assert Math.abs(zoom*scale-base)<.05;
+                assert 309*zoom<=w&&249*zoom<=h;
+            }
+        }
         assert PanelMetrics.sidebarWidth(320)==99;
         assert !PanelMetrics.wrapValue(15,65,99)&&PanelMetrics.wrapValue(15,67,99);
         assert Pages.hallButton(a.pack).action().equals("hall "+a.pack.id());

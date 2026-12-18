@@ -283,7 +283,8 @@ public final class Arenas {
             for(int i=1;i<=clear;i++)
                 if (!world.getBlockState(b.above(i)).isAir()) throw new IllegalStateException("场地净空不足 " + b);
         }
-        boolean advance(int budget) {
+        int firstPlacement;
+        boolean advance(int budget,int elapsed) {
             if (!live) throw new IllegalStateException("场地正在清理");
             if (built) return true;
             if (build==null) {
@@ -291,15 +292,18 @@ public final class Arenas {
                 int remaining=budget;
                 while(remaining-->0 && scan.hasNext()) inspect(scan.next());
                 if(scan.hasNext())return false;
+                firstPlacement=Math.min(elapsed,Arenas.PREPARE-1);
                 build=board.cells().entrySet().stream().sorted(Map.Entry.comparingByKey(
                     java.util.Comparator.comparingInt(Pos::y)
                         .thenComparingInt(p->Math.max(Math.abs(p.x()),Math.abs(p.z())))
                         .thenComparingInt(Pos::x).thenComparingInt(Pos::z))).iterator();
             }
             int cost=columnCost();
-            // Pace only placement. Inspection and rollback retain their original budgets.
-            if(build.hasNext())budget=Math.min(budget,placementBatch(board.cells().size())*cost);
-            while(budget>=cost && build.hasNext()) {
+            // Invisible rails consume spare capacity throughout the build, not after the last column.
+            int target=placementTarget(board.cells().size(),firstPlacement,elapsed);
+            int allowance=Math.min(budget,Math.max(0,target-placed.size())*cost);
+            budget-=allowance;
+            while(allowance>=cost && build.hasNext()) {
                 var entry=build.next();
                 Pos p=entry.getKey();
                 BlockPos b=at(p);
@@ -310,9 +314,8 @@ public final class Arenas {
                     throw new IllegalStateException("建场期间位置遭修改 "+b);
                 placed.addLast(p);
                 block(p,entry.getValue());
-                budget-=cost;
+                allowance-=cost;
             }
-            if(build.hasNext())return false;
             // The floor and its temporary collision ring share the same write allowance.
             while(budget-->0&&!rails.isEmpty()){
                 var pos=rails.removeFirst();
@@ -323,6 +326,7 @@ public final class Arenas {
                 installedRails.addLast(pos);
                 put(world,block,Blocks.BARRIER.defaultBlockState());
             }
+            if(build.hasNext())return false;
             built=rails.isEmpty();
             return built;
         }
@@ -610,7 +614,7 @@ public final class Arenas {
     }
 
     public boolean buildStep(String game,int slot,Board board,int budget) {
-        return buildStep(game,slot,board,null,Set.of(),budget);
+        return buildStep(game,slot,board,null,Set.of(),budget,Arenas.PREPARE);
     }
 
     private final TargetRules.Budget targetBudget=new TargetRules.Budget();
@@ -620,20 +624,25 @@ public final class Arenas {
         return new WolfTargets(field.world,field.center,match.layout,targetBudget,match.seats.size(),match.settings.perSeat());
     }
 
-    boolean buildStep(String game,int slot,Game match,int budget) {
-        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget);
+    boolean buildStep(String game,int slot,Game match,int budget,int elapsed) {
+        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget,elapsed);
     }
 
-    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget) {
+    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget,int elapsed) {
         if(budget<2)throw new IllegalArgumentException("建场预算不足");
         Room room=new Room(game,slot);
         if(!available(game))throw new IllegalStateException("场地未就绪");
         var field=games.computeIfAbsent(room,key->new FieldState(level(game),key.center(),board,cover,variants));
         if(field.board!=board)throw new IllegalStateException("场地已租用");
-        return field.advance(budget);
+        return field.advance(budget,elapsed);
     }
 
-    static int placementBatch(int columns){return Math.max(1,(columns+29)/30);}
+    static final int PREPARE=100;
+    static int placementTarget(int columns,int first,int elapsed){
+        if(elapsed>=Arenas.PREPARE)return columns;
+        if(elapsed<first||columns<2)return 0;
+        return 1+(columns-1)*(elapsed-first)/(Arenas.PREPARE-first);
+    }
 
     public void start(String game,int slot,Board board,List<ServerPlayer> players) {
         Room room = new Room(game,slot);

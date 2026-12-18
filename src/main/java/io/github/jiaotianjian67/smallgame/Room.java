@@ -39,7 +39,6 @@ final class Room {
     final Map<UUID,Long> offline=new HashMap<>();
     final Map<UUID,Foot> suspended=new HashMap<>();
     final Map<UUID,SpectatorView> spectators=new HashMap<>();
-    final Map<UUID,SpectatorView> construction=new HashMap<>();
     OpeningCamera opening;
     long countdown,start,returnAt;
     final Set<UUID> queuedReady=new HashSet<>();
@@ -269,7 +268,7 @@ final class Room {
     }
     void evaluate(long now){
         if(members.size()<minimum()||members.size()>maximum()||ready.size()!=members.size()||!offline.isEmpty())countdown=0;
-        else if(countdown==0)countdown=now+20L*pack.countdown();
+        else if(countdown==0)countdown=now+Arenas.PREPARE;
     }
     void remove(UUID id,long now){
         if(projection!=null)projection.detach(id);

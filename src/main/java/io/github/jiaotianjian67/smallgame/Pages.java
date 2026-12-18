@@ -165,7 +165,7 @@ final class Pages {
                     fields.add(new Field("min","至少",pack.min()+" 人","minecraft:player_head"));
                     fields.add(new Field("max","上限",pack.max()+" 人","minecraft:armor_stand"));
                     fields.add(new Field("ready","开局要求","全员在线并准备","minecraft:emerald"));
-                    fields.add(new Field("countdown","开局倒计时",pack.countdown()+" 秒","minecraft:clock"));
+                    fields.add(new Field("countdown","开局倒计时",Arenas.PREPARE/20+" 秒","minecraft:clock"));
                 }else fields.add(f("players","开局条件",pack.min()+"–"+pack.max()+" 人，全员准备"));
                 for(int i=1;i<=4;i++){
                     String key=pack.id()+":"+i;

@@ -22,6 +22,7 @@ function Test-Phases([string]$text,[string]$room,[string]$revision){
     if(!$Replay -or $text -match "SceneReady $key "){
         $build=[regex]::Match($text,"Construction $key tick=(\d+) columns=\d+ countdownEnd=(\d+)")
         $ready=[regex]::Match($text,"SceneReady $key tick=(\d+)")
+        if(!$Replay -and ($t-[long]$build.Groups[1].Value -ne 100 -or [long]$ready.Groups[1].Value -ne $t)){throw '单房未在第 100 tick 完成建场并进入运镜'}
         if(!$build.Success -or !$ready.Success -or $ready.Index -le $build.Index -or $ready.Index -ge $start.Index -or [long]$ready.Groups[1].Value -gt $t -or [long]$build.Groups[2].Value -gt $t){throw '未确认场地就绪与倒计时均先于运镜完成'}
     }
     if([long]$hold.Groups[1].Value -ne ($t+120) -or [long]$hold.Groups[2].Value -ne ($t+180) -or

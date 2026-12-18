@@ -15,14 +15,6 @@ final class SpectatorView {
     static final int DURATION=60;
     static final int SETTLEMENT=15*20;
 
-    static Shot construction(Api.Board board,int slot){
-        double radius=Math.max(7,Math.max(board.size()*.5,board.radius()+board.outerMargin()));
-        double top=board.cells().keySet().stream().mapToInt(Api.Pos::y).max().orElse(0);
-        double rise=Math.max(top+8,radius*2.1);
-        double back=radius*1.25;
-        return new Shot(new Vec3(512*slot+.5,161+rise,.5-back),0,
-            (float)Math.toDegrees(Math.atan2(rise,back)));
-    }
     record Shot(Vec3 eye,float yaw,float pitch){}
     private final long release;
     private final Shot shot;
@@ -91,7 +83,6 @@ final class SpectatorView {
         p.onUpdateAbilities();
     }
 
-    // Construction uses only the packet camera. Feet stay on the preparation platform.
     void attach(ServerPlayer p){
         var anchor=EntityType.BLOCK_DISPLAY.create(p.level(),EntitySpawnReason.COMMAND);
         if(anchor==null)throw new IllegalStateException("无法创建观战视角");

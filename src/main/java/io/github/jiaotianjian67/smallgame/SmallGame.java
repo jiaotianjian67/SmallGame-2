@@ -117,7 +117,7 @@ public final class SmallGame implements ModInitializer {
         Room r=live.seats.get(p.getUUID());
         if(r==null)return false;
         if(r.search!=null&&r.search.locked(p.getUUID()))return true;
-        if(r.opening!=null||lockedOnly&&r.construction.containsKey(p.getUUID()))return true;
+        if(r.opening!=null)return true;
         var view=r.spectators.get(p.getUUID());
         return view!=null&&(!lockedOnly||view.locked());
     }
@@ -887,8 +887,6 @@ final class Platform {
         if(r.search!=null&&p!=null)r.search.detach(p);
         if(r.supplies!=null)r.supplies.leave(id);
         if(r.opening!=null)r.opening.detach(p);
-        var preview=r.construction.remove(id);
-        if(preview!=null)preview.detach(p);
         var view=r.spectators.remove(id);
         if(view!=null)view.detach(p);
         if(p!=null && r.wolves!=null)r.wolves.reset(p);
@@ -1037,14 +1035,11 @@ final class Platform {
             if(r.countdown!=0&&!clearing.contains(r.key)){
                 r.begin(now);
                 r.building=true;
-                var shot=SpectatorView.construction(r.game.board(),r.slot);
+                r.countdown=now+Arenas.PREPARE;
                 for(UUID id:r.members.keySet()){
                     var p=Objects.requireNonNull(player(id));
                     session(p).report=null;
                     close(p);
-                    var preview=new SpectatorView(now,shot);
-                    r.construction.put(id,preview);
-                    preview.attach(p);
                 }
                 SmallGame.LOG.info("Construction {} tick={} columns={} countdownEnd={}",r.key,now,r.game.board().cells().size(),r.countdown);
                 terrain.addLast(r);update(r);
@@ -1192,16 +1187,22 @@ final class Platform {
     private void terrainStep(){
         int budget=1024-harvestWrites;
         harvestWrites=0;
-        if(budget<2)return;
-        Room r=terrain.pollFirst();
-        if(r==null)return;
+        int jobs=terrain.size();
+        for(int i=0;i<jobs&&budget>=3;i++){
+            Room job=terrain.removeFirst();
+            int share=Math.min(budget,Math.max(3,budget/(jobs-i)));
+            advanceTerrain(job,share);
+            budget-=share;
+        }
+    }
+    private void advanceTerrain(Room r,int budget){
         try{
             if(r.finished){
                 if(arenas.clearStep(r.pack.id(),r.slot,budget))clearing.remove(r.key);
                 else terrain.addLast(r);
                 return;
             }
-            if(!r.sceneReady&&arenas.buildStep(r.pack.id(),r.slot,r.game,budget)){
+            if(!r.sceneReady&&arenas.buildStep(r.pack.id(),r.slot,r.game,budget,(int)Math.min(Arenas.PREPARE,now-r.start))){
                 r.sceneReady=true;
                 SmallGame.LOG.info("SceneReady {} tick={}",r.key,now);
             }
@@ -1209,7 +1210,6 @@ final class Platform {
                 terrain.addLast(r);return;
             }
             var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
-            for(var p:players)r.construction.remove(p.getUUID()).detach(p);
             arenas.start(r.pack.id(),r.slot,r.game.board(),players);
             r.matchLevel=players.getFirst().level();
             r.countdown=now+OpeningCamera.ORBIT+OpeningCamera.HOLD;
@@ -1238,8 +1238,6 @@ final class Platform {
             if(p==null||r.offline.containsKey(id))continue;
             try{
                 if(r.opening!=null)r.opening.detach(p);
-                var preview=r.construction.remove(id);
-                if(preview!=null)preview.detach(p);
                 var view=r.spectators.remove(id);
                 if(view!=null)view.detach(p);
                 Session s=session(p);

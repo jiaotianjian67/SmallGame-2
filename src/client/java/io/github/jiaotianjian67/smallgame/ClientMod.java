@@ -146,6 +146,8 @@ public final class ClientMod implements ClientModInitializer {
                 else if(rebuild && mc.screen instanceof Panel p) p.update(navigation);
             } else if(mc.screen instanceof Panel p) {
                 if(rebuild) p.update(navigation);
+            } else if(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen){
+                request(Frames.CLOSED,"");visible=false;waiting=0;
             } else if(mc.screen instanceof LevelLoadingScreen) deferred=true;
             else mc.setScreen(new Panel());
         } catch(IOException ex) {
@@ -178,7 +180,13 @@ public final class ClientMod implements ClientModInitializer {
         if(!stack.isEmpty()) g.item(stack,x,y);
     }
     private static int guiScale(){return Minecraft.getInstance().getWindow().getGuiScale();}
-    private static float scale(){return guiScale()==1?1f:.75f;}
+    private static float zoom(){
+        var window=Minecraft.getInstance().getWindow();
+        return PanelMetrics.zoom(window.getGuiScaledWidth(),window.getGuiScaledHeight(),guiScale());
+    }
+    private static int canvasWidth(){return Math.round(Minecraft.getInstance().getWindow().getGuiScaledWidth()/zoom());}
+    private static int canvasHeight(){return Math.round(Minecraft.getInstance().getWindow().getGuiScaledHeight()/zoom());}
+    private static float scale(){return Math.max(.75f,1f/(guiScale()*zoom()));}
     private static int pixels(String s){return (int)Math.ceil(Minecraft.getInstance().font.width(s)*scale());}
     private static int units(int pixels){return Math.max(1,(int)(pixels/scale()));}
     private static void small(GuiGraphicsExtractor g,String s,int x,int y,int color){
@@ -270,14 +278,14 @@ public final class ClientMod implements ClientModInitializer {
         float opacity=1-exit;
         if(opacity<.03f)return;
         var font=Minecraft.getInstance().font;
-        int width=PanelMetrics.sidebarWidth(g.guiWidth());
+        int width=PanelMetrics.sidebarWidth(canvasWidth());
         int height=26;
         for(var f:fields){
             if(f.id().equals("sg_hall"))continue;
             boolean below=PanelMetrics.wrapValue(pixels(f.label()),pixels(f.value()),width);
             height+=13+(below?11*font.split(Component.literal(f.value()),units(width-14)).size():0);
         }
-        int x=g.guiWidth()-width-5+Math.round((width+6)*exit),y=Math.max(4,(g.guiHeight()-height)/2);
+        int x=canvasWidth()-width-5+Math.round((width+6)*exit),y=Math.max(4,(canvasHeight()-height)/2);
         card(g,x,y,width,height,fade(0xf6101d2c,opacity));
         card(g,x+2,y+2,width-4,18,fade(0xff1b3449,opacity));
         g.fill(x+4,y+6,x+6,y+16,fade(MINT,opacity));
@@ -297,6 +305,7 @@ public final class ClientMod implements ClientModInitializer {
     }
     private static void drawHud(GuiGraphicsExtractor g) {
         g.pose().pushMatrix();
+        g.pose().scale(zoom(),zoom());
         float slide=1-ease(opened,230);
         g.pose().translate(0,PanelMetrics.snap(-slide*6,guiScale()));
         try{drawHudContent(g);}finally{g.pose().popMatrix();}
@@ -327,14 +336,14 @@ public final class ClientMod implements ClientModInitializer {
             readyCard(g,view(),1-ease(opened,210));
             long left=view().deadline()-now();
             if(left>0){
-                int x=(g.guiWidth()-182)/2;
+                int x=(canvasWidth()-182)/2;
                 centered(g,"开局倒计时  "+((left+19)/20)+" 秒",x,1,182,10,TEXT);
                 timerLine(g,x,12,182,5,left,left<=60?GOLD:MINT);
             }
             return;
         }
-        int w=Math.min(220,g.guiWidth()-16);
-        int center=(g.guiWidth()-w)/2;
+        int w=Math.min(220,canvasWidth()-16);
+        int center=(canvasWidth()-w)/2;
         header(g,center,5,w);
         long grant=0;
         String notice="";
@@ -355,10 +364,10 @@ public final class ClientMod implements ClientModInitializer {
             else if(!notice.isEmpty())label(g,notice,center+offset,32,w-offset-6,GOLD);
             top=wrap?63:49;
         }
-        int rowW=Math.min(165,g.guiWidth()/2-25);
+        int rowW=Math.min(165,canvasWidth()/2-25);
         if(rowW<32) return;
-        int leftY=top,rightY=top,rightX=g.guiWidth()-rowW-5;
-        int bottom=g.guiHeight()-48;
+        int leftY=top,rightY=top,rightX=canvasWidth()-rowW-2;
+        int bottom=canvasHeight()-48;
         int rightCount=0;
         for(var f:view().fields()){
             if(Standings.contains(f)||"left".equals(f.region()))continue;
@@ -366,17 +375,13 @@ public final class ClientMod implements ClientModInitializer {
             rightCount++;
         }
         int available=bottom-top;
-        int slots=Math.min(available/15,Math.max(4,(available-rightCount*21)/15));
-        if(rowW>=100 && bottom-top>=30){
-            for(var f:Standings.visible(view().fields(),slots)){
-                rankRow(g,f,rightX,rightY,rowW);
-                rightY+=15;
-            }
-        }
+        int slots=Math.max(0,Math.min((available-6)/15,Math.max(4,(available-rightCount*21-6)/15)));
+        var ranks=Standings.visible(view().fields(),slots);
+        int rulesBottom=bottom-(ranks.isEmpty()?0:6+ranks.size()*15);
         for(var f:view().fields()) {
             if(Standings.contains(f))continue;
             if(grant>0&&(GrantClock.end(f)>0||f.id().equals("sg:notice")))continue;
-            boolean left="left".equals(f.region())||rightY+21>bottom;
+            boolean left="left".equals(f.region())||rightY+21>rulesBottom;
             int x=left?5:rightX, y=left?leftY:rightY;
             if(y+21>bottom) continue;
             card(g,x,y,rowW,20,0xd5112032);
@@ -388,10 +393,16 @@ public final class ClientMod implements ClientModInitializer {
             if(left) leftY+=21; else rightY+=21;
         }
         if(!view().buttons().isEmpty()) {
-            boolean left=rightY+14>bottom;
+            boolean left=rightY+14>rulesBottom;
             int y=left?leftY:rightY;
             if(y+14<=bottom) label(g,"["+actions.getTranslatedKeyMessage().getString()+"] 操作",
                 left?8:rightX+3,y+3,rowW-3,MINT);
+            if(!left)rightY+=14;
+        }
+        if(rightY>top)rightY+=6;
+        for(var f:ranks){
+            rankRow(g,f,rightX,rightY,rowW);
+            rightY+=15;
         }
     }
 
@@ -435,6 +446,7 @@ public final class ClientMod implements ClientModInitializer {
         private void drawTip(GuiGraphicsExtractor g){
             var tip=pendingTip;
             if(tip==null)return;
+            int width=canvasWidth(),height=canvasHeight();
             var lines=font.split(Component.literal(tip.text()),units(Math.min(182,width-20)));
             int tw=10;
             for(var line:lines)tw=Math.max(tw,10+(int)Math.ceil(font.width(line)*scale()));
@@ -608,6 +620,11 @@ public final class ClientMod implements ClientModInitializer {
                     case org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE -> {if(!digits.isEmpty())digits=digits.substring(0,digits.length()-1);}
                     case org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER,org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER -> {if(!digits.isEmpty())change(editing,Integer.parseInt(digits));}
                 }
+                return true;
+            }
+            if(minecraft.options.keyInventory.matches(e)&&minecraft.player!=null){
+                onClose();
+                minecraft.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player));
                 return true;
             }
             if(e.key()==org.lwjgl.glfw.GLFW.GLFW_KEY_TAB&&!controls.isEmpty()){
@@ -834,30 +851,31 @@ public final class ClientMod implements ClientModInitializer {
             centered(g,name,bx,top+1,bw,17,action==null?MUTED:hot?0xff102236:TEXT);
         }
         @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
+            double mx=e.x()/zoom(),my=e.y()/zoom();
             if(e.button()==0){
-                clicked=System.nanoTime();hitX=(int)e.x();hitY=(int)e.y();
-                if(editing>=0&&!controls.get(input[editing]).contains(e.x(),e.y())){
+                clicked=System.nanoTime();hitX=(int)mx;hitY=(int)my;
+                if(editing>=0&&!controls.get(input[editing]).contains(mx,my)){
                     if(!digits.isEmpty()&&allowed(limitAction(editing,Integer.parseInt(digits)))&&Integer.parseInt(digits)!=limits[editing]){
                         change(editing,Integer.parseInt(digits));return true;
                     }
                     editing=-1;
                 }
                 focus=-1;
-                for(var control:controls)if(control.contains(e.x(),e.y())){
+                for(var control:controls)if(control.contains(mx,my)){
                     if(control.action()!=null)control.action().run();
                     return true;
                 }
             }
-            if((listing||directory)&&e.button()==0&&inside(e.x(),e.y())){
+            if((listing||directory)&&e.button()==0&&inside(mx,my)){
                 int right=listX+listW;
-                if(e.x()>=right-9){wheelAt=0;return listScroll.press(e.y()-listY);}
+                if(mx>=right-9){wheelAt=0;return listScroll.press(my-listY);}
                 if(directory){
-                    int i=(int)(e.y()-listY+listScroll.position())/rowHeight;
+                    int i=(int)(my-listY+listScroll.position())/rowHeight;
                     if(i>=0&&i<total){var b=option(view().fields().get(i));if(b!=null)choose(b.action());}
-                }else if(!players&&e.x()>=listX){
-                    int i=(int)((e.y()-listY+listScroll.position())/rowHeight);
+                }else if(!players&&mx>=listX){
+                    int i=(int)((my-listY+listScroll.position())/rowHeight);
                     int index=first+i-windowStart;
-                    if(index>=first&&index<view().fields().size()&&onAction(e.x(),e.y(),listY+i*rowHeight-listScroll.position())){
+                    if(index>=first&&index<view().fields().size()&&onAction(mx,my,listY+i*rowHeight-listScroll.position())){
                         var option=option(view().fields().get(index));
                         if(option!=null)choose(option.action());
                     }
@@ -867,7 +885,7 @@ public final class ClientMod implements ClientModInitializer {
             return super.mouseClicked(e,twice);
         }
         @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy){
-            if((listing||directory)&&e.button()==0&&listScroll.drag(e.y()-listY))return true;
+            if((listing||directory)&&e.button()==0&&listScroll.drag((e.y()/zoom())-listY))return true;
             return super.mouseDragged(e,dx,dy);
         }
         @Override public boolean mouseReleased(MouseButtonEvent e){
@@ -877,6 +895,7 @@ public final class ClientMod implements ClientModInitializer {
         @Override protected void init() {
             if(base==null) return;
             controls.clear();focus=-1;editing=-1;
+            int width=canvasWidth(),height=canvasHeight();
             w=Math.min(297,width-12); h=Math.min(237,height-12);
             if(view().page().equals("detail")&&!view().fields().isEmpty()){
                 int lines=font.split(Component.literal(view().fields().getFirst().value()),units((w-24)*36/100-4)).size();
@@ -918,6 +937,7 @@ public final class ClientMod implements ClientModInitializer {
         @Override public boolean mouseScrolled(double mouseX,double mouseY,double dx,double dy) {
             if(base==null) return false;
             if(listing||directory){
+                mouseX/=zoom();mouseY/=zoom();
                 if(!inside(mouseX,mouseY))return false;
                 if(mouseX<listX)return false;
                 animateScroll();
@@ -931,6 +951,13 @@ public final class ClientMod implements ClientModInitializer {
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta) {
             if(base==null) return;
+            float factor=zoom();
+            g.pose().pushMatrix();
+            g.pose().scale(factor,factor);
+            try{drawCanvas(g,(int)Math.floor(mx/factor),(int)Math.floor(my/factor));}
+            finally{g.pose().popMatrix();}
+        }
+        private void drawCanvas(GuiGraphicsExtractor g,int mx,int my){
             animateScroll();
             if(exitingCard!=null){
                 float exit=ease(exitingAt,215);

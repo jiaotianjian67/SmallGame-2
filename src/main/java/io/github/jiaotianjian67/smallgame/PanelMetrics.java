@@ -2,6 +2,12 @@ package io.github.jiaotianjian67.smallgame;
 
 /** Coordinates are logical GUI units. Round once, at the final physical pixel. */
 final class PanelMetrics {
+    // Convert GUI units to the same design canvas across Minecraft GUI scales.
+    static float zoom(int width,int height,int gui){
+        float fit=Math.min(width/600f,height/338f);
+        float min=1f/gui;
+        return Math.min(Math.min(width/320f,height/252f),Math.max(min,fit));
+    }
     static float snap(float value,int scale){
         return Math.round(value*scale)/(float)scale;
     }

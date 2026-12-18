@@ -19,9 +19,14 @@ public final class ReportCheck {
             assert view.held(69)&&!view.held(70);
             var board=r.game.board();
             assert SpectatorView.SETTLEMENT==300;
-            var build=SpectatorView.construction(board,1);
-            assert build.eye().y>161&&build.pitch()>0&&build.pitch()<=90;
-            assert Arenas.placementBatch(8173)==273&&Arenas.placementBatch(289)==10;
+            for(int n:new int[]{1,49,113,361,4782,8173})for(int first:new int[]{0,8,25}){
+                int prev=0;
+                for(int tick=0;tick<=100;tick++){
+                    int goal=Arenas.placementTarget(n,first,tick);
+                    assert goal>=prev&&goal<=n&&(goal==n)==(tick==100);
+                    prev=goal;
+                }
+            }
             var next=r.nextRound(pack);
             assert next.match!=r.match&&next.members.isEmpty()&&next.game==null&&next.ready.isEmpty();
             assert next.minimum()==r.minimum()&&next.maximum()==r.maximum()&&next.modeLabel().equals(r.modeLabel());
