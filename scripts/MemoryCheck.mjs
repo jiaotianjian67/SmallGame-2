@@ -7,7 +7,7 @@ export function preserve(before,after){
         const sections=new Map();
         let section;
         for(const line of text.split(/\r?\n/)){
-            if(/^# 0\.1\.0-rc\.\d+\b/.test(line)){
+            if(/^# \d+\.\d+\.\d+-(?:dev|beta|rc)\.\d+\b/.test(line)){
                 section=line.trim();
                 if(!sections.has(section))sections.set(section,[]);
             }
@@ -37,8 +37,16 @@ function main(){
     const list=git('ls-tree','--name-only','HEAD');
     const get=f=>list.split('\n').includes(f)?git('show','HEAD:'+f):'';
     const count=preserve(get('HANDOFF.md')+'\n'+get('HANDOFF_HISTORY.md'),documents);
-    for(let n=1;n<=Number(version.split('.').at(-1));n++){
-        assert(documents.split('\n').some(l=>l.startsWith('# 0.1.0-rc.'+n+' ')),'版本断档 rc.'+n);
+    const tracks=new Map();
+    for(const [,prefix,number] of documents.matchAll(/^# (\d+\.\d+\.\d+-(?:dev|beta|rc)\.)(\d+) /gm)){
+        if(!tracks.has(prefix))tracks.set(prefix,new Set());
+        tracks.get(prefix).add(Number(number));
+    }
+    for(const [prefix,numbers] of tracks){
+        // Older side-branch experiments are preserved verbatim, not a release sequence.
+        if(!prefix.endsWith('-rc.')&&!version.startsWith(prefix))continue;
+        assert.equal(numbers.size,Math.max(...numbers),prefix+' 版本断档');
+        assert(!numbers.has(0),prefix+' 不能从 0 开始');
     }
     for(const f of ['DECISIONS.md','AGENTS.md','API_REGISTRY.md','CONTRIBUTING.md','HANDOFF.md']){
         const changes=git('diff','-U0','HEAD','--',f).split('\n')

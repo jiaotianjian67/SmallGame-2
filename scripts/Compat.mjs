@@ -1,7 +1,7 @@
 // Build output first on the classpath, no world writes. Cache only explicit offline reuse.
 import {copyFileSync,existsSync,mkdirSync,readFileSync,readdirSync,statSync} from 'node:fs';
 import {delimiter,resolve,join} from 'node:path';
-import {hash,read,save} from './Shared.mjs';
+import {git,hash,read,save} from './Shared.mjs';
 import assert from 'node:assert/strict';
 
 export function compatibility({version,args,step,dir}){
@@ -22,7 +22,9 @@ export function compatibility({version,args,step,dir}){
         '只有开发版可显式对照一个 0.1.0-rc.N');
     args=args.filter(a=>!override.includes(a));
     const previous=override.length?override[0].slice('--previous='.length):version.replace(/\d+$/,n=>String(+n-1));
-    const sources=['dist/'+previous,'.local/server/world/smallgame/packs',...args.filter(a=>a!=='--reuse')];
+    // Development worktrees use read-only originals from the registered primary worktree.
+    const originals=override.length?resolve(git('rev-parse','--path-format=absolute','--git-common-dir'),'..'):resolve('.');
+    const sources=[join(originals,'dist',previous),join(originals,'.local/server/world/smallgame/packs'),...args.filter(a=>a!=='--reuse')];
     const results=[];
     for(const [index,path] of sources.entries()){
         const names=readdirSync(path).filter(n=>/\.zip$/i.test(n)).sort();

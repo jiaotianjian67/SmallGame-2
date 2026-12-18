@@ -17,6 +17,9 @@ const ps=(args,cwd=root)=>execFileSync('pwsh',['-NoProfile','-File',...args],{cw
 test('history preserves order and pending lines',()=>{
     const text='# 0.1.0-rc.1 · baseline\n原句\n待验';
     assert.equal(preserve(text,text+'\n复测通过'),1);
+    const dev='# 0.2.0-dev.1 · 场地租用\n待验';
+    assert.throws(()=>preserve(dev,dev.replace('待验','已验')));
+    assert.equal(preserve(text,dev+'\n'+text),2);
     assert.throws(()=>preserve(text,text.replace('待验','已验')));
     assert.throws(()=>preserve(text,text.replace('原句\n待验','待验\n原句')));
 });
@@ -62,16 +65,23 @@ test('live and release are inert by default; synthetic timeline validates exact 
     }
 });
 test('archive repeats unchanged and rejects a tampered input',()=>{
-    const version=read('build.gradle').match(/^version\s*=\s*'([^']+)'/m)[1];
+    const primary=join(git('rev-parse','--path-format=absolute','--git-common-dir'),'..');
+    const version=read(join(primary,'build.gradle')).match(/^version\s*=\s*'([^']+)'/m)[1];
     const dir=join(root,'dist',version);
-    for(const f of ['build.gradle','CHANGELOG.md','scripts/Deliver.ps1'])cpSync(f,join(root,f));
-    const source='dist/'+version;
+    // Only the isolated fixture may be changed. Its release metadata must match the archived JAR.
+    for(const f of ['build.gradle','CHANGELOG.md','API_REGISTRY.md','scripts/Interfaces.csv',
+        'src/main/java/io/github/jiaotianjian67/smallgame/Schema.java','.local/winter28'])
+        cpSync(join(primary,f),join(root,f),{recursive:true});
+    for(const f of ['scripts/Deliver.ps1','scripts/Interfaces.ps1'])cpSync(f,join(root,f));
+    const source=join(primary,'dist',version);
     cpSync(source,dir,{recursive:true});
     const pack=()=>ps(['scripts/Deliver.ps1','-PackageOnly']);
     pack();
     const archive=join(root,'dist','SmallGame-'+version+'-update.zip');
+    const full=join(root,'dist','SmallGame-'+version+'-full-winter-hub.zip');
+    const original=readFileSync(full);
     const bytes=readFileSync(archive);
-    pack();assert.deepEqual(readFileSync(archive),bytes);
+    pack();assert.deepEqual(readFileSync(archive),bytes);assert.deepEqual(readFileSync(full),original);
     for(const f of ['Update-Local.ps1','FixedServer.ps1'])cpSync('scripts/'+f,join(root,'scripts',f));
     mkdirSync(join(root,'.local/server'),{recursive:true});
     writeFileSync(join(root,'.local/server/server.properties'),'server-ip=127.0.0.1\nserver-port=25585\nlevel-name=world\n');
@@ -81,5 +91,5 @@ test('archive repeats unchanged and rejects a tampered input',()=>{
     assert.throws(()=>ps(['scripts/Deliver.ps1']),/原服包/);
     assert.equal(read(join(local,'unauthorized.zip')),'fixture');
     appendFileSync(join(dir,'smallgame-'+version+'.jar'),'test');
-    assert.throws(pack);assert.deepEqual(readFileSync(archive),bytes);
+    assert.throws(pack);assert.deepEqual(readFileSync(archive),bytes);assert.deepEqual(readFileSync(full),original);
 });

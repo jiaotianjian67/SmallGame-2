@@ -31,6 +31,7 @@ public final class Arenas {
     private final Map<String,Integer> ids = new TreeMap<>();
     private final Set<String> prepared = new HashSet<>();
     private Set<String> requested = Set.of();
+    private final ArenaLeases<ResourceKey<net.minecraft.world.level.Level>> leases=new ArenaLeases<>();
     private final Map<Room,FieldState> games = new HashMap<>();
     private final Map<UUID,Snapshot> saved = new HashMap<>();
     private final Map<UUID,Room> waiting = new HashMap<>();
@@ -186,6 +187,7 @@ public final class Arenas {
 
     private static final class FieldState implements Effects,BuildLedger.World {
         final ServerLevel world;
+        final ArenaLeases.Lease<ResourceKey<net.minecraft.world.level.Level>> lease;
         final BlockPos center;
         final Map<Pos,BlockState> originals = new LinkedHashMap<>();
         final Map<Pos,BlockState> supports = new HashMap<>();
@@ -209,7 +211,9 @@ public final class Arenas {
         int areaIndex;
         boolean live = true, built;
 
-        FieldState(ServerLevel world, BlockPos center, Board board, Cover cover,Set<String> variants) {
+        FieldState(ServerLevel world, BlockPos center, Board board, Cover cover,Set<String> variants,
+                   ArenaLeases.Lease<ResourceKey<net.minecraft.world.level.Level>> lease) {
+            this.lease=lease;
             this.cover=cover;
             support=(cover==null?Blocks.TNT:Blocks.SNOW_BLOCK).defaultBlockState();
             this.world = world;
@@ -671,7 +675,19 @@ public final class Arenas {
         if(budget<2)throw new IllegalArgumentException("建场预算不足");
         Room room=new Room(game,slot);
         if(!available(game))throw new IllegalStateException("场地未就绪");
-        var field=games.computeIfAbsent(room,key->new FieldState(level(game),key.center(),board,cover,variants));
+        var field=games.computeIfAbsent(room,key->{
+            var world=level(game);
+            var origin=key.center();
+            int x=origin.getX(),z=origin.getZ();
+            var lease=leases.acquire(new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128));
+            try{
+                return new FieldState(world,origin,board,cover,variants,lease);
+            }catch(RuntimeException failure){
+                // The constructor only validates. Later build failures must keep the lease through cleanup.
+                leases.release(lease);
+                throw failure;
+            }
+        });
         if(field.board!=board)throw new IllegalStateException("场地已租用");
         return field.advance(budget,elapsed);
     }
@@ -819,6 +835,7 @@ public final class Arenas {
         FieldState field = games.get(room);
         if (field == null) return true;
         if(!field.clean(budget))return false;
+        leases.release(field.lease);
         games.remove(room);
         return true;
     }
