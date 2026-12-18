@@ -73,7 +73,7 @@ final class CaptureRound {
 
     CaptureRound(int seats,int duration,int cooldown,double reach) {
         if(seats<1 || seats>16 || duration<1 || duration>72000 || cooldown<0 || cooldown>40
-                || !Double.isFinite(reach) || reach<0.5 || reach>3)
+                || !Double.isFinite(reach) || reach<0.5 || reach>4)
             throw new IllegalArgumentException("targets.capture 参数越界");
         ready=new int[seats];
         this.duration=duration;
@@ -92,7 +92,7 @@ final class CaptureRound {
         targets.values().removeIf(t->t.expiry<=tick);
         var sorted=inputs.stream().filter(r->r.seat>=0 && r.seat<ready.length && present.contains(r.seat)
                 && ready[r.seat]<=tick && r.empty && r.visible && r.button!=null && r.distance>=0
-                && r.distance<=(r.button==Button.NET || r.button==Button.EXTENDED?3:reach) && targets.containsKey(r.target))
+                && r.distance<=(r.button==Button.NET?3:r.button==Button.EXTENDED?Math.max(3,reach):reach) && targets.containsKey(r.target))
                 .sorted(Comparator.comparingDouble(Request::distance)
                         .thenComparingInt(r->Math.floorMod(r.seat-priority,ready.length))
                         .thenComparing(Request::target)).toList();

@@ -74,16 +74,29 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     }
     void prepare(TargetMatch targets,int tick,Collection<ServerPlayer> players){
         thread();
+        for(var player:online.values())if(!players.contains(player))reset(player);
         match=targets;
         now=tick;
         match.tools.area=this;
         bursts=0;
         removed.clear();
         online.clear();
-        for(var player:players)online.put(match.seats.indexOf(player.getUUID()),player);
+        for(var player:players){
+            online.put(match.seats.indexOf(player.getUUID()),player);
+            if(match.settings.reachTenths()>30&&extended.add(player))
+                HolderDisplay.reach(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE),match.settings.reachTenths());
+        }
         for(var player:List.copyOf(modified.keySet()))if(!players.contains(player))reset(player);
     }
+    private final Set<ServerPlayer> extended=new HashSet<>();
+    private final TargetBoxes boxes=new TargetBoxes();
+    UUID resolve(ServerPlayer player,int entityId){
+        var actual=level.getEntity(entityId);
+        return actual==null?boxes.resolve(player,entityId):actual.getUUID();
+    }
     void reset(ServerPlayer player){
+        boxes.detach(player);
+        if(extended.remove(player))HolderDisplay.reach(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE),0);
         for(var o:owned.values())o.entity.mark(player,false);
         clearSpeed(player);
     }
@@ -159,20 +172,31 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
                 .map(p->new Pos(p.getX(),0,p.getZ())).toList();
         var busy=new HashSet<>(threats);
         for(var o:owned.values())busy.add(local(o.entity));
+        routes=8;
         for(var o:owned.values()){
             boolean held=frozen.containsKey(o.entity.getUUID());
             if(o.flight!=null&&o.flight.airborne){
                 advanceJump(o,held);
                 busy.add(local(o.entity));
             }else if(!held)walk(o,busy,threats);
+            if(match.settings.pickPercent()>100)boxes.sync(o.entity,match.settings.pickPercent(),players,o.entity.tracking);
         }
     }
+    private int routes;
     private static final class Flight {
+        final Random jumps;
+        int nextHop;
+        boolean hop(int tick){
+            if(nextHop>tick)return false;
+            boolean due=nextHop!=0;
+            nextHop=tick+40+jumps.nextInt(51);
+            return due;
+        }
         final TargetRules.Pace pace;
         boolean airborne;
         int start;
         Vec3 origin,travel;
-        Flight(long seed){pace=new TargetRules.Pace(seed);}
+        Flight(long seed){pace=new TargetRules.Pace(seed);jumps=new Random(seed);}
     }
     private record Owned(TemporaryWolf entity,int until,double speed,TargetRules.Walk path,Flight flight) {}
     private boolean jump(Owned o,Vec3 travel){
@@ -279,7 +303,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         }
         if(!level.addFreshEntity(w)) return null;
         owned.put(w.getUUID(),new Owned(w,expiry,0.16*request.speedPercent()/100.0,new TargetRules.Walk(w.getUUID().getLeastSignificantBits()),
-            request.agile()?new Flight(w.getUUID().getMostSignificantBits()):null));
+            request.agile()||match!=null&&match.settings.wander()?new Flight(w.getUUID().getMostSignificantBits()):null));
         spawned++;
         return w.getUUID();
     }
@@ -300,7 +324,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
             }
             near=true;
             if(d2<=10&&!aimed&&now>=path.nextRoll){
-                var ray=aim(entry.getKey(),p,w.getUUID(),CaptureRound.Button.ATTACK);
+                var ray=aim(entry.getKey(),p,w.getUUID(),CaptureRound.Button.ATTACK,false);
                 aimed=ray!=null&&ray.visible();
             }
         }
@@ -309,7 +333,12 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         else evade=path.dodge(now,aimed);
         if(evade&&o.flight!=null)path.goal=null;
         if(path.goal==null||now>=path.until||lure!=null){
-            path.choose(w.getBbWidth()>1?layout.wide:layout.roads,here,busy,threats,lure);
+            if(match.settings.wander()&&routes==0){
+                if(path.goal==null||lure!=null)return;
+            }else{
+                routes--;
+                path.choose(w.getBbWidth()>1?layout.wide:layout.roads,here,busy,threats,lure,match.settings.wander());
+            }
             path.until=now+18;
         }
         var goal=path.goal;
@@ -328,7 +357,8 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         float yaw=(float)Math.toDegrees(Math.atan2(-dx,dz));
         w.setYRot(net.minecraft.util.Mth.approachDegrees(w.getYRot(),yaw,40));
         w.setYHeadRot(w.getYRot());w.setYBodyRot(w.getYRot());
-        if(evade&&o.flight!=null&&jump(o,delta.scale(Math.min(6,length/step)))){
+        boolean hop=match.settings.wander()&&o.flight!=null&&lure==null&&o.flight.hop(now);
+        if((evade||hop)&&o.flight!=null&&jump(o,delta.scale(Math.min(6,length/step)))){
             busy.add(goal);
             return;
         }
@@ -337,14 +367,21 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         if(step>=length)path.goal=null;
     }
     CaptureRound.Request aim(int seat,ServerPlayer player,UUID id,CaptureRound.Button button) {
+        return aim(seat,player,id,button,true);
+    }
+    private CaptureRound.Request aim(int seat,ServerPlayer player,UUID id,CaptureRound.Button button,boolean capture) {
         thread();
         Owned o=owned.get(id);
         if(o==null || !o.entity.isAlive() || o.entity.level()!=level || player.level()!=level
                 || !player.isAlive() || player.isSpectator() || !player.getMainHandItem().isEmpty()) return null;
         var eye=player.getEyePosition();
         var box=o.entity.getBoundingBox();
-        var hit=box.contains(eye)?eye:box.clip(eye,eye.add(player.getViewVector(1).scale(3))).orElse(null);
-        if(hit==null) return null;
+        double range=capture?Math.max(3,match.settings.reachTenths()/10.0):3;
+        if(capture)box=TargetBoxes.expand(box,match.settings.pickPercent());
+        var hit=box.contains(eye)?eye:box.clip(eye,eye.add(player.getViewVector(1).scale(range+1e-6))).orElse(null);
+        if(hit==null||eye.distanceTo(hit)>range)return null;
+        if(capture&&match.settings.pickPercent()>100&&level.clip(new ClipContext(eye,o.entity.getBoundingBox().getCenter(),
+                ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,player)).getType()!=HitResult.Type.MISS)return null;
         var ray=level.clip(new ClipContext(eye,hit,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,player));
         return new CaptureRound.Request(seat,id,button,true,ray.getType()==HitResult.Type.MISS,eye.distanceTo(hit));
     }
@@ -352,6 +389,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         thread();
         Owned o=owned.remove(id);
         if(o==null) return false;
+        boxes.remove(id);
         removed.put(id,o.entity.position());
         o.entity.clearMarks();
         o.entity.discard();
@@ -361,6 +399,8 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         thread();
         if(closed) return;
         for(var p:List.copyOf(modified.keySet()))reset(p);
+        for(var p:List.copyOf(extended))reset(p);
+        boxes.clear();
         if(match!=null)match.tools.area=null;
         online.clear();removed.clear();frozen.clear();
         for(Owned o:owned.values()){o.entity.clearMarks();o.entity.discard();}

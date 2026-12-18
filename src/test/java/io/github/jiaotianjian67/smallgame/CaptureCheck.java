@@ -13,6 +13,21 @@ public final class CaptureCheck {
         b.release(64);
         b.reserve(64);
         var layout=new EnclosedLayout(11,3,List.of(new EnclosedLayout.Rect(3,3,7,7,4)),List.of(new Pos(0,0,0)));
+        var wandering=new TargetRules.Walk(24);
+        int angled=0;
+        Pos here=new Pos(0,0,0);
+        for(int k=0;k<200;k++){
+            Pos goal=wandering.choose(layout.roads,here,Set.of(),List.of(),null,true);
+            assert layout.roads.contains(goal);
+            if(goal.x()!=here.x()&&goal.z()!=here.z())angled++;
+            here=goal;
+        }
+        assert angled>20;
+        var extended=new CaptureRound(1,1800,0,4);
+        UUID target=UUID.randomUUID();
+        extended.register(target,1,20);
+        assert extended.step(0,Set.of(0),List.of(new Request(0,target,Button.ATTACK,true,true,4.001)),x->true).isEmpty();
+        assert extended.step(1,Set.of(0),List.of(new Request(0,target,Button.EXTENDED,true,true,4)),x->true).size()==1;
         var walk=new TargetRules.Walk(42);
         var cell=new Pos(0,0,0);
         var visited=new java.util.HashSet<Pos>();

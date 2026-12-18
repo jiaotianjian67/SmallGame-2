@@ -168,12 +168,14 @@ public final class SmallGame implements ModInitializer {
         if(live==null)return false;
         Room r=live.seats.get(player.getUUID());
         if(r==null || r.wolves==null)return false;
-        var entity=player.level().getEntity(entityId);
-        if(entity==null || !r.wolves.present(entity.getUUID()))return false;
+        UUID target=r.wolves.resolve(player,entityId);
+        if(target==null || !r.wolves.present(target))return false;
         if(mainHand && r.game.alive(player.getUUID()) && !r.game.done()){
             var targets=r.game.targets;
             int seat=targets.seats.indexOf(player.getUUID());
-            if(seat>=0)targets.offer(r.wolves.aim(seat,player,entity.getUUID(),
+            int slot=player.getInventory().getSelectedSlot();
+            if(slot==8||seat>=0&&slot==7&&targets.tools.held[seat]!=null)return false;
+            if(seat>=0&&player.containerMenu==player.inventoryMenu)targets.offer(r.wolves.aim(seat,player,target,
                     attack?CaptureRound.Button.ATTACK:CaptureRound.Button.INTERACT));
         }
         return true;

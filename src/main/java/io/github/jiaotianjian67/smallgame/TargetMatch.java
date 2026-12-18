@@ -12,7 +12,7 @@ final class TargetMatch {
             this(name,weight,life,hits,points,baby,speed,rare,perHit,scale,effect,tag,false,-1);
         }
     }
-    record Settings(int perSeat,int interval,int cooldown,int duration,List<Template> templates,String grouping,int rushTicks,int rushInterval,int eventInterval,int eventTicks,List<String> events){}
+    record Settings(int perSeat,int interval,int cooldown,int duration,List<Template> templates,String grouping,int rushTicks,int rushInterval,int eventInterval,int eventTicks,List<String> events,int reachTenths,int pickPercent,boolean wander){}
     static Settings parse(JsonObject rules){
         return parse(rules,rules.getAsJsonObject("targets"));
     }
@@ -29,7 +29,7 @@ final class TargetMatch {
         return obj.get(key).getAsBoolean();
     }
     static Settings parse(JsonObject rules,JsonObject spec){
-        keys(spec,"entity perSeat interval cooldown templates grouping rushTicks rushInterval eventInterval eventTicks events");
+        keys(spec,"entity perSeat interval cooldown templates grouping rushTicks rushInterval eventInterval eventTicks events reachTenths pickPercent wander");
         check(str(spec,"entity").equals("minecraft:wolf"),"仅支持受控狼");
         var end=rules.getAsJsonObject("end");
         check(str(end,"type").equals("survival"),"捕捉需设置比赛时限");
@@ -77,7 +77,9 @@ final class TargetMatch {
         return new Settings(exact(spec,"perSeat",1,64),exact(spec,"interval",5,200),
                 exact(spec,"cooldown",0,40),duration,List.copyOf(list),group,rush,
                 rush==0?0:exact(spec,"rushInterval",5,200),interval,
-                events.isEmpty()?0:exact(spec,"eventTicks",1,interval),List.copyOf(events));
+                events.isEmpty()?0:exact(spec,"eventTicks",1,interval),List.copyOf(events),
+                spec.has("reachTenths")?exact(spec,"reachTenths",5,40):20,
+                spec.has("pickPercent")?exact(spec,"pickPercent",100,200):100,flag(spec,"wander"));
     }
     final Settings settings;
     final EnclosedLayout layout;
@@ -128,7 +130,7 @@ final class TargetMatch {
         contributions=new int[seats.size()];
         captures=new int[seats.size()];
         for(int i=0;i<seats.size();i++)categories.add(new LinkedHashMap<>());
-        round=new CaptureRound(seats.size(),settings.duration,settings.cooldown,2);
+        round=new CaptureRound(seats.size(),settings.duration,settings.cooldown,settings.reachTenths/10.0);
     }
     void offer(CaptureRound.Request r){
         if(r!=null && pending.size()<48 && pending.stream().filter(x->x.seat()==r.seat()).count()<3)pending.add(r);

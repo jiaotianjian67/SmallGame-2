@@ -45,11 +45,25 @@ final class TargetRules {
             return true;
         }
         Pos choose(Set<Pos> roads,Pos here,Set<Pos> busy,List<Pos> threats,Pos lure){
+            return choose(roads,here,busy,threats,lure,false);
+        }
+        Pos choose(Set<Pos> roads,Pos here,Set<Pos> busy,List<Pos> threats,Pos lure,boolean wander){
             double best=-Double.MAX_VALUE;
             Pos result=here;
-            for(int i=0;i<4;i++){
-                var q=new Pos(here.x()+(i==0?1:i==1?-1:0),0,here.z()+(i==2?1:i==3?-1:0));
+            for(int i=0;i<(wander?16:4);i++){
+                int dx=i<4?(i==0?1:i==1?-1:0):random.nextInt(7)-3;
+                int dz=i<4?(i==2?1:i==3?-1:0):random.nextInt(7)-3;
+                if(dx==0&&dz==0)continue;
+                var q=new Pos(here.x()+dx,0,here.z()+dz);
                 if(!roads.contains(q))continue;
+                if(i>=4){
+                    boolean clear=true;
+                    // Short segments only. Check both shoulders of diagonal turns.
+                    for(int x=Math.min(0,dx);x<=Math.max(0,dx);x++)
+                        for(int z=Math.min(0,dz);z<=Math.max(0,dz);z++)
+                            if(!roads.contains(new Pos(here.x()+x,0,here.z()+z)))clear=false;
+                    if(!clear)continue;
+                }
                 double score=random.nextDouble()*1.6;
                 if(q.equals(blocked))score-=30;
                 if(busy.contains(q))score-=10;
