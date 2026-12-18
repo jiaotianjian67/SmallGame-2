@@ -165,6 +165,18 @@ public class PaintCheck {
                 if(tick%20==0)assert Arrays.stream(t.scores).sum()==t.owners.size();
             }
             assert game.done() && tools.drops.isEmpty() && tools.held.isEmpty() && tools.ready.isEmpty();
+            boolean ice=false;
+            for(int seed=0;seed<96;seed++){
+                var sample=new Game(pack,seats.subList(0,4),0,seed,mode);
+                sample.tick(400,feet,sink);
+                if(sample.territory.tools.event!=AreaTools.Event.ICE)continue;
+                assert tools.winter && field(sample,a,"event").equals("冰面");
+                ice=true;
+                sample.tick(520,feet,sink);
+                assert sample.territory.tools.event==AreaTools.Event.NONE;
+                break;
+            }
+            assert ice==tools.winter;
             for(var tool:AreaTools.Tool.values()){
                 var trial=new Game(pack,seats.subList(0,4),0,82,mode);
                 var board=trial.territory;
@@ -172,6 +184,12 @@ public class PaintCheck {
                 assert board.offer(b,center,1);
                 trial.tick(1,feet,sink);
                 kit.held.put(a,tool);
+                // Supply only the validated path, not a simulated world or raycast.
+                if(tool==AreaTools.Tool.DASH||tool==AreaTools.Tool.SHOT){
+                    assert !kit.use(a) && kit.held.get(a)==tool;
+                    kit.paths.put(a,new AreaTools.Path(List.of(new Pos(1,0,0),new Pos(2,0,0),
+                        new Pos(3,0,0)),tool==AreaTools.Tool.SHOT?4:0));
+                }
                 assert kit.use(a);
                 trial.tick(2,feet,sink);
                 assert !kit.held.containsKey(a) && kit.ready.get(a)==42;
@@ -179,6 +197,16 @@ public class PaintCheck {
                 assert board.offer(a,new Pos(5,0,0),25);
                 trial.tick(3,feet,sink);
                 switch(tool){
+                    case SHOT -> {
+                        assert kit.airborne.containsKey(a)&&board.points(a)==1;
+                        trial.tick(4,feet,sink);
+                        assert kit.airborne.isEmpty()&&board.points(a)==10;
+                        assert !board.owners.containsKey(new Pos(1,0,0));
+                    }
+                    case DASH -> {
+                        assert board.points(a)==4&&kit.paths.isEmpty();
+                        for(int x=1;x<=3;x++)assert board.owners.get(new Pos(x,0,0))==0;
+                    }
                     case SHIELD -> {assert kit.protectedAt(new Pos(5,0,0));}
                     case SPEED -> {assert kit.speed.containsKey(a);}
                     case RAINBOW -> {assert board.points(a)==25;}
@@ -234,7 +262,10 @@ public class PaintCheck {
         }
         var oldPacks=Map.copyOf(packs.all());
         var file=root.resolve("packs/paintwar.zip");
+        var original=Path.of("dev/dev.3-03/paintwar.zip");
         build(file,false,51);
+        assert Files.mismatch(file,original)==-1;
+        Files.copy(original,file,StandardCopyOption.REPLACE_EXISTING);
         var report=packs.reload();
         var pack=packs.all().get("paintwar");
         assert pack!=null:report;
