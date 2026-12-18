@@ -125,6 +125,15 @@ public final class CaptureCheck {
         assert !s.step(1800,List.of(first));
     }
     static void agility(){
+        for(int scale:new int[]{50,100,150,200}){
+            for(boolean baby:new boolean[]{false,true}){
+                var tile=new Api.Pos(0,0,0);
+                var old=new CaptureRound.Spawn(tile,"测试",baby,100,1,100,scale);
+                var dyed=new CaptureRound.Spawn(tile,"测试",baby,100,1,100,scale,true,0);
+                assert old.nativeBaby()==baby&&!dyed.nativeBaby()&&dyed.baby()==baby;
+                assert old.entityScale()*(baby?.5:1)==dyed.entityScale();
+            }
+        }
         for(int count:new int[]{4,8,64}){
             var paths=new HashSet<List<Double>>();
             for(int i=0;i<count;i++){

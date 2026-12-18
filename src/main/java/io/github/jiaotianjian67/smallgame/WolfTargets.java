@@ -252,7 +252,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     public UUID spawn(CaptureRound.Spawn request,int expiry) {
         Pos tile=request.tile();
         String name=request.name();
-        boolean baby=request.baby();
+        boolean baby=request.nativeBaby();
         int duration=expiry-tick;
         thread();
         if(name.isBlank() || name.codePointCount(0,name.length())>32 || name.codePoints().anyMatch(Character::isISOControl)
@@ -264,7 +264,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         w.setNoAi(true);
         w.setInvulnerable(true);
         w.setBaby(baby);
-        if(request.scalePercent()!=100)w.getAttribute(Attributes.SCALE).setBaseValue(request.scalePercent()/100.0);
+        if(request.entityScale()!=1)w.getAttribute(Attributes.SCALE).setBaseValue(request.entityScale());
         w.setCustomName(Component.literal(name));
         w.setCustomNameVisible(true);
         w.setPos(p.getX()+0.5,p.getY(),p.getZ()+0.5);

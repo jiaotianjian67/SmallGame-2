@@ -45,6 +45,7 @@ public final class EnclosedPackCheck {
         var report=packs.reload();
         var pack=packs.all().values().iterator().next();
         assert pack.data().getAsJsonObject("rules").has("targets"):report;
+        byte[] original=Files.readAllBytes(path);
         String agile=targets.replace("\"baby\":false","\"baby\":false,\"agile\":true,\"armorColor\":\"Ffa500\"");
         String flags="arena:enclosure\",\"targets:agility\",\"targets:armor";
         write(path,arena,flags,false,agile);
@@ -70,7 +71,7 @@ public final class EnclosedPackCheck {
             packs.reload();
             assert packs.all().get(pack.id()).hash().equals(colored.hash());
         }
-        write(path,arena,"arena:enclosure",false,targets);
+        Files.write(path,original);
         packs.reload();
         assert packs.all().get(pack.id()).hash().equals(pack.hash());
         var live=new LinkedHashMap<UUID,Integer>();

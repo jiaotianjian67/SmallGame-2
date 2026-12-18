@@ -19,6 +19,9 @@ final class CaptureRound {
     private final double reach;
     private int last=-1,priority;
     record Spawn(Api.Pos tile,String name,boolean baby,int life,int required,int speedPercent,int scalePercent,boolean agile,int armorColor) {
+        // Vanilla WolfArmorLayer skips babies. Match their physical dimensions via the scale attribute.
+        boolean nativeBaby(){return baby&&armorColor<0;}
+        double entityScale(){return scalePercent/100.0*(baby&&!nativeBaby()?.5:1);}
         Spawn(Api.Pos tile,String name,boolean baby,int life,int required,int speedPercent,int scalePercent){
             this(tile,name,baby,life,required,speedPercent,scalePercent,false,-1);
         }
