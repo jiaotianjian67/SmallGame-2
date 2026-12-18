@@ -1,8 +1,15 @@
-param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate)
+param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate,[switch]$Preview6)
 $ErrorActionPreference='Stop'
-$jar=(Resolve-Path "$Core/.local/checks/relic-107/relic-107.jar").Path
-if((Get-FileHash $jar).Hash -ne 'A09AE9A36E2E22C510063841539DE88180F8C5B93377214B0DA26E35035938AF'){
-  throw 'unexpected relic test JAR'
+$probeArgs=@()
+if($Preview6){
+  $jar=(Resolve-Path "$Core/.local/preview6/102.jar").Path
+  if((Get-FileHash $jar).Hash -ne '22CE844C06955AADC3B2236AD379643D7D940D6110EF3A60B5ADF19F0729F3B1'){throw 'unexpected preview JAR'}
+} else {
+  $probeArgs=@('rc5')
+  $jar=(Resolve-Path "$Core/dist/0.2.0-rc.5/smallgame-0.2.0-rc.5.jar").Path
+  if((Get-FileHash $jar).Hash -ne 'B2238DBBC46B9CEA43764307D05A90AEE0C927D991B57BB3064F0CF4B5026D30'){
+    throw 'unexpected rc.5 JAR'
+  }
 }
 $pack=(Resolve-Path "$PSScriptRoot/..").Path
 $dist=(Resolve-Path "$Core/dist/0.1.0-rc.41").Path
@@ -16,8 +23,10 @@ try {
     & node "$PSScriptRoot/$name.mjs"
     if($LASTEXITCODE){throw "$name failed"}
   }
-  & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp $cp "$PSScriptRoot/CoreProbe.java" "$PSScriptRoot/IslandProbe.java" "$PSScriptRoot/FoundationProbe.java" "$PSScriptRoot/SupplyProbe.java" "$PSScriptRoot/ClockProbe.java" "$PSScriptRoot/BuildProbe.java" "$PSScriptRoot/SurvivalProbe.java" "$PSScriptRoot/RewardProbe.java" "$PSScriptRoot/ViewProbe.java" "$PSScriptRoot/ActionProbe.java"
+  & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp $cp "$PSScriptRoot/CoreProbe.java" "$PSScriptRoot/IslandProbe.java" "$PSScriptRoot/FoundationProbe.java" "$PSScriptRoot/SupplyProbe.java" "$PSScriptRoot/ClockProbe.java" "$PSScriptRoot/BuildProbe.java" "$PSScriptRoot/SurvivalProbe.java" "$PSScriptRoot/RewardProbe.java" "$PSScriptRoot/ViewProbe.java" "$PSScriptRoot/ActionProbe.java" "$PSScriptRoot/GrantPlacementProbe.java"
   if($LASTEXITCODE){throw 'compile failed'}
+  & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.GrantPlacementProbe @probeArgs
+  if($LASTEXITCODE){throw 'grant/placement failed'}
   & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.IslandProbe $pack $dist
   if($LASTEXITCODE){throw 'island test failed'}
   & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.SupplyProbe

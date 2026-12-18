@@ -48,7 +48,7 @@ final class ViewProbe {
         assert win.result()==MatchReport.Result.WIN && loss.result()==MatchReport.Result.LOSS;
         assert loss.personal().equals("虚空") && loss.breakdown().equals(MatchReport.supplies(new int[11]));
         Arrays.fill(stats,0);
-        assert win.breakdown().equals(List.of("物资·普通 1 优秀 2 稀有 3 史诗 4 传说 5",
+        assert win.breakdown().equals(List.of("物资·普通 1 优秀 2 稀有 3","物资·史诗 4 传说 5",
             "物资·搭建 6 拆除 7 使用 8","物资·中央 9 遗物 10 救援 11"));
     }
 }
