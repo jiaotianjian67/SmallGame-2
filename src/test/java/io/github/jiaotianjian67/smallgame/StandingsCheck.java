@@ -66,6 +66,37 @@ public final class StandingsCheck {
         var ids=List.copyOf(members.keySet());
         var me=ids.getLast();
         var game=new Game(loader.all().values().iterator().next(),ids,100,14);
+        var room=new Room(loader.all().values().iterator().next(),1);
+        room.members.putAll(members);
+        var visitor=new UUID(42,10);
+        assert !room.liveMatch();
+        room.game=game;room.building=true;
+        assert !room.liveMatch();
+        room.building=false;
+        assert room.liveMatch();
+        room.admitGuest(visitor);
+        assert room.viewers().size()==9&&room.members.size()==8&&!room.members.containsKey(visitor);
+        assert !MatchItems.present(room,visitor)&&!game.alive(visitor);
+        for(var duplicate:List.of(visitor,me)){
+            try{room.admitGuest(duplicate);throw new AssertionError();}catch(IllegalStateException expected){}
+        }
+        var guestFields=new ArrayList<Field>();
+        var guestActions=new ArrayList<Button>();
+        Pages.roomTile(guestFields,guestActions,room.pack,1,null,room,"");
+        assert guestActions.getFirst().label().equals("观战")&&guestActions.getFirst().action().equals("join "+room.key);
+        Lobby.roomRow(guestFields,guestActions,room.pack,1,room,null,"",false);
+        assert guestActions.getLast().label().equals("观战");
+        Lobby.room(guestFields,guestActions,room,null,"");
+        assert guestActions.getLast().label().startsWith("观战 ");
+        guestFields.clear();
+        Pages.publicScores(room,guestFields);
+        assert guestFields.stream().noneMatch(Standings::self);
+        assert guestFields.stream().anyMatch(Standings::header);
+        assert guestFields.stream().noneMatch(f->visitor.equals(Standings.player(f)));
+        var guestView=new View("guest","hud","观战",guestFields,List.of(),101,0,0);
+        assert Frames.decode(null,Frames.encode(null,guestView,true)).view().equals(guestView);
+        room.returnAt=300;
+        assert !room.liveMatch();
         var sink=new PacksCheck.Stub();
         game.tick(139,Map.of(),sink);
         assert game.rankingPoints(me)==0;

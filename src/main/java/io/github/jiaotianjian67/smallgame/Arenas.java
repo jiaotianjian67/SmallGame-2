@@ -949,6 +949,12 @@ public final class Arenas {
                 box.minX-c.getX(),box.maxX-c.getX(),box.minZ-c.getZ(),box.maxZ-c.getZ());
     }
 
+    void spectate(ServerPlayer p,String game,int slot){
+        Room room=new Room(game,slot);
+        if(!games.containsKey(room)||!waiting.remove(p.getUUID(),room))
+            throw new IllegalStateException("观战场地已失效");
+    }
+
     public void resume(ServerPlayer p,String game,int slot,Foot f) {
         Room room = new Room(game,slot);
         if (!room.equals(waiting.get(p.getUUID())) || !games.containsKey(room))

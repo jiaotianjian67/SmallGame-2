@@ -21,7 +21,7 @@ final class Routes {
         new Route("help <page>","查看指定页，页码从 1 开始",false),
         new Route("lobby","返回主城（也可用 /hub），准备中直接退房，比赛中需确认",false),
         new Route("game <alias>","未入房时进入该游戏大厅并选房，已入房时查看详情",false),
-        new Route("join <room>","加入房间，格式为 游戏ID:房号（1–4）",false),
+        new Route("join <room>","加入房间，已开赛则观战，格式为 游戏ID:房号（1–4）",false),
         new Route("room","准备区右键或背包点击 1 格控制面板、5 格准备或取消、9 格离开。工具模式左键采集、选弹药格右键投掷，副手模式选 1–8 格右键使用，9 格指南针打开控制中心",false),
         new Route("pvp <toggle>","首位在线成员在建场前设置同房原版对战，on 允许，off 禁止（默认）",false),
         new Route("species <profile>","房主切换目标外观，保留玩法与准备状态",false),

@@ -235,7 +235,7 @@ final class SearchDisplay {
         var slots=models.computeIfAbsent(viewer.getUUID(),k->new HashMap<>());
         var keep=new HashSet<Integer>();
         for(int j=0;j<round.seats.length;j++){
-            var v=round.view(i,j);
+            var v=i<0?round.publicView(j):round.view(i,j);
             if(v==null||player(j)==null)continue;
             for(int pass=0;pass<2;pass++){
                 Echo echo=round.seats[j].echo;
@@ -329,15 +329,25 @@ final class SearchDisplay {
             transition(i,player(i));
             render(i,player(i));
         }
+        for(var id:room.guests){
+            var p=world.getServer().getPlayerList().getPlayer(id);
+            if(p==null||p.level()!=world||p.isChangingDimension()||!p.connection.hasClientLoaded())continue;
+            if(!models.containsKey(id))for(var e:match.decor.entrySet()){
+                var q=e.getKey();
+                p.connection.send(new ClientboundBlockUpdatePacket(center.offset(q.x(),q.y(),q.z()),block(e.getValue())));
+            }
+            render(-1,p);
+        }
     }
     void detach(ServerPlayer p){
         var id=p.getUUID();
         int i=match.index(id);
-        if(i<0)return;
-        release(i);
-        smoke.remove(i);
-        roles.remove(id);
-        uses.remove(i);clicks.remove(i);picks.remove(i);
+        if(i>=0&&!room.guests.contains(id)){
+            release(i);
+            smoke.remove(i);
+            roles.remove(id);
+            uses.remove(i);clicks.remove(i);picks.remove(i);
+        }
         var slots=models.remove(id);
         if(slots!=null&&!slots.isEmpty())p.connection.send(new ClientboundRemoveEntitiesPacket(slots.values().stream().mapToInt(Entity::getId).toArray()));
         if(p.hasDisconnected())return;

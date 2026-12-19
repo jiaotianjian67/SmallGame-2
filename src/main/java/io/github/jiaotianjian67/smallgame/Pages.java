@@ -124,14 +124,16 @@ final class Pages {
                 title="SmallGame · 游戏大厅"+(pages>1?" "+(s.offset+1)+"/"+pages:"");
                 if(packs.isEmpty())fields.add(f("empty","暂无可用游戏",p.permissions().hasPermission(Permissions.COMMANDS_ADMIN)?"放入 ZIP 后 /sg reload":"稍后刷新"));
                 for(Pack pack:packs.subList(s.offset*count,Math.min(s.offset*count+count,packs.size()))){
-                    int available=0,used=0,capacity=0;
+                    int available=0,watchable=0,used=0,capacity=0;
                     for(int i=1;i<=4;i++){
                         Room existing=platform.rooms.get(pack.id()+":"+i);
                         capacity+=existing==null?pack.max():existing.maximum();
                         if(existing!=null)used+=existing.members.size();
-                        if(platform.reason(pack,i).isEmpty())available++;
+                        if(platform.reason(pack,i).isEmpty()){
+                            if(existing!=null&&existing.liveMatch())watchable++;else available++;
+                        }
                     }
-                    fields.add(new Field("game_"+pack.id(),pack.name(),pack.mode()+" · "+used+"/"+capacity+" · "+available+" 间可加入",pack.icon()));
+                    fields.add(new Field("game_"+pack.id(),pack.name(),pack.mode()+" · "+used+"/"+capacity+" · "+available+" 间可加入"+(watchable>0?" · "+watchable+" 间可观战":""),pack.icon()));
                     buttons.add(new Button("查看 "+pack.name(),"detail "+pack.id(),pack.icon()));
                 }
                 if(pages>1)buttons.add(b("下一页","page "+((s.offset+1)%pages),"arrow"));
@@ -262,6 +264,13 @@ final class Pages {
                 if(r==null||r.game==null)return null;
                 title="控制中心 · "+r.pack.name()+" "+r.slot+" 号房";
                 fields.add(f("mode","模式",r.modeLabel()));
+                if(r.guests.contains(id)){
+                    publicScores(r,fields);
+                    buttons.add(b("继续观战","room","ender_pearl"));
+                    buttons.add(b("结束观战","leave","barrier"));
+                    deadline=r.game.deadline();
+                    break;
+                }
                 itemHint(r,id,fields,platform.now,true);
                 fields.addAll(r.game.fields(id));
                 buttons.add(b("继续","room","ender_pearl"));
@@ -282,6 +291,13 @@ final class Pages {
                     fields.add(f("score","成绩",s.report.personal()));
                     fields.add(f("next","回准备区",Math.max(0,(r.returnAt-platform.now+19)/20)+" 秒"));
                     fields.add(f("bar","快捷栏",r.queuedReady.contains(id)?"已预约 · 9 离开":"1 面板 · 5 再来 · 9 离开"));
+                    break;
+                }
+                if(r.guests.contains(id)){
+                    title=r.pack.name()+" · 观战";
+                    fields.add(f("sg_mode","模式",r.modeLabel()));
+                    publicScores(r,fields);
+                    deadline=r.game.deadline();
                     break;
                 }
                 title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
@@ -328,7 +344,7 @@ final class Pages {
                     Pack pack=platform.catalog.get(target[0]);
                     fields.add(f("target","前往",pack==null?"玩法已停用":pack.name()+" · "+target[1]+" 号房"));
                 }
-                fields.add(f("warning","离开影响",r!=null&&r.building?"将中止全房建场":r!=null&&r.game!=null?"本局将按弃权处理":"将释放当前席位"));
+                fields.add(f("warning","离开影响",r!=null&&r.guests.contains(id)?"将结束观战":r!=null&&r.building?"将中止全房建场":r!=null&&r.game!=null?"本局将按弃权处理":"将释放当前席位"));
                 fields.add(f("cancelHint","关闭面板","取消并留在当前房间"));
                 buttons.add(b(switching?"确认切换":"确认离开","confirm","lime_dye"));
                 buttons.add(b("取消","cancel","red_dye"));deadline=s.expires;
@@ -342,6 +358,12 @@ final class Pages {
         if(r!=null&&Wire.enhanced(p)&&!s.page.equals("confirm")&&!r.building&&!r.finished&&deadline==0)
             deadline=r.game==null?r.countdown:r.game.alive(id)?r.game.deadline():0;
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
+    }
+    static void publicScores(Room r,List<Field> fields){
+        long alive=r.members.keySet().stream().filter(r.game::alive).count();
+        fields.add(f("alive","存活",alive+" / "+r.members.size()));
+        fields.add(f("watch","观战","/sg leave 退出"));
+        if(r.game.roles==null)r.game.standings(r.members).append(fields,null);
     }
     static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons,boolean enhanced){
         if(enhanced){
@@ -402,12 +424,13 @@ final class Pages {
         int count=other==null?0:other.members.size();
         boolean mine=current!=null&&current==other;
         String icon=mine?"minecraft:cyan_dye":reason.isEmpty()?"minecraft:lime_dye":"minecraft:gray_dye";
-        String status=reason.isEmpty()?other!=null&&other.countdown>0?"开局倒计时中":"可加入":reason;
+        boolean watch=other!=null&&other.liveMatch();
+        String status=reason.isEmpty()?watch?"比赛中 · 可观战":other!=null&&other.countdown>0?"开局倒计时中":"可加入":reason;
         String label=slot+" 号房  "+count+"/"+(other==null?pinned.max():other.maximum())+" 人 · "+status;
         String lore="模式  "+(other==null?pinned.mode():other.modeLabel())+"\n版本  "+pinned.version()+"\n开局  "+(other==null?pinned.min():other.minimum())+"–"+(other==null?pinned.max():other.maximum())+" 人";
         if(other==null||other.game==null)lore+="\n准备  "+(other==null?0:other.ready.size())+"/"+count;
         if(mine||reason.isEmpty()){
-            String prompt=mine?"返回房间":current==null?"加入房间":"切换房间";
+            String prompt=mine?"返回房间":watch?"观战":current==null?"加入房间":"切换房间";
             lore+="\n§a点击"+prompt;
             // join on the current key returns to the seat without rejoining.
             buttons.add(new Button(prompt,"join "+pack.id()+":"+slot,icon));

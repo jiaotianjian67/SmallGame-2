@@ -70,7 +70,7 @@ final class SpectatorView {
         p.setGameMode(GameType.SPECTATOR);
         if(!p.isSpectator())throw new IllegalStateException("无法切换旁观模式");
         move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
-        attach(p);
+        if(!r.guests.contains(p.getUUID()))attach(p);
     }
 
     static void flight(ServerPlayer p){
@@ -105,7 +105,7 @@ final class SpectatorView {
     boolean tick(ServerPlayer p,Room r,long now){
         if(p.getCamera()!=p){
             var target=p.getCamera();
-            if(r.game.roles!=null&&!locked()&&r.returnAt==0&&target instanceof ServerPlayer other
+            if(!r.guests.contains(p.getUUID())&&r.game.roles!=null&&!locked()&&r.returnAt==0&&target instanceof ServerPlayer other
                 &&MatchItems.present(r,other.getUUID())&&other.level()==r.matchLevel)return false;
             p.setCamera(p);
         }

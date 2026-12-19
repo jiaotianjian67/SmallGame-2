@@ -29,7 +29,7 @@ final class ZoneDisplay implements Zones.Sink {
     }
     private BlockPos floor(Pos p){return center.offset(p.x(),room.game.zones.height(p),p.z());}
     private ServerPlayer viewer(UUID id){
-        if(!room.members.containsKey(id)||room.offline.containsKey(id))return null;
+        if((!room.members.containsKey(id)&&!room.guests.contains(id))||room.offline.containsKey(id))return null;
         var p=room.matchLevel.getServer().getPlayerList().getPlayer(id);
         return p!=null&&p.level()==room.matchLevel?p:null;
     }
@@ -125,7 +125,7 @@ final class ZoneDisplay implements Zones.Sink {
         if(warn)delta.add(sound(false,tick));
         if(config.pool().isEmpty()&&!landed.isEmpty())delta.add(sound(true,tick));
         var packet=delta.isEmpty()?null:new ClientboundBundlePacket(delta);
-        for(UUID id:room.members.keySet()){
+        for(UUID id:room.viewers()){
             var p=viewer(id);
             if(p==null||!p.connection.hasClientLoaded()||p.isChangingDimension())continue;
             if(since.containsKey(id)){

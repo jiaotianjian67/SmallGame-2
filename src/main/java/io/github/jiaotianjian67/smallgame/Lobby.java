@@ -67,27 +67,28 @@ final class Lobby {
         boolean mine=other!=null&&other==current;
         int count=other==null?0:other.members.size();
         int online=other==null?0:count-other.offline.size();
-        String status=mine?"当前房间":!reason.isEmpty()?reason:other!=null&&other.countdown>0?"倒计时中":"可加入";
+        boolean watch=other!=null&&other.liveMatch();
+        String status=mine?"当前房间":!reason.isEmpty()?reason:watch?"比赛中 · 可观战":other!=null&&other.countdown>0?"倒计时中":"可加入";
         String label=(occupied?pinned.name()+" · ":"")+slot+" 号房";
         String mode=other==null?pinned.mode():other.modeLabel();
         String value=count+"/"+(other==null?pinned.max():other.maximum())+" 人"+(online<count?"（在线 "+online+"）":"")+" · "+mode+" · "+status;
         var field=new Field("seat_"+pack.id()+":"+slot,label,value,pinned.icon());
         fields.add(field);
         if(mine||reason.isEmpty()){
-            String name=mine?"返回房间":current==null?"进入":"切换";
+            String name=mine?"返回房间":watch?"观战":current==null?"进入":"切换";
             buttons.add(new Button(name,action(field),mine?"minecraft:ender_pearl":"minecraft:lime_dye"));
         }
     }
     static void room(List<Field> fields,List<Button> buttons,Room r,Room current,String reason){
         boolean mine=r==current;
         int count=r.members.size(), online=count-r.offline.size();
-        String status=reason.isEmpty()?(r.countdown>0?"倒计时中":"可加入"):reason;
+        String status=reason.isEmpty()?(r.liveMatch()?"比赛中 · 可观战":r.countdown>0?"倒计时中":"可加入"):reason;
         String label=r.pack.name()+" · "+r.slot+" 号房";
         String value=r.modeLabel()+" · "+count+"/"+r.maximum()+" 人"
             +(online<count?"（在线 "+online+"）":"")+" · "+status;
         Field tile=new Field("seat_"+r.key,label,value,r.pack.icon());
         fields.add(tile);
-        if(mine||reason.isEmpty())buttons.add(new Button((mine?"返回 ":current==null?"加入 ":"切换至 ")+label,action(tile),tile.icon()));
+        if(mine||reason.isEmpty())buttons.add(new Button((mine?"返回 ":r.liveMatch()?"观战 ":current==null?"加入 ":"切换至 ")+label,action(tile),tile.icon()));
     }
 
 }

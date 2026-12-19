@@ -40,7 +40,7 @@ final class FlightDisplay implements MatchItems.Projection {
         model.snapTo(point.x,point.y,point.z,0,0);
         var motion=ClientboundEntityPositionSyncPacket.of(model);
         ClientboundBundlePacket spawn=null;
-        for(UUID id:room.members.keySet()){
+        for(UUID id:room.viewers()){
             var p=room.matchLevel.getServer().getPlayerList().getPlayer(id);
             if(p==null||room.offline.containsKey(id)||p.hasDisconnected()||p.level()!=room.matchLevel
                 ||p.isChangingDimension()||!p.connection.hasClientLoaded()){

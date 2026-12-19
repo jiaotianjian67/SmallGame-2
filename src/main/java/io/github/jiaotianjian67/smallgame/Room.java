@@ -83,6 +83,18 @@ final class Room {
     final Map<UUID,Long> offline=new HashMap<>();
     final Map<UUID,Foot> suspended=new HashMap<>();
     final Map<UUID,SpectatorView> spectators=new HashMap<>();
+    // Guest observers have a location and a camera, never a seat or a result.
+    final Set<UUID> guests=new LinkedHashSet<>();
+    boolean liveMatch(){return game!=null&&!building&&opening==null&&!finished&&returnAt==0&&!game.done()&&!members.isEmpty();}
+    void admitGuest(UUID id){
+        if(!liveMatch()||members.containsKey(id)||!guests.add(id))throw new IllegalStateException("本局当前无法观战");
+    }
+    Collection<UUID> viewers(){
+        if(guests.isEmpty())return members.keySet();
+        var ids=new ArrayList<>(members.keySet());
+        ids.addAll(guests);
+        return ids;
+    }
     OpeningCamera opening;
     long countdown,start,returnAt;
     final Set<UUID> queuedReady=new HashSet<>();

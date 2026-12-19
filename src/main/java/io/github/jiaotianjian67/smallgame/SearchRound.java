@@ -103,6 +103,11 @@ final class SearchRound {
         Seat s=seats[i];
         return new Stats(s.found,s.misses,s.bells,s.initialSeeker?0:s.caught<0?tick:s.caught);
     }
+    View publicView(int target){
+        if(finish>=0||!hiding(target))return null;
+        var seat=seats[target];
+        return new View(seat.shape,seat.fixed,false);
+    }
     View view(int viewer,int target){
         if(finish>=0||!hiding(target)||viewer<0||viewer>=seats.length||
                 seats[viewer].role==Role.WAIT||seats[viewer].role==Role.LEFT)return null;

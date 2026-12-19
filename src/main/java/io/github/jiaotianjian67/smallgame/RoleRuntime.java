@@ -52,7 +52,7 @@ final class RoleRuntime {
         }
     }
     ServerPlayer player(UUID id){
-        if(!room.members.containsKey(id)||room.offline.containsKey(id))return null;
+        if((!room.members.containsKey(id)&&!room.guests.contains(id))||room.offline.containsKey(id))return null;
         var p=world.getServer().getPlayerList().getPlayer(id);
         return p!=null&&p.level()==world&&!p.hasDisconnected()?p:null;
     }
@@ -79,6 +79,7 @@ final class RoleRuntime {
         if(f!=null&&!f.down){figures.remove(id);f.clear();}
     }
     void detach(ServerPlayer p){
+        for(var drop:drops)drop.glow.remove(p.getUUID());
         for(var f:figures.values())f.hide(p);
         for(var s:shots)s.display.detach(p.getUUID());
         drawing.remove(p.getUUID());
@@ -249,7 +250,7 @@ final class RoleRuntime {
             }
             figures.put(id,new RoleFigure(world,profiles.get(id),positions.get(id),true));
         }
-        for(var id:room.members.keySet()){
+        for(var id:room.viewers()){
             var p=player(id);
             if(p!=null)for(var f:figures.values())f.show(p);
         }
