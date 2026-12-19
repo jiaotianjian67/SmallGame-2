@@ -18,6 +18,10 @@ final class PanelMetrics {
         t=Math.clamp(t,0f,1f);
         return t*t*(3-2*t);
     }
+    static int rankWidth(int rowWidth){return Math.round(rowWidth*.8f);}
+    static float nameScale(float normal,int textWidth,int available){
+        return textWidth<=0?normal:Math.min(normal,Math.max(0,available)/(float)textWidth);
+    }
     static int sidebarWidth(int screenWidth){return Math.min(99,screenWidth/2-6);}
     static boolean wrapValue(int labelWidth,int valueWidth,int width){
         return labelWidth+valueWidth+18>width;

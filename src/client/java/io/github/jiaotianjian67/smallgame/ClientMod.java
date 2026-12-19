@@ -196,9 +196,12 @@ public final class ClientMod implements ClientModInitializer {
         textAt(g,line,x,y+1,color);
     }
     private static void textAt(GuiGraphicsExtractor g,net.minecraft.util.FormattedCharSequence line,float x,float y,int color){
+        textAt(g,line,x,y,color,scale());
+    }
+    private static void textAt(GuiGraphicsExtractor g,net.minecraft.util.FormattedCharSequence line,float x,float y,int color,float size){
         var pose=g.pose();
         pose.pushMatrix();
-        pose.translate(x,y).scale(scale(),scale());
+        pose.translate(x,y).scale(size,size);
         g.text(Minecraft.getInstance().font,line,0,0,color,false);
         pose.popMatrix();
     }
@@ -329,7 +332,13 @@ public final class ClientMod implements ClientModInitializer {
         var info=connection==null||id==null?null:connection.getPlayerInfo(id);
         var skin=info==null?net.minecraft.client.resources.DefaultPlayerSkin.getDefaultSkin():info.getSkin();
         net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,skin,x+27,y+2,10);
-        label(g,name,x+41,y+3,edge-x-44,color);
+        int available=edge-x-44;
+        if(available<=0)return;
+        var font=Minecraft.getInstance().font;
+        var line=Component.literal(name).getVisualOrderText();
+        float normal=scale();
+        float size=PanelMetrics.nameScale(normal,font.width(line),available);
+        textAt(g,line,x+41,y+4+(normal-size)*font.lineHeight/2,color,size);
     }
     private static void drawHudContent(GuiGraphicsExtractor g) {
         if(readyView(view())){
@@ -400,8 +409,10 @@ public final class ClientMod implements ClientModInitializer {
             if(!left)rightY+=14;
         }
         if(rightY>top)rightY+=6;
+        int rankW=PanelMetrics.rankWidth(rowW);
+        int rankX=rightX+rowW-rankW;
         for(var f:ranks){
-            rankRow(g,f,rightX,rightY,rowW);
+            rankRow(g,f,rankX,rightY,rankW);
             rightY+=15;
         }
     }

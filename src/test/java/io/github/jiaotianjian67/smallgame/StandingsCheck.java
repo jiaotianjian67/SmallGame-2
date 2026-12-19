@@ -10,7 +10,28 @@ public final class StandingsCheck {
         game.standings(members).append(fields,viewer);
         return new View("match","hud","test",fields,List.of(),tick,0,0);
     }
+    private static void layout(){
+        assert PanelMetrics.rankWidth(165)==132;
+        assert PanelMetrics.rankWidth(135)==108;
+        for(int width=135;width<=165;width++){
+            int rank=PanelMetrics.rankWidth(width);
+            assert Math.abs(rank-width*.8)<=.5;
+            for(float base:new float[]{.75f,1f,1.25f}){
+                for(int score:new int[]{15,30,45,54}){
+                    int available=rank-49-score;
+                    for(int name:new int[]{0,4,16,40,96,144,192}){
+                        float scale=PanelMetrics.nameScale(base,name,available);
+                        assert scale>0&&scale<=base;
+                        assert scale*name<=available+.001f;
+                        if(base*name<=available)assert scale==base;
+                        else assert Math.abs(scale*name-available)<.001f;
+                    }
+                }
+            }
+        }
+    }
     public static void main(String[] args)throws Exception{
+        layout();
         var loader=new Packs(Path.of("build"));
         loader.reload();
         assert !loader.all().isEmpty();
