@@ -33,6 +33,32 @@ public final class Game {
     final Territory territory;
     final SearchMatch search;
     final FieldPickups pickups;
+    final RetainedPool retained;
+    private final Map<Pos,Boolean> edits=new LinkedHashMap<>();
+    boolean solid(Pos p){return board.cells().containsKey(p)&&!missing.contains(p);}
+    boolean safeDrop(Pos p){return solid(p)&&!scheduled.containsKey(p);}
+    boolean patch(Pos center,boolean erase){
+        if(retained==null||!board.cells().containsKey(center)||edits.size()>450)return false;
+        boolean changed=false;
+        for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+            var p=new Pos(center.x()+x,center.y(),center.z()+z);
+            if(board.cells().containsKey(p)&&(solid(p)==erase||!erase&&scheduled.containsKey(p))
+                    &&edits.putIfAbsent(p,erase)==null)changed=true;
+        }
+        return changed;
+    }
+    private void applyEdits(Map<UUID,Foot> feet,Effects effects){
+        for(var e:edits.entrySet()){
+            var p=e.getKey();
+            boolean erase=e.getValue();
+            if(!erase&&missing.contains(p)&&feet.values().stream().anyMatch(f->
+                f.minX()<p.x()+1&&f.maxX()>p.x()&&f.minZ()<p.z()+1&&f.maxZ()>p.z()
+                &&f.y()<p.y()+1&&f.y()+1.8>p.y()-1))continue;
+            scheduled.remove(p);
+            if(solid(p)==erase)change(p,erase,effects);
+        }
+        edits.clear();
+    }
     final SupplyPlan supply;
     final Map<UUID,String> previewTier=new HashMap<>();
     long nextCenter=-1;
@@ -174,6 +200,7 @@ public final class Game {
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
                 arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary,territory!=null,circle>0||islands!=null?"circle":footprint);
+        retained=RetainedPool.create(rules,mode,seed);
         pickups=FieldPickups.create(rules,mode,board,players.size(),seed);
         zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
         if(zones!=null&&rules.getAsJsonObject("zones").has("terrain"))zones.terrain=str(rules.getAsJsonObject("zones"),"terrain");
@@ -411,7 +438,7 @@ public final class Game {
 
     // All supported floor blocks are full cubes. A scheduled tile still supports
     // the player until erased, so do not advance to another tile while waiting.
-    private Pos support(Foot f) {
+    Pos support(Foot f) {
         double top=Math.rint(f.y());
         if(Math.abs(top-f.y())>1e-7)return null;
         int y=(int)top-1,half=board.size()/2;
@@ -474,6 +501,7 @@ public final class Game {
             }
             return;
         }
+        if(!edits.isEmpty())applyEdits(feet,effects);
         if(zones!=null){
             for(UUID id:zones.tick(now-start,feet,projection,limit==0||now<limit))
                 eliminate(id,now,zones.config.reason());
@@ -491,7 +519,7 @@ public final class Game {
                 if(!reason.isEmpty())eliminate(id,now,reason);
             }else if(f.y()<(board.islandBoundary()>0?-24:-(board.layers()-1)*board.spacing()-2)) {
                 emit("fall",id,null,effects,feet);
-            } else if(f.grounded()&&events.containsKey("step")) {
+            } else if(f.grounded()&&events.containsKey("step")&&(retained==null||!retained.ghost(id,now))) {
                 Pos p=support(f);
                 if(p!=null)emit("step",id,p,effects,feet);
             }

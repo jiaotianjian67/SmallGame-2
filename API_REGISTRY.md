@@ -101,7 +101,7 @@
 |items:field_pickups|动态覆盖层争夺道具 #173|0.2.0-rc.6|已实现|1|snowfight|—|
 |rules:mixed_landing|中心命中与脚印重跳 #175|0.2.0-rc.6|已实现|1|dropzone|—|
 |rules:landing_health|限时虚拟血量 #177|0.2.0-rc.6|已实现|1|dropzone|—|
-|[#169](https://github.com/jiaotianjian67/SmallGame-2/issues/169)|多层地板持续道具栏与地图拾取|—|待开发|0|—|tntrun|
+|[#169](https://github.com/jiaotianjian67/SmallGame-2/issues/169)|多层地板持续道具栏与地图拾取|dev.14|离线联调|0|—|tntrun|
 |rules:territory_expansion|实际出生格与八邻扩张 #179|0.2.0-rc.11|已实现|1|paintwar|—|
 |arena:expanded_enclosure|双档街巷与装饰扩容 #183|0.2.0-rc.11|已实现|0|—|blockhide|
 |[#184](https://github.com/jiaotianjian67/SmallGame-2/issues/184)|工具捕捉与个人胜负|—|待开发|0|—|blockhide|

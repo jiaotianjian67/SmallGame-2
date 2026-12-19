@@ -492,7 +492,7 @@ final class Platform {
                         && r.game.alive(p.getUUID()))r.game.targets.tools.use(r.game.targets.seats.indexOf(p.getUUID()));
                 return;
             }
-            if(r.hasLoadout()){
+            if(r.hasLoadout()||r.game!=null&&r.game.retained!=null){
                 if(sequence<0 || hand!=net.minecraft.world.InteractionHand.MAIN_HAND ||
                     p.containerMenu!=p.inventoryMenu || (!s.page.isEmpty()&&!s.page.equals("hud")) ||
                     !r.items.use(r,p,now))s.bar.resendSelected(p);
@@ -1210,6 +1210,7 @@ final class Platform {
             closeTargets(r);
             r.returnAt=now+SpectatorView.SETTLEMENT;
             r.items.clear();
+            if(r.game.retained!=null)r.game.retained.clear();
             if(r.game.pickups!=null)r.game.pickups.clear();
             var shot=shot(r);
             SmallGame.LOG.info("Settlement {} tick={} returnAt={}",r.key,now,r.returnAt);
@@ -1229,6 +1230,7 @@ final class Platform {
             }
         }
         boolean granted=r.grantItems(now);
+        if(r.game.retained!=null)granted|=r.game.retained.tick(r,now,feet);
         if(r.game.pickups!=null)granted|=r.game.pickups.tick(r,now,feet);
         r.items.tick(r,server,now);
         for(UUID id:r.members.keySet())if(!r.game.alive(id)&&!r.offline.containsKey(id)&&!r.spectators.containsKey(id))

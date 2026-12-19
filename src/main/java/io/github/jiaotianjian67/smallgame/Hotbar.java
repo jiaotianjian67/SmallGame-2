@@ -119,6 +119,8 @@ public final class Hotbar {
 
     private int maskedSlot=-1;
     private boolean replay,settlement;
+    private RetainedPool.Bag shownBag;
+    private int bagRevision;
     private SearchRound.Role shownRole;
     private AreaTools.Tool shownArea;
     private static final Identifier AREA_SPEED=Identifier.parse("smallgame:area_speed");
@@ -150,7 +152,8 @@ public final class Hotbar {
         }
         boolean hidden=role==SearchRound.Role.HIDE;
         int maskSlot=hidden&&!Wire.enhanced(p)?p.getInventory().getSelectedSlot():-1;
-        boolean sameBelt=maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
+        var bag=active&&match&&room.game.retained!=null&&MatchItems.present(room,p.getUUID())?room.game.retained.bags.get(p.getUUID()):null;
+        boolean sameBelt=bag==shownBag&&(bag==null||bag.revision==bagRevision)&&maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
@@ -159,6 +162,7 @@ public final class Hotbar {
         boolean rematch=ending?!room.queuedReady.contains(p.getUUID()):waiting&&room.replay.contains(p.getUUID());
         if(!fresh && settlement==ending && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
         boolean changeVisibility=(hidden||ending)!=(shownRole==SearchRound.Role.HIDE||settlement)||fresh&&(hidden||ending);
+        shownBag=bag;bagRevision=bag==null?0:bag.revision;
         settlement=ending;
         maskedSlot=maskSlot;
         shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;replay=rematch;
@@ -236,6 +240,11 @@ public final class Hotbar {
             if(belt!=null&&slot<8){
                 int count=belt.count(slot);
                 after=slot==belt.spec.toolSlot()-1?tool(room.game.cover().segmented(),room.game.cover().hasIce()):count>0?new ItemStack(Items.SNOWBALL,count):null;
+            }
+            if(bag!=null&&slot<8){
+                var k=bag.slots[slot];
+                after=k==null?ItemStack.EMPTY:new ItemStack(k.icon());
+                if(k!=null)after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+k.label+" · 右键使用"));
             }
             if(storage!=null&&slot<8)after=storage.show(p.getUUID(),slot);
             // GUI-only models on enhanced clients. Vanilla has one model for both

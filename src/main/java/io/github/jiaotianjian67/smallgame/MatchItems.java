@@ -1,6 +1,9 @@
 package io.github.jiaotianjian67.smallgame;
 
 import java.util.*;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ai.attributes.*;
+import static io.github.jiaotianjian67.smallgame.RetainedPool.Kind;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket;
 import net.minecraft.core.particles.ParticleTypes;
@@ -21,7 +24,10 @@ final class MatchItems {
         void detach(UUID id);
         void clear();
     }
-    record Flight(UUID owner,Vec3 pos,Vec3 velocity,long born,Projection display,boolean impact){
+    record Flight(UUID owner,Vec3 pos,Vec3 velocity,long born,Projection display,boolean impact,Kind kind){
+        Flight(UUID owner,Vec3 pos,Vec3 velocity,long born,Projection display,boolean impact){
+            this(owner,pos,velocity,born,display,impact,Kind.knockback_snowball);
+        }
         Flight(UUID owner,Vec3 pos,Vec3 velocity,long born,Projection display){this(owner,pos,velocity,born,display,false);}
         Flight(UUID owner,Vec3 pos,Vec3 velocity,long born){this(owner,pos,velocity,born,null);}
         void clear(){if(display!=null)display.clear();}
@@ -31,7 +37,7 @@ final class MatchItems {
             display.clear();
         }
         boolean expired(long now){return now-born>=30;}
-        Flight step(){return new Flight(owner,pos.add(velocity),velocity.scale(.99).add(0,-.03,0),born,display,impact);}
+        Flight step(){return new Flight(owner,pos.add(velocity),velocity.scale(.99).add(0,-.03,0),born,display,impact,kind);}
     }
 
     static AABB bounds(Room room){
@@ -82,12 +88,87 @@ final class MatchItems {
     }
     void landed(UUID id){jumped.remove(id);}
 
+    private static final Identifier SPEED=Identifier.parse("smallgame:pool_speed");
+    private static final Identifier FALL=Identifier.parse("smallgame:pool_fall");
+    private final Map<UUID,ServerPlayer> modified=new HashMap<>();
+    static void modifier(AttributeInstance attr,Identifier id,double amount){
+        if(attr==null)return;
+        var prev=attr.getModifier(id);
+        if(prev==null?amount==0:prev.amount()==amount)return;
+        attr.removeModifier(id);
+        if(amount!=0)attr.addTransientModifier(new AttributeModifier(id,amount,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+    private void reset(UUID id){
+        var p=modified.remove(id);
+        if(p!=null){
+            modifier(p.getAttribute(Attributes.MOVEMENT_SPEED),SPEED,0);
+            modifier(p.getAttribute(Attributes.GRAVITY),FALL,0);
+        }
+    }
+    private void effects(Room r,MinecraftServer server,long now){
+        for(var id:List.copyOf(modified.keySet()))if(!present(r,id))reset(id);
+        r.game.retained.bags.forEach((id,b)->{
+            if(!present(r,id))return;
+            var p=server.getPlayerList().getPlayer(id);
+            if(p==null)return;
+            double speed=now<b.slow?-.4:now<b.fast?.4:0;
+            double gravity=now<b.fall&&p.getKnownMovement().y<=0?-.875:0;
+            if(speed==0&&gravity==0){reset(id);return;}
+            modified.put(id,p);
+            modifier(p.getAttribute(Attributes.MOVEMENT_SPEED),SPEED,speed);
+            modifier(p.getAttribute(Attributes.GRAVITY),FALL,gravity);
+        });
+    }
+    private boolean retained(Room r,ServerPlayer p,int slot,long now){
+        var id=p.getUUID();
+        var b=r.game.retained.bags.get(id);
+        if(b==null||b.used>=now||now<r.start||b.slots[slot]==null)return false;
+        var k=b.slots[slot];
+        switch(k){
+            case double_jump_feather -> {
+                if(p.onGround()||supported(p)||!jumped.add(id))return false;
+                var v=p.getKnownMovement();
+                p.setDeltaMovement(v.x,FEATHER_SPEED,v.z);
+                p.hurtMarked=true;
+            }
+            case wind_charge -> {
+                var direction=p.getLookAngle();
+                Vec3 offset=Vec3.ZERO;
+                for(int i=1;i<=20;i++){
+                    var delta=direction.scale(.25*i);
+                    var box=p.getBoundingBox().move(delta);
+                    if(!inside(r,bounds(r),p.position().add(delta))||!r.matchLevel.noCollision(p,box))break;
+                    offset=delta;
+                }
+                if(offset.lengthSqr()<.01)return false;
+                var to=p.position().add(offset);
+                p.connection.teleport(to.x,to.y,to.z,p.getYRot(),p.getXRot());
+            }
+            case repair_block -> {
+                int y=(int)Math.floor(p.getY()-160+.01)-1;
+                if(!r.game.patch(new Api.Pos(p.getBlockX()-r.centerX(),y,p.getBlockZ()-r.shiftZ),false))return false;
+            }
+            case blast_charge,freeze_snowball,knockback_snowball -> {
+                var eye=p.getEyePosition();
+                if(!inside(r,bounds(r),eye)||active.size()>=16||active.stream().anyMatch(f->f.owner.equals(id)))return false;
+                active.add(new Flight(id,eye,p.getLookAngle().scale(1.3),now,new FlightDisplay(r,eye,k.icon()),false,k));
+            }
+            case shield -> {if(now<b.guard)return false;}
+            case speed_sugar -> {if(now<b.fast)return false;}
+            case slow_fall_membrane -> {if(now<b.fall)return false;}
+            case ghost_boots -> {if(now<b.ghost)return false;}
+        }
+        b.spend(slot,now);
+        return true;
+    }
+
     boolean use(Room r,ServerPlayer p,long now){
         UUID id=p.getUUID();
         int slot=p.getInventory().getSelectedSlot();
-        if(slot<0||slot>=8||!r.hasItem(id))return false;
+        if(slot<0||slot>=8||r.game.retained==null&&!r.hasItem(id))return false;
         AABB area=bounds(r);
         if(!eligible(r,p,area))return false;
+        if(r.game.retained!=null)return retained(r,p,slot,now);
         if(r.item(id).equals("double_jump_feather")){
             if(!jump(r,id,now,!p.onGround()&&!supported(p)))return false;
             var motion=p.getKnownMovement();
@@ -171,6 +252,7 @@ final class MatchItems {
     }
 
     void tick(Room r,MinecraftServer server,long now){
+        if(r.game!=null&&r.game.retained!=null&&!r.finished&&!r.game.done())effects(r,server,now);
         if(active.isEmpty()&&jumped.isEmpty())return;
         if(r.finished||r.game==null||r.game.done()||r.matchLevel==null){clear();return;}
         AABB area=bounds(r);
@@ -213,11 +295,22 @@ final class MatchItems {
             }
             if(hit!=null){
                 double shield=r.game.pickups==null?1:r.game.pickups.scale(hit.getUUID(),now);
-                hit.push(impulse(f.velocity).scale((f.impact?1.5:1)*shield));
-                hit.hurtMarked=true;
-                animateHit(r,hit,f.velocity);
+                var bag=r.game.retained==null?null:r.game.retained.bags.get(hit.getUUID());
+                if(f.kind==Kind.freeze_snowball){
+                    if(bag!=null)bag.slow=now+60;
+                }else if(f.kind!=Kind.blast_charge&&(bag==null||now>=bag.guard)){
+                    hit.push(impulse(f.velocity).scale((f.impact?1.5:1)*shield));
+                    hit.hurtMarked=true;
+                    animateHit(r,hit,f.velocity);
+                }
                 end=f.pos.add(f.velocity.normalize().scale(Math.sqrt(nearest)));
                 stopped=true;
+            }
+            if(f.kind==Kind.blast_charge&&(hit!=null||block.getType()==HitResult.Type.BLOCK)){
+                var at=hit==null?block.getBlockPos():hit.blockPosition().below();
+                var tile=new Api.Pos(at.getX()-r.centerX(),at.getY()-160,at.getZ()-r.shiftZ);
+                if(!r.game.solid(tile))tile=new Api.Pos(tile.x(),tile.y()+1,tile.z());
+                if(r.game.solid(tile))r.game.patch(tile,true);
             }
             if(hit==null&&block.getType()==HitResult.Type.BLOCK&&r.game.cover()!=null&&r.game.cover().hasIce()){
                 var b=block.getBlockPos();
@@ -239,11 +332,12 @@ final class MatchItems {
     }
 
     void remove(UUID id){
+        reset(id);
         active.removeIf(f->{
             if(f.owner.equals(id)){f.clear();return true;}
             if(f.display!=null)f.display.detach(id);
             return false;
         });
     }
-    void clear(){active.forEach(Flight::clear);active.clear();jumped.clear();}
+    void clear(){List.copyOf(modified.keySet()).forEach(this::reset);active.forEach(Flight::clear);active.clear();jumped.clear();}
 }

@@ -10,7 +10,7 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 /** Structural checks are shared by imports and command drafts. */
 final class Schema {
     private static final Set<String> CAPABILITIES = Set.of("core:1","arena:underlay","views:hotbar","arena:patterns","rules:exclude_previous",
-                "arena:circle","effects:step_sound","items:timed","items:double_jump_feather",
+                "arena:circle","effects:step_sound","items:retained_pool","items:timed","items:double_jump_feather",
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:field_pickups","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","rules:transfer_assist","items:holder_speed",
@@ -500,7 +500,15 @@ final class Schema {
         boolean grants=false;
         for(var raw:modes){
             var mode=raw.getAsJsonObject();
-            keys(mode,"id label description grant sparseStages loadout ownership targets supply landing territory caught pickups");
+            keys(mode,"id label description grant sparseStages loadout ownership targets supply landing territory caught pickups itemPool");
+            if(mode.has("itemPool")){
+                keys(mode,"id label description itemPool");
+                check(required.containsAll(Set.of("items:retained_pool","items:double_jump_feather","items:knockback_snowball"))
+                    &&arena.has("underlay")&&arena.has("radius")&&!arena.has("cover")&&!rules.has("zones")
+                    &&rules.getAsJsonArray("events").asList().stream().anyMatch(e->str(e.getAsJsonObject(),"on").equals("step"))
+                    &&mode.get("itemPool").isJsonObject(),"持续道具需要多层踩踏地板及道具声明");
+                RetainedPool.parse(mode.getAsJsonObject("itemPool"));
+            }
             if(mode.has("pickups")){
                 check(required.contains("items:field_pickups")&&mode.has("loadout")&&arena.has("cover")
                     &&arena.getAsJsonObject("cover").has("baseLayers")&&mode.get("pickups").isJsonObject(),

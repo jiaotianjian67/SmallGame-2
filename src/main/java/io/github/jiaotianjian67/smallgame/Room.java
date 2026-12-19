@@ -222,15 +222,24 @@ final class Room {
         return true;
     }
     int grantInterval(UUID id){
+        if(game!=null&&game.retained!=null)return game.retained.plan.grant();
         if(supplies!=null)return game.supply.phase(supplies.clock(id).last).interval();
         return selected.intervalTicks();
     }
     long nextGrant(UUID id){
+        if(game!=null&&game.retained!=null&&MatchItems.present(this,id)){
+            int period=grantInterval(id);
+            return start+(Math.max(0,game.retained.last-start)/period+1)*period;
+        }
         if(supplies!=null&&MatchItems.present(this,id))return start+supplies.clock(id).due;
         if(selected==null||selected.intervalTicks()==0||!MatchItems.present(this,id))return 0;
         return start+(lastPeriod+1)*selected.intervalTicks();
     }
     String grantNotice(UUID id,long now){
+        if(game!=null&&game.retained!=null){
+            var b=game.retained.bags.get(id);
+            return b==null||now>=b.until?"":b.notice;
+        }
         if(supplies!=null&&MatchItems.present(this,id))return supplies.notice(id,now);
         String kind=notices.get(id);
         if(kind==null||!MatchItems.present(this,id))return "";
@@ -311,6 +320,7 @@ final class Room {
     }
     boolean finish(){
         if(finished)return false;
+        if(game!=null&&game.retained!=null)game.retained.clear();
         if(game!=null&&game.pickups!=null)game.pickups.clear();
         if(game!=null)game.clearZones();
         projection=null;

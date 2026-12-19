@@ -92,6 +92,14 @@ rules.end 默认为示例中的字符串 lastAlive，也支持对象 `{"type":"s
 - from 必填，every 默认 1。from、every、sparseFrom 均为 1–1000000 的整数。按轮发放要求存在可达的 choose。开启图案、去重或按轮发放时，每个事件最多执行一次 choose。第 1 次 choose 记为第 1 轮，不读取作者自定义变量。
 - 缺少声明、越界、重复模式或图案、未知道具和错误时序在加载时拒绝。热加载失败保留上次有效修订。具体语义见[回合](../game/rules.md)和[房间](../game/runtime.md)。
 
+## 0.2.0-dev.14 持续道具池 #169
+
+圆形踩踏底板模式声明 `items:retained_pool`、`items:double_jump_feather` 和 `items:knockback_snowball`。模式内 `itemPool` 独占道具配置，禁止与 grant、loadout 等并用。grantTicks 100–72000，dropTicks 40–72000，expireTicks 20–1200，maxDrops 1–8。items 为非空数组，每项 id 不重复，weight 1–100，均为整数权重。开局满一个周期才发放，地图每次在有人支撑的层最多尝试 96 个安全位置，失败跳过。八个虚拟槽按空位发放，满栏自动奖励先进先出，地面拾取成功才移除。右键每人每刻最多消费一件。第九格保持指南针。仅本房本局，离线不发，重连不重发。
+
+- double_jump_feather 空中二段跳，knockback_snowball 击退，freeze_snowball 命中减速 40% 共 60 刻。每席同时一枚投射物，全房最多 16 枚。
+- speed_sugar 加速 40% 共 100 刻，减速优先。slow_fall_membrane 80 刻下落低重力，shield 100 刻免道具击退，wind_charge 沿视线每 0.25 格检查碰撞至多 5 格。ghost_boots 80 刻不触发自身新撤板。
+- blast_charge 命中移除同层 3×3，repair_block 复原脚下同层 3×3 并取消旧排程。按有效格裁剪，跳过会埋人的修复，重走可重新触发。只经场地写入路径变更地表和支撑。
+
 ## rc.4 圆形场地与定时道具
 
 [申请 #5](https://github.com/jiaotianjian67/SmallGame-2/issues/5) 从 0.1.0-rc.4 起支持，沿用 format 1、L1、协议 1.0。以下是可组合片段，完整四文件仍须通过原校验。[#6](https://github.com/jiaotianjian67/SmallGame-2/issues/6) 的玩法参数由 ZIP 作者声明。平台不按游戏 ID 自动启用。
