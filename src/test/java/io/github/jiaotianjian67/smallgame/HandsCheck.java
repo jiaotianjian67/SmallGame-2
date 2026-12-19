@@ -25,7 +25,7 @@ public final class HandsCheck {
             public void sendInitialData(AbstractContainerMenu m,List<ItemStack> items,ItemStack cursor,int[] data){
                 snapshots++;
                 assert items.size()==90&&cursor.isEmpty()&&m.containerId==1;
-                var occupied=menu.view==room?List.of(4,19,45,47,49,53):List.of(0,44,45);
+                var occupied=menu.view==room?List.of(4,19,45,47,49,53):List.of(0,45,49);
                 for(int i=0;i<54;i++)assert items.get(i).isEmpty()!=occupied.contains(i):i;
                 assert "pvp on".equals(menu.actions.get(47))==(menu.view==room);
                 if(menu.view==room)assert items.get(47).is(net.minecraft.world.item.Items.IRON_SWORD);
@@ -42,9 +42,38 @@ public final class HandsCheck {
         menu.update(new View("game","detail","测试 · 游戏大厅",List.of(),List.of(
             new Button("进入大厅","hall test","minecraft:ender_pearl"),
             new Button("返回主城","lobby","minecraft:compass")),0,0,0));
-        assert menu.getSlot(44).getItem().is(Items.NAME_TAG);
+        assert menu.getSlot(49).getItem().is(Items.NAME_TAG);
         assert menu.getSlot(53).getItem().is(Items.ENDER_PEARL);
         assert "hall test".equals(menu.actions.get(53))&&"lobby".equals(menu.actions.get(52));
+        for(int count:new int[]{0,10,21,22,42,43}){
+            assert Lobby.pages(count)==(count<=21?1:count<=42?2:3);
+            for(int page=0;page<Lobby.pages(count);page++){
+                var games=new java.util.ArrayList<Field>();
+                var actions=new java.util.ArrayList<>(Lobby.tabs);
+                actions.add(new Button("当前房间","room","minecraft:ender_pearl"));
+                if(count>21)actions.add(new Button("下一页","page "+((page+1)%Lobby.pages(count)),"minecraft:arrow"));
+                for(int k=page*21;k<Math.min(count,(page+1)*21);k++){
+                    games.add(new Field("game_g"+k,"G"+k,"","minecraft:apple"));
+                    actions.add(new Button("查看","detail g"+k,"minecraft:apple"));
+                }
+                menu.update(new View("list","lobby","大厅",games,actions,0,0,0));
+                assert "room".equals(menu.actions.get(4));
+                assert menu.getSlot(49).getItem().is(Items.NAME_TAG);
+                assert menu.actions.containsKey(45)==(count>21);
+                for(int slot=18;slot<45;slot++){
+                    int index=(slot/9-2)*7+slot%9-1;
+                    if(slot%9==0||slot%9==8||index>=games.size())assert menu.getSlot(slot).getItem().isEmpty();
+                    else assert ("detail g"+(page*21+index)).equals(menu.actions.get(slot));
+                }
+            }
+        }
+        var stats=List.of("player_head","chest","ender_eye","nether_star");
+        menu.update(new View("info","server","服务器信息",stats.stream()
+            .map(s->new Field(s,s,"1","minecraft:"+s)).toList(),List.of(button),0,0,0));
+        assert menu.actions.equals(java.util.Map.of(45,"back"));
+        var icons=List.of(Items.PLAYER_HEAD,Items.CHEST,Items.ENDER_EYE,Items.NETHER_STAR);
+        for(int i=0;i<4;i++)assert menu.getSlot(19+2*i).getItem().is(icons.get(i));
+        assert Vanilla.preparationSlot("refresh")==52;
         var confirm=new View("choice","confirm","确认切换房间",List.of(),List.of(
             new Button("确认切换","confirm","minecraft:lime_dye"),
             new Button("取消","cancel","minecraft:red_dye")),0,0,0);
@@ -63,7 +92,8 @@ public final class HandsCheck {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         // Standalone test has no world data pack to supply item defaults.
-        for(var item:java.util.List.of(Items.IRON_SWORD,Items.DIAMOND_SWORD,Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE,Items.ENDER_PEARL,Items.COMPASS)){
+        for(var item:java.util.List.of(Items.IRON_SWORD,Items.DIAMOND_SWORD,Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE,Items.ENDER_PEARL,Items.COMPASS,
+                Items.APPLE,Items.PLAYER_HEAD,Items.GOLD_INGOT,Items.WRITTEN_BOOK,Items.ENDER_EYE,Items.NETHER_STAR,Items.CHEST)){
             var holder=item.builtInRegistryHolder();
             if(!holder.areComponentsBound())holder.bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
         }

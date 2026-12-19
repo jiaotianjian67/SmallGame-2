@@ -66,12 +66,13 @@ final class Vanilla {
                 broadcastChanges();
                 return;
             }
-            box.setItem(44,item("minecraft:name_tag","§b"+v.title(),"当前页面"));
+            boolean lobby=v.page().equals("lobby");
+            box.setItem(49,item("minecraft:name_tag","§b"+v.title(),"当前页面"));
             int i=0;
             for(Field f:v.fields()){
-                if(i==27)break;
+                if(i==(lobby?Lobby.GAMES_PER_PAGE:27))break;
                 if(Lobby.directory(v.page())){
-                    int slot=Lobby.rowSlot(i++);
+                    int slot=lobby?memberSlot(i++):Lobby.rowSlot(i++);
                     String action=Lobby.action(f);
                     var option=v.buttons().stream().filter(b->b.action().equals(action)).findFirst();
                     String prompt=option.map(b->"\n§a点击"+b.label()).orElse("");
@@ -89,13 +90,18 @@ final class Vanilla {
                     continue;
                 }
                 String text=f.value();
-                box.setItem(i++,item(f.icon(),"§b"+f.label()+" §f"+(text.length()>22?text.substring(0,21)+"…":text),text));
+                int fieldSlot=v.page().equals("server")?Lobby.rowSlot(i++):i++;
+                box.setItem(fieldSlot,item(f.icon(),"§b"+f.label()+" §f"+(text.length()>22?text.substring(0,21)+"…":text),text));
             }
             if(v.deadline()>0)box.setItem(26,item("clock","§e剩余 "+seconds(v)+" 秒",""));
             i=0;
             for(Button b:v.buttons()){
                 if(Lobby.directory(v.page())){
                     int tab=Lobby.slot(b.action());
+                    if(lobby){
+                        if(b.action().startsWith("page "))tab=45;
+                        if(b.action().equals("room")||b.action().equals("controls"))tab=4;
+                    }
                     if(tab>=0){
                         box.setItem(tab,item(b.icon(),"§b"+b.label(),"点击查看"));
                         actions.put(tab,b.action());
@@ -122,8 +128,9 @@ final class Vanilla {
                 int slot=switch(b.action()){
                     case "back"->45;
                     case "lobby","cancel"->52;
-                    case "directory"->v.page().equals("result")?45:49;
-                    case "again"->49;
+                    case "directory"->45;
+                    case "refresh"->51;
+                    case "again"->50;
                     case "exit","leave"->53;
                     default->28+(i/7)*9+i++%7;
                 };
@@ -138,8 +145,8 @@ final class Vanilla {
             box.setItem(4,item(rules.icon(),"§b规则 · "+rules.label(),rules.value()+"\n"+v.title()));
             int last=Math.max(0,(v.fields().size()-2)/21);
             rosterPage=Math.min(rosterPage,last);
-            if(rosterPage>0)box.setItem(50,item("minecraft:arrow","§b上一页",""));
-            if(rosterPage<last)box.setItem(51,item("minecraft:arrow","§b下一页",""));
+            if(rosterPage>0)box.setItem(50,item("minecraft:arrow","§b上一组",""));
+            if(rosterPage<last)box.setItem(51,item("minecraft:arrow","§b下一组",""));
             int start=1+21*rosterPage;
             for(int i=start;i<Math.min(start+21,v.fields().size());i++){
                 Field player=v.fields().get(i);
@@ -182,6 +189,7 @@ final class Vanilla {
         return switch(action){
             case "back"->45;
             case "leave"->53;
+            case "refresh"->52;
             case "pvp on","pvp off"->PVP_SLOT;
             default->action.startsWith("species ")?SPECIES_SLOT:MODE_SLOT;
         };

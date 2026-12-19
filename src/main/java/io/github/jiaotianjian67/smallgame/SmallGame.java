@@ -666,6 +666,7 @@ final class Platform {
         catch(RuntimeException e){tell(p,e.getMessage());render(p);}
     }
     private void panelAction(ServerPlayer p,String action){
+        if(action.equals("refresh")){session(p).invalidate();render(p);return;}
         if(action.equals("leave")&&seats.containsKey(p.getUUID()))confirm(p,action);
         else act(p,action);
     }

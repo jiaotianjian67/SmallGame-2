@@ -241,16 +241,21 @@ public final class ClientMod implements ClientModInitializer {
         String fit=pixels(text)>width?font.plainSubstrByWidth(text,units(Math.max(1,width-7)))+"…":text;
         small(g,fit,x,y,color);
     }
-    private static void header(GuiGraphicsExtractor g,int x,int y,int w) {
+    private static void header(GuiGraphicsExtractor g,int x,int y,int w,boolean winter) {
         var v=view();
         int edge=blend(GOLD,MINT,ease(changed,650));
-        card(g,x,y,w,22,0xee102236);
+        card(g,x,y,w,22,winter?0xff123c38:0xee102236);
         int inset=v.buttons().stream().anyMatch(b->b.action().equals("back"))?64:0;
         String heading=switch(v.page()){
             case "room","detail"->roomTitle(v.title(),false);
             default->v.title();
         };
-        int space=w-2*Math.max(inset+6,v.deadline()>0?48:6);
+        int padding=Math.max(inset+6,v.deadline()>0?48:6);
+        if(winter){
+            padding=Math.max(padding,v.deadline()>0?70:27);
+            WinterPanel.ornaments(g,x,y,w,inset==0,v.deadline()>0);
+        }
+        int space=w-2*padding;
         centered(g,heading,x+(w-space)/2,y,space,20,TEXT);
         if(v.deadline()>0) {
             long left=Math.max(0,v.deadline()-now());
@@ -353,7 +358,7 @@ public final class ClientMod implements ClientModInitializer {
         }
         int w=Math.min(220,canvasWidth()-16);
         int center=(canvasWidth()-w)/2;
-        header(g,center,5,w);
+        header(g,center,5,w,false);
         long grant=0;
         String notice="";
         for(var field:view().fields()){
@@ -418,6 +423,7 @@ public final class ClientMod implements ClientModInitializer {
     }
 
     private static final class Panel extends Screen {
+        private final long opened=System.nanoTime();
         private int x,y,w,h,rows,offset,buttonPage,capacity,columns;
         Panel(){super(Component.literal(view().title()));}
         @Override public boolean isPauseScreen(){return false;}
@@ -674,7 +680,6 @@ public final class ClientMod implements ClientModInitializer {
             }
             if(v.page().equals("lobby"))top+=40;
             int bottom=y+h-42;
-            refreshIcon(x+w-25,y+h-20,16);
             listX=x+8;listW=inner;listY=top;listH=bottom-top-2;
             total=v.fields().size();rowHeight=Math.max(24,listH/4);
             listScroll.resize(listH,total*rowHeight);
@@ -923,8 +928,9 @@ public final class ClientMod implements ClientModInitializer {
             }
             x=(width-w)/2; y=(height-h)/2;
             if(view().buttons().stream().anyMatch(Panel::back)){
-                refreshIcon(x+6,y+5,19);
-                button("← 返回",x+28,y+5,38,()->choose("back"));
+                boolean rooms=view().page().equals("detail")||view().page().equals("room");
+                if(rooms)refreshIcon(x+6,y+5,19);
+                button("← 返回",x+(rooms?28:6),y+5,38,()->choose("back"));
             }
             directory=view().page().equals("lobby");
             listing=false;
@@ -989,7 +995,7 @@ public final class ClientMod implements ClientModInitializer {
             float shift=PanelMetrics.snap(direction*9*(1-progress),guiScale());
             // Keep the frame stationary. Only the page content moves, at native text scale.
             card(g,x-2,y+2,w+4,h+2,0x30070e19);
-            card(g,x-1,y-1,w+2,h+2,0xff30485c);
+            card(g,x-1,y-1,w+2,h+2,0xffbc9754);
             card(g,x,y,w,h,0xff101b2a);
             if(progress<1){
                 g.enableScissor(x,y,x+w,y+h);
@@ -1003,10 +1009,11 @@ public final class ClientMod implements ClientModInitializer {
                     card(g,x,y,w,h,fade(0xff101b2a,.78f*(1-progress)));
                 }
             }
+            WinterPanel.trim(g,x,y,w,h,(System.nanoTime()-opened)*1e-9);
             if(progress>=1)drawTip(g);
         }
         private void drawPanel(GuiGraphicsExtractor g,int mx,int my){
-            header(g,x+5,y+5,w-10);
+            header(g,x+5,y+5,w-10,true);
             if(directory){drawDirectory(g,mx,my);pageStamp(g);drawControls(g,mx,my);return;}
             if(listing)renderLists(g,mx,my);
             else for(int i=0;i<rows && offset+i<view().fields().size();i++) {

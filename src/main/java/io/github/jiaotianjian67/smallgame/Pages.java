@@ -101,8 +101,8 @@ final class Pages {
                 buttons.addAll(Lobby.tabs);
                 var packs=List.copyOf(platform.catalog.values());
                 boolean scroll=Wire.enhanced(p);
-                int count=scroll?Math.max(1,packs.size()):4;
-                int pages=Math.max(1,Math.ceilDiv(packs.size(),count));
+                int count=scroll?Math.max(1,packs.size()):Lobby.GAMES_PER_PAGE;
+                int pages=scroll?1:Lobby.pages(packs.size());
                 s.offset=Math.clamp(s.offset,0,pages-1);
                 title="SmallGame · 游戏大厅"+(pages>1?" "+(s.offset+1)+"/"+pages:"");
                 if(packs.isEmpty())fields.add(f("empty","暂无可用游戏",p.permissions().hasPermission(Permissions.COMMANDS_ADMIN)?"放入 ZIP 后 /sg reload":"稍后刷新"));
@@ -117,10 +117,9 @@ final class Pages {
                     fields.add(new Field("game_"+pack.id(),pack.name(),pack.mode()+" · "+used+"/"+capacity+" · "+available+" 间可加入",pack.icon()));
                     buttons.add(new Button("查看 "+pack.name(),"detail "+pack.id(),pack.icon()));
                 }
-                if(s.offset>0)buttons.add(b("上一页","page "+(s.offset-1),"arrow"));
-                if(s.offset+1<pages)buttons.add(b("下一页","page "+(s.offset+1),"arrow"));
+                if(pages>1)buttons.add(b("下一页","page "+((s.offset+1)%pages),"arrow"));
                 if(r!=null)buttons.add(currentRoom(r));
-                buttons.add(Wire.enhanced(p)?b("返回主城","lobby","compass"):b("刷新","directory","clock"));
+                if(scroll)buttons.add(b("返回主城","lobby","compass"));
                 if(r==null)buttons.add(exit);
             }
             case "profile"->{
@@ -161,8 +160,8 @@ final class Pages {
                     if(list)Lobby.roomRow(fields,buttons,other.pack,other.slot,other,r,reason,true);
                     else Lobby.room(fields,buttons,other,r,reason);
                 }
-                if(!list&&page>0)buttons.add(b("上一页","occupied "+(page-1),"arrow"));
-                if(!list&&page<last)buttons.add(b("下一页","occupied "+(page+1),"arrow"));
+                if(!list&&page>0)buttons.add(b("上一组","occupied "+(page-1),"arrow"));
+                if(!list&&page<last)buttons.add(b("下一组","occupied "+(page+1),"arrow"));
             }
             case "server"->{
                 title="服务器信息";
@@ -177,6 +176,7 @@ final class Pages {
                 boolean vanilla=!Wire.enhanced(p);
                 fields.add(vanilla?new Field("rules",goal(pack),victory(pack),pack.icon()):new Field("rules","玩法",wording(pack.description()),pack.icon()));
                 if(vanilla){
+                    buttons.add(b("刷新房间","refresh","clock"));
                     fields.add(new Field("min","至少",pack.min()+" 人","minecraft:player_head"));
                     fields.add(new Field("max","上限",pack.max()+" 人","minecraft:armor_stand"));
                     fields.add(new Field("ready","开局要求","全员在线并准备","minecraft:emerald"));
@@ -256,7 +256,7 @@ final class Pages {
                     index++;
                 }
                 if(r!=null&&r.returnAt>platform.now){
-                    buttons.add(b("游戏面板","directory","compass"));
+                    buttons.add(b("返回游戏面板","directory","arrow"));
                     buttons.add(b(r.queuedReady.contains(id)?"已预约下一局":"再来一局","again","nether_star"));
                     buttons.add(b("离开房间","leave","barrier"));
                     deadline=r.returnAt;
@@ -301,6 +301,7 @@ final class Pages {
         }else{
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
             fields.add(f("rules",goal(r),victory(r)));
+            buttons.add(b("刷新房间","refresh","clock"));
         }
         var profile=r.nextProfile();
         if(profile!=null&&id.equals(r.leader()))

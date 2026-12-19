@@ -3,8 +3,10 @@ package io.github.jiaotianjian67.smallgame;
 import java.util.*;
 import static io.github.jiaotianjian67.smallgame.Api.*;
 
-/** Slot numbers are zero-based. Keep the middle four slots completely empty. */
+/** Slot numbers are zero-based. */
 final class Lobby {
+    static final int GAMES_PER_PAGE=21;
+    static int pages(int games){return Math.max(1,Math.ceilDiv(games,GAMES_PER_PAGE));}
     static final List<Button> tabs=List.of(
         new Button("个人信息","profile","minecraft:player_head"),
         new Button("总积分","points","minecraft:gold_ingot"),
