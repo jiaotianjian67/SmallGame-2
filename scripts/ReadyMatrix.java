@@ -101,7 +101,7 @@ class ReadyMatrix {
       assert Frames.encode(snapshot,side,false)==null;
       var compact=new ArrayList<Field>();var actions=new ArrayList<Button>();
       Pages.preparation(r,leader,compact,actions,false);
-      if(yes)prior=actions;else assert prior.equals(actions);
+      if(yes)prior=List.copyOf(actions);else assert prior.equals(actions);
       assert compact.size()==size+1;
       String seconds=java.math.BigDecimal.valueOf(pack.soloTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString();
       String victory=search?"全找到则寻找方胜，否则躲藏方胜":arena.has("territory")?"占领最多，并列同胜":
@@ -120,9 +120,10 @@ class ReadyMatrix {
       assert compact.getFirst().id().equals("rules")&&compact.getFirst().value().equals(victory);
       assert compact.getFirst().label().length()<=16;
       assert actions.stream().allMatch(b->b.action().startsWith("mode ")||b.action().equals("pvp on")||b.action().equals("leave")
-          ||b.action().equals("refresh")||option!=null&&b.action().equals("species "+option.id()));
+          ||b.action().equals("refresh")||b.action().equals("limits "+r.minimum()+" "+r.maximum())||option!=null&&b.action().equals("species "+option.id()));
       assert actions.stream().anyMatch(b->b.action().equals("pvp on")&&b.icon().equals("minecraft:iron_sword"));
       assert actions.stream().filter(b->b.action().equals("refresh")&&b.icon().equals("minecraft:clock")).count()==1;
+      assert actions.removeIf(b->b.action().startsWith("limits "))==!r.fixedSeats();
       assert actions.size()<=5;
       var slots=new HashSet<>(List.of(45,48,50,51));
       for(var action:actions)assert slots.add(Vanilla.preparationSlot(action.action()));

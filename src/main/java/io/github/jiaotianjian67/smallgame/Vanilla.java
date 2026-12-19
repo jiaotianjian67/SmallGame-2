@@ -152,13 +152,48 @@ final class Vanilla {
                 Field player=v.fields().get(i);
                 box.setItem(memberSlot(i-start),item(player.icon(),"§f"+player.label(),player.value()));
             }
+            boolean editable=false;
             for(Button button:v.buttons()){
+                if(button.action().startsWith("limits ")){
+                    String[] limits=button.action().split(" ");
+                    capacity(v,Integer.parseInt(limits[1]),Integer.parseInt(limits[2]),true);
+                    editable=true;
+                    continue;
+                }
                 int slot=preparationSlot(button.action());
                 String[] text=button.label().split("\n",2);
                 box.setItem(slot,item(button.icon(),"§a"+text[0],text.length==2?text[1]:"点击执行"));
                 actions.put(slot,button.action());
             }
+            if(!editable&&viewer!=null){
+                Room seat=SmallGame.live.seats.get(viewer.getUUID());
+                if(seat!=null)capacity(v,seat.minimum(),seat.maximum(),false);
+            }
             if(v.deadline()>0)box.setItem(48,item("minecraft:clock","§e剩余 "+seconds(v)+" 秒",""));
+        }
+        private void capacity(View v,int min,int max,boolean editable){
+            Room seat=viewer==null?null:SmallGame.live.seats.get(viewer.getUUID());
+            for(int center:new int[]{18,26}){
+                boolean lower=center==18;
+                String name=lower?"最少人数":"最多人数";
+                box.setItem(center,item(lower?"minecraft:player_head":"minecraft:armor_stand",
+                    "§b"+name+" §f"+(lower?min:max)+" 人",editable?"上方增加，下方减少":"当前人数限制"));
+                if(!editable)continue;
+                for(int delta:new int[]{1,-1}){
+                    int a=min+(lower?delta:0),b=max+(lower?0:delta);
+                    String action="limits "+a+" "+b;
+                    int slot=center-9*delta;
+                    boolean allowed=Frames.permits(v,action);
+                    if(allowed&&seat!=null){
+                        try{seat.validateLimits(viewer.getUUID(),a,b);}
+                        catch(IllegalArgumentException|IllegalStateException e){allowed=false;}
+                    }
+                    String label=name+(delta>0?" +1":" −1");
+                    box.setItem(slot,item(!allowed?"minecraft:gray_dye":delta>0?"minecraft:lime_dye":"minecraft:red_dye",
+                        (allowed?"§a":"§7")+label,allowed?"点击调整":"已到当前房间限制"));
+                    if(allowed)actions.put(slot,action);
+                }
+            }
         }
         @Override public void clicked(int index,int button,ContainerInput type,Player player){
             if(player==viewer&&type==ContainerInput.PICKUP&&button==0&&view.page().equals("room")

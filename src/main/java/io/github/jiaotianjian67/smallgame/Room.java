@@ -90,7 +90,13 @@ final class Room {
     }
     int minimum(){return switch(grouping(selected)){case "pairs"->Math.max(2,minimum);case "solo"->1;default->minimum;};}
     int maximum(){return grouping(selected).equals("solo")?1:maximum;}
+    boolean fixedSeats(){return grouping(selected).equals("solo");}
     void limits(UUID id,int min,int max,long now){
+        validateLimits(id,min,max);
+        minimum=min;maximum=max;
+        evaluate(now);
+    }
+    void validateLimits(UUID id,int min,int max){
         if(game!=null||building||finished||!id.equals(leader()))
             throw new IllegalStateException("仅首位在线成员可在建场前调整人数");
         if(min<1||max>128||min>max||max<members.size())
@@ -114,8 +120,6 @@ final class Room {
             if(ArenaGeometry.count(radius-margin)<max)
                 throw new IllegalArgumentException("场地可用出生点不足，请降低上限");
         }
-        minimum=min;maximum=max;
-        evaluate(now);
     }
     Room(Pack pack,int slot){
         this.pack=pack;targetRules=pack.data().getAsJsonObject("rules");minimum=pack.min();maximum=pack.max();this.slot=slot;key=pack.id()+":"+slot;

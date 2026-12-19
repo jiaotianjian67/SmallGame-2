@@ -302,6 +302,8 @@ final class Pages {
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
             fields.add(f("rules",goal(r),victory(r)));
             buttons.add(b("刷新房间","refresh","clock"));
+            if(id.equals(r.leader())&&!r.fixedSeats())
+                buttons.add(b("当前人数","limits "+r.minimum()+" "+r.maximum(),"paper"));
         }
         var profile=r.nextProfile();
         if(profile!=null&&id.equals(r.leader()))

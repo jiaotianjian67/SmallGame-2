@@ -45,6 +45,16 @@ public final class HandsCheck {
         assert menu.getSlot(49).getItem().is(Items.NAME_TAG);
         assert menu.getSlot(53).getItem().is(Items.ENDER_PEARL);
         assert "hall test".equals(menu.actions.get(53))&&"lobby".equals(menu.actions.get(52));
+        menu.update(new View("capacity","room","测试",room.fields(),List.of(
+            new Button("当前人数","limits 2 8","minecraft:paper"),button),0,0,0));
+        assert menu.getSlot(18).getItem().is(Items.PLAYER_HEAD)&&menu.getSlot(26).getItem().is(Items.ARMOR_STAND);
+        assert "limits 3 8".equals(menu.actions.get(9))&&"limits 2 9".equals(menu.actions.get(17));
+        assert "limits 1 8".equals(menu.actions.get(27))&&"limits 2 7".equals(menu.actions.get(35));
+        menu.update(new View("capacity","room","测试",room.fields(),List.of(
+            new Button("当前人数","limits 1 1","minecraft:paper"),button),0,0,0));
+        assert !menu.actions.containsKey(9)&&!menu.actions.containsKey(27)&&!menu.actions.containsKey(35);
+        menu.update(room);
+        assert !menu.actions.containsKey(17);
         for(int count:new int[]{0,10,21,22,42,43}){
             assert Lobby.pages(count)==(count<=21?1:count<=42?2:3);
             for(int page=0;page<Lobby.pages(count);page++){
@@ -93,7 +103,7 @@ public final class HandsCheck {
         Bootstrap.bootStrap();
         // Standalone test has no world data pack to supply item defaults.
         for(var item:java.util.List.of(Items.IRON_SWORD,Items.DIAMOND_SWORD,Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE,Items.ENDER_PEARL,Items.COMPASS,
-                Items.APPLE,Items.PLAYER_HEAD,Items.GOLD_INGOT,Items.WRITTEN_BOOK,Items.ENDER_EYE,Items.NETHER_STAR,Items.CHEST)){
+                Items.ARMOR_STAND,Items.GRAY_DYE,Items.APPLE,Items.PLAYER_HEAD,Items.GOLD_INGOT,Items.WRITTEN_BOOK,Items.ENDER_EYE,Items.NETHER_STAR,Items.CHEST)){
             var holder=item.builtInRegistryHolder();
             if(!holder.areComponentsBound())holder.bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
         }
