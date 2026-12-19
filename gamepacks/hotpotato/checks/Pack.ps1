@@ -1,4 +1,4 @@
-param([ValidatePattern('^candidate-[0-9]{2}$')][string]$Candidate='candidate-02')
+param([ValidatePattern('^candidate-[0-9]{2}$')][string]$Candidate='candidate-01')
 $ErrorActionPreference='Stop'
 $base=Split-Path $PSScriptRoot
 & node "$PSScriptRoot/expectations.mjs"
@@ -35,7 +35,7 @@ try {
     }
     if($entries.Count){throw 'Missing entry'}
 }finally{$read.Dispose()}
-$dir="$base/releases/1.1.1/$Candidate"
+$dir="$base/releases/1.2.0/$Candidate"
 [void][IO.Directory]::CreateDirectory($dir)
 function Save-Immutable([string]$Path,[byte[]]$Bytes){
     if([IO.File]::Exists($Path)){

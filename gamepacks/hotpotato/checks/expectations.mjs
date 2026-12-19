@@ -9,7 +9,7 @@ assert.equal(manifest.max, 16)
 assert.equal(manifest.grace, 0)
 assert.equal(manifest.id, 'hotpotato')
 assert.equal(manifest.alias, manifest.id)
-assert.equal(manifest.version, '1.1.1')
+assert.equal(manifest.version, '1.2.0')
 const modes = ['classic', 'mystery', 'multiple', 'speed', 'buffered']
 const rules=read('rules')
 assert.deepEqual(rules.modes.map(m=>m.id),modes)
@@ -24,7 +24,7 @@ assert.deepEqual(arena.radiusSteps, Array.from({length:7},(_,i)=>({from:2+i*2,ra
 assert.deepEqual(read('views').fields.map(f=>f.id),['target','alive','time'])
 assert.deepEqual([...manifest.requires].sort(),[
  'core:1','room:large','arena:circle','arena:radius_steps','room:modes',
- 'arena:inner_margin','rules:ownership','items:holder_speed','rules:holder_reach'
+ 'arena:inner_margin','rules:ownership','items:holder_speed','rules:holder_reach','rules:transfer_assist'
 ].sort())
 const count = (mode, alive) => alive <= 1 ? 0 : mode !== 'multiple' ? 1 : alive >= 11 ? 3 : alive >= 6 ? 2 : 1
 function limits(mode, r) {
@@ -50,7 +50,8 @@ for (const mode of modes) {
     startTicks:mode==='speed'?240:400, decreaseTicks:mode==='speed'?20:40,
     minTicks:mode==='speed'?100:120, randomMinPercent:mode==='mystery'?75:100,
     hidden:mode==='mystery', counts:mode==='multiple'?[{from:2,count:1},{from:6,count:2},{from:11,count:3}]:[{from:2,count:1}],
-    rangeTenths:40, cooldownTicks:mode==='classic'?0:10, immunityTicks:30, duelImmunityTicks:15,
+    assist:{horizontal:25, vertical:15, rewind:3, angle:8, overlapLock:false, feedbackTicks:12},
+    rangeTenths:40, cooldownTicks:mode==='classic'?0:10, immunityTicks:15, duelImmunityTicks:8,
     speedPercent:10, item:'minecraft:baked_potato', warningTicks:[100,40]
   })
   for (let n=2; n<=16; n++) {
@@ -80,14 +81,14 @@ function scenario(n, mode='classic') {
   const owners=new Set([...live].slice(0,count(mode,n)))
   const protect=new Map(), ready=new Map(), attempted=new Map()
   const deadline=limits(mode,1)[1]
-  function pass(t,a,b,range=4,clear=true,separated=true) {
+  function pass(t,a,b,range=4,clear=true) {
     if(attempted.get(a)===t)return false
     attempted.set(a,t)
     if(t>=deadline || live.size<2 || !live.has(a) || !live.has(b) || !owners.has(a) || owners.has(b)
-      || !(range>=0 && range<=4) || !clear || !separated || t<(ready.get(a)??0) || t<(protect.get(b)??0))return false
+      || !(range>=0 && range<=4) || !clear || t<(ready.get(a)??0) || t<(protect.get(b)??0))return false
     owners.delete(a)
     owners.add(b)
-    protect.set(a,t+(live.size===2?15:30))
+    protect.set(a,t+(live.size===2?8:15))
     ready.set(b,t+Math.max(1,rules.modes.find(m=>m.id===mode).ownership.cooldownTicks))
     return true
   }
@@ -117,8 +118,8 @@ function scenario(n, mode='classic') {
   assert.ok(instant.pass(2,0,1))
   assert.equal(instant.pass(2,1,2),false)
   assert.ok(instant.pass(3,1,2))
-  assert.equal(instant.pass(31,2,0),false)
-  assert.ok(instant.pass(32,2,0))
+  assert.equal(instant.pass(16,2,0),false)
+  assert.ok(instant.pass(17,2,0))
   const a=scenario(3,'buffered'), b=scenario(3)
   assert.equal(a.pass(0,0,1,4.001),false)
   assert.equal(a.pass(1,0,1,2,false),false)
@@ -127,8 +128,8 @@ function scenario(n, mode='classic') {
   assert.equal(a.pass(2,1,2),false)
   assert.equal(a.pass(11,1,2),false)
   assert.equal(a.pass(12,1,2),true)
-  assert.equal(a.pass(31,2,0),false)
-  assert.equal(a.pass(32,2,0),true)
+  assert.equal(a.pass(21,2,0),false)
+  assert.equal(a.pass(22,2,0),true)
   assert.deepEqual([...b.owners],[0])
   assert.equal(a.pass(399,0,2),true)
   assert.equal(a.pass(400,2,1),false)
@@ -139,9 +140,12 @@ function scenario(n, mode='classic') {
 {
   const g=scenario(2)
   assert.ok(g.pass(1,0,1))
-  assert.equal(g.pass(15,1,0),false)
-  assert.equal(g.pass(16,1,0,0,true,false),false)
-  assert.ok(g.pass(17,1,0))
+  assert.equal(g.pass(8,1,0),false)
+  assert.ok(g.pass(9,1,0,0))
+  const buffered=scenario(2,'buffered')
+  assert.ok(buffered.pass(1,0,1))
+  assert.equal(buffered.pass(10,1,0),false)
+  assert.ok(buffered.pass(11,1,0))
   g.leave(18,0)
   assert.deepEqual([...g.live],[1])
   assert.equal(g.owners.size,0)

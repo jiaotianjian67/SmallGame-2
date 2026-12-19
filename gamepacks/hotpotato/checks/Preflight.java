@@ -35,7 +35,7 @@ class Preflight {
                     var json=com.google.gson.JsonParser.parseString(Files.readString(Path.of("src",e.getName()))).getAsJsonObject();
                     if(name.equals("manifest")){
                         var caps=json.getAsJsonArray("requires");
-                        for(String cap:List.of("arena:inner_margin","rules:ownership","items:holder_speed"))
+                        for(String cap:List.of("arena:inner_margin","rules:ownership","items:holder_speed","rules:holder_reach","rules:transfer_assist"))
                             check(caps.remove(new com.google.gson.JsonPrimitive(cap)),cap);
                     }
                     if(name.equals("arena"))json.remove("innerMargin");
