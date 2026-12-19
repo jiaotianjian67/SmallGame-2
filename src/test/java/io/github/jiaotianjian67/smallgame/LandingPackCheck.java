@@ -96,6 +96,18 @@ public final class LandingPackCheck {
             for(UUID key:players)assert game.landing.player(key).points==1;
             for(UUID key:players)assert game.rankingPoints(key)==1;
         }
+        var timed=new Game(pack,players,500,1,Room.modes(pack).get(1));
+        var classic=new Game(pack,players,500,1,Room.modes(pack).get(0));
+        assert timed.deadline()==2300:timed.deadline();
+        timed.rebase(780);
+        classic.rebase(780);
+        assert timed.deadline()==2580&&classic.deadline()==0;
+        timed.tick(781,Map.of(),null);
+        assert timed.deadline()==2580&&timed.landing.player(players.getFirst()).due==100;
+        for(int t=782;t<2580;t++)timed.tick(t,Map.of(),null);
+        assert !timed.done()&&timed.deadline()==2580;
+        timed.tick(2580,Map.of(),null);
+        assert timed.done()&&timed.deadline()==0;
         write(path,51);
         loader.reload();
         assert loader.all().get(pack.id()).hash().equals(pack.hash());

@@ -176,6 +176,8 @@ public final class Game {
             }
             limit=start+territory.duration;
         }else if(landing!=null){
+            int duration=landing.round.duration();
+            if(duration>0)limit=Math.addExact(start,duration);
             size+=4;
             starts=java.util.stream.IntStream.range(0,players.size()).mapToObj(landing::spawn).toList();
         }else if(islands!=null){

@@ -97,6 +97,7 @@ final class LandingRound {
     }
     Player player(int id){return seats.get(id);}
     int remaining(){return size*size-closed.size();}
+    int duration(){return limit;}
     boolean ended(){return ended;}
     boolean aborted(){return aborted;}
     List<Integer> winners(){return winners;}
