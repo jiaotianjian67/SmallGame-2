@@ -16,7 +16,7 @@
 - `doctor` 核对 JDK 25 和回环。避免误用 Java 17。Windows Selector 回环失败时只给当前进程加 `-Djdk.net.unixdomain.tmpdir=./no-uds-on-windows` 并复测。脚本 UTF-8 无 BOM。
 - `T0` 静态检查，`T1 ReportCheck` 指定检查，T2 加构建，`T3` 干净构建、全套检查、目录和替换验证。
 - `compat [附加目录...]` 校验上版原始交付摘要、固定服磁盘包及附加包，复制到临时目录离线验证。开发时可显式加 `--reuse`，环境、依赖、工具、JAR 和 ZIP 决定复用。交付重新执行。用 `node --test scripts/WorkflowCheck.mjs` 验证脚本，需本机交付和构建产物。
-- `pwsh -NoProfile -File scripts/LiveTest.ps1 -Game 游戏ID -Scene Opening` 默认只显示计划。Opening、Match 可加 `-Replay 日志路径` 离线复核。只有排定固定服时段后才用 `-Run`。客户端场景 Lobby 检查进房，Opening 增加运镜、悬停和开局，Match 增加结算。可指定 -Mode 和 -Timeout。双端 Opening 或 Match 可用 -TargetProfile cat 选择并确认房主预设，-ExpectedEntity cat 独立检查开局时附近 80 格内的实体类型（cat、fox、wolf）。省略预设可检查默认实体。此断言不验证寻路或客户端外观。协议场景 Recovery 复连、HotReload 同包重载、Network 增强端延后处理 250 ms、MultiRoom 双房四席、ConstructionLoad 四房八席并发建场及开场时钟、Compatibility 混合接入及同步。协议角色不验证渲染。另验真实操作、具体玩法、线路与恢复。
+- `pwsh -NoProfile -File scripts/LiveTest.ps1 -Game 游戏ID -Scene Opening` 默认只显示计划。Opening、Match 可加 `-Replay 日志路径` 离线复核。只有排定固定服时段后才用 `-Run`。客户端场景 Lobby 检查进房，Opening 增加运镜、悬停和开局，Match 增加结算。可指定 -Mode 和 -Timeout。双端 Opening 或 Match 可用 -TargetProfile cat 选择并确认房主预设，-ExpectedEntity cat 独立检查开局时附近 80 格内的实体类型（cat、fox、wolf）。省略预设可检查默认实体。此断言不验证寻路或客户端外观。协议场景 Recovery 复连、HotReload 同包重载、Network 增强端延后处理 250 ms、MultiRoom 双房四席、ConstructionLoad 默认四房八席并发建场及开场时钟（-LoadSeats 8 或 12，-LoadRooms 1 或 4，先查服务器及游戏容量，满员期间占用全部连接）、Compatibility 混合接入及同步。协议角色不验证渲染。另验真实操作、具体玩法、线路与恢复。
 
 完整远端包必须含已校验的原始雪城、冰面出生和默认 32 维度。增量包不写容量和主城标记。对用户提供完整包、更新说明及含摘要的验收清单。
 

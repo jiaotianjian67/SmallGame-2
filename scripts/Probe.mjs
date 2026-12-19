@@ -12,7 +12,7 @@ const args=process.argv.slice(2);
 const names=args.map(n=>n.replace(/^\+/,''));
 const enhanced=new Set(args.filter(n=>n.startsWith('+')).map(n=>n.slice(1)));
 if(new Set(names).size!==names.length) throw Error('Duplicate name');
-if (!names.length || names.length>8 || !names.every(n=>/^[A-Za-z0-9_]{1,16}$/.test(n))) throw Error("Expected 1-8 player names");
+if (!names.length || names.length>12 || !names.every(n=>/^[A-Za-z0-9_]{1,16}$/.test(n))) throw Error("Expected 1-12 player names");
 const port=Number(process.env.PROBE_PORT || 25585);
 const cat=(...a)=>Buffer.concat(a);
 function vi(n) {

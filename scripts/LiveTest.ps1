@@ -7,6 +7,7 @@ param(
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Mode,
  [ValidatePattern('^[a-z0-9_-]{1,32}$')][string]$TargetProfile,
  [ValidateSet('cat','fox','wolf')][string]$ExpectedEntity,
+ [ValidateSet(8,12)][int]$LoadSeats=8,[ValidateSet(1,4)][int]$LoadRooms=4,
  [ValidateSet('adventure','survival')][string]$MatchMode='adventure',[string]$Replay,[switch]$Run,[ValidateRange(30,3900)][int]$Timeout=240)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
@@ -43,6 +44,13 @@ function Test-Phases([string]$text,[string]$room,[string]$revision){
 }
 if(($TargetProfile -or $ExpectedEntity) -and ($Scene -notin 'Opening','Match' -or $Replay)){
     throw '目标预设和附近实体检查仅用于双端开局或整局实测'
+}
+if(($PSBoundParameters.ContainsKey('LoadSeats') -or $PSBoundParameters.ContainsKey('LoadRooms')) -and $Scene -ne 'ConstructionLoad'){
+    throw '负载席位和房间数只适用于 ConstructionLoad'
+}
+if($Scene -eq 'ConstructionLoad'){
+    $perRoom=[int]($LoadSeats/$LoadRooms)
+    "负载计划 $LoadRooms 房，每房 $perRoom 席，共 $LoadSeats 席"
 }
 if(!$Run -and !$Replay){"PLAN $Scene $Game 不连接服务器。确认时段后指定 -Run";return}
 if(!$Game){throw '需要 -Game 指定游戏 ID'}
@@ -104,7 +112,9 @@ function Check-Players([int]$seats){
 }
 function Send-Test($role,$cmd){Add-Content $ctl.Commands "execute as $role at @s run sg $cmd" -Encoding ascii}
 $native=$Scene -in 'Opening','Match','Lobby'
-$names=if($native){'SGVanilla','SGEnhanced'}elseif($Scene -eq 'ConstructionLoad'){'SGV1','SGE1','SGV2','SGE2','SGV3','SGE3','SGV4','SGE4'}elseif($Scene -eq 'MultiRoom'){'SGV1','SGE1','SGV2','SGE2'}else{'SGV1','SGE1'}
+$names=if($native){'SGVanilla','SGEnhanced'}elseif($Scene -eq 'ConstructionLoad'){
+    foreach($i in 1..($LoadSeats/2)){"SGV$i";"SGE$i"}
+}elseif($Scene -eq 'MultiRoom'){'SGV1','SGE1','SGV2','SGE2'}else{'SGV1','SGE1'}
 $clients=@();$proc=$null
 $kind=if($native){'CLIENT'}else{'PROTOCOL'}
 try{
@@ -125,7 +135,8 @@ try{
     # Wait for the enhanced client to finish negotiation before its first room view.
     if($native){Start-Sleep -Seconds 4}
     $null=Check-Players 0
-    for($i=0;$i -lt $names.Count;$i++){Send-Test $names[$i] "join $($Game):$(1+[math]::Floor($i/2))"}
+    $group=if($Scene -eq 'ConstructionLoad'){$perRoom}else{2}
+    for($i=0;$i -lt $names.Count;$i++){Send-Test $names[$i] "join $($Game):$(1+[math]::Floor($i/$group))"}
     # 协商结果由服务端首次渲染页面时记录。主城空闲时没有页面。
     Wait-Event 'SmallGame handshake: accepted' 25
     Start-Sleep -Seconds 2
@@ -143,15 +154,15 @@ try{
     }
     switch($Scene){
         ConstructionLoad {
-            foreach($slot in 1..4){
+            foreach($slot in 1..$LoadRooms){
                 if($state -notmatch "\b$($Game):$slot\b"){throw "缺少房间 $slot"}
             }
             foreach($n in $names){Send-Test $n 'ready'}
-            foreach($slot in 1..4){Wait-Event "Started $($Game):$slot " $Timeout}
+            foreach($slot in 1..$LoadRooms){Wait-Event "Started $($Game):$slot " $Timeout}
             $text=Recent
             $ends=@()
             $starts=@()
-            foreach($slot in 1..4){
+            foreach($slot in 1..$LoadRooms){
                 $room="$($Game):$slot"
                 Test-Phases $text $room $revision
                 $begin=[regex]::Match($text,"Construction $room tick=(\d+) columns=(\d+)")
@@ -160,8 +171,9 @@ try{
                 $ends+=[int]$end.Groups[1].Value
                 "$room columns=$($begin.Groups[2].Value) ticks=$($ends[-1]-$starts[-1])"
             }
-            if(($starts|Measure-Object -Maximum).Maximum -ge ($ends|Measure-Object -Minimum).Minimum){throw '四房建场未重叠'}
-            $null=Check-Players 8
+            if($LoadRooms -eq 1 -and $ends[0]-$starts[0] -ne 100){throw '单房建场耗时偏离 100 tick'}
+            if($LoadRooms -gt 1 -and ($starts|Measure-Object -Maximum).Maximum -ge ($ends|Measure-Object -Minimum).Minimum){throw '多房建场未重叠'}
+            $null=Check-Players $LoadSeats
         }
         Recovery {
             Add-Content $io 'SGV1 reconnect' -Encoding ascii
