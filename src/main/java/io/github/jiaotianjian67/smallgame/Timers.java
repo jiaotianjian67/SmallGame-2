@@ -128,6 +128,17 @@ final class Timers {
             countdown(p,r,now,true,r.countdown);
             return;
         }
+        if(r!=null&&MatchItems.present(r,id)){
+            String notice=r.contact.notice(id,now);
+            if(!notice.isEmpty()){
+                var overlay=overlays.computeIfAbsent(id,k->new Overlay());
+                if(!notice.equals(overlay.previous)){
+                    p.sendOverlayMessage(Component.literal(notice));
+                    overlay.previous=notice;
+                }
+                return;
+            }
+        }
         if(r==null||r.building||r.finished||r.offline.containsKey(id)||Wire.enhanced(p)
                 ||(r.game==null?r.countdown<=now:r.game.done()||!r.game.alive(id))){
             clear(p);return;

@@ -323,6 +323,7 @@ rules.json 示例
 | randomMinPercent / hidden | 1–100。取上限乘百分比向上取整与 minTicks 的较大值作下限，在闭区间均匀抽取整数。布尔 hidden 为 true 时不向客户端提供本轮截止时刻。 |
 | counts | 1–15 档，from 从 2 严格递增至不超过包人数上限。count 为 1 至 min(4, from−1)。按轮初存活数选档，无放回抽取。 |
 | rangeTenths | 1–30，十分之一格，服务端视线首个有效目标。rc.43 声明 `rules:holder_reach` 后上限 40，仅持有期间临时扩展实体触及距离，失去标记即撤销。 |
+| assist | 可选，需声明 `rules:transfer_assist`。对象必须含以下六项。horizontal、vertical 为每侧百分之一格整数，范围分别 0–25、0–15。rewind 为回看上限 0–3 刻。angle 为主手空挥辅助角度 0–8 整度，0 关闭空挥。overlapLock 为布尔值。feedbackTicks 为个人失败提示与节流时长 1–20 刻。省略对象沿用原精确攻击和重叠锁。|
 | cooldownTicks / immunityTicks / duelImmunityTicks | 各 0–100。交接后冷却、传出者免接、仅余两人时的免接。即使冷却为零，同一枚同 tick 也不能再次转移。 |
 | speedPercent | 0–30，省略为 0，显式配置需 items:holder_speed。 |
 | item | minecraft:baked_potato、minecraft:amethyst_shard 或 minecraft:blaze_powder，虚拟副手标记。 |
@@ -439,3 +440,9 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 ### 限时持有空间警示音（0.2.0-dev.7）
 
 复用 rules:ownership 的 warningTicks，进入首档每 10 tick 一声，第二档起每 5 tick 一声并升调。按当前档位开始刻对齐，隐时不增加档位。同房听者优先本人，否则取最近在线持有者，移交和到期音优先，旧包不改。
+
+### 限时归属传递辅助 #187
+
+每席每刻至多一次。显式攻击优先且不改投，物理命中优先于容差；再按服务端延迟向上折算每 50 毫秒一刻，最多回看 rewind 刻同轮完整快照。现时仍需同房在场、面向前方、真实碰撞箱在触及距离内且路径未受阻。历史不回滚归属、保护、冷却或截止。关闭重叠锁后仍执行保护。
+
+主手挥手延至本刻末判定，显式攻击、交互、用物和挖掘压制同刻和下一刻挥手。仅接受无方块命中的空挥，按视线与目标箱夹角、距离、席位次序选择，物理前排挡住后排。原版独立挥手包不带动机，无法识别与主动挥手完全相同的自动输入。失败原因只给本人，过期恢复原显示，隐时不显示截止时刻。结算只汇总分类次数。

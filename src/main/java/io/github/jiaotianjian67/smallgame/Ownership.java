@@ -6,6 +6,14 @@ import java.util.*;
 /** Per-match timed ownership. All inputs and deadlines use the server tick. */
 final class Ownership {
     private final int initial,decrease,minimum,randomMin,range,cooldown,immunity,duelImmunity,speed;
+    record Assist(double horizontal,double vertical,int rewind,int angle,boolean overlapLock,int feedbackTicks){
+        Assist(JsonObject a){
+            this(a.get("horizontal").getAsInt()/100d,a.get("vertical").getAsInt()/100d,
+                a.get("rewind").getAsInt(),a.get("angle").getAsInt(),a.get("overlapLock").getAsBoolean(),
+                a.get("feedbackTicks").getAsInt());
+        }
+    }
+    final Assist assist;
     private final String item;
     private final boolean hidden;
     private final int[] warnings,counts;
@@ -18,6 +26,7 @@ final class Ownership {
     private int round;
 
     Ownership(JsonObject config,List<UUID> players,long start,long seed){
+        assist=config.has("assist")?new Assist(config.getAsJsonObject("assist")):null;
         initial=config.get("startTicks").getAsInt();
         minimum=config.get("minTicks").getAsInt();
         decrease=config.get("decreaseTicks").getAsInt();
@@ -88,13 +97,18 @@ final class Ownership {
         for(int i=0;i<count;i++)tokens.put(candidates.get(i),tick);
     }
 
-    boolean transferable(UUID from,long tick){
-        Long next=tokens.get(from);
-        return next!=null && tick>=roundStart && tick>=next && tick<deadline;
+    String refusal(UUID from,UUID to,long tick){
+        if(!holds(from))return "未持有标记";
+        if(tick<roundStart||tick>=deadline)return "本轮不可传递";
+        if(tick<tokens.get(from))return "冷却剩余 "+(tokens.get(from)-tick)+" 刻";
+        if(to==null)return "";
+        if(!active.contains(to)||holds(to))return "目标不可接收";
+        long until=protectedUntil.getOrDefault(to,Long.MIN_VALUE);
+        return tick<until?"保护剩余 "+(until-tick)+" 刻":"";
     }
+    boolean transferable(UUID from,long tick){return refusal(from,null,tick).isEmpty();}
     boolean transfer(UUID from,UUID to,long tick){
-        if(!transferable(from,tick)||!active.contains(to)||holds(to)
-            ||tick<protectedUntil.getOrDefault(to,Long.MIN_VALUE))return false;
+        if(to==null||!refusal(from,to,tick).isEmpty())return false;
         tokens.remove(from);
         tokens.put(to,tick+Math.max(1,cooldown));
         protectedUntil.put(from,tick+(active.size()==2?duelImmunity:immunity));

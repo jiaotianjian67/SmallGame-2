@@ -74,6 +74,7 @@ abstract class InventoryMixin {
     @Inject(method="handlePlayerAction",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$action(ServerboundPlayerActionPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
+        SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
         switch(packet.getAction()){
             case START_DESTROY_BLOCK,STOP_DESTROY_BLOCK,ABORT_DESTROY_BLOCK ->
@@ -90,6 +91,7 @@ abstract class InventoryMixin {
     @Inject(method="handleUseItem",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$use(ServerboundUseItemPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
+        SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
         SmallGame.use(player,packet.getHand(),packet.getSequence());
         ci.cancel();
@@ -98,6 +100,7 @@ abstract class InventoryMixin {
     @Inject(method="handleUseItemOn",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$useOn(ServerboundUseItemOnPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
+        SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
         if(!SmallGame.floorTool(player,packet)&&!SmallGame.build(player,packet))SmallGame.use(player,packet.getHand(),packet.getSequence());
         ci.cancel();
@@ -106,6 +109,7 @@ abstract class InventoryMixin {
     @Inject(method="handleInteract",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$interact(ServerboundInteractPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
+        SmallGame.suppressSwing(player);
         if(!SmallGame.capture(player,packet.entityId(),false,packet.hand()==net.minecraft.world.InteractionHand.MAIN_HAND))
             SmallGame.use(player,packet.hand(),-1);
         ci.cancel();

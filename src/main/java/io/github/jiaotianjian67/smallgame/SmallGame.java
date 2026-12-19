@@ -102,6 +102,14 @@ public final class SmallGame implements ModInitializer {
     public static void inspect(ServerPlayer p){
         Room r=live==null?null:live.seats.get(p.getUUID());
         if(r!=null&&r.search!=null)r.search.input(p,true);
+        if(assisting(r)&&MatchItems.present(r,p.getUUID()))r.contact.swing(p.getUUID(),live.now+1);
+    }
+    private static boolean assisting(Room r){
+        return r!=null&&r.game!=null&&r.opening==null&&r.game.ownership()!=null&&r.game.ownership().assist!=null;
+    }
+    public static void suppressSwing(ServerPlayer p){
+        Room r=live==null?null:live.seats.get(p.getUUID());
+        if(assisting(r))r.contact.block(p.getUUID(),live.now+1);
     }
     public static boolean previewing(ServerPlayer viewer){
         Room room=live==null?null:live.seats.get(viewer.getUUID());
@@ -431,6 +439,7 @@ final class Platform {
         Room r=seats.get(p.getUUID());
         if(r==null||r.game==null||(!r.pvp()&&r.supplies==null&&r.game.ownership()==null))return;
         try{
+            if(targetEntityId==-1){r.contact.block(p.getUUID(),now+1);return;}
             if(!r.contact.attack(r,p,targetEntityId,now+1))return;
             tell(p,"已传出标记");
             r.holders.sync(r,now+1,(ServerPlayer)p.level().getEntity(targetEntityId));
@@ -929,7 +938,7 @@ final class Platform {
         var view=r.spectators.remove(id);
         if(view!=null)view.detach(p);
         if(p!=null && r.wolves!=null)r.wolves.reset(p);
-        cancelDig(id);seats.remove(id);r.items.remove(id);r.holders.remove(id);
+        cancelDig(id);seats.remove(id);r.items.remove(id);r.holders.remove(id);r.contact.remove(id);
         r.remove(id,r.game!=null&&r.game.ownership()!=null?now+1:now);
         try{
             if(p!=null&&!transferring)returnFromRoom(p,r,toHall);
@@ -1142,6 +1151,16 @@ final class Platform {
         }
         if(r.wolves!=null)advanceTargets(r);
         if(r.supplies!=null)r.supplies.before(now,feet);
+        if(r.game.ownership()!=null&&r.game.ownership().assist!=null){
+            for(var id:r.contact.drain()){
+                var sender=player(id);
+                if(sender!=null&&r.contact.attack(r,sender,-1,now)){
+                    tell(sender,"已传出标记");
+                    r.holders.sync(r,now,(ServerPlayer)r.matchLevel.getEntity(r.contact.recipient()));
+                    update(r);
+                }
+            }
+        }
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
         if(r.game.territory!=null&&r.game.territory.tools!=null){
             for(UUID id:feet.keySet()){
@@ -1158,7 +1177,7 @@ final class Platform {
         }
         boolean roleChanged=false;
         if(r.game.ownership()!=null){
-            r.contact.tick(r);
+            r.contact.tick(r,now);
             roleChanged=r.holders.sync(r,now);
         }
         if(!r.game.done() && r.game.cover()!=null && r.game.cover().segmented()){
@@ -1317,6 +1336,7 @@ final class Platform {
         for(UUID id:r.members.keySet())cancelDig(id);
         if(r.supplies!=null)r.supplies.close();
         r.supplies=null;
+        r.contact.close();
         r.holders.clear();
         closeTargets(r);
         if(!r.finish())return;

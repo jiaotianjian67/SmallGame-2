@@ -79,3 +79,4 @@ rules:landing_health,0.2.0-rc.6,限时虚拟血量 #177,dropzone,封格仲裁
 arena:pillars,0.2.0-rc.7,单格基岩柱和等待区避让 #101,luckypillars,
 rules:rising_lava,0.2.0-rc.7,熔岩面和圈外伤害 #106,luckypillars,
 items:supply_events,0.2.0-rc.7,单轮随机补给事件 #98,luckypillars,
+rules:transfer_assist,0.2.0-rc.8,限时归属传递辅助 #187,hotpotato,
