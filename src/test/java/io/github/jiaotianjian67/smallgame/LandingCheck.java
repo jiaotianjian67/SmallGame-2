@@ -138,6 +138,46 @@ public final class LandingCheck {
         for(int i=1;i<players;i++) assert g.player(i).failures==0;
         assert g.winners().equals(players==1?List.of():List.of(0));
     }
+    static void capture(){
+        var changes=new ArrayList<Set<Integer>>();
+        var game=new LandingRound(3,30,2,20,0,1800,changes::add,0,false,true,0,0,true);
+        for(int i=1;i<=9;i++){
+            game.step(2*i-1,List.of(jump(0,i)));
+            game.step(2*i,List.of(new Input(0,i,at((i-1)%3+.5,(i-1)/3+.5))));
+        }
+        assert !game.ended()&&game.remaining()==0&&game.player(0).points==9;
+        game.step(19,List.of(jump(0,10),jump(1,1)));
+        game.step(20,List.of(new Input(0,10,at(.25,.5)),new Input(1,1,at(.75,.5))));
+        assert game.owners.get(0)==0&&changes.size()==9;
+        game.step(21,List.of(jump(0,11),jump(1,2)));
+        game.step(22,List.of(new Input(0,11,at(.25,.5)),new Input(1,2,at(.5,.5))));
+        assert game.owners.get(0)==1&&game.player(0).points==8&&game.player(1).points==1;
+        game.step(23,List.of(jump(0,12),jump(1,3)));
+        game.step(24,List.of(new Input(0,12,at(-.1,.5)),new Input(1,3,at(.5,.5))));
+        assert changes.size()==10;
+        for(int i=25;i<1799;i++)game.step(i,List.of());
+        assert game.player(0).points==8&&game.player(1).points==1;
+        int n=game.player(0).attempt;
+        game.step(1799,List.of(jump(0,n)));
+        game.step(1800,List.of(new Input(0,n,at(.5,.5))));
+        assert game.ended()&&game.winners().equals(List.of(0));
+        assert game.player(0).points==9&&game.player(1).points==0;
+        var duel=new LandingRound(3,30,2,20,0,20,s->true,0,false,true,0,0,true);
+        duel.step(1,List.of(jump(0,1),jump(1,1)));
+        duel.step(2,List.of(new Input(0,1,at(.25,.5)),new Input(1,1,at(.75,.5))));
+        assert duel.owners.isEmpty();
+        duel.step(3,List.of(jump(0,2),jump(1,2)));
+        duel.step(4,List.of(new Input(0,2,at(.5,.5)),new Input(1,2,at(1.5,.5))));
+        for(int i=5;i<19;i++)duel.step(i,List.of());
+        duel.step(19,List.of(jump(0,3),jump(1,3)));
+        duel.step(20,List.of(new Input(0,3,at(1.5,.5)),new Input(1,3,at(.5,.5))));
+        assert duel.owners.equals(Map.of(0,1,1,0))&&duel.winners().equals(List.of(0,1));
+        assert duel.player(0).points==1&&duel.player(1).points==1;
+        var abort=new LandingRound(3,30,2,20,0,20,s->false,0,false,true,0,0,true);
+        abort.step(1,List.of(jump(0,1)));
+        abort.step(2,List.of(new Input(0,1,at(.5,.5))));
+        assert abort.aborted()&&abort.owners.isEmpty()&&abort.player(0).points==0;
+    }
     public static void main(String[] args) {
         for(int lives:List.of(0,3)){
             var match=new LandingRound(11,40,1,100,lives,lives==0?1800:0,cells->true,2);
@@ -150,6 +190,7 @@ public final class LandingCheck {
             assert match.player(0).lives==(lives==0?-1:1);
         }
         if(!LandingCheck.class.desiredAssertionStatus()) throw new AssertionError("需要 -ea");
+        capture();
         arena();
         penalty();
         contest(true);

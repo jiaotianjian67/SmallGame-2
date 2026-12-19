@@ -63,6 +63,7 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
                 (winners.size()==1?"冠军":"并列冠军")+" · "+String.join("、",winners.stream().map(r.members::get).toList());
             return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
                 outcome,solo?"个人挑战":"第 "+game.rank(id)+" 名",game.score(id)/20.0+" 秒",
+                game.landing.round.capture?"持有 "+p.points+" 格 · 占领 "+p.hits+" 次":
                 p.points+" 分 · 成功 "+p.hits+" 次 · 失败 "+p.failures+" 次",
                 solo?Result.SOLO:winners.isEmpty()?Result.DRAW:winners.contains(id)?Result.WIN:Result.LOSS,
                 List.of("最高连中 "+p.best+" · 免费重跳 "+p.retries));
