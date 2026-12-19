@@ -41,7 +41,7 @@ final class TargetMatch {
         var list=new ArrayList<Template>();
         for(var element:spec.getAsJsonArray("templates")){
             var obj=element.getAsJsonObject();
-            keys(obj,"name weight life hits points baby speedPercent rare perHit scalePercent effect tag agile armorColor");
+            keys(obj,"name weight life hits points baby speedPercent rare perHit scalePercent effect tag agile armorColor key");
             String name=text(obj.get("name"),32,"name");
             check(!name.contains("§") && obj.getAsJsonPrimitive("baby").isBoolean(),"目标名称或幼年选项无效");
             String effect=obj.has("effect")?str(obj,"effect"):"none";
@@ -82,6 +82,14 @@ final class TargetMatch {
                 spec.has("pickPercent")?exact(spec,"pickPercent",100,200):100,flag(spec,"wander"));
     }
     final Settings settings;
+    private final Map<Template,TargetProfiles.Look> appearance=new IdentityHashMap<>();
+    void profile(JsonObject spec,TargetProfiles.Profile selected){
+        if(selected==null)return;
+        int i=0;
+        for(var raw:spec.getAsJsonArray("templates")){
+            appearance.put(settings.templates.get(i++),selected.looks().get(str(raw.getAsJsonObject(),"key")));
+        }
+    }
     final EnclosedLayout layout;
     final List<UUID> seats;
     final EventScores scores;
@@ -169,7 +177,9 @@ final class TargetMatch {
         if(tick<settings.duration && (filling || event.equals("giant") && active.size()<capacity)){
             for(int i=0;i<4;i++){
                 var t=choose(i==0);
-                var s=new CaptureRound.Spawn(roads.get(random.nextInt(roads.size())),t.name,t.baby,t.life,t.hits,t.speed,t.scale,t.agile,t.armorColor);
+                var look=appearance.get(t);
+                var s=new CaptureRound.Spawn(roads.get(random.nextInt(roads.size())),look==null?t.name:look.name(),t.baby,
+                    t.life,t.hits,t.speed,t.scale,t.agile,look==null||look.entity().equals("minecraft:wolf")?t.armorColor:-1,look);
                 batch.add(s);
                 specs.put(s,t);
             }
@@ -189,7 +199,7 @@ final class TargetMatch {
                     var template=specs.get(s);
                     active.put(id,template);
                     if(template.tag.equals("giant"))event="";
-                    if(template.rare)notices.add("稀有目标出现 · "+template.name);
+                    if(template.rare)notices.add("稀有目标出现 · "+s.name());
                 }
                 return id;
             }
@@ -205,7 +215,7 @@ final class TargetMatch {
                 active.remove(e.target());
                 int seat=e.seat();
                 captures[seat]++;
-                categories.get(seat).merge(t.name,1,Integer::sum);
+                categories.get(seat).merge(appearance.containsKey(t)?appearance.get(t).name():t.name,1,Integer::sum);
                 chain[seat]=tick-previous[seat]<=40?chain[seat]+1:1;
                 peak[seat]=Math.max(peak[seat],chain[seat]);
                 previous[seat]=tick;

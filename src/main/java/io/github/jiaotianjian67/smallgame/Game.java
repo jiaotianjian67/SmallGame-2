@@ -71,6 +71,9 @@ public final class Game {
     }
 
     Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode) {
+        this(pack,players,start,seed,mode,null);
+    }
+    Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode,TargetProfiles.Profile profile) {
         stages=mode==null?List.of():mode.sparseStages();
         distanceOrder=stages.stream().anyMatch(s->s.minDistanceTenths()>0)?List.copyOf(players):List.of();
         distanceRandom=distanceOrder.isEmpty()?null:new Random(~seed);
@@ -120,6 +123,13 @@ public final class Game {
         if(supply!=null&&supply.survival!=null)
             limit=start+supply.survival.duration()+(soloGoal()?0:supply.survival.overtime());
         targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
+        if(targets!=null&&rules.has("targetProfiles")){
+            if(profile==null){
+                var configured=TargetProfiles.read(rules);
+                profile=configured.choices().get(configured.initial());
+            }
+            targets.profile(TargetMatch.spec(rules,mode==null?null:mode.id()),profile);
+        }
         landing=arena.has("landing")?new LandingMatch(arena,rules,mode.id(),players,floor):null;
         search=rules.has("search")?new SearchMatch(rules,mode.id(),players,seed,layout):null;
         territory=arena.has("territory")?new Territory(arena,rules,mode.id(),players,floor,seed):null;

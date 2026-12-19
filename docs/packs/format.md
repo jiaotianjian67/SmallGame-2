@@ -455,3 +455,11 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 ### 静态落区半径 #95
 
 复用 arena:radius_steps。单层圆场使用 rules.zones，无 terrain、cover、underlay、innerMargin，outerMargin 为 0 或省略时，radiusSteps 上限为 20（1257 格）。其余上限不变。每批 32、同时 64 的预警预算不变。
+
+### 房间目标预设 #191、#192
+
+声明 room:target_profiles 与 targets:species，沿用原受控狼及计分能力。rules.targetProfiles.default 为默认短键，choices 含 1–8 个唯一 id、label、entity、looks。id 和模板 key 为小写字母开头的 1–24 位小写字母、数字或下划线。每模式模板 key 不能重复，所有预设必须逐一覆盖全包目标模板键的并集。旧包不填预设和 key。
+
+每个 look 含 key、name。minecraft:wolf 沿用模板狼铠，禁 variant。minecraft:cat 选择原版十一种猫的 variant 短键，minecraft:fox 仅 red 或 snow。color 可选六位 RGB 十六进制字符串，可选 particle 为 true 时必须提供 color。仅本房已追踪且 16 格内玩家可见粒子，每只至少间隔 10 刻，每房每刻最多 8 只。
+
+首位在线成员在建场前用房间菜单或 /sg species <profile> 切换，每刻至多一次，不改变模式、准备或倒计时。非法组合拒载，换包沿用房间原修订。

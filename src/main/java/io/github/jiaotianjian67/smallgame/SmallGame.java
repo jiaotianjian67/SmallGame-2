@@ -747,6 +747,12 @@ final class Platform {
                 if(before!=r.pvp())announce(r,"本局 PvP 已"+r.pvpLabel());
                 open(p,"room");update(r);
             }
+            case "species"->{
+                if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定目标");
+                r.selectProfile(id,a[1],now);
+                announce(r,"目标已切换为 "+r.profile().label());
+                open(p,"room");update(r);
+            }
             case "mode"->{
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定模式");
                 var previous=r.selectedMode();
@@ -1137,6 +1143,7 @@ final class Platform {
                 if(r.game.landing!=null)resetLanding(r);
                 r.grantItems(now);
                 r.holders.sync(r,now);
+                if(r.profile()!=null)SmallGame.LOG.info("Target profile {} {}",r.key,r.profile().id());
                 SmallGame.LOG.info("Started {} {} revision {} layers {} tick={}",r.key,r.match,r.pack.hash(),r.game.board().layers(),now);
                 for(var p:players){session(p).pending="";open(p,"hud");}
             }

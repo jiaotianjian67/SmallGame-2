@@ -24,6 +24,7 @@ final class Routes {
         new Route("join <room>","加入房间，格式为 游戏ID:房号（1–4）",false),
         new Route("room","准备区右键或背包点击 1 格控制面板、5 格准备或取消、9 格离开。工具模式左键采集、选弹药格右键投掷，副手模式选 1–8 格右键使用，9 格指南针打开控制中心",false),
         new Route("pvp <toggle>","首位在线成员在建场前设置同房原版对战，on 允许，off 禁止（默认）",false),
+        new Route("species <profile>","房主切换目标外观，保留玩法与准备状态",false),
         new Route("mode <preset>","首位在线成员在建场前选择模式，保留准备状态和倒计时",false),
         new Route("limits <min> <max>","首位在线成员设置最低开局人数和上限，范围 1–128，不能挤出已占席位",false),
         new Route("ready","准备",false),
@@ -67,7 +68,7 @@ final class Routes {
                     var arg=argument(key,key.endsWith("...")?StringArgumentType.greedyString():StringArgumentType.word());
                     if(key.equals("room")) arg=argument(key,StringArgumentType.greedyString());
                     next=arg.suggests((ctx,b)->SharedSuggestionProvider.suggest(
-                        key.equals("preset")?presets(ctx.getSource()):SmallGame.suggestions(key),b));
+                        key.equals("preset")||key.equals("profile")?presets(ctx.getSource(),key):SmallGame.suggestions(key),b));
                 }else next=literal(w);
                 if(i==0 && r.admin())next.requires(Routes::admin);
                 if(node==null)next.executes(ctx->run(ctx.getSource(),r,ctx.getInput().substring(ctx.getNodes().getFirst().getRange().getEnd()).trim()));
@@ -79,12 +80,13 @@ final class Routes {
             d.register(root);
         }
     }
-    private static List<String> presets(CommandSourceStack src){
+    private static List<String> presets(CommandSourceStack src,String key){
         var player=src.getPlayer();
         var platform=SmallGame.live;
         if(player==null||platform==null)return List.of();
         var room=platform.seats.get(player.getUUID());
         if(room==null||room.building||room.game!=null||room.finished||!player.getUUID().equals(room.leader()))return List.of();
+        if(key.equals("profile"))return room.profiles==null?List.of():List.copyOf(room.profiles.choices().keySet());
         return room.modes.stream().map(Room.Mode::id).toList();
     }
     private static int run(CommandSourceStack src,Route r,String input){

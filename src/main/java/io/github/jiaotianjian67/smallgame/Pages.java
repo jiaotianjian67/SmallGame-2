@@ -47,6 +47,7 @@ final class Pages {
         fields.add(f("capacity","人数",r.minimum()+"–"+r.maximum()+" 人"));
         fields.add(f("mode","模式",r.modeLabel()));
         fields.add(f("pvp","PvP",r.pvpLabel()));
+        if(r.profile()!=null)fields.add(f("species","目标",r.profile().label()));
         fields.add(f("rules","规则",goal(r)));
         fields.add(f("win","获胜条件",victory(r)));
         return fields;
@@ -301,6 +302,9 @@ final class Pages {
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
             fields.add(f("rules",goal(r),victory(r)));
         }
+        var profile=r.nextProfile();
+        if(profile!=null&&id.equals(r.leader()))
+            buttons.add(b("目标 · "+r.profile().label()+" → "+profile.label(),"species "+profile.id(),"name_tag"));
         var next=r.nextMode();
         if(next!=null&&id.equals(r.leader())){
             String label="切换至 "+next.label();

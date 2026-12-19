@@ -6,6 +6,49 @@ import java.util.zip.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class EnclosedPackCheck {
+    static void profiles(com.google.gson.JsonObject data,List<UUID> players)throws Exception{
+        var rules=data.getAsJsonObject("rules");
+        var requires=data.getAsJsonObject("manifest").getAsJsonArray("requires");
+        var template=rules.getAsJsonObject("targets").getAsJsonArray("templates").get(0).getAsJsonObject();
+        template.addProperty("key","base");
+        var profiles=Schema.parse("""
+            {"default":"wolf","choices":[
+                {"id":"wolf","entity":"minecraft:wolf","label":"犬","looks":[{"key":"base","name":"汪"}]},
+                {"id":"cat","entity":"minecraft:cat","label":"猫","looks":[{"key":"base","name":"喵","variant":"tabby"}]},
+                {"id":"fox","entity":"minecraft:fox","label":"狐","looks":[{"key":"base","name":"雪","variant":"snow","particle":true,"color":"ABCDEF"}]}]}
+            """).getAsJsonObject();
+        rules.add("targetProfiles",profiles);
+        try{Schema.validate(data,"missing");throw new AssertionError();}catch(IllegalArgumentException ok){}
+        requires.add("room:target_profiles");
+        requires.add("targets:species");
+        var pack=Schema.validate(data,"profiles");
+        var r=new Room(pack,1);
+        var a=players.getFirst();
+        var b=players.getLast();
+        r.add(a,"A",pack);
+        r.add(b,"B",pack);
+        assert r.profile().id().equals("wolf");
+        try{r.selectProfile(b,"cat",1);throw new AssertionError();}catch(IllegalStateException ok){}
+        r.ready(a,true,1);
+        r.selectProfile(a,"cat",1);
+        assert r.ready.contains(a);
+        try{r.selectProfile(a,"fox",1);throw new AssertionError();}catch(IllegalStateException ok){}
+        r.selectProfile(a,"fox",2);
+        assert new Room(pack,2).profile().id().equals("wolf");
+        r.ready(b,true,2);
+        r.begin(r.countdown);
+        try{r.selectProfile(a,"cat",1000);throw new AssertionError();}catch(IllegalStateException ok){}
+        var seen=new ArrayList<CaptureRound.Spawn>();
+        r.game.targets.tick(0,Set.of(0,1),new CaptureRound.World(){
+            public void begin(int tick){}
+            public boolean present(UUID id){return true;}
+            public boolean remove(UUID id){return true;}
+            public UUID spawn(CaptureRound.Spawn s,int expiry){seen.add(s);return UUID.randomUUID();}
+        });
+        assert seen.size()==4&&seen.stream().allMatch(s->s.name().equals("雪")&&s.look().variant().equals("snow")&&s.look().particle());
+        profiles.getAsJsonArray("choices").get(2).getAsJsonObject().getAsJsonArray("looks").get(0).getAsJsonObject().addProperty("variant","tabby");
+        try{Schema.validate(data,"variant");throw new AssertionError();}catch(IllegalArgumentException ok){}
+    }
     static void write(Path path,String arena,String capability,boolean erase) throws Exception {
         write(path,arena,capability,erase,null);
     }
@@ -107,6 +150,7 @@ public final class EnclosedPackCheck {
             assert game.rank(players.get(1))==(delay==0?1:2);
             for(var id:players)assert game.rankingPoints(id)==3;
         }
+        profiles(pack.data().deepCopy(),players);
         var data=pack.data();
         data.getAsJsonObject("manifest").getAsJsonArray("requires").add("room:modes");
         String giant=targets.replace("\"hits\":1","\"speedPercent\":150,\"rare\":true,\"perHit\":true,\"hits\":5")
