@@ -35,6 +35,14 @@ public final class StandingsCheck {
         var loader=new Packs(Path.of("build"));
         loader.reload();
         assert !loader.all().isEmpty();
+        var full=new ArrayList<UUID>();
+        for(int i=0;i<128;i++)full.add(new UUID(1,i));
+        var loaded=new Game(loader.all().values().iterator().next(),full,100,14);
+        for(int i=0;i<=full.size();i++){
+            var ranks=loaded.snapshotRanks();
+            for(var id:full)assert ranks.applyAsInt(id)==loaded.rank(id);
+            if(i<full.size())loaded.eliminate(full.get(i),100+i/4,"测试");
+        }
         var members=new LinkedHashMap<UUID,String>();
         for(int i=0;i<8;i++)members.put(new UUID(0,i),"Player"+i);
         var ids=List.copyOf(members.keySet());

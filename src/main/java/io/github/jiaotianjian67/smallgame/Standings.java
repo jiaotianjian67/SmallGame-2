@@ -15,8 +15,9 @@ final class Standings {
     Standings(Game game,Map<UUID,String> members){
         title=new Field(TITLE,"实时排名",game.metric(),"");
         entries=new ArrayList<>();
+        var ranks=game.snapshotRanks();
         members.forEach((id,name)->{
-            int rank=game.rank(id);
+            int rank=ranks.applyAsInt(id);
             String label="#"+rank+" "+name;
             entries.add(new Entry(id,rank,new Field(ROW+id,label,game.rankingPoints(id)+" 分","")));
         });

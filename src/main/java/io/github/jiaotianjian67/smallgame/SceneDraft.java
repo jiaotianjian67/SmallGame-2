@@ -29,12 +29,7 @@ final class SceneDraft {
     static SceneBlocks crop(SceneBlocks blocks,BlockPos min,BlockPos max)throws IOException{
         long x=1L+max.getX()-min.getX(),y=1L+max.getY()-min.getY(),z=1L+max.getZ()-min.getZ();
         if(x<1||y<1||z<1||x>1024||y>1024||z>1024||x*y*z>65536)throw new IOException("裁切按小到大，体积不超过 65536");
-        var out=new SceneBlocks.Builder(256);
-        for(var p:BlockPos.betweenClosed(min,max)){
-            var s=blocks.get(p);
-            if(s!=null)out.add(p.getX()-min.getX(),p.getY()-min.getY(),p.getZ()-min.getZ(),out.id(s));
-        }
-        return out.build();
+        return blocks.crop(min,max);
     }
     void clear(ServerPlayer p){
         if(p!=null&&p.level()==world&&!p.hasDisconnected()){
@@ -50,7 +45,7 @@ final class SceneDraft {
             var packets=new ArrayList<net.minecraft.network.protocol.Packet<? super net.minecraft.network.protocol.game.ClientGamePacketListener>>();
             int stride=Math.max(1,blocks.size()/16384);
             for(int i=0;i<blocks.size()&&shown.size()<1536;i+=stride){
-                var pos=origin.offset(blocks.pos(i));
+                var pos=blocks.at(i,origin);
                 if(!world.isInWorldBounds(pos)||!p.blockPosition().closerThan(pos,96)||!world.hasChunkAt(pos)
                         ||!world.getBlockState(pos).isAir()||p.blockPosition().closerThan(pos,2))continue;
                 shown.add(pos);

@@ -119,7 +119,7 @@ final class Scenes {
         String phase=job.phase==0?"预检":job.remove?"移除":"写入";
         if(job.restore)phase="恢复"+phase;
         return job.s.name()+" "+(job.save!=null?"保存场景记录":progress(phase,job.count,job.s.blocks().size()))
-            +(job.retry==null?"":" 等待玩家离开")+" 已用 "+(clock-job.start)+" tick 待回放 "+replay.size();
+            +(job.retry?" 等待玩家离开":"")+" 已用 "+(clock-job.start)+" tick 待回放 "+replay.size();
     }
     private String status(){
         return (fault.isEmpty()?locked()?"处理中 "+activity():last:fault)
@@ -266,15 +266,15 @@ final class Scenes {
         final SceneStore s;
         final ServerLevel level;
         final boolean remove,restore;
-        Iterator<Map.Entry<BlockPos,BlockState>> cells;
+        final SceneBlocks cells;
         CompletableFuture<Void> save;
         int phase,count;
-        Map.Entry<BlockPos,BlockState> retry;
+        boolean retry;
         final int start=clock;
         Job(SceneStore s,boolean remove,boolean restore){
             this.s=s;this.remove=remove;this.restore=restore;
             if(restore)phase=1;
-            level=world(s.dimension());cells=s.blocks().entrySet().iterator();
+            level=world(s.dimension());cells=(SceneBlocks)s.blocks();
         }
         void persist(){
             save=CompletableFuture.runAsync(()->{
@@ -291,17 +291,18 @@ final class Scenes {
                 scenes.put(s.name(),s);
                 if(remove){removing.add(s.name());forget(s.name());}
             }
-            if(retry==null&&!cells.hasNext()){
+            if(count==cells.size()){
                 if(phase==1){
                     last=(remove?"已移除 ":"已设置 ")+s.name()+" "+count+" 用时 "+(clock-start)+" tick";
                     return true;
                 }
                 if(!restore)persist();
-                cells=s.blocks().entrySet().iterator();phase=1;count=0;
+                phase=1;count=0;
                 return false;
             }
-            var e=retry==null?cells.next():retry;retry=null;count++;
-            BlockPos pos=s.origin().offset(e.getKey());
+            retry=false;
+            BlockPos pos=cells.at(count,s.origin());
+            var state=cells.state(count++);
             Arenas.check(level,pos);
 
             if(!restore&&!remove&&phase==0){
@@ -309,20 +310,20 @@ final class Scenes {
                         &&!level.hasChunkAt(pos))throw new IllegalStateException("已有维度请先加载目标区块");
                 for(var other:scenes.values())if(other.dimension().equals(s.dimension())&&
                     other.blocks().containsKey(pos.subtract(other.origin())))throw new IllegalStateException("场景重叠");
-                if(journal.entries.containsKey(new ArenaJournal.Cell(s.dimension(),pos.asLong())))
+                if(!journal.entries.isEmpty()&&journal.entries.containsKey(new ArenaJournal.Cell(s.dimension(),pos.asLong())))
                     throw new IllegalStateException("请先 save-all flush");
             }
             var actual=level.getBlockState(pos);
-            var next=remove?Blocks.AIR.defaultBlockState():e.getValue();
+            var next=remove?Blocks.AIR.defaultBlockState():state;
             if((restore||remove)&&actual==next)return false;
-            if(!writable(remove,actual,e.getValue())){
+            if(!writable(remove,actual,state)){
                 if(restore||phase==1){conflicts++;return false;}
                 throw new IllegalStateException("位置被占用 "+pos.toShortString());
             }
             if(!level.players().isEmpty()&&!level.getEntitiesOfClass(net.minecraft.server.level.ServerPlayer.class,
                     new AABB(pos).expandTowards(0,remove?1:0,0)).isEmpty()){
                 if(phase==0)throw new IllegalStateException("玩家占用 "+pos.toShortString());
-                retry=e;count--;return false;
+                retry=true;count--;return false;
             }
             if(phase==1)Arenas.put(level,pos,next);
             return false;
@@ -377,7 +378,7 @@ final class Scenes {
                 }
                 if(job.save!=null&&!job.save.isDone())break;
                 if(job.step())job=null;
-                else if(job.retry!=null)break;
+                else if(job.retry)break;
             }
         }catch(Exception ex){
             if(job!=null&&!job.restore&&job.phase==0){last="预检拒绝 "+ex.getMessage();job=null;}

@@ -67,6 +67,28 @@ public final class SceneCheck {
             assert Files.mismatch(packed,legacy)==-1;
             assert SceneStore.load("demo",legacy).blocks().equals(turned);
             assert turned.rotate(SceneDraft.rotation(-90)).equals(b);
+            var grid=new SceneBlocks.Builder(256);
+            var original=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+            for(int x=-18;x<18;x+=3)for(int z=-17;z<=17;z+=4)for(int y=-3;y<=6;y+=3){
+                var state=y==0?Blocks.STONE.defaultBlockState():Blocks.OAK_STAIRS.defaultBlockState();
+                grid.add(x,y,z,grid.id(state));
+                original.put(new BlockPos(x,y,z),state);
+            }
+            var gridBlocks=grid.build();
+            var min=new BlockPos(-16,-2,-13);var max=new BlockPos(17,3,14);
+            for(int angle:new int[]{0,90,180,270}){
+                var rotation=SceneDraft.rotation(angle);
+                var rotated=gridBlocks.rotate(rotation);
+                var expected=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+                original.forEach((point,state)->{
+                    var p=point.rotate(rotation);
+                    assert rotated.get(p)==state.rotate(rotation);
+                    if(p.getX()>=-16&&p.getX()<=17&&p.getY()>=-2&&p.getY()<=3&&p.getZ()>=-13&&p.getZ()<=14)
+                        expected.put(p.subtract(min),state.rotate(rotation));
+                });
+                assert SceneDraft.crop(rotated,min,max).equals(expected);
+                for(int i=0;i<rotated.size();i++)assert rotated.at(i,min).equals(gridBlocks.pos(i).rotate(rotation).offset(min));
+            }
             var clip=SceneDraft.crop(b,new BlockPos(3,0,0),new BlockPos(4,0,1));
             assert clip.size()==2&&clip.get(BlockPos.ZERO).is(Blocks.STONE);
             reject(()->SceneDraft.crop(b,BlockPos.ZERO,new BlockPos(100,100,100)));

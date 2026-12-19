@@ -227,6 +227,25 @@ public final class Game {
         }
         return score(id)/40;
     }
+    // Survival ties use raw elapsed ticks, including eliminated players who left the room.
+    java.util.function.ToIntFunction<UUID> snapshotRanks(){
+        if(search!=null||territory!=null||landing!=null||targets!=null)return this::rank;
+        if(eliminated.isEmpty())return id->1;
+        var times=new long[eliminated.size()];
+        int i=0;
+        for(var id:eliminated.keySet())times[i++]=score(id);
+        Arrays.sort(times);
+        return id->{
+            if(alive(id))return 1;
+            long time=score(id);
+            int lo=0,hi=times.length;
+            while(lo<hi){
+                int mid=(lo+hi)>>>1;
+                if(times[mid]<=time)lo=mid+1;else hi=mid;
+            }
+            return 1+roster.size()-lo;
+        };
+    }
     int rank(UUID id){
         if(search!=null)return 1+(int)roster.stream().filter(o->rankingPoints(o)>rankingPoints(id)).count();
         if(territory!=null)return 1+(int)roster.stream().filter(this::alive)

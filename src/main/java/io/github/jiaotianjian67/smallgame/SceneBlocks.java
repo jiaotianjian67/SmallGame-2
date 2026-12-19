@@ -11,9 +11,10 @@ final class SceneBlocks extends AbstractMap<BlockPos,BlockState> {
     private final long[] cells;
     private final BlockState[] palette;
     private final int size;
-    private final Rotation turn;
+    private final Rotation turn,inverse;
     private SceneBlocks(long[] cells,int size,BlockState[] palette,Rotation turn){
         this.cells=cells;this.size=size;this.palette=palette;this.turn=turn;
+        inverse=Rotation.values()[(4-turn.ordinal())%4];
     }
     private static long key(int x,int y,int z){
         if(x < -8192||x>=8192||z < -8192||z>=8192||y < -4096||y>=4096)
@@ -53,10 +54,37 @@ final class SceneBlocks extends AbstractMap<BlockPos,BlockState> {
         for(int i=0;i<states.length;i++)states[i]=states[i].rotate(by);
         return new SceneBlocks(cells,size,states,turn.getRotated(by));
     }
-    BlockPos pos(int i){
+    BlockPos pos(int i){return at(i,BlockPos.ZERO);}
+    BlockPos at(int i,BlockPos origin){
         long c=cells[i];
-        return new BlockPos((int)((c>>47)<<4|((c>>33)&15))-8192,(int)((c>>16)&8191)-4096,
-            (int)(((c>>37)&1023)<<4|((c>>29)&15))-8192).rotate(turn);
+        int x=(int)((c>>47)<<4|((c>>33)&15))-8192;
+        int y=(int)((c>>16)&8191)-4096;
+        int z=(int)(((c>>37)&1023)<<4|((c>>29)&15))-8192;
+        return switch(turn){
+            case NONE->origin.offset(x,y,z);
+            case CLOCKWISE_90->origin.offset(-z,y,x);
+            case CLOCKWISE_180->origin.offset(-x,y,-z);
+            case COUNTERCLOCKWISE_90->origin.offset(z,y,-x);
+        };
+    }
+    // Cells of a column are contiguous in storage, even for rotated previews.
+    SceneBlocks crop(BlockPos min,BlockPos max)throws IOException{
+        var out=new Builder(256);
+        int low=Math.max(min.getY(),-4096),high=Math.min(max.getY(),4095);
+        for(int dx=0;dx<=max.getX()-min.getX()&&low<=high;dx++)
+            for(int dz=0;dz<=max.getZ()-min.getZ();dz++){
+                var p=min.offset(dx,0,dz).rotate(inverse);
+                int x=p.getX(),z=p.getZ();
+                if(x< -8192||x>=8192||z< -8192||z>=8192)continue;
+                int i=Arrays.binarySearch(cells,0,size,key(x,low,z));
+                if(i<0)i=-i-1;
+                long end=key(x,high,z)|65535L;
+                for(;i<size&&cells[i]<=end;i++){
+                    int y=(int)((cells[i]>>16)&8191)-4096;
+                    out.add(dx,y-min.getY(),dz,out.id(state(i)));
+                }
+            }
+        return out.build();
     }
     int paletteSize(){return palette.length;}
     int index(int i){return (int)(cells[i]&65535);}
@@ -64,9 +92,9 @@ final class SceneBlocks extends AbstractMap<BlockPos,BlockState> {
     @Override public int size(){return size;}
     @Override public BlockState get(Object k){
         if(!(k instanceof BlockPos pos))return null;
-        var p=pos.rotate(Rotation.values()[(4-turn.ordinal())%4]);
-        long target;
-        try{target=key(p.getX(),p.getY(),p.getZ());}catch(IllegalArgumentException ex){return null;}
+        var p=pos.rotate(inverse);
+        if(p.getX()< -8192||p.getX()>=8192||p.getZ()< -8192||p.getZ()>=8192||p.getY()< -4096||p.getY()>=4096)return null;
+        long target=key(p.getX(),p.getY(),p.getZ());
         int i=Arrays.binarySearch(cells,0,size,target);
         if(i<0)i=-i-1;
         return i<size&&(cells[i]&~65535L)==target?state(i):null;
