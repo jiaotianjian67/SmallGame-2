@@ -5,13 +5,13 @@
 0.2.0-rc.4 新增 [#167 动态外围与模块包边](docs/server/world.md#外围装饰的三种用法)，读取实际 Board，复用投影、预览、场地租约和恢复日志。管理员配置，不新增 ZIP requires。
 
 <!-- usage:start -->
-## 0.2.0-rc.10 接口复用统计
+## 0.2.0-rc.11 接口复用统计
 
-交付 10 款，已实现 78 项，跨游戏复用 10 项，单游戏使用 63 项，未使用 5 项。
+交付 10 款，已实现 80 项，跨游戏复用 10 项，单游戏使用 64 项，未使用 6 项。
 
 按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。未写全版本号的首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
 
-未使用接口　rules:exclude_previous、arena:shape_pool、rules:landing_life、rules:landing_capture、rules:zone_terrain
+未使用接口　rules:exclude_previous、arena:shape_pool、arena:expanded_enclosure、rules:landing_life、rules:landing_capture、rules:zone_terrain
 
 ### 按游戏查找
 
@@ -24,7 +24,7 @@
 |dropzone|core:1、room:large、room:modes|arena:landing、arena:seat_seals、rules:landing、rules:landing_health、rules:landing_penalty、rules:mixed_landing|
 |hotpotato|arena:circle、arena:inner_margin、arena:radius_steps、core:1、room:large、room:modes|items:holder_speed、rules:holder_reach、rules:ownership、rules:transfer_assist|
 |luckypillars|core:1、room:large、room:modes、rules:survival_goal|arena:islands、arena:pillars、items:building、items:rewards、items:storage、items:supply、items:supply_events、rules:rising_lava、rules:survival_curve|
-|paintwar|core:1、room:modes|arena:territory、items:area_tools、items:floor_tool、rules:area_events、rules:territory|
+|paintwar|core:1、room:modes|arena:territory、items:area_tools、items:floor_tool、rules:area_events、rules:territory、rules:territory_expansion|
 |snowfight|arena:circle、arena:radius_steps、arena:underlay、core:1、items:knockback_snowball、room:large、room:modes|arena:cover、arena:cover_terrain、arena:harvest_base、arena:large_cover、arena:segmented_cover、items:field_pickups、items:loadout、rules:finish_on_last_alive|
 |tntrun|arena:circle、arena:underlay、core:1、items:knockback_snowball、room:modes|effects:step_sound、items:double_jump_feather、items:timed|
 
@@ -87,7 +87,7 @@
 |rules:territory|格争用与并列排名 #85 #86|rc.44|已实现|1|paintwar|—|
 |rules:search|阵营放行与代理查找 #127 #128|rc.44|已实现|1|blockhide|—|
 |views:disguise|观察者伪装与定格 #125 #126 #129|rc.44|已实现|1|blockhide|—|
-|items:area_tools|区域道具及探测 #97 #130|rc.44|已实现|1|paintwar|—|
+|items:area_tools|区域道具、图标及探测 #97 #130 #178|rc.44|已实现|1|paintwar|—|
 |rules:area_events|互斥事件 #98|rc.44|已实现|1|paintwar|—|
 |rules:zone_terrain|受控临时地形 #66|rc.44|已实现|0|—|—|
 |targets:pick|双键选取与交互距离 #155|rc.48|已实现|1|doghunt|—|
@@ -102,9 +102,8 @@
 |rules:mixed_landing|中心命中与脚印重跳 #175|0.2.0-rc.6|已实现|1|dropzone|—|
 |rules:landing_health|限时虚拟血量 #177|0.2.0-rc.6|已实现|1|dropzone|—|
 |[#169](https://github.com/jiaotianjian67/SmallGame-2/issues/169)|多层地板持续道具栏与地图拾取|—|待开发|0|—|tntrun|
-|[#178](https://github.com/jiaotianjian67/SmallGame-2/issues/178)|区域工具独立原版图标|—|待开发|0|—|paintwar|
-|[#179](https://github.com/jiaotianjian67/SmallGame-2/issues/179)|八邻格领地扩张|—|待开发|0|—|paintwar|
-|[#183](https://github.com/jiaotianjian67/SmallGame-2/issues/183)|扩大街巷与可进入藏位|—|待开发|0|—|blockhide|
+|rules:territory_expansion|实际出生格与八邻扩张 #179|0.2.0-rc.11|已实现|1|paintwar|—|
+|arena:expanded_enclosure|双档街巷与装饰扩容 #183|0.2.0-rc.11|已实现|0|—|blockhide|
 |[#184](https://github.com/jiaotianjian67/SmallGame-2/issues/184)|工具捕捉与个人胜负|—|待开发|0|—|blockhide|
 |[#185](https://github.com/jiaotianjian67/SmallGame-2/issues/185)|阵营一次性道具与烟雾|—|待开发|0|—|blockhide|
 |arena:pillars|单格基岩柱和等待区避让 #101|0.2.0-rc.7|已实现|1|luckypillars|—|
