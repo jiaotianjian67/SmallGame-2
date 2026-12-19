@@ -2,7 +2,7 @@
 
 [玩法 #22](https://github.com/jiaotianjian67/SmallGame-2/issues/22) · [迭代 #188](https://github.com/jiaotianjian67/SmallGame-2/issues/188) · 1.2.0 · L1 · 2～16 人
 
-**[1.2.0 候选 01](releases/1.2.0/candidate-01/NOTES.md)** 依赖 [#187](https://github.com/jiaotianjian67/SmallGame-2/issues/187)。新旧移动对照与双端验收范围见[验收记录](checks/记录.md)。
+**[1.2.0 候选 01](releases/1.2.0/candidate-01/NOTES.md)** 依赖 [#187](https://github.com/jiaotianjian67/SmallGame-2/issues/187)。已在 0.2.0-rc.8 固定服留用。新旧移动对照与双端验收范围见[验收记录](checks/记录.md)。
 
 **[1.1.1 候选 02](releases/1.1.1/candidate-02/NOTES.md)** 为 rc.43 起的旧版对照包。五模式使用 4 格传递距离和成功交接声光。需要 [#143](https://github.com/jiaotianjian67/SmallGame-2/issues/143) 与 [#25](https://github.com/jiaotianjian67/SmallGame-2/issues/25)。[旧候选 01](releases/1.1.1/candidate-01/NOTES.md) 仅 3 格，勿混用。详见[验证记录](checks/记录.md)。
 
