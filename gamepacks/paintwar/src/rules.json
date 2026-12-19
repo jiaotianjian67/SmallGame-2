@@ -16,11 +16,12 @@
     {
       "id": "classic",
       "label": "经典",
-      "description": "只能占领中立格，涂满立即结算。",
+      "description": "出生格自动得 1 分。只能涂自己领地周围的中立格，斜角也算。涂满立即结算。",
       "territory": {
         "policy": "neutral",
         "teams": 0,
-        "duration": 2400
+        "duration": 2400,
+        "expandFromSpawn": true
       }
     },
     {

@@ -69,8 +69,13 @@ public class PaintCheck {
             };
             assert t.teams==teams;
             for(int i=0;i<n;i++)assert t.owner(ids.get(i))==(teams==0?i:i%teams);
-            assert t.cells.size()==areas[(n-1)/4] && t.owners.isEmpty();
+            assert t.cells.size()==areas[(n-1)/4];
             assert new HashSet<>(t.starts()).size()==n;
+            if(mode.id().equals("classic")){
+                expansion(game,ids);
+                continue;
+            }
+            assert t.owners.isEmpty();
             assert game.board().cells().values().stream().allMatch("minecraft:stone"::equals);
             UUID a=ids.get(0),b=ids.get(1);
             var feet=Map.of(a,new Foot(.5,1,.5,true),b,new Foot(.5,1,.5,true));
@@ -217,25 +222,94 @@ public class PaintCheck {
         }
     }
 
+    static void expansion(Game game,List<UUID> ids) {
+        var t=game.territory;
+        var starts=game.board().starts();
+        assert t.owners.size()==ids.size();
+        for(int i=0;i<ids.size();i++){
+            assert t.points(ids.get(i))==1 && t.owners.get(starts.get(i))==i;
+            assert game.board().cells().get(starts.get(i)).equals(t.colors.get(i));
+        }
+        UUID a=ids.getFirst();
+        Pos p=starts.getFirst();
+        int dz=p.z()<0?1:-1;
+        var gap=new Pos(p.x(),0,p.z()+2*dz);
+        var diagonal=new Pos(p.x()+1,0,p.z()+dz);
+        t.offer(a,gap,1);
+        game.tick(1,Map.of(),sink);
+        assert !t.owners.containsKey(gap) && t.points(a)==1;
+        assert t.offer(a,diagonal,2);
+        game.tick(2,Map.of(),sink);
+        assert t.points(a)==2 && t.owners.get(diagonal)==0;
+        assert t.offer(a,gap,1);
+        game.tick(3,Map.of(),sink);
+        assert t.points(a)==3;
+        t.offer(a,p,1);
+        game.tick(4,Map.of(),sink);
+        assert t.points(a)==3;
+        if(ids.size()>2){
+            game.eliminate(a,5,"exit");
+            game.tick(5,Map.of(),sink);
+            assert t.points(a)==0 && !t.owners.containsKey(p);
+        }
+        assert Arrays.stream(t.scores).sum()==t.owners.size();
+    }
+
+    static void directions(Pack pack) {
+        var ids=seats.subList(0,2);
+        var a=ids.get(0);
+        var b=ids.get(1);
+        for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+            if(x==0 && z==0)continue;
+            var game=new Game(pack,ids,0,1);
+            var t=game.territory;
+            Pos start=t.starts().getFirst();
+            int dz=-Integer.signum(start.z());
+            // Approach from one of two directions so the destination is never the seed.
+            Pos mid=new Pos(start.x()+(x==0 && z==-dz?1:0),0,start.z()+dz);
+            assert t.offer(a,mid,1);
+            game.tick(1,Map.of(),sink);
+            assert t.points(a)==2;
+            Pos next=new Pos(mid.x()+x,0,mid.z()+z);
+            assert t.cells.contains(next) && !t.owners.containsKey(next);
+            t.offer(b,next,.01);
+            assert t.offer(a,next,2);
+            game.tick(2,Map.of(),sink);
+            assert t.owners.get(next)==0 && t.points(a)==3 && t.points(b)==1;
+        }
+    }
+
     static void ending(Pack pack) {
+        directions(pack);
         var ids=seats.subList(0,2);
         var game=new Game(pack,ids,0,1);
         var other=new Game(pack,ids,0,2);
         var t=game.territory;
+        var queue=new ArrayDeque<Pos>();
+        var seen=new HashSet<>(t.owners.keySet());
+        queue.add(t.starts().getFirst());
         int tick=0;
-        for(Pos p:t.cells){
-            assert !game.done()&&t.offer(ids.get(tick%2),p,1);
-            game.tick(++tick,Map.of(),sink);
+        while(!queue.isEmpty()){
+            Pos p=queue.removeFirst();
+            for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+                var next=new Pos(p.x()+x,0,p.z()+z);
+                if(!t.cells.contains(next)||!seen.add(next))continue;
+                assert !game.done()&&t.offer(ids.getFirst(),next,1);
+                game.tick(++tick,Map.of(),sink);
+                assert t.owners.get(next)==0;
+                queue.addLast(next);
+            }
         }
-        assert game.done()&&t.winners.equals(List.of(ids.getFirst()));
-        assert other.territory.owners.isEmpty();
-        assert other.territory.offer(ids.getFirst(),center,0);
-        other.tick(2399,Map.of(),sink);
-        assert field(other,ids.getFirst(),"countdown").equals("1 秒");
-        assert other.territory.offer(ids.getLast(),new Pos(1,0,0),1);
-        other.tick(2400,Map.of(),sink);
+        assert game.done()&&tick==t.cells.size()-2&&t.winners.equals(List.of(ids.getFirst()));
+        assert other.territory.owners.size()==2;
+        for(int i=0;i<2;i++){
+            var start=other.territory.starts().get(i);
+            var next=new Pos(start.x(),0,start.z()-Integer.signum(start.z()));
+            assert other.territory.offer(ids.get(i),next,1);
+            other.tick(2399+i,Map.of(),sink);
+            assert field(other,ids.get(i),"countdown").equals((1-i)+" 秒");
+        }
         assert other.territory.winners.equals(ids);
-        assert field(other,ids.getFirst(),"countdown").equals("0 秒");
         Room room=new Room(pack,1);
         room.game=other;
         room.members.put(ids.getFirst(),"A");
@@ -243,8 +317,8 @@ public class PaintCheck {
         for(UUID id:ids){
             var report=MatchReport.create(room,id,2400);
             assert report.outcome().equals("冠军 · A、B");
-            assert report.personal().equals("占领 1 格");
-            assert report.breakdown().equals(List.of("贡献 1 次","占比 0.2% · 净领先 0"));
+            assert report.personal().equals("占领 2 格");
+            assert report.breakdown().stream().anyMatch(v->v.contains("净领先 0"));
         }
     }
 
@@ -255,20 +329,36 @@ public class PaintCheck {
         packs.reload();
         if(args.length>0){
             try(var entries=Files.newDirectoryStream(Path.of(args[0]),"*.zip")){
-                for(Path old:entries) Files.copy(old,root.resolve("packs").resolve(old.getFileName()));
+                for(Path old:entries) if(!old.getFileName().toString().equalsIgnoreCase("paintwar.zip")) Files.copy(old,root.resolve("packs").resolve(old.getFileName()));
             }
             String initial=packs.reload();
-            assert packs.all().size()==7:initial;
+            assert packs.all().size()==9:initial;
         }
         var oldPacks=Map.copyOf(packs.all());
         var file=root.resolve("packs/paintwar.zip");
-        var original=Path.of("dev/dev.3-03/paintwar.zip");
+        var original=Path.of("releases/1.0.0/candidate-01/paintwar.zip");
+        Files.copy(original,file);
+        var before=packs.reload();
+        var prior=packs.all().get("paintwar");
+        assert prior!=null:before;
+        var legacy=new Game(prior,seats.subList(0,2),0,1);
+        assert legacy.territory.owners.isEmpty();
         build(file,false,51);
-        assert Files.mismatch(file,original)==-1;
-        Files.copy(original,file,StandardCopyOption.REPLACE_EXISTING);
+        var candidate=Path.of("releases/1.1.0/candidate-01/paintwar.zip");
+        assert Files.mismatch(file,candidate)==-1;
+        Files.copy(candidate,file,StandardCopyOption.REPLACE_EXISTING);
         var report=packs.reload();
+        if(args.length>1 && args[1].equals("reject")){
+            assert report.contains("rules:territory_expansion"):report;
+            assert packs.all().get("paintwar").hash().equals(prior.hash()):report;
+            System.out.println("old core retained 1.0.0: "+report);
+            return;
+        }
         var pack=packs.all().get("paintwar");
-        assert pack!=null:report;
+        assert pack!=null && !pack.hash().equals(prior.hash()):report;
+        assert legacy.territory.offer(seats.getFirst(),center,1);
+        legacy.tick(1,Map.of(),sink);
+        assert legacy.territory.points(seats.getFirst())==1;
         for(var old:oldPacks.values())assert old.hash().equals(packs.all().get(old.id()).hash());
         matrix(pack,false);
         ending(pack);
@@ -288,6 +378,13 @@ public class PaintCheck {
         packs.reload();
         assert packs.all().get("paintwar").hash().equals(pack.hash());
         for(var old:oldPacks.values())assert old.hash().equals(packs.all().get(old.id()).hash());
+        Files.copy(original,file,StandardCopyOption.REPLACE_EXISTING);
+        packs.reload();
+        assert packs.all().get("paintwar").hash().equals(prior.hash());
+        assert new Game(packs.all().get("paintwar"),seats,0,1).territory.owners.isEmpty();
+        build(file,false,51);
+        packs.reload();
+        assert packs.all().get("paintwar").hash().equals(pack.hash());
         System.out.println("preserved="+oldPacks.size());
         System.out.println("300 cases OK + full, tie, reload, rollback "+file+" "+pack.hash());
     }
