@@ -839,6 +839,7 @@ final class Platform {
         open(p,"confirm");
     }
     String reason(Pack pack,int slot){
+        if(pack.mapped())return "尚无通过预检的地图副本";
         String key=pack.id()+":"+slot;
         if(!arenas.available(pack.id()))return "未初始化或维度不足";
         if(blocked.contains(key))return "场地隔离";

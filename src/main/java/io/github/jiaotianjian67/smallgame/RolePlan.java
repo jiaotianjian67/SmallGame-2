@@ -1,0 +1,61 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import com.google.gson.*;
+import static io.github.jiaotianjian67.smallgame.Schema.*;
+
+/** Bounded contract for hidden factions on administrator-provided maps. */
+record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops drops) {
+    record Counts(int attackers,int investigators){
+        int minimum(){return 2*(attackers+investigators);}
+    }
+    record Clock(int prepare,int reveal,int protect,int play,int result){}
+    record Band(int min,int initial,int batch,int cap){}
+    record Drops(int interval,int cooldown,int lifetime,int spacing,List<Band> bands){
+        Band forCount(int alive){
+            for(var b:bands.reversed())if(alive>=b.min)return b;
+            throw new IllegalArgumentException("无存活者");
+        }
+    }
+    static RolePlan read(Api.Pack pack){
+        var data=pack.data();
+        var arena=data.getAsJsonObject("arena");
+        keys(arena,"mapPool");
+        var policy=MapVote.Policy.parse(arena.getAsJsonObject("mapPool"));
+        var rules=data.getAsJsonObject("rules");
+        keys(rules,"modes roundTicks groundDrops");
+        var modes=new LinkedHashMap<String,Counts>();
+        for(var elem:rules.getAsJsonArray("modes")){
+            var m=elem.getAsJsonObject();
+            keys(m,"id label description roles");
+            String id=str(m,"id");
+            check(id.matches("[a-z0-9_-]{1,24}"),"模式标识无效");
+            str(m,"label");
+            if(m.has("description"))text(m.get("description"),160,"description");
+            var r=m.getAsJsonObject("roles");
+            keys(r,"attackers investigators");
+            var count=new Counts(exact(r,"attackers",1,4),exact(r,"investigators",1,4));
+            check(modes.putIfAbsent(id,count)==null&&count.minimum()<=pack.max(),"身份人数越界或模式重复");
+        }
+        check(!modes.isEmpty()&&modes.size()<=8&&pack.min()>=modes.firstEntry().getValue().minimum()
+            &&pack.max()<=24,"默认身份人数不符");
+        var t=rules.getAsJsonObject("roundTicks");
+        keys(t,"prepare reveal protect play result");
+        var clock=new Clock(exact(t,"prepare",20,1200),exact(t,"reveal",20,400),exact(t,"protect",0,1200),
+            exact(t,"play",200,12000),exact(t,"result",20,600));
+        check(clock.prepare==pack.countdown()*20,"准备时间与清单不一致");
+        var g=rules.getAsJsonObject("groundDrops");
+        keys(g,"interval pointCooldown lifetime spacing steps");
+        var bands=new ArrayList<Band>();
+        for(var raw:g.getAsJsonArray("steps")){
+            var step=raw.getAsJsonObject();
+            keys(step,"min initial batch cap");
+            var b=new Band(exact(step,"min",1,24),exact(step,"initial",1,64),exact(step,"batch",1,8),exact(step,"cap",1,64));
+            check((bands.isEmpty()?b.min==1:b.min>bands.getLast().min)&&b.initial<=b.cap&&b.batch<=b.cap,"掉落档位无效");
+            bands.add(b);
+        }
+        check(!bands.isEmpty(),"缺少掉落档位");
+        return new RolePlan(policy,Map.copyOf(modes),clock,new Drops(exact(g,"interval",20,1200),
+            exact(g,"pointCooldown",0,1200),exact(g,"lifetime",20,6000),exact(g,"spacing",1,32),List.copyOf(bands)));
+    }
+}

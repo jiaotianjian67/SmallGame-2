@@ -27,6 +27,7 @@ final class Pages {
     static String goal(Room r){return captureMode(r)?"落点中心抢格，满池可互抢":goal(r.pack);}
     static String victory(Room r){return captureMode(r)?"到时持格最多，并列同胜":victory(r.pack);}
     static String victory(Pack pack){
+        if(pack.mapped())return "进攻方须清除守方，守方存活到时获胜";
         if(pack.data().getAsJsonObject("rules").has("search"))return "全找到则寻找方胜，否则躲藏方胜";
         var arena=pack.data().getAsJsonObject("arena");
         if(arena.has("territory"))return "占领最多，并列同胜";

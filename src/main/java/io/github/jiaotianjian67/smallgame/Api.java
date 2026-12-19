@@ -8,6 +8,7 @@ public final class Api {
         String description, String icon, String alias, int min, int max, int countdown,
         int grace, JsonObject data) {
         public Pack { data=data.deepCopy(); }
+        boolean mapped(){return data.has("arena")&&data.getAsJsonObject("arena").has("mapPool");}
         boolean capture(){return data.getAsJsonObject("rules")!=null && data.getAsJsonObject("rules").has("targets");}
         int soloTicks(){
             var rules=data.getAsJsonObject("rules");

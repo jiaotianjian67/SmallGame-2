@@ -16,6 +16,8 @@ final class Room {
         }
     }
     final List<Mode> modes;
+    final RolePlan rolePlan;
+    private int modeMin(Mode mode){return rolePlan==null?1:rolePlan.modes().get(mode.id()).minimum();}
     private Mode selected;
     final TargetProfiles profiles;
     private TargetProfiles.Profile profile;
@@ -88,7 +90,7 @@ final class Room {
         var spec=TargetMatch.spec(rules,mode==null?null:mode.id());
         return spec.has("grouping")?spec.get("grouping").getAsString():"individual";
     }
-    int minimum(){return switch(grouping(selected)){case "pairs"->Math.max(2,minimum);case "solo"->1;default->minimum;};}
+    int minimum(){if(rolePlan!=null)return Math.max(modeMin(selected),minimum);return switch(grouping(selected)){case "pairs"->Math.max(2,minimum);case "solo"->1;default->minimum;};}
     int maximum(){return grouping(selected).equals("solo")?1:maximum;}
     boolean fixedSeats(){return grouping(selected).equals("solo");}
     void limits(UUID id,int min,int max,long now){
@@ -99,6 +101,7 @@ final class Room {
     void validateLimits(UUID id,int min,int max){
         if(game!=null||building||finished||!id.equals(leader()))
             throw new IllegalStateException("仅首位在线成员可在建场前调整人数");
+        if(rolePlan!=null&&(min<modeMin(selected)||max>pack.max()))throw new IllegalArgumentException("身份模式人数越界");
         if(min<1||max>128||min>max||max<members.size())
             throw new IllegalArgumentException("人数须在 1–128 内，上限不能低于最低人数或已占席位");
         var arena=pack.data().getAsJsonObject("arena");
@@ -123,6 +126,7 @@ final class Room {
     }
     Room(Pack pack,int slot){
         this.pack=pack;targetRules=pack.data().getAsJsonObject("rules");minimum=pack.min();maximum=pack.max();this.slot=slot;key=pack.id()+":"+slot;
+        rolePlan=pack.mapped()?RolePlan.read(pack):null;
         profiles=TargetProfiles.read(targetRules);
         if(profiles!=null)profile=profiles.choices().get(profiles.initial());
         modes=modes(pack);
@@ -170,6 +174,7 @@ final class Room {
         return null;
     }
     boolean supports(Mode mode){
+        if(modeMin(mode)>maximum)return false;
         return switch(grouping(mode)){
             case "solo"->members.size()<=1;
             case "pairs"->maximum>=2;
@@ -191,6 +196,7 @@ final class Room {
         Mode next=modes.stream().filter(m->m.id().equals(mode)).findFirst()
             .orElseThrow(()->new IllegalArgumentException("当前房间没有这个模式"));
         if(selected==next)return;
+        if(modeMin(next)>maximum)throw new IllegalArgumentException("上限低于模式所需人数");
         if(grouping(next).equals("solo")&&members.size()>1)throw new IllegalArgumentException("单人模式仅允许一人");
         if(grouping(next).equals("pairs")&&maximum<2)throw new IllegalArgumentException("两队模式至少需要两人");
         selected=next;
