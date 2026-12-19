@@ -25,7 +25,7 @@ public final class Check {
     static int duplicateCells;
     static final int SEEDS=12;
     static int[] radii={8,8,9,9,10,10,10,10,11,11,11,12,12,13,13,13};
-    static final int[] CELLS={113,149,197,253,317,377,441,529};
+    static final int[] CELLS={113,149,197,253,317,377,441,529,613,709,797,901};
     static final int[][] coverage=new int[6][5];
     static final int[] runs=new int[6];
     static int peak, skipped, batches, pairs, longest;
@@ -119,7 +119,13 @@ public final class Check {
         var room=new Room(pack,1);
         var g=room.game=new Game(pack,ids,0,seed);
         var board=g.board();
-        assert board.radius()==radii[n-1]&&board.innerMargin()==1&&board.layers()==1;
+        ArenaGeometry.validate(board);
+        assert board.radius()==radii[n-1]&&board.layers()==1;
+        if(radii[0]==12){
+            assert board.innerMargin()==0&&board.outerMargin()==4&&!board.perimeter();
+            assert !board.cells().containsKey(new Pos(board.radius()+1,0,0));
+            assert ArenaGeometry.inside(board,board.radius()+3.5,.5);
+        }else assert board.innerMargin()==1;
         var s=new Probe(g);
         g.project(s);
         var walker=new Walker();
@@ -238,17 +244,29 @@ public final class Check {
             boolean legacy=pack.hash().equalsIgnoreCase("3f3d136418aafc1973dbfbbb5a39f24aeba17fb6813bdbea852f41245400ada2")
                 ||pack.hash().equalsIgnoreCase("47774a2196040e506a94060224eadedfc15eeb2b8b6eb81bc40554a899cc7a80");
             if(legacy)radii=new int[]{6,6,6,6,7,7,7,7,8,8,8,8,9,9,9,9};
+            boolean expanded=!legacy&&!pack.hash().equalsIgnoreCase("7a6040a72f6a78059f09b96ef8bd805bc9d0291fedf4d79a073ea89c5c4b30a4");
+            if(expanded){
+                radii=new int[]{12,12,14,14,15,15,15,15,17,17,17,17,17,17,17,17};
+                var edge=new Game(pack,List.of(A,B),0,17);
+                assert edge.board().outerMargin()==4&&!edge.board().perimeter();
+                edge.tick(1,Map.of(A,new Foot(14.5,-2,.5,false)),null);
+                assert edge.alive(A);
+                edge.tick(2,Map.of(A,new Foot(14.5,-2.01,.5,false)),null);
+                assert !edge.alive(A)&&B.equals(edge.winner());
+            }
             cases(pack);
             for(int n=1;n<=16;n++)for(int seed=0;seed<SEEDS;seed++)endurance(pack,n,seed);
             assert pairs>0;
             String trace=HexFormat.of().formatHex(schedule.digest());
-            assert trace.equals(legacy?"3ecac3f9226aa56643633c6d6560b4b973dc2524935134c0cf95ca6593ae9a13":
+            assert trace.equals(expanded?"cd7049ca75d5c8c75fe0f9928628f94c5bd0132a0d6be48980beb9041f2761cd":
+                legacy?"3ecac3f9226aa56643633c6d6560b4b973dc2524935134c0cf95ca6593ae9a13":
                 "8aa1e5b080c47ec01fbe87f67dfcd7adb03d44ca375a49e70e87bdcc2c01b8bc"):trace;
             assert duplicateCells>0;
             System.out.println("schedule SHA256 "+trace+" duplicate cells="+duplicateCells);
             System.out.println("pack "+pack.hash()+" batches="+batches+" peak="+peak+" skipped="+skipped+
                 " paired="+pairs+" maxGap="+longest);
             for(int r=0;r<=radii[15]-radii[0];r++){
+                if(runs[r]==0)continue;
                 System.out.print("radius "+(r+radii[0]));
                 for(int i=0;i<5;i++)System.out.printf(Locale.ROOT," %.2f",coverage[r][i]*20.0/runs[r]/(FROM[i+1]-FROM[i]));
                 System.out.println();

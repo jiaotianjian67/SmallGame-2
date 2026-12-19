@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Core,
     [Parameter(Mandatory)][string]$Dependencies,
     [Parameter(Mandatory)][string]$Jdk,
-    [string]$PackageDir='releases/1.0.0/candidate-03'
+    [string]$PackageDir='releases/1.0.0/candidate-04'
 )
 $ErrorActionPreference='Stop'
 $jar=(Resolve-Path $Core).Path

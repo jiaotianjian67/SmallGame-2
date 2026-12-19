@@ -1,12 +1,10 @@
 {
-  "shape": "circle", "layers": 1, "spacing": 4, "outerMargin": 0, "innerMargin": 1,
+  "shape": "circle", "layers": 1, "spacing": 4, "outerMargin": 4,
   "radiusSteps": [
-    {"from": 1, "radius": 8},
-    {"from": 3, "radius": 9},
-    {"from": 5, "radius": 10},
-    {"from": 9, "radius": 11},
-    {"from": 12, "radius": 12},
-    {"from": 14, "radius": 13}
+    {"from": 1, "radius": 12},
+    {"from": 3, "radius": 14},
+    {"from": 5, "radius": 15},
+    {"from": 9, "radius": 17}
   ],
   "palette": {"smooth_stone": "浅灰石面"}
 }
