@@ -129,7 +129,7 @@ final class Timers {
             return;
         }
         if(r!=null&&MatchItems.present(r,id)){
-            String notice=r.contact.notice(id,now);
+            String notice=r.game.targets!=null?r.game.targets.feedback(id,Math.toIntExact(now-r.start)):r.contact.notice(id,now);
             if(!notice.isEmpty()){
                 var overlay=overlays.computeIfAbsent(id,k->new Overlay());
                 if(!notice.equals(overlay.previous)){

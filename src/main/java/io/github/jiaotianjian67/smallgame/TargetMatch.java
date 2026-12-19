@@ -7,7 +7,18 @@ import static io.github.jiaotianjian67.smallgame.Api.Pos;
 
 /** One capture session. Seat ids remain stable through disconnects and quits. */
 final class TargetMatch {
-    record Template(String name,int weight,int life,int hits,int points,boolean baby,int speed,boolean rare,boolean perHit,int scale,String effect,String tag,boolean agile,int armorColor){
+    record Status(String kind,int ticks,int damage,int slowPercent){
+        static Status read(JsonObject cfg,String effect){
+            keys(cfg,"kind ticks damage slowPercent");
+            String kind=str(cfg,"kind");
+            check(kind.equals("freeze")&&effect.equals("slow")||kind.equals("fire")&&effect.equals("blast"),"自身状态与效果不匹配");
+            return new Status(kind,exact(cfg,"ticks",1,200),exact(cfg,"damage",0,20),exact(cfg,"slowPercent",0,80));
+        }
+    }
+    record Template(String name,int weight,int life,int hits,int points,boolean baby,int speed,boolean rare,boolean perHit,int scale,String effect,String tag,boolean agile,int armorColor,String feedback,boolean luckyBoth,Status selfStatus){
+        Template(String name,int weight,int life,int hits,int points,boolean baby,int speed,boolean rare,boolean perHit,int scale,String effect,String tag,boolean agile,int armorColor){
+            this(name,weight,life,hits,points,baby,speed,rare,perHit,scale,effect,tag,agile,armorColor,"",false,null);
+        }
         Template(String name,int weight,int life,int hits,int points,boolean baby,int speed,boolean rare,boolean perHit,int scale,String effect,String tag){
             this(name,weight,life,hits,points,baby,speed,rare,perHit,scale,effect,tag,false,-1);
         }
@@ -41,7 +52,7 @@ final class TargetMatch {
         var list=new ArrayList<Template>();
         for(var element:spec.getAsJsonArray("templates")){
             var obj=element.getAsJsonObject();
-            keys(obj,"name weight life hits points baby speedPercent rare perHit scalePercent effect tag agile armorColor key");
+            keys(obj,"name weight life hits points baby speedPercent rare perHit scalePercent effect tag agile armorColor key feedback luckyBoth selfStatus");
             String name=text(obj.get("name"),32,"name");
             check(!name.contains("§") && obj.getAsJsonPrimitive("baby").isBoolean(),"目标名称或幼年选项无效");
             String effect=obj.has("effect")?str(obj,"effect"):"none";
@@ -55,10 +66,14 @@ final class TargetMatch {
                     "targets.templates.armorColor 须为六位 RGB 十六进制字符串");
                 armor=Integer.parseInt(color.getAsString(),16);
             }
+            String feedback=obj.has("feedback")?str(obj,"feedback"):"";
+            check(Set.of("","normal","baby","fast","gold","rainbow","lucky","ice","bomb","giant").contains(feedback),"未知捕捉反馈");
+            check(!obj.has("luckyBoth")||effect.equals("lucky"),"luckyBoth 仅支持幸运效果");
+            var status=obj.has("selfStatus")?Status.read(obj.getAsJsonObject("selfStatus"),effect):null;
             list.add(new Template(name,exact(obj,"weight",1,10000),exact(obj,"life",1,1800),
-                    exact(obj,"hits",1,16),exact(obj,"points",0,100),obj.get("baby").getAsBoolean(),
+                    exact(obj,"hits",1,16),exact(obj,"points",feedback.isEmpty()?0:-100,100),obj.get("baby").getAsBoolean(),
                     obj.has("speedPercent")?exact(obj,"speedPercent",50,200):100,flag(obj,"rare"),flag(obj,"perHit"),
-                    obj.has("scalePercent")?exact(obj,"scalePercent",50,200):100,effect,tag,flag(obj,"agile"),armor));
+                    obj.has("scalePercent")?exact(obj,"scalePercent",50,200):100,effect,tag,flag(obj,"agile"),armor,feedback,flag(obj,"luckyBoth"),status));
         }
         check(!list.isEmpty() && list.size()<=16,"目标模板数量 1–16");
         var events=new ArrayList<String>();
@@ -110,7 +125,12 @@ final class TargetMatch {
     private final List<CaptureRound.Request> pending=new ArrayList<>();
     private int last=-1;
     private boolean filling=true;
-    private long serial;
+    private final String[] feedback=new String[16];
+    private final int[] feedbackEnd=new int[16];
+    String feedback(UUID id,int tick){
+        int seat=seats.indexOf(id);
+        return seat>=0&&tick<feedbackEnd[seat]?feedback[seat]:"";
+    }
     private final LinkedHashSet<String> notices=new LinkedHashSet<>();
     private int lastNotice=-40;
     final int[] personal;
@@ -206,7 +226,10 @@ final class TargetMatch {
         },batch);
         pending.clear();
         filling=round.count()<capacity && filling;
-        var awards=new ArrayList<EventScores.Event>();
+        var delta=new int[seats.size()];
+        var visible=new BitSet();
+        var completed=new ArrayList<CaptureRound.Contribution>();
+        var visuals=new ArrayList<Template>();
         var penalties=new int[seats.size()];
         for(var e:events){
             var t=active.get(e.target());
@@ -222,14 +245,32 @@ final class TargetMatch {
             }
             if(!e.complete() && !t.perHit)continue;
             int amount=tools.reward(this,tick,e,t,online,penalties,random);
-            personal[e.seat()]+=amount;
-            awards.add(new EventScores.Event(++serial,team(e.seat()),amount));
+            delta[e.seat()]+=amount;
+            if(!t.feedback.isEmpty()){
+                visible.set(e.seat());
+                if(e.complete()&&completed.size()<16){completed.add(e);visuals.add(t);}
+            }
         }
-        for(int i=0;i<penalties.length;i++)if(penalties[i]>0){
-            personal[i]=Math.max(0,personal[i]-penalties[i]);
-            awards.add(new EventScores.Event(++serial,team(i),-penalties[i]));
+        if(tick>=settings.duration)return;
+        int[] totals=new int[teams()?2:seats.size()];
+        for(int i=0;i<delta.length;i++){
+            delta[i]-=penalties[i];
+            totals[team(i)]+=delta[i];
         }
-        if(tick<settings.duration && !scores.step(tick,awards))throw new IllegalStateException("计分失败");
+        if(!scores.stepTotals(tick,totals))throw new IllegalStateException("计分失败");
+        for(int i=0;i<delta.length;i++){
+            int old=personal[i];
+            personal[i]=Math.clamp(old+delta[i],0,1_000_000);
+            if(visible.get(i)){
+                int actual=personal[i]-old;
+                feedback[i]=actual>0?"§a+"+actual+" 分":actual<0?"§c"+actual+" 分":"§70 分";
+                feedbackEnd[i]=tick+20;
+            }
+        }
+        if(tools.area!=null)for(int i=0;i<completed.size();i++){
+            var event=completed.get(i);
+            tools.area.feedback(event.target(),event.seat(),visuals.get(i).feedback);
+        }
     }
     boolean ahead(UUID a,UUID b){
         return scores.ahead(team(seats.indexOf(a)),team(seats.indexOf(b)));

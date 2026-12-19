@@ -126,6 +126,29 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     private final Map<Integer,ServerPlayer> online=new HashMap<>();
     private final Map<UUID,Vec3> removed=new HashMap<>();
     private final Map<UUID,Integer> frozen=new HashMap<>();
+    static final class Condition {
+        int freezeEnd,fireEnd,damage;
+        final int[] slowEnds=new int[81];
+        void add(int tick,TargetMatch.Status effect){
+            int end=tick+effect.ticks();
+            if(effect.kind().equals("fire"))fireEnd=Math.max(fireEnd,end);
+            else freezeEnd=Math.max(freezeEnd,end);
+            int slow=effect.slowPercent();
+            slowEnds[slow]=Math.max(slowEnds[slow],end);
+            damage=Math.min(1280,damage+effect.damage());
+        }
+        int slow(int tick){
+            for(int i=80;i>0;i--)if(slowEnds[i]>tick)return i;
+            return 0;
+        }
+        float drain(float hp){
+            float result=Math.min(hp,Math.max(1,hp-damage));
+            damage=0;
+            return result;
+        }
+        boolean active(int tick){return fireEnd>tick||freezeEnd>tick;}
+    }
+    private final Map<ServerPlayer,Condition> conditions=new HashMap<>();
     private final Map<ServerPlayer,Integer> modified=new HashMap<>();
     private TargetMatch match;
     private int now;
@@ -181,7 +204,14 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         var actual=level.getEntity(entityId);
         return actual==null?boxes.resolve(player,entityId):actual.getUUID();
     }
+    private void clearCondition(ServerPlayer p){
+        if(conditions.remove(p)==null)return;
+        p.clearFire();
+        p.setSharedFlagOnFire(false);
+        p.setTicksFrozen(0);
+    }
     void reset(ServerPlayer player){
+        clearCondition(player);
         boxes.detach(player);
         if(extended.remove(player))HolderDisplay.reach(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE),0);
         for(var o:owned.values())o.marks.mark(player,false);
@@ -214,6 +244,38 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         if(center!=null)online.forEach((i,p)->{if(p.position().distanceToSqr(center)<=9)victims.add(i);});
         return victims;
     }
+    public void status(int seat,TargetMatch.Status effect){
+        thread();
+        var p=online.get(seat);
+        if(p!=null&&p.isAlive())conditions.computeIfAbsent(p,k->new Condition()).add(now,effect);
+    }
+    public void feedback(UUID target,int seat,String theme){
+        thread();
+        var at=removed.get(target);
+        var source=online.get(seat);
+        if(at==null||source==null)return;
+        int color=switch(theme){
+            case "ice"->0x62dfff;case "bomb"->0xf44336;case "fast"->0x22eecc;
+            case "gold"->0xffbf00;case "lucky"->0x88ee66;case "giant"->0x9444ee;
+            case "baby"->0xff99bb;case "rainbow"->0xff44dd;default->0xffffff;
+        };
+        var sound=switch(theme){
+            case "ice"->net.minecraft.sounds.SoundEvents.NOTE_BLOCK_HAT;
+            case "bomb"->net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS;
+            case "gold","lucky","rainbow"->net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME;
+            default->net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING;
+        };
+        float pitch=switch(theme){
+            case "bomb","giant"->.6f;case "ice","lucky"->.85f;case "gold","baby"->1.5f;
+            case "rainbow","fast"->1.8f;default->1.1f;
+        };
+        source.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(sound,
+            net.minecraft.sounds.SoundSource.PLAYERS,at.x,at.y,at.z,.8f,pitch,now));
+        for(var effect:List.<net.minecraft.core.particles.ParticleOptions>of(ParticleTypes.POOF,ParticleTypes.CRIT,new DustParticleOptions(color,.85f))){
+            var packet=new ClientboundLevelParticlesPacket(effect,false,false,at.x,at.y+.5,at.z,.2f,.22f,.2f,.03f,4);
+            for(var viewer:online.values())if(viewer.distanceToSqr(at)<=256)viewer.connection.send(packet);
+        }
+    }
     public void burst(UUID target){
         thread();
         Vec3 at=removed.get(target);
@@ -236,7 +298,19 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     }
     private void syncSpeed(){
         online.forEach((i,p)->{
-            int percent=match.tools.slow[i]>now?-40:
+            var state=conditions.get(p);
+            int slow=match.tools.slow[i]>now?40:0;
+            if(state!=null){
+                if(!state.active(now))clearCondition(p);
+                else{
+                    if(state.damage>0&&p.isAlive())p.setHealth(state.drain(p.getHealth()));
+                    p.setTicksFrozen(state.freezeEnd>now?p.getTicksRequiredToFreeze():0);
+                    p.setRemainingFireTicks(Math.max(0,state.fireEnd-now));
+                    p.setSharedFlagOnFire(state.fireEnd>now);
+                    slow=Math.max(slow,state.slow(now));
+                }
+            }
+            int percent=slow>0?-slow:
                     match.tools.event.equals("speed")||match.tools.active(i,CaptureTools.Item.BOOTS,now)?30:0;
             if(modified.getOrDefault(p,0)==percent)return;
             clearSpeed(p);
@@ -513,6 +587,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     public void close() {
         thread();
         if(closed) return;
+        for(var p:List.copyOf(conditions.keySet()))reset(p);
         for(var p:List.copyOf(modified.keySet()))reset(p);
         for(var p:List.copyOf(extended))reset(p);
         boxes.clear();

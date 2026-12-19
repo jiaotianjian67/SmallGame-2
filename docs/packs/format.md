@@ -463,3 +463,9 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 每个 look 含 key、name。minecraft:wolf 沿用模板狼铠，禁 variant。minecraft:cat 选择原版十一种猫的 variant 短键，minecraft:fox 仅 red 或 snow。color 可选六位 RGB 十六进制字符串，可选 particle 为 true 时必须提供 color。仅本房已追踪且 16 格内玩家可见粒子，每只至少间隔 10 刻，每房每刻最多 8 只。
 
 首位在线成员在建场前用房间菜单或 /sg species <profile> 切换，每刻至多一次，不改变模式、准备或倒计时。非法组合拒载，换包沿用房间原修订。
+
+### 捕捉计分与受控状态 #176、#180
+
+声明 targets:feedback 后，模板 feedback 可选 normal、baby、fast、gold、rainbow、lucky、ice、bomb、giant。带 feedback 时 points 范围为 −100 至 100，负分不翻倍。每刻按席汇总、按队入账，最低 0 分。本人提示显示个人贡献实际变化，持续 20 刻。每房每刻至多 16 处完成反馈，每处 12 粒，仅 16 格内同房在线参赛者可见，音效仅给捕捉者。luckyBoth 仅适用于 lucky，true 时总会抽取 2–5 分，可同时赠送道具；不填沿用旧包二选一。
+
+声明 targets:self_status 和既有 targets:effects 后，可配置 selfStatus。kind 为 freeze 时配 slow，fire 时配 blast。ticks 为 1–200，damage 为 0–20 HP，slowPercent 为 0–80。只给本人，击退沿用 blast。每刻合计扣血一次，至少保留 1 HP；并存减速取最强，同种状态保留至最晚到期。不放开原版环境伤害，房间退出清理本局效果，恢复入场存档。旧快照缺火焰和冻结字段时按零处理。

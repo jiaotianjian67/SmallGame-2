@@ -30,8 +30,14 @@ final class EventScores {
             delta[e.team]+=e.amount;
         }
         if(penalties>16 || rewards>80) return false;
-        last=tick;
         processed.addAll(batch);
+        return stepTotals(tick,delta);
+    }
+    // One bounded net amount per team from server-arbitrated captures only.
+    boolean stepTotals(int tick,int[] delta){
+        if(tick<=last||tick>=duration||delta.length!=score.length)return false;
+        for(int value:delta)if(value< -9600||value>9600)return false;
+        last=tick;
         for(int i=0;i<score.length;i++) {
             score[i]=Math.clamp(score[i]+delta[i],0,1_000_000);
             first.get(i).putIfAbsent(score[i],tick);
