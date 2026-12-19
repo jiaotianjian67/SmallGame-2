@@ -90,14 +90,4 @@ final class Lobby {
         if(mine||reason.isEmpty())buttons.add(new Button((mine?"返回 ":current==null?"加入 ":"切换至 ")+label,action(tile),tile.icon()));
     }
 
-    static final class Results {
-        final Deque<Field> recent=new ArrayDeque<>();
-        int played,wins;
-        void record(Pack pack,String mode,String score,boolean won){
-            played++;
-            if(won)wins++;
-            recent.addFirst(new Field("match"+played,pack.name()+" · "+mode,score,pack.icon()));
-            if(recent.size()>10)recent.removeLast();
-        }
-    }
 }

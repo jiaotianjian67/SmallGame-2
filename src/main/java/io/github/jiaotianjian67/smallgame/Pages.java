@@ -90,6 +90,19 @@ final class Pages {
             default -> "";
         };
     }
+    private static final java.time.format.DateTimeFormatter DATE=java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static String summary(Career.Totals t){return t.games+" 局 · "+t.wins+" 胜 · "+Career.time(t.ticks);}
+    private static String standing(Career c,UUID id){
+        int rank=c.rank(id);
+        return c.stats(id).total.wins+" 分 · "+(rank==0?"暂无排名":"第 "+rank+" 名");
+    }
+    private static int window(List<Button> buttons,String page,int index,int count){
+        int last=Math.max(0,(count-1)/10);
+        index=Math.clamp(index,0,last);
+        if(index>0)buttons.add(b("上一组",page+" "+(index-1),"arrow"));
+        if(index<last)buttons.add(b("下一组",page+" "+(index+1),"arrow"));
+        return index*10;
+    }
     static View build(Platform platform,ServerPlayer p,Platform.Session s){
         UUID id=p.getUUID();Room r=platform.seats.get(id);
         String title;
@@ -129,19 +142,40 @@ final class Pages {
                 fields.add(new Field("client","界面",Wire.enhanced(p)?"增强客户端":"原版菜单","minecraft:painting"));
                 fields.add(new Field("seat","当前位置",r==null?"游戏大厅":r.pack.name()+" · "+r.slot+" 号房","minecraft:compass"));
                 if(r!=null)fields.add(new Field("mode","当前模式",r.modeLabel(),"minecraft:repeater"));
-                fields.add(new Field("played","本次连接",s.results.played+" 局 · "+s.results.wins+" 胜","minecraft:writable_book"));
+                var stats=platform.career.stats(id);
+                fields.add(f("total","累计参赛",summary(stats.total)+" · 提前退出 "+stats.total.exits+" 次"));
+                fields.add(f("rank","大厅积分",standing(platform.career,id)));
+                var games=new ArrayList<>(stats.games.values());
+                int start=window(buttons,"profile",s.profilePage,games.size());
+                for(int n=start;n<Math.min(start+10,games.size());n++){
+                    var t=games.get(n);
+                    fields.add(f("game"+n,t.title,summary(t)));
+                }
             }
             case "points"->{
-                title="总积分";
-                fields.add(new Field("total","总积分","尚未启用","minecraft:gold_ingot"));
-                fields.add(new Field("wins","本次连接胜场",s.results.wins+" 胜 / "+s.results.played+" 局","minecraft:emerald"));
-                fields.add(f("scope","统计范围","胜场不折算积分，断线后清空"));
+                title="大厅积分榜";
+                var career=platform.career;
+                fields.add(new Field("total","我的积分",standing(career,id),"minecraft:gold_ingot"));
+                fields.add(f("scope","积分规则","每次胜利 +1，积分相同并列"));
+                var board=career.ranking();
+                int start=window(buttons,"points",s.pointsPage,board.size());
+                for(int n=start;n<Math.min(start+10,board.size());n++){
+                    var who=board.get(n);
+                    var stats=career.stats(who);
+                    fields.add(new Field("rank"+n,"第 "+career.rank(who)+" 名 · "+stats.name,stats.total.wins+" 分","minecraft:player_head"));
+                }
             }
             case "history"->{
                 title="历史战绩";
-                fields.add(new Field("scope","本次连接","最近 10 局 · 断线后清空","minecraft:written_book"));
-                if(s.results.recent.isEmpty())fields.add(f("empty","暂无战绩","完成比赛后可在此查看"));
-                fields.addAll(s.results.recent);
+                var recent=platform.career.stats(id).recent;
+                int start=window(buttons,"history",s.historyPage,recent.size());
+                if(recent.isEmpty())fields.add(f("empty","暂无战绩","参加比赛后可在此查看"));
+                for(int n=start;n<Math.min(start+10,recent.size());n++){
+                    var h=recent.get(n);
+                    String date=java.time.Instant.ofEpochMilli(h.date()).atZone(java.time.ZoneId.systemDefault()).format(DATE);
+                    fields.add(new Field("match"+n,h.title()+" · "+h.result(),
+                        h.room()+" 号房 · "+h.mode()+" · "+Career.time(h.ticks())+" · "+date+" · "+h.detail(),"minecraft:written_book"));
+                }
             }
             case "occupied"->{
                 var rooms=Lobby.occupied(platform.rooms.values());
@@ -284,6 +318,8 @@ final class Pages {
             }
             default->{return null;}
         }
+        if(!platform.career.healthy()&&Set.of("profile","history","points").contains(s.page))
+            fields.add(f("warning","战绩存储异常","记录可能不完整，请联系管理员"));
         if(!s.page.equals("lobby")&&!s.page.equals("hud")&&!(s.page.equals("result")&&r!=null&&r.returnAt!=0))
             buttons.add(b("返回上一层","back","arrow"));
         if(r!=null&&Wire.enhanced(p)&&!s.page.equals("confirm")&&!r.building&&!r.finished&&deadline==0)

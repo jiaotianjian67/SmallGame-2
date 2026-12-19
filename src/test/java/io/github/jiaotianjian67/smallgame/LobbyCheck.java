@@ -183,11 +183,6 @@ public final class LobbyCheck {
         assert fields.getLast().value().contains("比赛中");
         Lobby.room(fields,buttons,b,b,"旧版房间");
         assert buttons.getLast().action().equals("join "+b.key)&&buttons.getLast().label().startsWith("返回");
-        var results=new Lobby.Results();
-        for(int n=1;n<=12;n++)results.record(a.pack,"模式","成绩"+n,n%3==0);
-        assert results.recent.size()==10&&results.played==12&&results.wins==4;
-        assert results.recent.getFirst().value().equals("成绩12")&&results.recent.getLast().value().equals("成绩3");
-        assert new Lobby.Results().recent.isEmpty();
         var menu=new ArrayList<>(Lobby.tabs);
         var games=new ArrayList<Field>();
         var slots=new HashSet<Integer>();

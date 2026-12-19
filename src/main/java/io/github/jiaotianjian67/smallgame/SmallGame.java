@@ -260,6 +260,7 @@ final class Platform {
     final Map<String,Room> rooms=new HashMap<>();
     final Set<String> blocked=new HashSet<>();
     final Map<UUID,Session> sessions=new HashMap<>();
+    final Career career;
     private final MatchReport.Inbox reports=new MatchReport.Inbox();
     final Map<UUID,Room> seats=new HashMap<>();
     static final class Session {
@@ -289,13 +290,14 @@ final class Platform {
         boolean canOpen(ServerPlayer p,long tick){
             return tick>=loadDeadline&&p.connection.hasClientLoaded()&&!p.isChangingDimension();
         }
-        final Lobby.Results results=new Lobby.Results();
+        int historyPage,pointsPage,profilePage;
         long last=-100,expires;
         View sent;
         void invalidate(){key="";sent=null;}
     }
     Platform(MinecraftServer s){
         server=s;root=s.getWorldPath(LevelResource.ROOT).resolve("smallgame");
+        career=new Career(root);
         packs=new Packs(root);arenas=new Arenas(s,root);
         serverLobby=Boolean.parseBoolean(System.getProperty("smallgame.serverLobby",Boolean.toString(s.isDedicatedServer())));
     }
@@ -705,7 +707,16 @@ final class Platform {
             }
             case "directory"->open(p,"lobby");
             case "controls"->open(p,"controls");
-            case "profile","points","history","server"->open(p,action);
+            case "profile","points","history"->{
+                int page=a.length==1?0:Integer.parseInt(a[1]);
+                switch(a[0]){
+                    case "profile"->s.profilePage=page;
+                    case "points"->s.pointsPage=page;
+                    default->s.historyPage=page;
+                }
+                open(p,a[0]);
+            }
+            case "server"->open(p,action);
             case "occupied"->{s.occupiedOffset=a.length==1?0:Integer.parseInt(a[1]);open(p,"occupied");}
             case "page"->{s.offset=Integer.parseInt(a[1]);open(p,"lobby");}
             case "lobby"->{
@@ -940,6 +951,8 @@ final class Platform {
     private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){remove(r,id,p,toHall,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall,boolean transferring){
+        if(r.game!=null&&!r.building&&r.returnAt==0&&r.members.containsKey(id))
+            saveResults(r,List.of(new Career.Entry(id,r.members.get(id),"退出",r.playTicks.getOrDefault(id,0L),"提前离场")));
         if(r.search!=null&&p!=null)r.search.detach(p);
         if(r.supplies!=null)r.supplies.leave(id);
         if(r.opening!=null)r.opening.detach(p);
@@ -1158,6 +1171,7 @@ final class Platform {
             var p=player(id);
             if(p!=null)feet.put(id,arenas.foot(p,r.pack.id(),r.slot));
         }
+        for(UUID id:feet.keySet())r.playTicks.merge(id,1L,Long::sum);
         if(r.wolves!=null)advanceTargets(r);
         if(r.supplies!=null)r.supplies.before(now,feet);
         if(r.game.ownership()!=null&&r.game.ownership().assist!=null){
@@ -1216,10 +1230,19 @@ final class Platform {
             if(r.game.pickups!=null)r.game.pickups.clear();
             var shot=shot(r);
             SmallGame.LOG.info("Settlement {} tick={} returnAt={}",r.key,now,r.returnAt);
+            var receipts=new LinkedHashMap<UUID,MatchReport>();
+            var results=new ArrayList<Career.Entry>();
             for(UUID id:r.members.keySet()){
-                if(r.offline.containsKey(id))reports.save(id,MatchReport.create(r,id,now),now);
-                else watch(r,id,shot,true);
+                var report=MatchReport.create(r,id,now);
+                receipts.put(id,report);
+                results.add(new Career.Entry(id,r.members.get(id),report.result().label,
+                    r.playTicks.getOrDefault(id,0L),report.place()+" · "+report.personal()));
             }
+            saveResults(r,results);
+            receipts.forEach((id,report)->{
+                if(r.offline.containsKey(id))reports.save(id,report,now);
+                else watch(r,id,shot,report);
+            });
             return;
         }
         if(r.game.winner()!=null&&r.lockedWinnerName==null){
@@ -1236,7 +1259,7 @@ final class Platform {
         if(r.game.pickups!=null)granted|=r.game.pickups.tick(r,now,feet);
         r.items.tick(r,server,now);
         for(UUID id:r.members.keySet())if(!r.game.alive(id)&&!r.offline.containsKey(id)&&!r.spectators.containsKey(id))
-            watch(r,id,shot(r),false);
+            watch(r,id,shot(r),null);
         observe(r);
         if(roleChanged||granted||now%5==0)update(r);
     }
@@ -1250,7 +1273,11 @@ final class Platform {
         }
         return SpectatorView.overview(r,height);
     }
-    private void watch(Room r,UUID id,SpectatorView.Shot shot,boolean terminal){
+    private void saveResults(Room r,List<Career.Entry> results){
+        career.record(new Career.Batch(r.match,System.currentTimeMillis(),r.pack.id(),r.pack.name(),r.modeLabel(),r.slot,results));
+    }
+    private void watch(Room r,UUID id,SpectatorView.Shot shot,MatchReport report){
+        boolean terminal=report!=null;
         var p=player(id);
         if(p==null||p.hasDisconnected())return;
         cancelDig(id);
@@ -1264,8 +1291,7 @@ final class Platform {
         r.spectators.get(id).start(p,r);
         display(p);
         if(terminal){
-            s.report=MatchReport.create(r,id,now);
-            s.results.record(r.pack,r.modeLabel(),s.report.summary(),s.report.result()==MatchReport.Result.WIN);
+            s.report=report;
             s.report.scene(p);
             open(p,"hud");
             tell(p,"赛后飞行 15 秒 · 1 面板 · 5 再来一局 · 9 离开");
@@ -1386,7 +1412,7 @@ final class Platform {
         }
     }
     void stop(){
-        stopped=true;loader.shutdownNow();
+        stopped=true;loader.shutdownNow();career.close();
         for(var r:List.copyOf(rooms.values()))finish(r,false);
         for(var r:terrain)try{arenas.clear(r.pack.id(),r.slot);}
         catch(Exception e){SmallGame.LOG.error("Shutdown cleanup "+r.key,e);}

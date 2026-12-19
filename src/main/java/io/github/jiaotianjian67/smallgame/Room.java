@@ -69,6 +69,7 @@ final class Room {
     SearchDisplay search;
     boolean finished,building;
     final UUID match=UUID.randomUUID();
+    final Map<UUID,Long> playTicks=new HashMap<>();
     private int minimum,maximum;
     private boolean pvp;
     boolean pvp(){return pvp;}
