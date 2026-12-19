@@ -5,13 +5,13 @@
 0.2.0-rc.4 新增 [#167 动态外围与模块包边](docs/server/world.md#外围装饰的三种用法)，读取实际 Board，复用投影、预览、场地租约和恢复日志。管理员配置，不新增 ZIP requires。
 
 <!-- usage:start -->
-## 0.2.0-rc.9 接口复用统计
+## 0.2.0-rc.10 接口复用统计
 
-交付 10 款，已实现 73 项，跨游戏复用 10 项，单游戏使用 59 项，未使用 4 项。
+交付 10 款，已实现 78 项，跨游戏复用 10 项，单游戏使用 63 项，未使用 5 项。
 
 按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。未写全版本号的首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
 
-未使用接口　rules:exclude_previous、arena:shape_pool、rules:landing_life、rules:zone_terrain
+未使用接口　rules:exclude_previous、arena:shape_pool、rules:landing_life、rules:landing_capture、rules:zone_terrain
 
 ### 按游戏查找
 
@@ -20,7 +20,7 @@
 |blockhide|arena:enclosure、core:1、room:large、room:modes|arena:large_enclosure、rules:search、views:disguise|
 |blockrain|arena:circle、arena:inner_margin、arena:radius_steps、core:1、room:large、rules:survival_goal|effects:zone_materials、effects:zone_projection、rules:zones|
 |colorparty|core:1、items:knockback_snowball、room:modes|arena:material_stages、arena:patterns、arena:scatter、arena:size_steps、items:repeat_from、room:sparse_stages、room:target_distance、rules:repeat_chance、views:hotbar|
-|doghunt|arena:enclosure、core:1、room:modes|scores:events、targets:agility、targets:armor、targets:capture、targets:effects、targets:events、targets:pick、targets:wander、targets:wolf|
+|doghunt|arena:enclosure、core:1、room:modes|room:target_profiles、scores:events、targets:agility、targets:armor、targets:capture、targets:effects、targets:events、targets:feedback、targets:pick、targets:self_status、targets:species、targets:wander、targets:wolf|
 |dropzone|core:1、room:large、room:modes|arena:landing、arena:seat_seals、rules:landing、rules:landing_health、rules:landing_penalty、rules:mixed_landing|
 |hotpotato|arena:circle、arena:inner_margin、arena:radius_steps、core:1、room:large、room:modes|items:holder_speed、rules:holder_reach、rules:ownership、rules:transfer_assist|
 |luckypillars|core:1、room:large、room:modes、rules:survival_goal|arena:islands、arena:pillars、items:building、items:rewards、items:storage、items:supply、items:supply_events、rules:rising_lava、rules:survival_curve|
@@ -102,10 +102,8 @@
 |rules:mixed_landing|中心命中与脚印重跳 #175|0.2.0-rc.6|已实现|1|dropzone|—|
 |rules:landing_health|限时虚拟血量 #177|0.2.0-rc.6|已实现|1|dropzone|—|
 |[#169](https://github.com/jiaotianjian67/SmallGame-2/issues/169)|多层地板持续道具栏与地图拾取|—|待开发|0|—|tntrun|
-|[#176](https://github.com/jiaotianjian67/SmallGame-2/issues/176)|捕捉负分和按类型个人反馈|—|待开发|0|—|doghunt|
 |[#178](https://github.com/jiaotianjian67/SmallGame-2/issues/178)|区域工具独立原版图标|—|待开发|0|—|paintwar|
 |[#179](https://github.com/jiaotianjian67/SmallGame-2/issues/179)|八邻格领地扩张|—|待开发|0|—|paintwar|
-|[#180](https://github.com/jiaotianjian67/SmallGame-2/issues/180)|捕捉者受控冰冻和着火效果|—|待开发|0|—|doghunt|
 |[#183](https://github.com/jiaotianjian67/SmallGame-2/issues/183)|扩大街巷与可进入藏位|—|待开发|0|—|blockhide|
 |[#184](https://github.com/jiaotianjian67/SmallGame-2/issues/184)|工具捕捉与个人胜负|—|待开发|0|—|blockhide|
 |[#185](https://github.com/jiaotianjian67/SmallGame-2/issues/185)|阵营一次性道具与烟雾|—|待开发|0|—|blockhide|
@@ -113,6 +111,11 @@
 |rules:rising_lava|熔岩面和圈外伤害 #106|0.2.0-rc.7|已实现|1|luckypillars|—|
 |items:supply_events|单轮随机补给事件 #98|0.2.0-rc.7|已实现|1|luckypillars|—|
 |rules:transfer_assist|限时归属传递辅助 #187|0.2.0-rc.8|已实现|1|hotpotato|—|
+|rules:landing_capture|限时落点覆盖与实时持有数 #190|0.2.0-rc.10|已实现|0|—|dropzone|
+|room:target_profiles|房间目标预设 #191|0.2.0-rc.10|已实现|1|doghunt|—|
+|targets:species|受控目标物种 #192|0.2.0-rc.10|已实现|1|doghunt|—|
+|targets:feedback|捕捉反馈及有符号计分 #176|0.2.0-rc.10|已实现|1|doghunt|—|
+|targets:self_status|捕捉者受控状态 #180|0.2.0-rc.10|已实现|1|doghunt|—|
 
 ### 潜在重复接口
 

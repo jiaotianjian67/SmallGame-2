@@ -5,6 +5,8 @@ param(
  [string]$Scene='Opening',
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Game,
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Mode,
+ [ValidatePattern('^[a-z0-9_-]{1,32}$')][string]$TargetProfile,
+ [ValidateSet('cat','fox','wolf')][string]$ExpectedEntity,
  [ValidateSet('adventure','survival')][string]$MatchMode='adventure',[string]$Replay,[switch]$Run,[ValidateRange(30,3900)][int]$Timeout=240)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
@@ -38,6 +40,9 @@ function Test-Phases([string]$text,[string]$room,[string]$revision){
         }
         if(!$end.Success -or $end.Index -le $play.Index -or $text -notmatch "Finish $key .* (有冠军|无人获胜) tick=$($end.Groups[2].Value)\b"){throw '未确认正常结算'}
     }
+}
+if(($TargetProfile -or $ExpectedEntity) -and ($Scene -notin 'Opening','Match' -or $Replay)){
+    throw '目标预设和附近实体检查仅用于双端开局或整局实测'
 }
 if(!$Run -and !$Replay){"PLAN $Scene $Game 不连接服务器。确认时段后指定 -Run";return}
 if(!$Game){throw '需要 -Game 指定游戏 ID'}
@@ -132,6 +137,10 @@ try{
         Start-Sleep -Seconds 1
         if(!(Select-String -LiteralPath "$($clients[0].Directory)/logs/latest.log" -Pattern '模式已切换')){throw '模式未确认'}
     }
+    if($TargetProfile){
+        Send-Test $names[0] "species $TargetProfile"
+        Start-Sleep -Seconds 1
+    }
     switch($Scene){
         ConstructionLoad {
             foreach($slot in 1..4){
@@ -171,6 +180,14 @@ try{
             foreach($n in $names){Send-Test $n 'ready'}
             foreach($phase in 'Preview','Hover','Started'){
                 Wait-Event " $phase $($Game):1 " 60
+                if($phase -eq 'Started' -and ($TargetProfile -or $ExpectedEntity)){
+                    if($TargetProfile){Wait-Event "Target profile $($Game):1 $TargetProfile\s" 10}
+                    if($ExpectedEntity){
+                        Start-Sleep -Seconds 3
+                        $null=Check-Players 2
+                        $null=Get-Reply $ctl @("execute as $($names[0]) at @s if entity @e[type=minecraft:$ExpectedEntity,distance=..80] run time query gametime") 'The game time is'
+                    }
+                }
                 if($search -and $phase -eq 'Started'){
                     # The seeker waits in spectator mode for the first 700 ticks.
                     Start-Sleep -Seconds 1
