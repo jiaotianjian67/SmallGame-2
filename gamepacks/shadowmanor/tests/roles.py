@@ -1,0 +1,66 @@
+"""Independent cold / hot loader probe. Inputs are read only."""
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+base = Path(__file__).resolve().parents[1]
+core = Path(sys.argv[1]).resolve()
+jar = Path(sys.argv[2]).resolve()
+if hashlib.sha256(jar.read_bytes()).hexdigest() != sys.argv[3].lower():
+    raise RuntimeError('JAR 摘要不符')
+jdk = Path(os.environ['APPDATA']) / '.minecraft/runtime/java-runtime-epsilon/bin'
+libs = (core/'.local/server.cp').read_text(encoding='utf-8-sig').strip().split(os.pathsep)
+gson = next(p for p in libs if Path(p).name.startswith('gson-') and Path(p).exists())
+src = {p.stem: json.loads(p.read_text(encoding='utf8')) for p in sorted((base/'src').glob('*.json'))}
+cases = [
+    ('rules.groundDrops.steps.0.min',2), ('rules.groundDrops.steps.2.min',5),
+    ('rules.groundDrops.steps.3.min',8), ('rules.groundDrops.steps.3.initial',37),
+    ('rules.groundDrops.steps.0.batch',9), ('rules.groundDrops.steps',[]),
+    ('rules.modes.0.roles.attackers',0), ('rules.modes.1.roles.investigators',5),
+    ('rules.modes.1.id','classic'), ('manifest.min',3), ('manifest.max',7),
+    ('rules.roundTicks.prepare',201), ('rules.roundTicks.play',12001),
+    ('rules.roundTicks.reveal',19), ('rules.roundTicks.protect',-1),
+    ('rules.roundTicks.result',601),
+]
+for name in ['rules:private_roles','items:ground_drops','arena:map_pool']:
+    cases.append(('manifest.requires',[s for s in src['manifest']['requires'] if s != name]))
+
+
+def save(path, data):
+    with zipfile.ZipFile(path, 'x') as z:
+        for name, obj in data.items():
+            z.writestr(zipfile.ZipInfo(name+'.json'),json.dumps(obj,ensure_ascii=False).encode())
+
+
+with tempfile.TemporaryDirectory(dir=base) as tmp:
+    root = Path(tmp)
+    (root/'packs').mkdir()
+    for p in (core/'dist/0.2.0-rc.13').glob('*.zip'):
+        shutil.copyfile(p, root/'packs'/p.name)
+    save(root/'valid.zip', src)
+    bad = []
+    for i,(path,value) in enumerate(cases):
+        data = copy.deepcopy(src)
+        obj = data
+        *keys,last = path.split('.')
+        for k in keys:
+            obj = obj[int(k) if k.isdecimal() else k]
+        obj[last] = value
+        bad.append(f'bad{i}.zip')
+        save(root/bad[-1], data)
+    cp = os.pathsep.join([tmp,str(jar),gson])
+    files = [base/'tests/RoleLoaderCheck.java']
+    if '--preview' in sys.argv:
+        print('LOCAL SOURCE PREVIEW ONLY', flush=True)
+        for name in ['Schema.java','RolePlan.java']:
+            files.append(shutil.copyfile(core/'src/main/java/io/github/jiaotianjian67/smallgame'/name,root/name))
+    subprocess.run([jdk/'javac.exe','-encoding','UTF-8','-cp',cp,'-d','.',*files],cwd=root,check=True)
+    subprocess.run([jdk/'java.exe','-ea','-cp',cp,'io.github.jiaotianjian67.smallgame.RoleLoaderCheck',
+                    root,*bad],cwd=root,check=True)
