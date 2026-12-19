@@ -137,11 +137,13 @@ final class EffectsCheck {
         var e=new Contribution(0,new UUID(1,1),1,true);
         int[] penalties=new int[4];
         var rng=new Random(113);
-        m.tools.reward(m,1,e,templates.get(6),online,penalties,rng);
-        assert Arrays.equals(Arrays.copyOf(m.tools.slow,4),new int[]{0,21,0,21});
-        m.tools.reward(m,2,e,templates.get(7),Set.of(0,1,2),penalties,rng);
-        assert Arrays.equals(penalties,new int[]{0,1,0,0});
-        assert m.tools.reward(m,3,e,templates.get(4),online,penalties,rng)==2;
+        boolean updated=templates.get(6).points()<0;
+        int ice=m.tools.reward(m,1,e,templates.get(6),online,penalties,rng);
+        assert Arrays.equals(Arrays.copyOf(m.tools.slow,4),updated?new int[4]:new int[]{0,21,0,21});
+        int bomb=m.tools.reward(m,2,e,templates.get(7),Set.of(0,1,2),penalties,rng);
+        assert !updated || (ice==-2 && bomb==-3);
+        assert Arrays.equals(penalties,updated?new int[4]:new int[]{0,1,0,0});
+        assert m.tools.reward(m,3,e,templates.get(4),online,penalties,rng)==(updated?5:2);
         m.tools.event="double";
         assert m.tools.reward(m,4,e,templates.get(3),online,penalties,rng)==20;
         m.tools.event="";
@@ -175,10 +177,9 @@ final class EffectsCheck {
         inventory(pack,modes.getFirst());
         net(pack,modes.getFirst());
         protection(pack,modes);
-        for(int i=0;i<(args[0].equals("EffectsCheck")?18:6);i++){
+        for(int i=0;i<(args[0].equals("EffectsCheck")?22:6);i++){
             Files.copy(Path.of("bad"+i+".zip"),path,StandardCopyOption.REPLACE_EXISTING);
             status=loader.reload();
-            if(i>=16)assert status.contains("仅支持受控狼"):status;
             assert status.contains("失败 1") && loader.all().get("doghunt").hash().equals(pack.hash()):i+" "+status;
         }
         Files.copy(Path.of("legacy.zip"),path,StandardCopyOption.REPLACE_EXISTING);

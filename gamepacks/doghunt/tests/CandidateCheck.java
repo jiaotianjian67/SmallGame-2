@@ -52,7 +52,7 @@ final class CandidateCheck {
         assert spec.events().size()==(party?7:0);
         var names=spec.templates().stream().map(TargetMatch.Template::name).toList();
         assert names.equals(gold?List.of("黄金 NChacker"):EffectsCheck.labels.subList(0,party?9:4));
-        int[] points=party?new int[]{1,2,3,10,2,0,2,0,2}:gold?new int[]{10}:new int[]{1,2,3,10};
+        int[] points=party?new int[]{1,2,3,10,5,0,-2,-3,2}:gold?new int[]{10}:new int[]{1,2,3,10};
         for(int i=0;i<points.length;i++)assert spec.templates().get(i).points()==points[i];
         assert room.game.fields(lead).stream().anyMatch(f->f.id().equals("points"));
         room.finish();
@@ -89,11 +89,11 @@ final class CandidateCheck {
         var old=Map.copyOf(loader.all());
         assert old.size()==5 && !old.containsKey("doghunt"):report;
         var dest=Path.of("packs/doghunt.zip");
-        if(args[0].equals("rc43")||args[0].equals("rc47")){
+        if(args[0].equals("rc8")||args[0].equals("rc43")||args[0].equals("rc47")){
             Files.copy(Path.of("legacy.zip"),dest);
             loader.reload();
             var previous=loader.all().get("doghunt");
-            assert previous.version().equals(args[0].equals("rc47")?"1.1.0":"1.0.1");
+            assert previous.version().equals(args[0].equals("rc8")?"1.2.0":args[0].equals("rc47")?"1.1.0":"1.0.1");
             Files.copy(Path.of("town.zip"),dest,StandardCopyOption.REPLACE_EXISTING);
             report=loader.reload();
             assert report.contains("失败 1") && loader.all().get("doghunt").hash().equals(previous.hash()):report;

@@ -6,7 +6,7 @@
   "version": "1.3.0",
   "level": "L1",
   "mode": "经典",
-  "description": "在小镇追逐会转弯、跳跃的目标！四格内空手瞄准，左右键都能抓。限时 90 秒，最后 15 秒加快补充。得分最高者胜，同分先达到者胜。",
+  "description": "房主可选 NChacker汪、萧沄喵或茂茂狐。四格内空手瞄准，左右键均可捕捉。限时 90 秒，末 15 秒加快补充。积分最高者胜，同分先达到者胜。",
   "icon": "minecraft:bone",
   "min": 1,
   "max": 16,
@@ -24,7 +24,11 @@
     "targets:agility",
     "targets:armor",
     "targets:pick",
-    "targets:wander"
+    "targets:wander",
+    "room:target_profiles",
+    "targets:species",
+    "targets:feedback",
+    "targets:self_status"
   ],
   "optional": [],
   "depends": []
