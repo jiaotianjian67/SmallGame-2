@@ -13,7 +13,7 @@ final class Territory {
     final List<String> colors;
     final String base;
     final int teams,size,radius,duration,fade;
-    final boolean steal,full;
+    final boolean steal,full,expansion;
     final Set<Pos> cells;
     final Map<Pos,Integer> owners=new HashMap<>();
     final Map<Pos,Integer> until=new HashMap<>();
@@ -58,7 +58,12 @@ final class Territory {
         check(set.size()>max&&set.size()<=17&&palette.keySet().containsAll(set),"缺少领地色板");
     }
     static void validateMode(JsonObject spec){
-        keys(spec,"policy teams duration festival");
+        keys(spec,"policy teams duration festival expandFromSpawn");
+        if(spec.has("expandFromSpawn")){
+            var value=spec.get("expandFromSpawn");
+            check(value.isJsonPrimitive()&&value.getAsJsonPrimitive().isBoolean(),"expandFromSpawn 必须为布尔值");
+            if(value.getAsBoolean())check(str(spec,"policy").equals("neutral")&&exact(spec,"teams",0,0)==0,"扩张仅限中立个人模式");
+        }
         if(spec.has("festival"))check(Set.of("party","winter").contains(str(spec,"festival"))&&str(spec,"policy").equals("steal"),"活动需争夺规则");
         check(Set.of("neutral","steal","fade").contains(str(spec,"policy")),"领地归属策略非法");
         exact(spec,"duration",20,72000);
@@ -84,6 +89,7 @@ final class Territory {
         steal=policy.equals("steal");
         fade=policy.equals("fade")?300:0;
         full=policy.equals("neutral");
+        expansion=settings.has("expandFromSpawn")&&settings.get("expandFromSpawn").getAsBoolean();
         tools=settings.has("festival")?new AreaTools(this,str(settings,"festival").equals("winter"),seed):null;
         scores=new int[teams==0?seats.size():teams];
         contributions=new int[seats.size()];
@@ -98,6 +104,21 @@ final class Territory {
             list.add(pos);
         }
         return List.copyOf(list);
+    }
+    void seed(List<Pos> starts,Map<Pos,String> floor){
+        check(owners.isEmpty()&&starts.size()==seats.size()&&new HashSet<>(starts).size()==seats.size()
+            &&cells.containsAll(starts),"领地出生点不可用");
+        for(int i=0;i<starts.size();i++){
+            Pos cell=starts.get(i);
+            owners.put(cell,i);
+            floor.put(cell,colors.get(i));
+            scores[i]=contributions[i]=1;
+        }
+    }
+    private boolean adjacent(Pos p,int seat){
+        for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)
+            if((x!=0||z!=0)&&owners.getOrDefault(new Pos(p.x()+x,p.y(),p.z()+z),-1)==seat)return true;
+        return false;
     }
     static int teamCount(int configured,int n){
         return configured==-1?(n<=5?2:n<=8?3:4):Math.min(n,configured);
@@ -136,6 +157,7 @@ final class Territory {
             if(!active.contains(hit.seat))continue;
             Pos cell=hit.cell;
             int prior=owners.getOrDefault(cell,-1);
+            if(expansion&&(prior!=-1||!adjacent(cell,owner(hit.seat))))continue;
             if(prior!=-1&&tools!=null&&tools.protectedAt(cell)&&!touched.contains(cell))continue;
             if(prior!=-1&&!steal&&!touched.contains(cell)&&prior!=owner(hit.seat))continue;
             Hit best=nearest.get(cell);

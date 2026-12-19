@@ -74,6 +74,10 @@ public final class Game {
         this(pack,players,start,seed,mode,null);
     }
     Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode,TargetProfiles.Profile profile) {
+        this(pack,players,start,seed,mode,profile,(i,p)->p);
+    }
+    Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode,TargetProfiles.Profile profile,
+         java.util.function.BiFunction<Integer,Pos,Pos> resolveSpawn) {
         stages=mode==null?List.of():mode.sparseStages();
         distanceOrder=stages.stream().anyMatch(s->s.minDistanceTenths()>0)?List.copyOf(players):List.of();
         distanceRandom=distanceOrder.isEmpty()?null:new Random(~seed);
@@ -136,6 +140,12 @@ public final class Game {
         if(territory!=null){
             circle=territory.radius;
             starts=territory.starts();
+            if(territory.expansion){
+                var resolved=new ArrayList<Pos>();
+                for(int i=0;i<starts.size();i++)resolved.add(resolveSpawn.apply(i,starts.get(i)));
+                starts=List.copyOf(resolved);
+                territory.seed(starts,floor);
+            }
             limit=start+territory.duration;
         }else if(landing!=null){
             size+=4;

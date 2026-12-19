@@ -1103,7 +1103,7 @@ final class Platform {
         if(r.members.isEmpty()){finish(r,false);return;}
         if(r.game==null){
             if(r.countdown!=0&&!clearing.contains(r.key)){
-                r.begin(now);
+                r.begin(now,arenas.scenes.rules);
                 r.building=true;
                 r.countdown=now+Arenas.PREPARE;
                 for(UUID id:r.members.keySet()){

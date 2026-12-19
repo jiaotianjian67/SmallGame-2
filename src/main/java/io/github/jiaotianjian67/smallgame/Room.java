@@ -301,10 +301,12 @@ final class Room {
         members.remove(id);queuedReady.remove(id);replay.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
     }
-    void begin(long now){
+    void begin(long now){begin(now,null);}
+    void begin(long now,SceneRules rules){
         evaluate(now);
         if(countdown==0||game!=null)throw new IllegalStateException("开局条件变化");
-        start=now;game=new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile);
+        start=now;game=new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile,
+            (i,p)->rules==null?p:rules.spawn(pack.id(),slot,i,p));
         if(hasLoadout())for(UUID id:members.keySet())belts.put(id,new Loadout.Belt(selected.loadout()));
     }
     boolean finish(){

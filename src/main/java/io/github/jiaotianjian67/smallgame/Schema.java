@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:field_pickups","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","rules:transfer_assist","items:holder_speed",
-                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
+                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:territory_expansion","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -616,6 +616,7 @@ final class Schema {
                 keys(mode,"id label description territory");
                 var territory=mode.getAsJsonObject("territory");
                 Territory.validateMode(territory);
+                if(territory.has("expandFromSpawn"))check(required.contains("rules:territory_expansion"),"缺少领地扩张能力");
                 if(territory.has("festival"))check(required.containsAll(Set.of("items:area_tools","rules:area_events")),"活动模式缺少道具与事件能力");
             }
         }

@@ -23,6 +23,10 @@ public final class TerritoryCheck {
                         .replace("arena:underlay","arena:territory\",\"rules:territory\",\"items:floor_tool\",\"room:modes")
                         .replace("\"max\": 8","\"max\": 4");
                 };
+                if(policy.startsWith("expand")){
+                    body=body.replace("\"policy\":\""+policy+"\"","\"policy\":\"neutral\",\"expandFromSpawn\":true");
+                    if(!policy.equals("expandMissing"))body=body.replace("rules:territory","rules:territory\",\"rules:territory_expansion");
+                }
                 if(policy.equals("party"))body=body.replace("rules:territory","rules:territory\",\"items:area_tools\",\"rules:area_events")
                     .replace("\"policy\":\"party\"","\"policy\":\"steal\",\"festival\":\"party\"");
                 zip.putNextEntry(new ZipEntry(part+".json"));
@@ -43,6 +47,43 @@ public final class TerritoryCheck {
         var ids=List.of(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());
         var sink=new PacksCheck.Stub();
         var cell=new Pos(0,0,0);
+        write(path,"square",45,"expandMissing",0);
+        packs.reload();assert packs.all().isEmpty();
+        for(var shape:List.of("circle","square")){
+            write(path,shape,45,"expand",0);
+            var loaded=packs.reload();
+            assert packs.all().size()==1:loaded;
+            var pack=packs.all().values().iterator().next();
+            var mode=Room.modes(pack).getFirst();
+            var pair=ids.subList(0,2);
+            var a0=pair.getFirst();var b0=pair.getLast();
+            var game=new Game(pack,pair,0,1,mode,null,(i,p)->new Pos(i*4,0,0));
+            var area=game.territory;
+            assert area.expansion&&area.owners.size()==2&&area.points(a0)==1&&area.points(b0)==1;
+            assert game.board().cells().get(cell).equals(area.colors.getFirst());
+            int step=0;
+            var active=Set.copyOf(pair);
+            var gap=new Pos(2,0,0);
+            assert area.offer(a0,gap,0);
+            assert area.step(++step,active,sink).isEmpty();
+            for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)if(x!=0||z!=0){
+                var q=new Pos(x,0,z);
+                assert area.offer(a0,q,2)&&!area.offer(a0,gap,1);
+                assert area.offer(b0,q,0);
+                assert area.step(++step,active,sink).size()==1&&area.owners.get(q)==0;
+            }
+            assert area.points(a0)==9&&area.points(b0)==1;
+            assert area.offer(b0,new Pos(3,0,0),1);
+            area.step(++step,active,sink);
+            assert area.offer(b0,gap,1)&&area.offer(a0,gap,1);
+            assert area.step(++step,active,sink).isEmpty();
+            assert area.offer(b0,gap,1)&&area.offer(a0,gap,2);
+            assert area.step(++step,active,sink).size()==1&&area.owners.get(gap)==1;
+            assert area.offer(a0,gap,0)&&area.step(++step,active,sink).isEmpty();
+            assert new Game(pack,pair,0,1).territory.owners.size()==2;
+            write(path,shape,45,"expand",2);
+            packs.reload();assert packs.all().get(pack.id()).hash().equals(pack.hash());
+        }
         write(path,"square",45,"party",-1);
         var first=packs.reload();
         assert packs.all().size()==1:first;

@@ -211,7 +211,18 @@ public final class Hotbar {
                 }
             }
             if(shownArea!=null&&slot==1){
-                after=new ItemStack(Items.BRUSH);
+                after=new ItemStack(switch(shownArea){
+                    case BRUSH->Items.BRUSH;
+                    case BUCKET->Items.BUCKET;
+                    case SPEED->Items.SUGAR;
+                    case SHIELD->Items.SHIELD;
+                    case ERASE->Items.SPONGE;
+                    case RAINBOW->Items.GLOW_INK_SAC;
+                    case GIFT->Items.CHEST;
+                    case STAR->Items.NETHER_STAR;
+                    case SHOT->Items.SNOWBALL;
+                    case DASH->Items.FEATHER;
+                });
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+shownArea.label+" · 右键使用"));
             }
             if(reward!=null&&slot==7){
