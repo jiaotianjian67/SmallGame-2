@@ -54,7 +54,7 @@ items:floor_tool,44,右键地面工具 #84,,主动道具
 rules:territory,44,格争用与并列排名 #85 #86,,封格仲裁
 rules:search,44,阵营放行与代理查找 #127 #128,,目标检查
 views:disguise,44,观察者伪装与定格 #125 #126 #129,,
-items:area_tools,44,区域道具及探测 #97 #130,,主动道具
+items:area_tools,44,区域道具、图标及探测 #97 #130 #178,,主动道具
 rules:area_events,44,互斥事件 #98,,限时事件
 rules:zone_terrain,44,受控临时地形 #66,,
 targets:pick,48,双键选取与交互距离 #155,,目标检查
