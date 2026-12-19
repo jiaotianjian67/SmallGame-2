@@ -104,8 +104,8 @@
 |[#169](https://github.com/jiaotianjian67/SmallGame-2/issues/169)|多层地板持续道具栏与地图拾取|dev.14|离线联调|0|—|tntrun|
 |rules:territory_expansion|实际出生格与八邻扩张 #179|0.2.0-rc.11|已实现|1|paintwar|—|
 |arena:expanded_enclosure|双档街巷与装饰扩容 #183|0.2.0-rc.11|已实现|0|—|blockhide|
-|[#184](https://github.com/jiaotianjian67/SmallGame-2/issues/184)|工具捕捉与个人胜负|—|待开发|0|—|blockhide|
-|[#185](https://github.com/jiaotianjian67/SmallGame-2/issues/185)|阵营一次性道具与烟雾|—|待开发|0|—|blockhide|
+|[#184](https://github.com/jiaotianjian67/SmallGame-2/issues/184)|工具捕捉与个人胜负|dev.15|离线联调|0|—|blockhide|
+|[#185](https://github.com/jiaotianjian67/SmallGame-2/issues/185)|阵营一次性道具与烟雾|dev.15|离线联调|0|—|blockhide|
 |arena:pillars|单格基岩柱和等待区避让 #101|0.2.0-rc.7|已实现|1|luckypillars|—|
 |rules:rising_lava|熔岩面和圈外伤害 #106|0.2.0-rc.7|已实现|1|luckypillars|—|
 |items:supply_events|单轮随机补给事件 #98|0.2.0-rc.7|已实现|1|luckypillars|—|

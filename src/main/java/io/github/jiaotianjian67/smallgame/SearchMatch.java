@@ -7,7 +7,7 @@ import static io.github.jiaotianjian67.smallgame.Schema.*;
 import static io.github.jiaotianjian67.smallgame.SearchRound.*;
 
 final class SearchMatch {
-    static final Set<String> FIELDS=Set.of("role","status","clock","hidden","found");
+    static final Set<String> FIELDS=Set.of("role","status","clock","hidden","found","captureScore");
     final List<UUID> ids;
     final SearchRound round;
     final Map<Pos,Shape> decor;
@@ -29,7 +29,7 @@ final class SearchMatch {
         return result;
     }
     static void validate(JsonObject base,JsonObject spec,EnclosedLayout layout){
-        keys(spec,"pool decor compact");
+        keys(spec,"pool decor compact scoredCapture roleTools");
         parse(spec,layout,false);
         if(spec.has("compact")){
             int cap=exact(spec.getAsJsonObject("compact"),"max",2,15);
@@ -74,7 +74,9 @@ final class SearchMatch {
         pool=plan.pool;
         var row=rules.getAsJsonArray("modes").asList().stream().map(JsonElement::getAsJsonObject)
             .filter(m->str(m,"id").equals(mode)).findFirst().orElseThrow();
-        round=new SearchRound(ids.size(),str(row,"caught").equals("convert"),seed,plan.pool);
+        round=new SearchRound(ids.size(),str(row,"caught").equals("convert"),seed,plan.pool,
+            spec.has("scoredCapture")&&spec.get("scoredCapture").getAsBoolean(),
+            spec.has("roleTools")&&spec.get("roleTools").getAsBoolean());
     }
     int index(UUID id){return ids.indexOf(id);}
     String value(String key,UUID id){
@@ -91,6 +93,7 @@ final class SearchMatch {
             case "clock" -> (round.tick<700?"躲藏 ":"寻找 ")+((round.tick<700?700:5500)-round.tick+19)/20+" 秒";
             case "hidden" -> ""+Arrays.stream(round.seats).filter(p->p.role==Role.HIDE).count();
             case "found" -> ""+s.found;
+            case "captureScore" -> ""+s.points;
             default -> throw new IllegalArgumentException(key);
         };
     }

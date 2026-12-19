@@ -43,7 +43,7 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
             boolean win=game.champions.contains(id);
             return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
                 s.round.seekersWon?"寻找方胜利":"躲藏方胜利",win?"胜利":"失败",stats.survived()/20.0+" 秒",
-                "发现 "+stats.found(),win?Result.WIN:Result.LOSS,List.of("误查 "+stats.misses(),"主动铃 "+stats.bells()));
+                (s.round.scored?"捕捉分 "+game.rankingPoints(id)+" · ":"")+"发现 "+stats.found(),win?Result.WIN:Result.LOSS,List.of("误查 "+stats.misses(),"主动铃 "+stats.bells()));
         }
         if(game.territory!=null){
             var t=game.territory;

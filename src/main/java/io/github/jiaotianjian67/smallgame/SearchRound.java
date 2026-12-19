@@ -28,6 +28,8 @@ final class SearchRound {
         Cell fixed;
         Echo echo;
         boolean copied,boosted,placed,scan,sneaking;
+        int points,smokeUntil;
+        boolean sprint,detected,muted,silenced,smoked;
         int release,nextCheck,energy=5,found,misses,bells,nextBell,nextCompass,boostUntil,caught=-1;
         Seat(boolean seeker,Shape initial){
             initialSeeker=seeker;
@@ -39,15 +41,21 @@ final class SearchRound {
             fixed=null;
             shape=null;
             echo=null;
-            boostUntil=0;
+            boostUntil=smokeUntil=0;
+            muted=false;
         }
     }
     final Seat[] seats;
-    final boolean infection;
+    final boolean infection,scored,extra;
     int tick;
     int finish=-1;
     boolean seekersWon;
     SearchRound(int count,boolean infection,long seed,List<Shape> pool){
+        this(count,infection,seed,pool,false,false);
+    }
+    SearchRound(int count,boolean infection,long seed,List<Shape> pool,boolean scored,boolean extra){
+        this.scored=scored;
+        this.extra=extra;
         if(count<2||count>16||pool.isEmpty()||pool.size()>64||new HashSet<>(pool).size()!=pool.size())
             throw new IllegalArgumentException("阵营人数或外观池无效");
         pool=List.copyOf(pool);
@@ -88,7 +96,8 @@ final class SearchRound {
         for(Seat s:seats)s.clear();
     }
     boolean won(int i){
-        return finish>=0&&seats[i].role!=Role.LEFT&&seats[i].initialSeeker==seekersWon;
+        return finish>=0&&seats[i].role!=Role.LEFT&&seats[i].initialSeeker==seekersWon
+            &&(!scored||infection||seats[i].caught<0);
     }
     Stats stats(int i){
         Seat s=seats[i];
@@ -135,7 +144,9 @@ final class SearchRound {
         if(s.energy==0||s.nextCheck>tick)return Hit.REJECT;
         if(echo&&target==-1)return Hit.REJECT;
         if(target!=-1&&(!hiding(target)||echo&&seats[target].echo==null))return Hit.REJECT;
-        s.nextCheck=tick+10;
+        boolean miss=target==-1||echo;
+        s.nextCheck=tick+(scored?(miss?60:20):10);
+        if(scored)s.points+=miss?-2:5;
         if(target==-1||echo){
             s.energy--;
             s.misses++;
@@ -174,6 +185,29 @@ final class SearchRound {
     boolean scheduled(int i,boolean reminder){
         int elapsed=tick-700+(reminder?60:0);
         return tools(i)&&elapsed>0&&elapsed<=3600&&elapsed%1200==0;
+    }
+    boolean autoBell(int i){
+        if(!scheduled(i,false))return false;
+        if(!seats[i].muted)return true;
+        seats[i].muted=false;
+        return false;
+    }
+    boolean activate(int i,int slot,boolean target){
+        if(!extra||finish>=0||tick<700||(!hiding(i)&&!seeking(i)))return false;
+        var s=seats[i];
+        if(seeking(i)){
+            if(slot==3&&!s.sprint){s.sprint=true;s.boostUntil=tick+60;return true;}
+            if(slot==4&&!s.detected&&target){s.detected=true;return true;}
+        }else{
+            if(slot==4&&!s.silenced&&tick<4300){s.silenced=s.muted=true;return true;}
+            if(slot==5&&!s.smoked){s.smoked=true;s.smokeUntil=tick+40;return true;}
+        }
+        return false;
+    }
+    static String bearing(double x,double z){
+        if(x==0&&z==0)return "同位置";
+        int d=Math.floorMod((int)Math.round(Math.atan2(z,x)*4/Math.PI),8);
+        return List.of("东","东南","南","西南","西","西北","北","东北").get(d);
     }
     int probe(int i,boolean finalScan,double nearestSquared){
         if(finish>=0||!seeking(i)||!(nearestSquared>=0))return -1;

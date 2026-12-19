@@ -252,7 +252,7 @@ public final class Game {
         if(targets!=null)return targets.points(id);
         if(search!=null){
             var stats=search.round.stats(search.index(id));
-            return stats.found()+stats.bells();
+            return search.round.scored?search.round.seats[search.index(id)].points:stats.found()+stats.bells();
         }
         return score(id)/40;
     }

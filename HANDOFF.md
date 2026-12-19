@@ -1,3 +1,7 @@
+# 0.2.0-dev.15 · 阵营捕捉和一次性道具
+
+Refs #184 #185，依赖 #198。防止同刻重复捕捉误扣、旧包改判、感染继承、烟雾跨房、重连刷新和探测泄露。T2 SearchCheck、EnclosedPackCheck、ReportCheck、OverlayCheck 及干净 T3 46 项通过。compat --previous=0.1.0-rc.54 和原服、rc.11、TNT Run 1.1.0 C096B849…9FED 与躲猫猫双字段临时配置共存，各十包 486/501/501/501。原服仍 rc.11。接口表 rc.12 是首个计划候选，非已部署。待独立 ZIP、实机两端捕捉、拾取与重连验证。按先 PR 后 Issue 复核 main 384977e（#2）已包含 #1 模板和只读边界，关闭 #1，其余未合入的保留。
+
 # 0.2.0-dev.14 · 多层踩踏道具池
 
 Refs #169，依赖 #197。预防旧道具覆盖、同刻重复拾取、修复后旧排程撤板、跨层写入、离场效果残留。仅开发核联调，不上服。T2 首次缺交接版本、随后新夹具缺 target、沿用已消费道具时间线导致第 107 行断言失败，各退出 1。补齐并隔离时间线后 TimedItemsCheck、MatchItemsCheck、TimedArenaCheck、GrantDisplayCheck 通过。compat --previous=0.1.0-rc.54 加原服、rc.11 和旁路预览替换各十包 486/501/501/501。待原服双端效果、拾取和清场，保留 1.0.3。

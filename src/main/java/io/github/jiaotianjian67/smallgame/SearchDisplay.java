@@ -27,7 +27,7 @@ final class SearchDisplay {
     final Map<Integer,Cell> occupied=new HashMap<>();
     final Set<Integer> clicks=new LinkedHashSet<>();
     final Map<Integer,BlockPos> picks=new LinkedHashMap<>();
-    final Set<Integer> uses=new LinkedHashSet<>();
+    final Map<Integer,Integer> uses=new LinkedHashMap<>();
     final ServerLevel world;
     SearchDisplay(Room r,Effects field){
         room=r;match=r.game.search;round=match.round;world=r.matchLevel;
@@ -46,7 +46,7 @@ final class SearchDisplay {
         int i=match.index(p.getUUID());
         if(i<0||p.level()!=world||p.isSpectator()||p.containerMenu!=p.inventoryMenu||locked(p.getUUID()))return;
         if(attack&&p.getInventory().getSelectedSlot()==0)clicks.add(i);
-        else if(!attack)uses.add(i);
+        else if(!attack)uses.putIfAbsent(i,p.getInventory().getSelectedSlot());
     }
     static BlockState block(Shape s){
         var state=BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(s.block())).defaultBlockState();
@@ -62,7 +62,8 @@ final class SearchDisplay {
         Cell c=echo?seat.echo.cell():seat.fixed;
         return c==null?player(i).position().add(-.5,0,-.5):Vec3.atLowerCornerOf(pos(c));
     }
-    void inspect(int i,ServerPlayer p){
+    record Attempt(int seat,ServerPlayer player,int target,boolean decoy,double distance){}
+    Attempt aim(int i,ServerPlayer p){
         Vec3 eye=p.getEyePosition(),end=eye.add(p.getLookAngle().scale(3));
         var collision=world.clip(new ClipContext(eye,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
         double best=eye.distanceTo(collision.getLocation());
@@ -81,14 +82,22 @@ final class SearchDisplay {
                 best=distance;target=j;decoy=pass==1;
             }
         }
-        if(target<0&&collision.getType()==HitResult.Type.MISS)return;
-        Hit result=round.inspect(i,target,decoy,best,true);
+        if(target<0&&collision.getType()==HitResult.Type.MISS)return null;
+        return new Attempt(i,p,target,decoy,best);
+    }
+    void inspect(Attempt action){
+        int i=action.seat,target=action.target;
+        var p=action.player;
+        Hit result=round.inspect(i,target,action.decoy,action.distance,true);
         if(result==Hit.FOUND){
             release(target);
             if(round.infection)for(int j=0;j<round.seats.length;j++)
                 if(round.hiding(j)&&player(j)!=null)note(player(j),"队友已转队，请换位");
         }
-        if(result!=Hit.REJECT)note(p,result==Hit.FOUND?"发现目标":"误查 · 能量 "+round.seats[i].energy);
+        if(result!=Hit.REJECT&&round.scored){
+            var seat=round.seats[i];
+            note(p,(result==Hit.FOUND?"捕捉 +5":"误查 −2")+" · 总分 "+seat.points+" · 冷却 "+(seat.nextCheck-round.tick)+" 刻");
+        }else if(result!=Hit.REJECT)note(p,result==Hit.FOUND?"发现目标":"误查 · 能量 "+round.seats[i].energy);
     }
     void note(ServerPlayer p,String text){p.connection.send(new ClientboundSetActionBarTextPacket(Component.literal(text)));}
     void ring(ServerPlayer p){
@@ -130,6 +139,23 @@ final class SearchDisplay {
     }
     void use(int i,ServerPlayer p){
         int slot=p.getInventory().getSelectedSlot();
+        if(round.extra&&(round.hiding(i)&&(slot==4||slot==5)||round.seeking(i)&&(slot==3||slot==4))){
+            String direction=null;
+            if(round.seeking(i)&&slot==4){
+                double best=Double.POSITIVE_INFINITY;
+                for(int j=0;j<round.seats.length;j++)if(round.hiding(j)&&player(j)!=null){
+                    Vec3 delta=corner(j,false).add(.5,0,.5).subtract(p.position());
+                    if(delta.horizontalDistanceSqr()<best){
+                        best=delta.horizontalDistanceSqr();
+                        direction=SearchRound.bearing(delta.x,delta.z);
+                    }
+                }
+            }
+            boolean ok=round.activate(i,slot,direction!=null);
+            if(ok&&round.hiding(i)&&slot==5)smoke.put(i,p.position());
+            note(p,ok?(direction==null?"已使用":("最近目标 · "+direction))+" · 剩余 0":"已用完或当前不可用");
+            return;
+        }
         if(round.hiding(i)){
             if(slot==0){
                 copy(i,p,null);
@@ -174,8 +200,8 @@ final class SearchDisplay {
             if(field.support(new Pos(c.x(),1,c.z()),true))occupied.put(i,c);
             else s.fixed=null;
         }
-        if(round.scheduled(i,true))note(p,"3 秒后自动响铃");
-        if(round.scheduled(i,false))ring(p);
+        if(!s.muted&&round.scheduled(i,true))note(p,"3 秒后自动响铃");
+        if(round.autoBell(i))ring(p);
     }
     void transition(int i,ServerPlayer p){
         Role role=round.seats[i].role;
@@ -242,6 +268,24 @@ final class SearchDisplay {
             return true;
         });
     }
+    private final Map<Integer,Vec3> smoke=new HashMap<>();
+    private void clouds(){
+        smoke.entrySet().removeIf(entry->{
+            int i=entry.getKey();
+            int left=round.seats[i].smokeUntil-round.tick;
+            if(left<=0||!round.hiding(i)||player(i)==null)return true;
+            if(left%5==0){
+                var at=entry.getValue();
+                for(int j=0;j<round.seats.length;j++){
+                    var viewer=player(j);
+                    if(viewer==null||viewer.level()!=world||viewer.distanceToSqr(at)>16*16||round.seats[j].role==Role.WAIT)continue;
+                    world.sendParticles(viewer,net.minecraft.core.particles.ParticleTypes.SMOKE,false,false,
+                        at.x,at.y+1,at.z,12,1,.35,1,.01);
+                }
+            }
+            return false;
+        });
+    }
     void tick(){
         for(int i=0;i<round.seats.length;i++){
             var p=player(i);
@@ -255,9 +299,23 @@ final class SearchDisplay {
             if(p!=null&&round.hiding(i)&&p.level()==world&&!p.isSpectator()&&p.containerMenu==p.inventoryMenu)
                 copy(i,p,entry.getValue());
         }
-        for(int i:uses)if(!picks.containsKey(i)&&player(i)!=null)use(i,player(i));
+        for(int i:uses.keySet()){
+            var p=player(i);
+            if(p!=null&&!picks.containsKey(i)&&p.level()==world&&!p.isSpectator()&&p.containerMenu==p.inventoryMenu
+                &&p.getInventory().getSelectedSlot()==uses.get(i))use(i,p);
+        }
         picks.clear();
-        for(int i:clicks)if(!uses.contains(i)&&player(i)!=null&&round.seeking(i))inspect(i,player(i));
+        // Resolve every ray before removing a disguise. Two seekers can hit the same target.
+        var attempts=new ArrayList<Attempt>();
+        for(int i:clicks)if(!uses.containsKey(i)&&player(i)!=null&&round.seeking(i)){
+            var p=player(i);
+            if(p.getInventory().getSelectedSlot()!=0||p.isSpectator()||p.level()!=world||p.containerMenu!=p.inventoryMenu)continue;
+            var attempt=aim(i,p);
+            if(attempt==null)continue;
+            if(round.scored)attempts.add(attempt);else inspect(attempt);
+        }
+        attempts.forEach(this::inspect);
+        if(!smoke.isEmpty())clouds();
         uses.clear();clicks.clear();
         if(round.tick==5500){
             var positions=new StringJoiner("、");
@@ -277,6 +335,7 @@ final class SearchDisplay {
         int i=match.index(id);
         if(i<0)return;
         release(i);
+        smoke.remove(i);
         roles.remove(id);
         uses.remove(i);clicks.remove(i);picks.remove(i);
         var slots=models.remove(id);

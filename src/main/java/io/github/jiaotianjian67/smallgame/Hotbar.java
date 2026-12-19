@@ -121,6 +121,7 @@ public final class Hotbar {
     private boolean replay,settlement;
     private RetainedPool.Bag shownBag;
     private int bagRevision;
+    private int spentTools;
     private SearchRound.Role shownRole;
     private AreaTools.Tool shownArea;
     private static final Identifier AREA_SPEED=Identifier.parse("smallgame:area_speed");
@@ -145,15 +146,12 @@ public final class Hotbar {
         var seat=index<0?null:search.round.seats[index];
         var role=seat==null?null:seat.role;
         boolean boosted=area!=null&&area.fast(p.getUUID())||seat!=null&&seat.boostUntil>search.round.tick;
-        if(speed!=null&&boosted!=(speed.getModifier(AREA_SPEED)!=null)){
-            if(boosted)speed.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
-                AREA_SPEED,.3,net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-            else speed.removeModifier(AREA_SPEED);
-        }
+        MatchItems.modifier(speed,AREA_SPEED,!boosted?0:role==SearchRound.Role.SEEK?.2:.3);
+        int spent=seat==null?0:(seat.sprint?1:0)|(seat.detected?2:0)|(seat.silenced?4:0)|(seat.smoked?8:0);
         boolean hidden=role==SearchRound.Role.HIDE;
         int maskSlot=hidden&&!Wire.enhanced(p)?p.getInventory().getSelectedSlot():-1;
         var bag=active&&match&&room.game.retained!=null&&MatchItems.present(room,p.getUUID())?room.game.retained.bags.get(p.getUUID()):null;
-        boolean sameBelt=bag==shownBag&&(bag==null||bag.revision==bagRevision)&&maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
+        boolean sameBelt=spent==spentTools&&bag==shownBag&&(bag==null||bag.revision==bagRevision)&&maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
@@ -162,6 +160,7 @@ public final class Hotbar {
         boolean rematch=ending?!room.queuedReady.contains(p.getUUID()):waiting&&room.replay.contains(p.getUUID());
         if(!fresh && settlement==ending && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
         boolean changeVisibility=(hidden||ending)!=(shownRole==SearchRound.Role.HIDE||settlement)||fresh&&(hidden||ending);
+        spentTools=spent;
         shownBag=bag;bagRevision=bag==null?0:bag.revision;
         settlement=ending;
         maskedSlot=maskSlot;
@@ -209,8 +208,23 @@ public final class Hotbar {
                     case SEEK -> slot==1?"罗盘":slot==2?"末段探测":"";
                     default -> "";
                 };
+                if(search.round.scored&&role==SearchRound.Role.SEEK&&slot==0){
+                    after=new ItemStack(Items.GOLDEN_SWORD);
+                    after.set(DataComponents.CUSTOM_NAME,Component.literal("§6捕捉 · 3 格左键 · +5 / −2"));
+                }
+                if(search.round.extra){
+                    if(role==SearchRound.Role.SEEK){
+                        if(slot==3&&!seat.sprint)label="冲刺 ×1";
+                        if(slot==4&&!seat.detected)label="定向探测 ×1";
+                    }else if(role==SearchRound.Role.HIDE){
+                        if(slot==4&&!seat.silenced)label="消音铃 ×1";
+                        if(slot==5&&!seat.smoked)label="烟雾弹 ×1";
+                    }
+                }
                 if(!label.isEmpty()){
-                    after=new ItemStack(slot==1?Items.COMPASS:slot==2?Items.FEATHER:Items.BELL);
+                    after=new ItemStack(slot==1?Items.COMPASS:slot==2?Items.FEATHER:
+                        slot==3&&role==SearchRound.Role.SEEK?Items.SUGAR:
+                        slot==4?(hidden?Items.AMETHYST_SHARD:Items.SPYGLASS):slot==5?Items.GUNPOWDER:Items.BELL);
                     after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+label+" · 右键使用"));
                 }
             }

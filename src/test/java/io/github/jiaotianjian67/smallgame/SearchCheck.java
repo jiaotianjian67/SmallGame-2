@@ -8,7 +8,50 @@ public final class SearchCheck {
     static void advance(SearchRound r,int end){
         while(r.tick<end){r.settle();r.begin(r.tick+1);}
     }
+    static void scored(boolean infection){
+        var r=new SearchRound(6,infection,123,List.of(wood),true,true);
+        List<Integer> seeks=new ArrayList<>(),hides=new ArrayList<>();
+        for(int i=0;i<6;i++)(r.hiding(i)?hides:seeks).add(i);
+        int a=seeks.getFirst(),b=seeks.getLast(),h=hides.getFirst(),other=hides.getLast();
+        advance(r,699);
+        assert !r.activate(a,3,true)&&!r.activate(h,4,true);
+        r.begin(700);
+        assert r.activate(a,3,true)&&!r.activate(a,3,true)&&r.seats[a].boostUntil==760;
+        assert !r.activate(a,4,false)&&r.activate(a,4,true)&&!r.activate(a,4,true);
+        assert r.activate(other,4,false)&&!r.activate(other,4,false)&&r.ring(other);
+        assert r.activate(h,5,false)&&!r.activate(h,5,false)&&r.seats[h].smokeUntil==740;
+        assert r.inspect(a,h,false,3.01,true)==Hit.REJECT&&r.inspect(a,h,false,2,false)==Hit.REJECT;
+        assert r.inspect(a,-1,false,1,true)==Hit.MISS&&r.seats[a].points==-2&&r.seats[a].energy==4;
+        advance(r,759);
+        assert r.inspect(a,h,false,2,true)==Hit.REJECT;
+        r.begin(760);
+        assert r.inspect(a,h,false,3,true)==Hit.FOUND&&r.seats[a].points==3&&r.seats[a].energy==5;
+        assert r.inspect(b,h,false,2,true)==Hit.REJECT&&r.seats[b].points==0;
+        assert r.seats[h].smokeUntil==0&&r.seats[a].nextCheck==780;
+        assert r.decoy(other,new Cell(2,1,2),true);
+        advance(r,780);
+        assert r.inspect(a,other,true,2,true)==Hit.DECOY&&r.seats[a].points==1;
+        assert r.inspect(b,other,true,2,true)==Hit.REJECT&&r.seats[b].misses==0;
+        advance(r,919);
+        assert !r.seeking(h);
+        r.begin(920);
+        assert r.seeking(h)==infection&&r.activate(h,3,true)==infection;
+        advance(r,1900);
+        assert !r.autoBell(other);
+        advance(r,3100);
+        assert r.autoBell(other);
+        advance(r,4300);
+        assert !r.activate(hides.get(1),4,true);
+        advance(r,5500);
+        r.settle();
+        assert r.won(other)&&r.won(h)==infection&&!r.won(a);
+        assert r.stats(a).found()==1&&r.stats(a).misses()==2;
+    }
     public static void main(String[] args){
+        scored(false);scored(true);
+        var directions=new HashSet<String>();
+        for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)directions.add(bearing(x,z));
+        assert directions.size()==9&&bearing(1,-1).equals("东北");
         for(int n=2;n<=16;n++)for(boolean infection:List.of(false,true)){
             var r=new SearchRound(n,infection,n,List.of(wood));
             var seekers=new ArrayList<Integer>();

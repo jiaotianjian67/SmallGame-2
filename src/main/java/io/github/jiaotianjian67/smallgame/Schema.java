@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:field_pickups","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","rules:transfer_assist","items:holder_speed",
-                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:expanded_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:territory_expansion","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
+                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:expanded_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:territory_expansion","rules:search","rules:scored_capture","items:role_tools","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -214,7 +214,13 @@ final class Schema {
                 var rule=data.getAsJsonObject("rules");
                 if(rule.has("search")){
                     check(min>=2&&required.containsAll(Set.of("rules:search","views:disguise")),"寻找阵营需两人及规则和外观能力");
-                    SearchMatch.validate(a,rule.getAsJsonObject("search"),plan);
+                    var search=rule.getAsJsonObject("search");
+                    for(String key:List.of("scoredCapture","roleTools"))if(search.has(key)){
+                        String capability=key.equals("scoredCapture")?"rules:scored_capture":"items:role_tools";
+                        check(required.contains(capability)&&search.get(key).isJsonPrimitive()
+                            &&search.getAsJsonPrimitive(key).isBoolean(),"需布尔选项及能力 "+capability);
+                    }
+                    SearchMatch.validate(a,search,plan);
                 }
             }else keys(a,"size sizeSteps shapePool layers spacing palette underlay cover materialStages");
             int size=a.has("islands")||a.has("territory")?9:number(a,"size",9,expanded?63:a.has("enclosure")?39:25);
@@ -342,6 +348,10 @@ final class Schema {
                 "views.fields.region 应为 left 或 right");
             String key=str(row,"id");
             check(fields.add(key) && (Set.of("alive","time","target").contains(key)||variables.contains(key)||a.has("territory")&&Set.of("points","remaining","rank","color","countdown","share","lead","standing","event").contains(key)||data.getAsJsonObject("rules").has("search")&&SearchMatch.FIELDS.contains(key)||a.has("landing")&&LandingMatch.FIELDS.contains(key)||data.getAsJsonObject("rules").has("targets")&&key.equals("points")), "非法或重复字段 "+key);
+            if(key.equals("captureScore")&&data.getAsJsonObject("rules").has("search")){
+                var search=data.getAsJsonObject("rules").getAsJsonObject("search");
+                check(search.has("scoredCapture")&&search.get("scoredCapture").getAsBoolean(),"captureScore 需启用捕捉分");
+            }
             str(row,"label");
         }
         check(fields.containsAll(Set.of("target","alive","time")) && fields.size()<=8, "HUD 必须有 target, alive, time，总数不超过 8");
