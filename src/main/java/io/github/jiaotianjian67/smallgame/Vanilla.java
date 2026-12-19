@@ -21,6 +21,7 @@ final class Vanilla {
     private Objective side;
     private List<String> previous=List.of();
     private String title="";
+    private List<String> titleLines=List.of();
     private static ItemStack item(String id,String name,String lore){
         Identifier key=id==null?null:Identifier.tryParse(id);
         Item type=key==null?null:BuiltInRegistries.ITEM.getValue(key);
@@ -258,22 +259,13 @@ final class Vanilla {
         if(side==null||!title.equals(v.title())){
             clearSide(p);
             title=v.title();
+            titleLines=Sidebar.wrap("§b"+title);
             side=new Objective(new Scoreboard(),"sg_"+UUID.randomUUID().toString().substring(0,8),ObjectiveCriteria.DUMMY,
-                Component.literal("§b"+title),ObjectiveCriteria.RenderType.INTEGER,false,BlankFormat.INSTANCE);
+                Component.literal(titleLines.getFirst()),ObjectiveCriteria.RenderType.INTEGER,false,BlankFormat.INSTANCE);
             p.connection.send(new ClientboundSetObjectivePacket(side,0));
             p.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR,side));
         }
-        List<String> lines=new ArrayList<>();
-        boolean ranked=v.fields().stream().anyMatch(Standings::header);
-        for(Field f:v.fields()){
-            if(f.id().equals("time")||Standings.contains(f))continue;
-            if(lines.size()>=(ranked?12:14))break;
-            lines.add("§7"+f.label()+" §f"+f.value());
-        }
-        for(Field f:Standings.visible(v.fields(),15-lines.size())){
-            String color=Standings.header(f)?"§6":Standings.self(f)?"§b":"§f";
-            lines.add(color+f.label()+" §7"+f.value());
-        }
+        var lines=Sidebar.lines(v.fields(),titleLines);
         for(int i=0;i<lines.size();i++){
             if(i<previous.size()&&previous.get(i).equals(lines.get(i)))continue;
             p.connection.send(new ClientboundSetScorePacket("sg"+i,side.getName(),15-i,Optional.of(Component.literal(lines.get(i))),Optional.empty()));

@@ -32,6 +32,24 @@ public final class StandingsCheck {
     }
     public static void main(String[] args)throws Exception{
         layout();
+        assert Sidebar.wrap("12345678901234567890").size()==1;
+        assert Sidebar.wrap("§7规则 §f"+"玩".repeat(17)+"😀").equals(List.of("§7规则 §f"+"玩".repeat(17),"§f😀"));
+        assert Sidebar.wrap("§a§l开局\n准备§r\n继续").equals(List.of("§a§l开局","§a§l准备§r","继续"));
+        var longFields=new ArrayList<Field>();
+        longFields.add(new Field("rules","规则","中".repeat(45),""));
+        longFields.add(new Field("time","时间","100",""));
+        assert Sidebar.lines(longFields,List.of()).size()==3;
+        assert Sidebar.lines(longFields,Sidebar.wrap("§b"+"长".repeat(21))).getFirst().equals("§b长");
+        for(int i=1;i<12;i++)longFields.add(new Field("p"+i,"参数","值".repeat(40),""));
+        longFields.add(new Field("sg:ranks","实时排名","积分",""));
+        for(int i=1;i<5;i++)longFields.add(new Field("sg:place:"+i,"#"+i+" Player","50 分",""));
+        longFields.add(new Field("sg:self:viewer","#128 ABCDEFGHIJKLMNOP","12345 分",""));
+        var limited=Sidebar.lines(longFields,List.of());
+        assert limited.size()==15&&limited.getLast().startsWith("§b#128 ")&&limited.getLast().endsWith("12345 分");
+        for(String line:limited){
+            String visible=line.replaceAll("§.","");
+            assert visible.codePointCount(0,visible.length())<=20:line;
+        }
         var loader=new Packs(Path.of("build"));
         loader.reload();
         assert !loader.all().isEmpty();

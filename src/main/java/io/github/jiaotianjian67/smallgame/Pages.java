@@ -37,11 +37,13 @@ final class Pages {
         if(ticks==0)return WIN;
         return "单人坚持"+(ticks%20==0?Integer.toString(ticks/20):Double.toString(ticks/20.0))+"秒，多人活到最后";
     }
+    private static String fullGoal(Pack pack){return wording(pack.goal()).replaceAll("\\s+"," ").strip();}
     static String goal(Pack pack){
-        String text=wording(pack.goal()).replaceAll("\\s+"," ").strip();
+        String text=fullGoal(pack);
         return text.codePointCount(0,text.length())<=16?text:text.substring(0,text.offsetByCodePoints(0,15))+"…";
     }
-    static List<Field> parameters(Room r,boolean sidebar){
+    static List<Field> parameters(Room r,boolean sidebar){return parameters(r,sidebar,false);}
+    private static List<Field> parameters(Room r,boolean sidebar,boolean wrap){
         List<Field> fields=new ArrayList<>();
         fields.add(f("sg_ready","开局条件","全员准备 "+r.ready.size()+"/"+r.members.size()));
         if(sidebar)fields.add(f("online","实时人数",(r.members.size()-r.offline.size())+" 人"));
@@ -49,12 +51,12 @@ final class Pages {
         fields.add(f("mode","模式",r.modeLabel()));
         fields.add(f("pvp","PvP",r.pvpLabel()));
         if(r.profile()!=null)fields.add(f("species","目标",r.profile().label()));
-        fields.add(f("rules","规则",goal(r)));
+        fields.add(f("rules","规则",wrap&&!captureMode(r)?fullGoal(r.pack):goal(r)));
         fields.add(f("win","获胜条件",victory(r)));
         return fields;
     }
     static View readySidebar(Room r,long now){
-        var fields=parameters(r,true);
+        var fields=parameters(r,true,true);
         fields.add(f("area","位置",r.slot+" 号房准备区"));
         fields.add(f("hint","说明","准备后等待开局"));
         return new View("","hud",r.pack.name(),fields,List.of(),now,r.countdown,0);
@@ -65,9 +67,10 @@ final class Pages {
     static Button hallButton(Pack pack){
         return b("进入大厅","hall "+pack.id(),"ender_pearl");
     }
-    static View hallSidebar(Pack pack,long now){
+    static View hallSidebar(Pack pack,long now){return hallSidebar(pack,now,true);}
+    private static View hallSidebar(Pack pack,long now,boolean wrap){
         return new View("","hud",pack.name(),List.of(
-            f("sg_hall","位置","游戏大厅"),f("rules","玩法",goal(pack)),
+            f("sg_hall","位置","游戏大厅"),f("rules","玩法",wrap?fullGoal(pack):goal(pack)),
             f("win","获胜条件",victory(pack)),f("hint","选房","用指南针选房间"),
             f("hub","返回主城","/hub")),List.of(),now,0,0);
     }
@@ -269,7 +272,7 @@ final class Pages {
             case "hud"->{
                 if(r==null){
                     Pack pack=platform.catalog.get(platform.arenas.hall(id));
-                    return pack==null?null:hallSidebar(pack,platform.now);
+                    return pack==null?null:hallSidebar(pack,platform.now,!Wire.enhanced(p));
                 }
                 if(r.building)return null;
                 if(r.game==null)return Wire.enhanced(p)?readyCard(r,platform.now):readySidebar(r,platform.now);

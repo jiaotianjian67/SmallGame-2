@@ -1,0 +1,97 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import io.github.jiaotianjian67.smallgame.Api.Field;
+
+/** Layout for the vanilla objective only. Each score is a separately rendered component. */
+final class Sidebar {
+    static final int WIDTH=20,ROWS=15;
+    private static final String COLORS="0123456789abcdefr";
+    private static final String STYLES="klmno";
+
+    static List<String> wrap(String text){
+        var rows=new ArrayList<String>();
+        var line=new StringBuilder();
+        String color="",styles="";
+        int width=0;
+        for(int i=0;i<text.length();){
+            int cp=text.codePointAt(i);
+            i+=Character.charCount(cp);
+            if(cp=='\r')continue;
+            if(cp=='\n'||width==WIDTH){
+                if(width>0)rows.add(line.toString());
+                line.setLength(0);
+                line.append(color).append(styles);
+                width=0;
+                if(cp=='\n'||cp==' ')continue;
+            }
+            if(cp=='§'&&i<text.length()){
+                char code=Character.toLowerCase(text.charAt(i));
+                if(COLORS.indexOf(code)>=0||STYLES.indexOf(code)>=0){
+                    i++;
+                    if(COLORS.indexOf(code)>=0){
+                        color=code=='r'?"":"§"+code;
+                        styles="";
+                    }else if(styles.indexOf(code)<0)styles+="§"+code;
+                    line.append('§').append(code);
+                    continue;
+                }
+            }
+            line.appendCodePoint(cp);
+            width++;
+        }
+        if(width>0||rows.isEmpty())rows.add(line.toString());
+        return rows;
+    }
+
+    private static String shorten(String row){
+        return row.substring(0,row.offsetByCodePoints(row.length(),-1))+"…";
+    }
+
+    static List<String> lines(List<Field> fields,List<String> title){
+        boolean ranked=fields.stream().anyMatch(Standings::header);
+        var groups=new ArrayList<List<String>>();
+        if(title.size()>1)groups.add(title.subList(1,title.size()));
+        for(var f:fields){
+            if(f.id().equals("time")||Standings.contains(f))continue;
+            if(groups.size()==(ranked?12:ROWS))break;
+            groups.add(wrap("§7"+f.label()+" §f"+f.value()));
+        }
+        int parameters=groups.size();
+        var ranks=Standings.visible(fields,ROWS-parameters);
+        for(var f:ranks){
+            String color=Standings.header(f)?"§6":Standings.self(f)?"§b":"§f";
+            groups.add(wrap(color+f.label()+" §7"+f.value()));
+        }
+        // Reserve the first line of each field before sharing spare lines among continuations.
+        int[] take=new int[groups.size()];
+        Arrays.fill(take,1);
+        int spare=ROWS-groups.size();
+        for(int depth=1;spare>0;depth++){
+            int before=spare;
+            for(int i=0;i<groups.size()&&spare>0;i++){
+                if(groups.get(i).size()>depth){take[i]++;spare--;}
+            }
+            if(before==spare)break;
+        }
+        var result=new ArrayList<String>(ROWS);
+        for(int i=0;i<groups.size();i++){
+            var group=groups.get(i);
+            result.addAll(group.subList(0,take[i]));
+            if(take[i]==group.size())continue;
+            // With no second row keep both rank and score, shortening only the player name.
+            if(i>=parameters&&take[i]==1&&!Standings.header(ranks.get(i-parameters))){
+                var f=ranks.get(i-parameters);
+                String name=f.label(),score=f.value();
+                int keep=WIDTH-2-score.codePointCount(0,score.length());
+                if(keep>=4&&keep<name.codePointCount(0,name.length())){
+                    result.set(result.size()-1,(Standings.self(f)?"§b":"§f")
+                        +name.substring(0,name.offsetByCodePoints(0,keep))+"… §7"+score);
+                    continue;
+                }
+            }
+            result.set(result.size()-1,shorten(result.getLast()));
+        }
+        return result;
+    }
+}
