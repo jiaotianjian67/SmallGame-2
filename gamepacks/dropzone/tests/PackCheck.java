@@ -22,7 +22,7 @@ public final class PackCheck {
         var b=g.board();
         ArenaGeometry.validate(b);
         assert b.cells().size()==121+8*Math.max(3,(n+1)/2) && new HashSet<>(b.starts()).size()==n;
-        boolean timed=pack.version().equals("1.0.2");
+        boolean timed=Set.of("1.0.2","1.1.0").contains(pack.version());
         int lives=timed?(mode.id().equals("one")?20:-1):switch(mode.id()){case "classic"->3; case "one"->1; case "race"->-1; default->throw new AssertionError();};
         var sink=new Sink();
         var feet=new HashMap<UUID,Foot>();

@@ -50,6 +50,19 @@
         "limit": 1800,
         "penalty": 1
       }
+    },
+    {
+      "id": "cover",
+      "label": "覆盖",
+      "description": "90 秒，落蓝格占领，落对手格抢占。每占一格得 1 分，池满继续。等距不易主，时间到占格最多者并列获胜。",
+      "landing": {
+        "window": 100,
+        "mixedLanding": true,
+        "lives": 0,
+        "limit": 1800,
+        "penalty": 0,
+        "capture": true
+      }
     }
   ]
 }

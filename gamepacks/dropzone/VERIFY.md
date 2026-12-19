@@ -148,3 +148,20 @@ node tests/mixed.mjs
 实际 Packs/Game 离线，合成 Foot、内存 Effects。三模式 1–16 人 48 局耗尽、192 次整房换边、同刻先判混合重跳再封格、压边与格线、超时只扣分、截止刻四档并列和独胜、旧十包升级与回退均通过。rc.5 拒绝新包并保留原十包。预览 #175 单接口夹具仅作过渡，不交付。
 
 一命模式验证 20→18→0，踩封格与出界交替扣血，余血不同同分并列，截止刻高分死亡者被排除，同刻全灭无冠军，仅剩一人仍继续到 1800 tick。未测正式核心、真人操作、延迟闪回、双端血量和结算显示、真实背包与生命保护、重连及清场，待主线安排。
+
+## 1.1.0 · #189 #190 覆盖模式
+
+- 改动前 node tests/cover.mjs 退出 1，未注册 cover。CoverCheck 使用 0.2.0-rc.7 与 1.0.2 原件检查第四模式，退出 1，只有三个模式。rc.7 的 PoolCheck 回归 1.0.2 通过。
+- 独立模拟 node tests/check.mjs、node tests/mixed.mjs、node tests/cover.mjs 均退出 0。覆盖模式 1–16 席共 14400 批 122400 次落点，另验反复落自己格、同时互抢、空格与有主格等距、超时出界、池满继续、截止刻 61 比 60 反超、同分并列。模拟没有真实网络和世界写入。
+- 复验使用 Java 25。$old 为主工程 dist/0.2.0-rc.7 十包目录，$jar 为待验证核心，$out 是新空目录，$zip 为待测 dropzone.zip，$gson 为 Gson 依赖。
+
+~~~powershell
+javac -encoding UTF-8 -cp "$jar;$gson" -d $out tests/PackCheck.java tests/SeatCheck.java tests/MixedCheck.java tests/PoolCheck.java tests/CoverCheck.java
+java -ea -cp "$old/smallgame-0.2.0-rc.7.jar;$gson;$out" io.github.jiaotianjian67.smallgame.CoverCheck $out $zip $old reject
+java -ea -cp "$jar;$gson;$out" io.github.jiaotianjian67.smallgame.CoverCheck $out $zip $old
+~~~
+
+候选 candidate-01 SHA-256 cbd061ca1ecef802b25c2fad32987a48c066709221394097860cc0353de4625a，仅四份 JSON，逐项核对源文件通过。0.2.0-dev.9 独立核心 f6370437f273aa0393b6af3c6c59c7e0c30b43aa，JAR SHA-256 D89A5CF53BDBAEA2C1D5AC489469F203DD3EE8421B6EDC68925788AB0A72E20F。
+
+- 实际 Packs/Game 离线，合成 Foot、内存 Effects。CoverCheck 退出 0。覆盖 1–16 席 14400 批，逐格校验可见颜色、积分及持有格总数，另验夺回、重复占领、同时互抢、最近与等距、超时和出界不扣、满池截止刻反超、并列。新包前三模式 48 局耗尽、192 次整房换边及一命淘汰检查通过。
+- 十包加载、升级和恢复 1.0.2 通过。旧包原件 6d23d925…e7 在 dev.9 重跑 PoolCheck 通过，rc.7 拒载新包保留旧十包。开发核未部署。正式核心、原版和增强端实际改色、重连、延迟、战报、清场待主线协调。

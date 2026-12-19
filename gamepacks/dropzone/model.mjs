@@ -7,7 +7,7 @@ export const marks=Object.freeze([
   'green_wool','pink_wool','brown_wool','cyan_wool',
   'light_gray_wool','gray_wool','light_blue_wool','gold_block'
 ])
-const modes = new Map([['classic',Infinity],['one',20],['race',Infinity]])
+const modes = new Map([['classic',Infinity],['one',20],['race',Infinity],['cover',Infinity]])
 export function crossing(a,b) {
   if (![a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite)) throw RangeError('位置无效')
   if (!(a.y>0 && b.y<=0)) return null
@@ -17,12 +17,12 @@ export function crossing(a,b) {
 
 // 池西北角为 (0,0)，水面 y=0。固定点精度百万分之一格，贴边不计覆盖。
 const unit=1_000_000
-export function hit(x,z,closed) {
+export function hit(x,z,closed,cover=false) {
   if (![x,z].every(Number.isFinite)) throw RangeError('位置无效')
   const [u,v]=[x,z].map(k=>Math.round(k*unit))
   const i=Math.floor(u/unit), j=Math.floor(v/unit)
   const inside=(x,z)=>x>=0 && z>=0 && x<11 && z<11
-  const open=(x,z)=>inside(x,z) && !closed.has(x+11*z)
+  const open=(x,z)=>inside(x,z) && (cover || !closed.has(x+11*z))
   if(open(i,j)) return {cell:i+11*j,d2:(u-i*unit-500000)**2+(v-j*unit-500000)**2}
   // 中心非水时，正面积覆盖任一蓝格即可免费重跳。只读本刻封格前的快照。
   const half=300000
@@ -46,6 +46,7 @@ export class Match {
   }
   step(events=[]) {
     if(this.result) return []
+    const cover=this.mode==='cover'
     const now=this.tick+1
     const taken=new Map(), outcomes=new Map(), groups=new Map()
     for(const e of events) {
@@ -55,7 +56,7 @@ export class Match {
       if(e.kind==='side' && !p.air && sides.includes(e.side) ||
          e.kind==='jump' && !p.air || e.kind==='out' && p.air) taken.set(p,e)
       if(e.kind==='land' && p.air) {
-        const h=hit(e.x,e.z,this.closed)
+        const h=hit(e.x,e.z,this.closed,cover)
         taken.set(p,e)
         if(h.error) outcomes.set(p,h.error)
         else {
@@ -74,24 +75,43 @@ export class Match {
       if(p.health && !p.air && now>=p.due) outcomes.set(p,'起跳超时')
     for(const [cell,list] of groups) {
       const min=Math.min(...list.map(x=>x.d))
+      if(cover){
+        const contenders=list.filter(x=>x.d===min)
+        const current=this.closed.get(cell)
+        const winner=contenders.length===1?contenders[0].p:null
+        for(const {p} of list) outcomes.set(p,'重跳')
+        if(winner && current!==marks[winner.id]){
+          outcomes.set(winner,'成功')
+          this.closed.set(cell,marks[winner.id])
+        }
+        continue
+      }
       for(const {p,d} of list) outcomes.set(p,d===min?'成功':'重跳')
       const owner=Math.min(...list.filter(x=>x.d===min).map(x=>x.p.id))
       this.closed.set(cell,marks[owner])
     }
+    if(cover){
+      // 参考模型直接按最终版面计分，独立核对核心的逐格增减。
+      for(const p of this.players)p.points=0
+      for(const color of this.closed.values())this.players[marks.indexOf(color)].points++
+    }
     for(const [p,result] of outcomes) {
       if(result==='成功') {
-        p.success++; p.points++; p.best=Math.max(p.best,++p.streak); p.height=40
+        p.success++
+        if(!cover)p.points++
+        p.best=Math.max(p.best,++p.streak)
+        p.height=40
       } else if(result==='重跳') p.retry++
       else {
         p.fail++; p.streak=0
-        p.points=Math.max(0,p.points-1)
+        if(!cover) p.points=Math.max(0,p.points-1)
         if(this.mode==='one' && (result==='压到封格' || result==='池外' || result==='场外'))
           p.health=Math.max(0,p.health-2)
       }
       p.air=false; p.attempt++; p.due=now+100
     }
     const live=this.players.filter(p=>p.health)
-    if(this.closed.size===121 || now>=1800 || !live.length) {
+    if((!cover && this.closed.size===121) || now>=1800 || !live.length) {
       const best=Math.max(...live.map(p=>p.points))
       this.result={tick:now,winners:this.players.length===1?[]:live.filter(
         p=>p.points===best).map(p=>p.id)}
