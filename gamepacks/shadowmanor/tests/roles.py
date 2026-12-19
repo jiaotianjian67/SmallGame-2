@@ -64,3 +64,15 @@ with tempfile.TemporaryDirectory(dir=base) as tmp:
     subprocess.run([jdk/'javac.exe','-encoding','UTF-8','-cp',cp,'-d','.',*files],cwd=root,check=True)
     subprocess.run([jdk/'java.exe','-ea','-cp',cp,'io.github.jiaotianjian67.smallgame.RoleLoaderCheck',
                     root,*bad],cwd=root,check=True)
+    if '--round' in sys.argv:
+        sha = 'b0c152d2c68de8e96be4196b7c5543331ff5b0b4'
+        test = 'src/test/java/io/github/jiaotianjian67/smallgame/RoleRoundCheck.java'
+        upstream = root/'RoleRoundCheck.java'
+        upstream.write_bytes(subprocess.check_output(['git','-C',core,'show',sha+':'+test]))
+        subprocess.run([jdk/'javac.exe','-encoding','UTF-8','-cp',cp,'-d','.',upstream,
+                        base/'tests/ManorRoundCheck.java'],cwd=root,check=True)
+        runtime = os.pathsep.join([cp]+[p for p in libs if p.endswith('.jar') and 'smallgame-' not in Path(p).name.lower()])
+        (root/'runtime.args').write_text('-cp "'+runtime.replace(chr(92),'/')+'"',encoding='utf8')
+        for name in ['RoleRoundCheck','ManorRoundCheck']:
+            subprocess.run([jdk/'java.exe','-ea','-Djava.io.tmpdir='+tmp,'@runtime.args',
+                            'io.github.jiaotianjian67.smallgame.'+name,root],cwd=root,check=True)
