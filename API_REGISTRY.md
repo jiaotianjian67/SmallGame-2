@@ -5,28 +5,28 @@
 0.2.0-rc.4 新增 [#167 动态外围与模块包边](docs/server/world.md#外围装饰的三种用法)，读取实际 Board，复用投影、预览、场地租约和恢复日志。管理员配置，不新增 ZIP requires。
 
 <!-- usage:start -->
-## 0.2.0-rc.11 接口复用统计
+## 0.2.0-rc.12 接口复用统计
 
-交付 10 款，已实现 80 项，跨游戏复用 10 项，单游戏使用 64 项，未使用 6 项。
+交付 10 款，已实现 83 项，跨游戏复用 9 项，单游戏使用 70 项，未使用 4 项。
 
 按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。未写全版本号的首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
 
-未使用接口　rules:exclude_previous、arena:shape_pool、arena:expanded_enclosure、rules:landing_life、rules:landing_capture、rules:zone_terrain
+未使用接口　rules:exclude_previous、items:timed、rules:landing_life、rules:zone_terrain
 
 ### 按游戏查找
 
 |游戏 ID|复用接口|仅本游戏声明|
 |---|---|---|
-|blockhide|arena:enclosure、core:1、room:large、room:modes|arena:large_enclosure、rules:search、views:disguise|
-|blockrain|arena:circle、arena:inner_margin、arena:radius_steps、core:1、room:large、rules:survival_goal|effects:zone_materials、effects:zone_projection、rules:zones|
-|colorparty|core:1、items:knockback_snowball、room:modes|arena:material_stages、arena:patterns、arena:scatter、arena:size_steps、items:repeat_from、room:sparse_stages、room:target_distance、rules:repeat_chance、views:hotbar|
+|blockhide|arena:enclosure、core:1、room:large、room:modes|arena:expanded_enclosure、arena:large_enclosure、items:role_tools、rules:scored_capture、rules:search、views:disguise|
+|blockrain|arena:circle、arena:radius_steps、core:1、room:large、rules:survival_goal|effects:zone_materials、effects:zone_projection、rules:zones|
+|colorparty|core:1、items:knockback_snowball、room:modes|arena:material_stages、arena:patterns、arena:scatter、arena:shape_pool、arena:size_steps、items:repeat_from、room:sparse_stages、room:target_distance、rules:repeat_chance、views:hotbar|
 |doghunt|arena:enclosure、core:1、room:modes|room:target_profiles、scores:events、targets:agility、targets:armor、targets:capture、targets:effects、targets:events、targets:feedback、targets:pick、targets:self_status、targets:species、targets:wander、targets:wolf|
-|dropzone|core:1、room:large、room:modes|arena:landing、arena:seat_seals、rules:landing、rules:landing_health、rules:landing_penalty、rules:mixed_landing|
-|hotpotato|arena:circle、arena:inner_margin、arena:radius_steps、core:1、room:large、room:modes|items:holder_speed、rules:holder_reach、rules:ownership、rules:transfer_assist|
+|dropzone|core:1、room:large、room:modes|arena:landing、arena:seat_seals、rules:landing、rules:landing_capture、rules:landing_health、rules:landing_penalty、rules:mixed_landing|
+|hotpotato|arena:circle、arena:radius_steps、core:1、room:large、room:modes|arena:inner_margin、items:holder_speed、rules:holder_reach、rules:ownership、rules:transfer_assist|
 |luckypillars|core:1、room:large、room:modes、rules:survival_goal|arena:islands、arena:pillars、items:building、items:rewards、items:storage、items:supply、items:supply_events、rules:rising_lava、rules:survival_curve|
 |paintwar|core:1、room:modes|arena:territory、items:area_tools、items:floor_tool、rules:area_events、rules:territory、rules:territory_expansion|
 |snowfight|arena:circle、arena:radius_steps、arena:underlay、core:1、items:knockback_snowball、room:large、room:modes|arena:cover、arena:cover_terrain、arena:harvest_base、arena:large_cover、arena:segmented_cover、items:field_pickups、items:loadout、rules:finish_on_last_alive|
-|tntrun|arena:circle、arena:underlay、core:1、items:knockback_snowball、room:modes|effects:step_sound、items:double_jump_feather、items:timed|
+|tntrun|arena:circle、arena:underlay、core:1、items:knockback_snowball、room:modes|effects:step_sound、items:double_jump_feather、items:retained_pool|
 
 ### 按接口查找
 
@@ -41,7 +41,7 @@
 |items:knockback_snowball|击退雪球|rc.3|已实现|3|colorparty、snowfight、tntrun|—|
 |arena:circle|圆形场地|rc.4|已实现|4|blockrain、hotpotato、snowfight、tntrun|paintwar|
 |effects:step_sound|踩踏音效|rc.4|已实现|1|tntrun|—|
-|items:timed|定时道具发放|rc.4|已实现|1|tntrun|—|
+|items:timed|定时道具发放|rc.4|已实现|0|—|—|
 |items:double_jump_feather|二段跳羽毛|rc.4|已实现|1|tntrun|—|
 |arena:scatter|分散目标格|rc.5|已实现|1|colorparty|—|
 |rules:repeat_chance|目标重复概率|rc.5|已实现|1|colorparty|—|
@@ -53,7 +53,7 @@
 |items:loadout|工具与初始装备|rc.9|已实现|1|snowfight|—|
 |arena:segmented_cover|分段采集覆盖层|rc.11|已实现|1|snowfight|—|
 |room:target_distance|分阶段目标距离|rc.11|已实现|1|colorparty|—|
-|arena:inner_margin|场地安全内缩|rc.14|已实现|2|blockrain、hotpotato|—|
+|arena:inner_margin|场地安全内缩|rc.14|已实现|1|hotpotato|—|
 |rules:ownership|限时归属与转交及分档警示音 #181|rc.14|已实现|1|hotpotato|—|
 |items:holder_speed|持有者速度|rc.14|已实现|1|hotpotato|—|
 |rules:zones|多批预警与落点判定|rc.35|已实现|1|blockrain|—|
@@ -96,21 +96,21 @@
 |rules:landing_penalty|落点失误扣分 #154|rc.48|已实现|1|dropzone|—|
 |rules:landing_life|封格和越界免扣命 #154|rc.54|已实现|0|—|dropzone|
 |rules:finish_on_last_alive|限时生存剩一人即终局 #170|0.2.0-rc.6|已实现|1|snowfight|—|
-|arena:shape_pool|按局固定图案轮廓 #171|0.2.0-rc.6|已实现|0|—|colorparty|
+|arena:shape_pool|按局固定图案轮廓 #171|0.2.0-rc.6|已实现|1|colorparty|—|
 |arena:cover_terrain|分层山脊与可碎冰锥 #172|0.2.0-rc.6|已实现|1|snowfight|—|
 |items:field_pickups|动态覆盖层争夺道具 #173|0.2.0-rc.6|已实现|1|snowfight|—|
 |rules:mixed_landing|中心命中与脚印重跳 #175|0.2.0-rc.6|已实现|1|dropzone|—|
 |rules:landing_health|限时虚拟血量 #177|0.2.0-rc.6|已实现|1|dropzone|—|
-|[#169](https://github.com/jiaotianjian67/SmallGame-2/issues/169)|多层地板持续道具栏与地图拾取|dev.14|离线联调|0|—|tntrun|
+|items:retained_pool|多层地板持续道具栏与地图拾取 #169|0.2.0-rc.12|已实现|1|tntrun|—|
 |rules:territory_expansion|实际出生格与八邻扩张 #179|0.2.0-rc.11|已实现|1|paintwar|—|
-|arena:expanded_enclosure|双档街巷与装饰扩容 #183|0.2.0-rc.11|已实现|0|—|blockhide|
-|[#184](https://github.com/jiaotianjian67/SmallGame-2/issues/184)|工具捕捉与个人胜负|dev.15|离线联调|0|—|blockhide|
-|[#185](https://github.com/jiaotianjian67/SmallGame-2/issues/185)|阵营一次性道具与烟雾|dev.15|离线联调|0|—|blockhide|
+|arena:expanded_enclosure|双档街巷与装饰扩容 #183|0.2.0-rc.11|已实现|1|blockhide|—|
+|rules:scored_capture|工具捕捉与个人胜负 #184|0.2.0-rc.12|已实现|1|blockhide|—|
+|items:role_tools|阵营一次性道具与烟雾 #185|0.2.0-rc.12|已实现|1|blockhide|—|
 |arena:pillars|单格基岩柱和等待区避让 #101|0.2.0-rc.7|已实现|1|luckypillars|—|
 |rules:rising_lava|熔岩面和圈外伤害 #106|0.2.0-rc.7|已实现|1|luckypillars|—|
 |items:supply_events|单轮随机补给事件 #98|0.2.0-rc.7|已实现|1|luckypillars|—|
 |rules:transfer_assist|限时归属传递辅助 #187|0.2.0-rc.8|已实现|1|hotpotato|—|
-|rules:landing_capture|限时落点覆盖与实时持有数 #190|0.2.0-rc.10|已实现|0|—|dropzone|
+|rules:landing_capture|限时落点覆盖与实时持有数 #190|0.2.0-rc.10|已实现|1|dropzone|—|
 |room:target_profiles|房间目标预设 #191|0.2.0-rc.10|已实现|1|doghunt|—|
 |targets:species|受控目标物种 #192|0.2.0-rc.10|已实现|1|doghunt|—|
 |targets:feedback|捕捉反馈及有符号计分 #176|0.2.0-rc.10|已实现|1|doghunt|—|
