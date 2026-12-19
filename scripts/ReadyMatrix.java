@@ -120,11 +120,13 @@ class ReadyMatrix {
       assert compact.getFirst().id().equals("rules")&&compact.getFirst().value().equals(victory);
       assert compact.getFirst().label().length()<=16;
       assert actions.stream().allMatch(b->b.action().startsWith("mode ")||b.action().equals("pvp on")||b.action().equals("leave")
-          ||option!=null&&b.action().equals("species "+option.id()));
+          ||b.action().equals("refresh")||option!=null&&b.action().equals("species "+option.id()));
       assert actions.stream().anyMatch(b->b.action().equals("pvp on")&&b.icon().equals("minecraft:iron_sword"));
-      assert actions.size()<=4;
+      assert actions.stream().filter(b->b.action().equals("refresh")&&b.icon().equals("minecraft:clock")).count()==1;
+      assert actions.size()<=5;
       var slots=new HashSet<>(List.of(45,48,50,51));
       for(var action:actions)assert slots.add(Vanilla.preparationSlot(action.action()));
+      assert slots.contains(52);
       assert slots.contains(46)==(option!=null);
       assert slots.contains(49)==(r.modes.size()>1);
       var occupied=new HashSet<Integer>();
