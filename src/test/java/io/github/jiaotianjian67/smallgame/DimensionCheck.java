@@ -41,7 +41,32 @@ public final class DimensionCheck {
         throw new AssertionError("建场未完成");
     }
 
+    static void margins(){
+        long prior=0,iterations=0,reads=0;
+        for(int[] spec:new int[][]{{51,1,7,3,0,1},{20,1,4,0,0,0},{17,1,4,0,1,0},{17,1,4,0,2,0},{13,6,7,4,0,1}}){
+            int r=spec[0],layers=spec[1],spacing=spec[2],margin=spec[3],inner=spec[4],under=spec[5];
+            var board=new Api.Board(2*r+1,layers,spacing,java.util.Map.of(),under==0?"":"tnt",r,margin,inner);
+            int limit=r+margin+(inner>0?1:2),height=(layers-1)*spacing+8;
+            for(int x=-limit;x<=limit;x++)for(int z=-limit;z<=limit;z++){
+                int resume=0;
+                for(int offset=0;offset<height;offset++){
+                    int y=4-offset;
+                    boolean rail=inner>0&&y>0&&ArenaGeometry.rail(x,z,ArenaGeometry.playRadius(board));
+                    boolean check=rail||ArenaGeometry.tile(x,z,limit)&&(!ArenaGeometry.tile(x,z,r)||y< -(layers-1)*spacing-under);
+                    int skip=ArenaGeometry.marginSkip(board,x,z,limit,height,offset);
+                    assert (skip==0)==check&&skip<=height-offset;
+                    if(offset>=resume){resume=offset+Math.max(1,skip);iterations++;}
+                    else assert !check;
+                    prior++;
+                    if(check)reads++;
+                }
+            }
+        }
+        assert iterations<prior;
+        System.out.printf("Margin iterations %d to %d eligible %d%n",prior,iterations,reads);
+    }
     public static void main(String[] args)throws IOException{
+        margins();
         assert Arenas.DEFAULT_CAPACITY==32;
         int mixedTicks=completion(1,true),fixedTicks=completion(1,false),heavyTicks=completion(32,true);
         assert mixedTicks==100&&fixedTicks>mixedTicks&&heavyTicks>100&&heavyTicks<818;

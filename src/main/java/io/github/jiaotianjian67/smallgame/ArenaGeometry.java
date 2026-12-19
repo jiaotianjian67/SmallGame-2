@@ -52,6 +52,15 @@ final class ArenaGeometry {
     static boolean rail(int x,int z,int r){
         return !tile(x,z,r)&&(tile(x+1,z,r)||tile(x-1,z,r)||tile(x,z+1,r)||tile(x,z-1,r));
     }
+    // One column, from y=4 downwards. Skip only a contiguous prefix with no
+    // clearance reads. The four upper rail cells still require their own checks.
+    static int marginSkip(Board b,int x,int z,int limit,int height,int offset){
+        if(!tile(x,z,limit))return height-offset;
+        if(!tile(x,z,b.radius()))return 0;
+        if(offset<4&&b.innerMargin()>0&&rail(x,z,playRadius(b)))return 0;
+        int bottom=height-8+(b.underlay().isEmpty()?0:1);
+        return Math.max(0,5+bottom-offset);
+    }
     static boolean supported(Board b,double x,double z){
         if(b.innerMargin()==0)return inside(b,x,z);
         return tile((int)Math.floor(x),(int)Math.floor(z),playRadius(b));

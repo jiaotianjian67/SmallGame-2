@@ -311,16 +311,23 @@ public final class Arenas {
             int end=diameter*diameter*height;
             while(areaIndex<end && reads-->0) {
                 int column=areaIndex/height;
-                int x=column%diameter-limit, z=column/diameter-limit, y=4-areaIndex%height;
+                int x=column%diameter-limit,z=column/diameter-limit,offset=areaIndex%height;
+                int skip=ArenaGeometry.marginSkip(board,x,z,limit,height,offset);
+                if(skip>0){
+                    int count=Math.min(skip,reads+1);
+                    areaIndex+=count;reads-=count-1;
+                    continue;
+                }
                 areaIndex++;
+                int y=4-offset;
                 if(board.innerMargin()>0&&y>0&&ArenaGeometry.rail(x,z,ArenaGeometry.playRadius(board))){
                     var pos=new Pos(x,y,z);
-                    within(at(pos));check(world,at(pos));
-                    if(!world.getBlockState(at(pos)).isAir())throw new IllegalStateException("护栏位置非空");
+                    var rail=at(pos);
+                    within(rail);check(world,rail);
+                    if(!world.getBlockState(rail).isAir())throw new IllegalStateException("护栏位置非空");
                     rails.addLast(pos);
+                    if(ArenaGeometry.tile(x,z,board.radius()))continue;
                 }
-                if(!ArenaGeometry.tile(x,z,limit) || ArenaGeometry.tile(x,z,board.radius()) &&
-                        y>=-(board.layers()-1)*board.spacing()-(board.underlay().isEmpty()?0:1))continue;
                 BlockPos b=center.offset(x,y,z);
                 check(world,b);
                 if(!world.getBlockState(b).isAir())throw new IllegalStateException("场地外沿非空 "+b);
