@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:field_pickups","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","rules:transfer_assist","items:holder_speed",
-                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:territory_expansion","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
+                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:expanded_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:territory_expansion","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -49,7 +49,12 @@ final class Schema {
             }
             case BEGIN_ARRAY -> {
                 JsonArray out = new JsonArray();
-                int cap=r.getPath().equals("$.supply.pool")?150:64;
+                int cap=switch(r.getPath()){
+                    case "$.supply.pool"->150;
+                    case "$.enclosure.obstacles","$.search.compact.enclosure.obstacles"->96;
+                    case "$.search.decor","$.search.compact.decor"->192;
+                    default->64;
+                };
                 r.beginArray();
                 while (r.hasNext()) {
                     check(out.size() < cap, "数组超过 "+cap);
@@ -140,6 +145,9 @@ final class Schema {
             text(m.get("description"),160,"description"),icon(m),id(str(m,"alias")),min,max,
             number(m,"countdown",1,60),number(m,"grace",0,60),data);
         JsonObject a = data.getAsJsonObject("arena");
+        boolean expanded=required.contains("arena:expanded_enclosure");
+        if(expanded)check(a.has("enclosure")&&required.contains("arena:large_enclosure")&&data.getAsJsonObject("rules").has("search"),
+            "扩展街巷须声明大场地并启用寻找阵营");
         boolean stepped=a.has("radiusSteps"),covered=a.has("cover");
         if(a.has("shape")){
             keys(a,"shape radius radiusSteps maxLayers outerMargin innerMargin layers spacing palette underlay cover");
@@ -201,15 +209,15 @@ final class Schema {
                 check(required.contains("arena:enclosure") && exact(a,"layers",1,1)==1 && max<=16,
                         "封闭场地需 arena:enclosure、单层、最多16人");
                 check(!data.getAsJsonObject("rules").has("zones"),"封闭场地禁止区域陷阱");
-                check(exact(a,"size",9,39)<=25||required.contains("arena:large_enclosure"),"大场地需 arena:large_enclosure");
-                var plan=enclosure(a,max);
+                check(exact(a,"size",9,expanded?63:39)<=25||required.contains("arena:large_enclosure"),"大场地需 arena:large_enclosure");
+                var plan=enclosure(a,max,expanded);
                 var rule=data.getAsJsonObject("rules");
                 if(rule.has("search")){
                     check(min>=2&&required.containsAll(Set.of("rules:search","views:disguise")),"寻找阵营需两人及规则和外观能力");
                     SearchMatch.validate(a,rule.getAsJsonObject("search"),plan);
                 }
             }else keys(a,"size sizeSteps shapePool layers spacing palette underlay cover materialStages");
-            int size=a.has("islands")||a.has("territory")?9:number(a,"size",9,a.has("enclosure")?39:25);
+            int size=a.has("islands")||a.has("territory")?9:number(a,"size",9,expanded?63:a.has("enclosure")?39:25);
             check(size%2==1,"arena.size 需要奇数");
             if(a.has("shapePool")){
                 check(a.has("sizeSteps")&&required.contains("arena:shape_pool")&&required.contains("arena:patterns")
@@ -375,10 +383,10 @@ final class Schema {
         }
     }
 
-    static EnclosedLayout enclosure(JsonObject arena,int max){
+    static EnclosedLayout enclosure(JsonObject arena,int max,boolean expanded){
         var spec=arena.getAsJsonObject("enclosure");
         keys(spec,"wall obstacles starts floor barrier");
-        int radius=exact(arena,"size",9,39)/2-1;
+        int radius=exact(arena,"size",9,expanded?63:39)/2-1;
         var palette=arena.getAsJsonObject("palette");
         for(String key:List.of("floor","barrier"))
             check(palette.has(str(spec,key)) && BLOCKS.contains(str(spec,key)),"封闭场地材质必须在调色板内");
@@ -396,7 +404,7 @@ final class Schema {
             starts.add(new Api.Pos(exact(p,"x",-radius,radius),0,exact(p,"z",-radius,radius)));
         }
         check(starts.size()>=max,"封闭场地出生点不足");
-        return new EnclosedLayout(radius,exact(spec,"wall",2,6),rects,starts);
+        return new EnclosedLayout(radius,exact(spec,"wall",2,6),rects,starts,expanded);
     }
     static int exact(JsonObject obj,String key,int min,int max){
         int n=number(obj,key,min,max);

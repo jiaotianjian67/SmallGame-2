@@ -33,7 +33,7 @@ final class SearchMatch {
         parse(spec,layout,false);
         if(spec.has("compact")){
             int cap=exact(spec.getAsJsonObject("compact"),"max",2,15);
-            parse(spec,Schema.enclosure(smaller(base,spec),cap),true);
+            parse(spec,Schema.enclosure(smaller(base,spec),cap,layout.expanded),true);
         }
     }
     record Plan(List<Shape> pool,Map<Pos,Shape> blocks){}
@@ -49,10 +49,13 @@ final class SearchMatch {
             pool.add(s);
         }
         check(!pool.isEmpty(),"缺少外观");
-        for(var entry:(compact?o.getAsJsonObject("compact"):o).getAsJsonArray("decor")){
+        var decor=(compact?o.getAsJsonObject("compact"):o).getAsJsonArray("decor");
+        check(decor.size()<=(layout.expanded?192:64),"装饰数量超限");
+        int edge=layout.edge;
+        for(var entry:decor){
             var b=entry.getAsJsonObject();
             keys(b,"x y z index");
-            Pos p=new Pos(exact(b,"x",-19,19),exact(b,"y",1,6),exact(b,"z",-19,19));
+            Pos p=new Pos(exact(b,"x",-edge,edge),exact(b,"y",1,6),exact(b,"z",-edge,edge));
             Shape shape=pool.get(exact(b,"index",0,pool.size()-1));
             check(domain.contains(p)&&blocks.putIfAbsent(p,shape)==null,"装饰须位于不同的已有障碍格");
             if(shape.block().equals("chest"))for(int d:List.of(-1,1)){

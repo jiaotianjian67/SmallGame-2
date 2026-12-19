@@ -11,7 +11,37 @@ public final class EnclosedLayoutCheck {
             throw new AssertionError();
         } catch(IllegalArgumentException e) { assert e.getMessage().contains("arena.enclosure"); }
     }
-    public static void main(String[] args) {
+    private static void limits(String path,int cap)throws Exception{
+        String array="["+String.join(",",Collections.nCopies(cap,"1"))+"]";
+        var parts=path.split("/");
+        for(boolean extra:new boolean[]{false,true}){
+            var json=extra?array.replace("]",",1]"):array;
+            for(int i=parts.length-1;i>=0;i--)json="{\""+parts[i]+"\":"+json+"}";
+            try{Schema.parse(json);assert !extra:path;}
+            catch(IllegalArgumentException e){assert extra&&e.getMessage().contains("数组超过"):e;}
+        }
+    }
+    public static void main(String[] args)throws Exception {
+        limits("search/decor",192);limits("search/compact/decor",192);
+        limits("enclosure/obstacles",96);limits("search/compact/enclosure/obstacles",96);
+        limits("search/pool",64);limits("other/decor",64);
+        var streets=new ArrayList<Rect>();
+        for(int x=-24;x<=20;x+=4)for(int z=-20;z<=15;z+=5)streets.add(new Rect(x,z,x,z,2));
+        assert streets.size()==96;
+        var starts=List.of(new Pos(0,0,2));
+        for(int radius:new int[]{23,30}){
+            var set=streets.stream().filter(r->Math.abs(r.x0())<=radius-3).toList();
+            var large=new EnclosedLayout(radius,3,set,starts,true);
+            int size=radius*2+3;
+            assert large.blocks.size()==size*size+12*(size-1)+2*set.size();
+            try{new EnclosedLayout(radius,3,set,starts);throw new AssertionError();}
+            catch(IllegalArgumentException expected){}
+        }
+        streets.add(new Rect(24,0,24,0,2));
+        try{new EnclosedLayout(30,3,streets,starts,true);throw new AssertionError();}
+        catch(IllegalArgumentException expected){}
+        try{new EnclosedLayout(30,6,List.of(new Rect(1,1,18,18,6)),starts,true);throw new AssertionError();}
+        catch(IllegalArgumentException expected){assert expected.getMessage().contains("6144");}
         if(!EnclosedLayoutCheck.class.desiredAssertionStatus()) throw new AssertionError("需要 -ea");
         var rects=new ArrayList<Rect>();
         for(int x:List.of(-7,3)) for(int z:List.of(-7,3)) rects.add(new Rect(x,z,x+4,z+4,4));

@@ -70,7 +70,7 @@ rules:mixed_landing,0.2.0-rc.6,中心命中与脚印重跳 #175,dropzone,封格�
 rules:landing_health,0.2.0-rc.6,限时虚拟血量 #177,dropzone,封格仲裁
 #169,待开发,多层地板持续道具栏与地图拾取,tntrun,
 rules:territory_expansion,0.2.0-rc.11,实际出生格与八邻扩张 #179,paintwar,
-#183,待开发,扩大街巷与可进入藏位,blockhide,
+arena:expanded_enclosure,0.2.0-rc.11,双档街巷与装饰扩容 #183,blockhide,
 #184,待开发,工具捕捉与个人胜负,blockhide,
 #185,待开发,阵营一次性道具与烟雾,blockhide,
 arena:pillars,0.2.0-rc.7,单格基岩柱和等待区避让 #101,luckypillars,

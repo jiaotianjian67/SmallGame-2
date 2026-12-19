@@ -121,7 +121,9 @@ public final class Game {
         var floor=new LinkedHashMap<Pos,String>();
         var colors=new ArrayList<>(names.keySet());
         var starts=List.<Pos>of();
-        var layout=arena.has("enclosure")?Schema.enclosure(arena,compact?players.size():pack.max()):null;
+        var layout=arena.has("enclosure")?Schema.enclosure(arena,compact?players.size():pack.max(),
+            rules.has("search")&&data.getAsJsonObject("manifest").getAsJsonArray("requires").asList().stream()
+                .anyMatch(v->v.getAsString().equals("arena:expanded_enclosure"))):null;
         supply=rules.has("supply")?SupplyPlan.read(rules,mode==null?"":mode.id()):null;
         supplySeed=seed;
         if(supply!=null&&supply.survival!=null)

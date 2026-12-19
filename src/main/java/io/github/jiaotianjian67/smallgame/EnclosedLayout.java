@@ -11,12 +11,19 @@ final class EnclosedLayout {
     final List<Pos> blocks;
     final List<Pos> spawns;
 
+    final boolean expanded;
+    final int edge;
     EnclosedLayout(int radius,int wall,List<Rect> obstacles,List<Pos> starts) {
-        if (radius<3 || radius>25 || wall<2 || wall>6 || obstacles.isEmpty() || obstacles.size()>32)
-            throw new IllegalArgumentException("arena.enclosure 半径 3–25，墙高 2–6，障碍 1–32");
+        this(radius,wall,obstacles,starts,false);
+    }
+    EnclosedLayout(int radius,int wall,List<Rect> obstacles,List<Pos> starts,boolean expanded) {
+        this.expanded=expanded;
+        int limit=expanded?30:25,maxRects=expanded?96:32;
+        if(radius<3||radius>limit||wall<2||wall>6||obstacles.isEmpty()||obstacles.size()>maxRects)
+            throw new IllegalArgumentException("arena.enclosure 半径 3–"+limit+"，墙高 2–6，障碍 1–"+maxRects);
         var occupied=new LinkedHashSet<Pos>();
         var open=new HashSet<Pos>();
-        int edge=radius+1;
+        edge=radius+1;
         for(int x=-edge;x<=edge;x++) for(int z=-edge;z<=edge;z++) {
             occupied.add(new Pos(x,0,z));
             if (Math.max(Math.abs(x),Math.abs(z))==edge) {
@@ -32,7 +39,8 @@ final class EnclosedLayout {
                 for(int y=1;y<=r.height;y++) occupied.add(new Pos(x,y,z));
             }
         }
-        if(occupied.size()>3200) throw new IllegalArgumentException("arena.enclosure 超过 3200 格");
+        int budget=expanded?6144:3200;
+        if(occupied.size()>budget)throw new IllegalArgumentException("arena.enclosure 超过 "+budget+" 格");
         // Every road tile must belong to a reachable 3x3 footprint, including outside corners.
         var centers=new HashSet<Pos>();
         for(Pos p:open) if(open.containsAll(square(p))) centers.add(p);
