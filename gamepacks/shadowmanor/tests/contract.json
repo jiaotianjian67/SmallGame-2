@@ -1,0 +1,8 @@
+{
+  "classic": [4,24,1], "double": [8,24,2],
+  "ticks": {"vote":200,"ready":200,"identity":100,"protection":200,"play":4800,"final":600,"direction":100,"result":200,"disconnect":300},
+  "gold": {"bands":[[4,6,1,12],[8,10,2,20],[12,14,3,28],[16,18,4,36],[24,24,5,48]],"interval":40,"cooldown":240,"life":1200,"spacing":3,"cost":10},
+  "sword": {"reach":3,"cooldown":20,"charge":20,"throwCooldown":160,"speed":25,"range":30},
+  "bow": {"cooldown":100,"glow":20},
+  "facility": {"door":0,"passage":1,"lift":0,"drink":1,"trap":1}
+}

@@ -1,0 +1,10 @@
+{
+  "format": 1, "level": "L1",
+  "id": "shadowmanor", "alias": "shadowmanor",
+  "name": "密室杀手", "version": "1.0.0", "mode": "经典",
+  "icon": "minecraft:iron_sword",
+  "description": "在庄园中隐藏身份或寻找杀手。平民拾取十枚金锭获得一次反击，侦探弓可以继承。误射无辜者双方出局。",
+  "min": 4, "max": 24, "countdown": 10, "grace": 15,
+  "requires": ["core:1", "room:modes", "room:large", "arena:map_pool"],
+  "optional": [], "depends": []
+}

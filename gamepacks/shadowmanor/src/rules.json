@@ -1,0 +1,17 @@
+{
+  "modes": [
+    {"id":"classic","label":"经典","roles":{"attackers":1,"investigators":1}},
+    {"id":"double","label":"双重危机","roles":{"attackers":2,"investigators":2}}
+  ],
+  "roundTicks":{"prepare":200,"reveal":100,"protect":200,"play":4800,"result":200},
+  "groundDrops":{
+    "interval":40,"pointCooldown":240,"lifetime":1200,"spacing":3,
+    "steps":[
+      {"min":1,"initial":6,"batch":1,"cap":12},
+      {"min":5,"initial":10,"batch":2,"cap":20},
+      {"min":9,"initial":14,"batch":3,"cap":28},
+      {"min":13,"initial":18,"batch":4,"cap":36},
+      {"min":17,"initial":24,"batch":5,"cap":48}
+    ]
+  }
+}
