@@ -1,3 +1,8 @@
+# 方块躲猫猫 · Block Hide 1.1.0
+
+[1.1.0 candidate-01 操作和回退](releases/1.1.0/candidate-01/NOTES.md) · [验证记录](VERIFY.md)
+
+新版源文件在 src-1.1.0，使用 node design/build110.mjs --write 从旧包共用配置与 design/market.mjs 生成。旧版 src、构建脚本及原始 ZIP 保留。以下为历史版本资料。
 # 方块躲猫猫 · Block Hide 1.0.0
 
 Refs #124。独立 L1 候选 candidate-01，ID 与别名 blockhide。已在 0.1.0-dev.3 c504632 的真实加载器和离线 Game 验证，旧版 rc.42 不支持。仅供主对话协调验收。ZIP 仅含 src 下四份 JSON，design 和 tests 均为离线工具。
