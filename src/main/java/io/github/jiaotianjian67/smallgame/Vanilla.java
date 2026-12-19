@@ -146,12 +146,7 @@ final class Vanilla {
                 box.setItem(memberSlot(i-start),item(player.icon(),"§f"+player.label(),player.value()));
             }
             for(Button button:v.buttons()){
-                int slot=switch(button.action()){
-                    case "back"->45;
-                    case "leave"->53;
-                    case "pvp on","pvp off"->PVP_SLOT;
-                    default->MODE_SLOT;
-                };
+                int slot=preparationSlot(button.action());
                 String[] text=button.label().split("\n",2);
                 box.setItem(slot,item(button.icon(),"§a"+text[0],text.length==2?text[1]:"点击执行"));
                 actions.put(slot,button.action());
@@ -182,7 +177,15 @@ final class Vanilla {
         if(n<1||n>4)throw new IllegalArgumentException("房间编号无效");
         return 27+n;
     }
-    static final int MODE_SLOT=49,PVP_SLOT=47;
+    static final int MODE_SLOT=49,PVP_SLOT=47,SPECIES_SLOT=46;
+    static int preparationSlot(String action){
+        return switch(action){
+            case "back"->45;
+            case "leave"->53;
+            case "pvp on","pvp off"->PVP_SLOT;
+            default->action.startsWith("species ")?SPECIES_SLOT:MODE_SLOT;
+        };
+    }
     static int memberSlot(int index){
         if(index<0||index>=21)throw new IllegalArgumentException("成员序号越界");
         return 19+index/7*9+index%7;

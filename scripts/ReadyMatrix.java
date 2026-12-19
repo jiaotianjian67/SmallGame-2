@@ -59,7 +59,16 @@ class ReadyMatrix {
       assert (r.countdown>0)==yes;
       var fields=new ArrayList<Field>();var buttons=new ArrayList<Button>();
       Pages.preparation(r,leader,fields,buttons,true);
-      assert fields.size()==size+6;
+      int extra=r.profile()==null?0:1;
+      assert fields.size()==size+6+extra;
+      assert fields.stream().filter(f->f.id().equals("species")&&f.value().equals(r.profile().label())).count()==extra;
+      var option=r.nextProfile();
+      assert buttons.stream().filter(b->b.action().startsWith("species ")).count()==(option==null?0:1);
+      if(option!=null&&size>1){
+       var guest=new ArrayList<Button>();
+       Pages.preparation(r,new UUID(0,2),new ArrayList<>(),guest,true);
+       assert guest.stream().noneMatch(b->b.action().startsWith("species "));
+      }
       assert fields.get(3).id().equals("pvp")&&fields.get(3).value().equals("禁止");
       assert buttons.stream().filter(b->b.action().equals("pvp on")).count()==1;
       long due=r.countdown;
@@ -83,7 +92,7 @@ class ReadyMatrix {
       assert r.unavailable(pack).equals("已满")&&r.countdown==timer&&r.ready.equals(saved);
       r.limits(leader,pack.min(),pack.max(),2);
       var side=Pages.readySidebar(r,2);
-      assert side.fields().size()==9&&side.buttons().isEmpty();
+      assert side.fields().size()==9+extra&&side.buttons().isEmpty();
       assert side.fields().get(1).value().equals(size+" 人");
       assert side.fields().get(3).value().equals(r.modeLabel());
       assert side.fields().getFirst().value().endsWith((yes?size:size-1)+"/"+size);
@@ -97,11 +106,27 @@ class ReadyMatrix {
       String seconds=java.math.BigDecimal.valueOf(pack.soloTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString();
       String victory=search?"全找到则寻找方胜，否则躲藏方胜":arena.has("territory")?"占领最多，并列同胜":
           arena.has("landing")?"按模式比存活或积分":pack.capture()?"积分最高，同分先达者胜":pack.soloTicks()==0?Pages.WIN:"单人坚持"+seconds+"秒，多人活到最后";
+      if(arena.has("landing")&&mode!=null){
+       for(var entry:pack.data().getAsJsonObject("rules").getAsJsonArray("modes")){
+        var m=entry.getAsJsonObject();
+        if(!mode.id().equals(m.get("id").getAsString()))continue;
+        var capture=m.getAsJsonObject("landing").get("capture");
+        if(capture!=null&&capture.getAsBoolean()){
+         victory="到时持格最多，并列同胜";
+         assert compact.getFirst().label().equals("落点中心抢格，满池可互抢");
+        }
+       }
+      }
       assert compact.getFirst().id().equals("rules")&&compact.getFirst().value().equals(victory);
       assert compact.getFirst().label().length()<=16;
-      assert actions.stream().allMatch(b->b.action().startsWith("mode ")||b.action().equals("pvp on")||b.action().equals("leave"));
+      assert actions.stream().allMatch(b->b.action().startsWith("mode ")||b.action().equals("pvp on")||b.action().equals("leave")
+          ||option!=null&&b.action().equals("species "+option.id()));
       assert actions.stream().anyMatch(b->b.action().equals("pvp on")&&b.icon().equals("minecraft:iron_sword"));
       assert actions.size()<=4;
+      var slots=new HashSet<>(List.of(45,48,50,51));
+      for(var action:actions)assert slots.add(Vanilla.preparationSlot(action.action()));
+      assert slots.contains(46)==(option!=null);
+      assert slots.contains(49)==(r.modes.size()>1);
       var occupied=new HashSet<Integer>();
       for(int j=0;j<size;j++){
        int slot=Vanilla.memberSlot(j);
