@@ -153,6 +153,12 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     private TargetMatch match;
     private int now;
     private int bursts;
+    private final BitSet sounded=new BitSet(16);
+    static boolean firstSound(BitSet sounded,int seat){
+        if(sounded.get(seat))return false;
+        sounded.set(seat);
+        return true;
+    }
     private int particleCursor;
     private void particles(){
         if(owned.isEmpty())return;
@@ -189,6 +195,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         now=tick;
         match.tools.area=this;
         bursts=0;
+        sounded.clear();
         removed.clear();
         online.clear();
         for(var player:players){
@@ -269,7 +276,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
             case "bomb","giant"->.6f;case "ice","lucky"->.85f;case "gold","baby"->1.5f;
             case "rainbow","fast"->1.8f;default->1.1f;
         };
-        source.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(sound,
+        if(firstSound(sounded,seat))source.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(sound,
             net.minecraft.sounds.SoundSource.PLAYERS,at.x,at.y,at.z,.8f,pitch,now));
         for(var effect:List.<net.minecraft.core.particles.ParticleOptions>of(ParticleTypes.POOF,ParticleTypes.CRIT,new DustParticleOptions(color,.85f))){
             var packet=new ClientboundLevelParticlesPacket(effect,false,false,at.x,at.y+.5,at.z,.2f,.22f,.2f,.03f,4);

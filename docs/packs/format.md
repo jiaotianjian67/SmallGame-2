@@ -466,6 +466,6 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 
 ### 捕捉计分与受控状态 #176、#180
 
-声明 targets:feedback 后，模板 feedback 可选 normal、baby、fast、gold、rainbow、lucky、ice、bomb、giant。带 feedback 时 points 范围为 −100 至 100，负分不翻倍。每刻按席汇总、按队入账，最低 0 分。本人提示显示个人贡献实际变化，持续 20 刻。每房每刻至多 16 处完成反馈，每处 12 粒，仅 16 格内同房在线参赛者可见，音效仅给捕捉者。luckyBoth 仅适用于 lucky，true 时总会抽取 2–5 分，可同时赠送道具；不填沿用旧包二选一。
+声明 targets:feedback 后，模板 feedback 可选 normal、baby、fast、gold、rainbow、lucky、ice、bomb、giant。带 feedback 时 points 范围为 −100 至 100，负分不翻倍。每刻按席汇总、按队入账，最低 0 分。本人提示显示个人贡献实际变化，持续 20 刻。每房每刻至多 16 处完成反馈，每处 12 粒，仅 16 格内同房在线参赛者可见，音效仅给捕捉者，每席每刻只播放首个完成反馈。luckyBoth 仅适用于 lucky，true 时总会抽取 2–5 分，可同时赠送道具；不填沿用旧包二选一。
 
 声明 targets:self_status 和既有 targets:effects 后，可配置 selfStatus。kind 为 freeze 时配 slow，fire 时配 blast。ticks 为 1–200，damage 为 0–20 HP，slowPercent 为 0–80。只给本人，击退沿用 blast。每刻合计扣血一次，至少保留 1 HP；并存减速取最强，同种状态保留至最晚到期。不放开原版环境伤害，房间退出清理本局效果，恢复入场存档。旧快照缺火焰和冻结字段时按零处理。

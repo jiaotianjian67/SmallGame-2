@@ -7,6 +7,12 @@ import static io.github.jiaotianjian67.smallgame.EventScores.Event;
 
 public final class CaptureCheck {
     static void selfEffects(){
+        var sounds=new BitSet();
+        assert WolfTargets.firstSound(sounds,0);
+        for(int n=0;n<4;n++)assert !WolfTargets.firstSound(sounds,0);
+        assert WolfTargets.firstSound(sounds,1);
+        sounds.clear();
+        assert WolfTargets.firstSound(sounds,0);
         var effects=new WolfTargets.Condition();
         var ice=new TargetMatch.Status("freeze",40,2,40);
         var fire=new TargetMatch.Status("fire",40,4,40);
