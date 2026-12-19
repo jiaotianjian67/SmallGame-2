@@ -160,8 +160,10 @@ final class ArenaGeometry {
         if(board.innerMargin()!=0 && (board.innerMargin()<1 || board.innerMargin()>2 || board.radius()<6
                 || board.outerMargin()!=0 || board.layers()!=1))
             throw new IllegalArgumentException("内界仅支持半径至少 6 的单层无外扩圆场");
+        int maxRadius=board.layers()!=1?16:"minecraft:snow_block".equals(board.underlay())?51:
+            board.underlay().isEmpty()&&board.innerMargin()==0&&board.outerMargin()==0?20:17;
         if (board.size()<9 || board.size()%2==0 || board.layers()<1
-                || (circle ? board.radius()<4 || board.radius()>(board.layers()==1?("minecraft:snow_block".equals(board.underlay())?51:17):16) || board.size()!=2*board.radius()+1
+                || (circle ? board.radius()<4 || board.radius()>maxRadius || board.size()!=2*board.radius()+1
                         || board.outerMargin()<0 || board.outerMargin()>6 || board.layers()>20
                         : board.size()>25 || board.layers()>16 || board.outerMargin()!=0)
                 || board.cells().size()!=(circle?count(board.radius()):board.size()*board.size())*board.layers())

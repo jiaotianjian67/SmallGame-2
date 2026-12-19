@@ -148,13 +148,18 @@ final class Schema {
                 check(required.contains("arena:radius_steps"),"缺少 arena:radius_steps");
                 check(!a.has("radius")&&!a.has("maxLayers"),"半径表与固定半径、层数上限互斥");
                 check(a.get("radiusSteps").isJsonArray()&&!a.getAsJsonArray("radiusSteps").isEmpty(),"半径表不能为空");
+                var rules=data.getAsJsonObject("rules");
+                boolean staticZones=rules.has("zones")&&rules.get("zones").isJsonObject()
+                    &&!rules.getAsJsonObject("zones").has("terrain")&&!covered&&!a.has("underlay")
+                    &&!a.has("innerMargin")&&(!a.has("outerMargin")||exact(a,"outerMargin",0,6)==0);
+                int radiusLimit=covered&&required.contains("arena:large_cover")?51:staticZones?20:17;
                 int last=0,radius=4;
                 for(var raw:a.getAsJsonArray("radiusSteps")){
                     check(raw.isJsonObject(),"半径档位须为对象");
                     var step=raw.getAsJsonObject();
                     keys(step,"from radius");
                     last=number(step,"from",last==0?min:last+1,last==0?min:max);
-                    radius=number(step,"radius",radius,covered&&required.contains("arena:large_cover")?51:17);
+                    radius=number(step,"radius",radius,radiusLimit);
                 }
             }else number(a,"radius",4,16);
             if(a.has("outerMargin"))number(a,"outerMargin",0,6);

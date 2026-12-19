@@ -451,3 +451,7 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 
 在 requires 增加 `rules:landing_capture`，沿用分席配色、中心落点和扣分能力声明。模式 landing.capture 为可选布尔值，默认 false。开启时须设 lives=0、limit 为 20–72000 刻、mixedLanding=true、penalty=0，使用 seatSeals，不可带保命或虚拟血量字段。错误组合拒载。
 每席每刻最多一个样本，每格最多一次改色，最多 16 席和 225 格。同刻以中心到格心最近者独占，最近等距保持原状。落自己格不增分，夺格原持有人减一，积分等于持格数。超时、失误和出界不扣分。满池仍可争抢，截止刻落点计入，离场者不参与胜负，最高分并列同胜。复用同房同步与恢复。
+
+### 静态落区半径 #95
+
+复用 arena:radius_steps。单层圆场使用 rules.zones，无 terrain、cover、underlay、innerMargin，outerMargin 为 0 或省略时，radiusSteps 上限为 20（1257 格）。其余上限不变。每批 32、同时 64 的预警预算不变。
