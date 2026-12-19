@@ -59,6 +59,13 @@ public final class SceneCheck {
             var b=(SceneBlocks)projection.blocks();
             var turned=b.rotate(SceneDraft.rotation(90));
             assert turned.get(new BlockPos(0,0,1)).toString().contains("facing=south");
+            assert Scenes.progress("写入",8847118,8847119).equals("写入 8847118/8847119 99%");
+            assert Scenes.progress("恢复",0,0).equals("恢复 0/0 100%");
+            var packed=dir.resolve("packed.scene");var legacy=dir.resolve("legacy.scene");
+            new SceneStore("demo","smallgame:arena_1","sample",BlockPos.ZERO,turned).save(packed);
+            new SceneStore("demo","smallgame:arena_1","sample",BlockPos.ZERO,new LinkedHashMap<>(turned)).save(legacy);
+            assert Files.mismatch(packed,legacy)==-1;
+            assert SceneStore.load("demo",legacy).blocks().equals(turned);
             assert turned.rotate(SceneDraft.rotation(-90)).equals(b);
             var clip=SceneDraft.crop(b,new BlockPos(3,0,0),new BlockPos(4,0,1));
             assert clip.size()==2&&clip.get(BlockPos.ZERO).is(Blocks.STONE);

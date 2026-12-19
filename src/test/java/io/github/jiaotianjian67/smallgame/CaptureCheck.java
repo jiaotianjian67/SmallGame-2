@@ -6,6 +6,49 @@ import static io.github.jiaotianjian67.smallgame.CaptureRound.*;
 import static io.github.jiaotianjian67.smallgame.EventScores.Event;
 
 public final class CaptureCheck {
+    static void selfEffects(){
+        var sounds=new BitSet();
+        assert WolfTargets.firstSound(sounds,0);
+        for(int n=0;n<4;n++)assert !WolfTargets.firstSound(sounds,0);
+        assert WolfTargets.firstSound(sounds,1);
+        sounds.clear();
+        assert WolfTargets.firstSound(sounds,0);
+        var effects=new WolfTargets.Condition();
+        var ice=new TargetMatch.Status("freeze",40,2,40);
+        var fire=new TargetMatch.Status("fire",40,4,40);
+        effects.add(10,ice);
+        effects.add(10,fire);
+        assert effects.drain(20)==14&&effects.drain(14)==14;
+        assert effects.slow(49)==40&&effects.active(49);
+        assert effects.slow(50)==0&&!effects.active(50);
+        effects.add(50,fire);
+        assert effects.drain(3)==1;
+        effects.add(51,ice);
+        assert effects.drain(1)==1&&effects.active(90)&&!effects.active(91);
+        var scores=new EventScores(2,1800);
+        assert scores.stepTotals(0,new int[]{5,1});
+        assert scores.stepTotals(1,new int[]{-34,0});
+        assert !scores.stepTotals(1,new int[]{34,0});
+        assert scores.points(0)==0&&scores.points(1)==1;
+        var tools=new CaptureTools();
+        var calls=new ArrayList<Integer>();
+        tools.area=new CaptureTools.Area(){
+            public List<Request> near(int seat){return List.of();}
+            public Set<Integer> victims(UUID id){throw new AssertionError("不应作用于旁人");}
+            public void push(UUID id,int seat){calls.add(seat);}
+            public void status(int seat,TargetMatch.Status status){calls.add(seat);}
+            public void freeze(UUID id,int until){}
+        };
+        tools.event="double";
+        var hit=new Contribution(2,UUID.randomUUID(),1,true);
+        var blast=new TargetMatch.Template("test",1,100,1,-3,false,100,false,false,100,"blast","normal",false,-1,"bomb",false,fire);
+        assert tools.reward(null,10,hit,blast,Set.of(1,2),new int[3],new Random(1))==-3;
+        assert calls.equals(List.of(2,2));
+        var lucky=new TargetMatch.Template("test",1,100,1,0,false,100,false,false,100,"lucky","normal",false,-1,"lucky",true,null);
+        tools.event="";
+        int amount=tools.reward(null,11,hit,lucky,Set.of(1,2),new int[3],new Random(1));
+        assert amount>=2&&amount<=5&&tools.held[2]!=null;
+    }
     static void targets() {
         var b=new TargetRules.Budget();
         for(int i=0;i<4;i++) b.reserve(64);
@@ -175,6 +218,7 @@ public final class CaptureCheck {
         assert Math.abs(TargetRules.Pace.height(3)-.6)<1e-8;
     }
     public static void main(String[] args) {
+        selfEffects();
         agility();
         if(!CaptureCheck.class.desiredAssertionStatus()) throw new AssertionError("需要 -ea");
         targets();

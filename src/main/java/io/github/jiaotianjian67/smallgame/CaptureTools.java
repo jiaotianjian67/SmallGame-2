@@ -15,6 +15,8 @@ final class CaptureTools {
         List<Request> near(int seat);
         Set<Integer> victims(UUID id);
         default void burst(UUID target){}
+        default void status(int seat,TargetMatch.Status status){}
+        default void feedback(UUID target,int seat,String theme){}
         void push(UUID target,int seat);
         void freeze(UUID target,int until);
     }
@@ -70,10 +72,16 @@ final class CaptureTools {
             case "lucky"->{
                 if(held[seat]==null && random.nextBoolean())
                     held[seat]=Item.values()[random.nextInt(Item.values().length)];
-                else points=random.nextInt(2,6);
+                else if(!t.luckyBoth())points=random.nextInt(2,6);
+                if(t.luckyBoth())points=random.nextInt(2,6);
             }
             case "slow","blast"->{
                 if(area==null)break;
+                if(t.selfStatus()!=null){
+                    area.status(seat,t.selfStatus());
+                    if(t.effect().equals("blast"))area.push(e.target(),seat);
+                    break;
+                }
                 if(t.effect().equals("blast"))area.burst(e.target());
                 for(int q:area.victims(e.target())){
                     if(!online.contains(q)||match.team(q)==match.team(seat))continue;
@@ -82,6 +90,6 @@ final class CaptureTools {
                 }
             }
         }
-        return twice?Math.min(100,2*points):points;
+        return twice&&points>0?Math.min(100,2*points):points;
     }
 }

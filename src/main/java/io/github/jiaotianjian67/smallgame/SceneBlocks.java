@@ -58,7 +58,9 @@ final class SceneBlocks extends AbstractMap<BlockPos,BlockState> {
         return new BlockPos((int)((c>>47)<<4|((c>>33)&15))-8192,(int)((c>>16)&8191)-4096,
             (int)(((c>>37)&1023)<<4|((c>>29)&15))-8192).rotate(turn);
     }
-    BlockState state(int i){return palette[(int)(cells[i]&65535)];}
+    int paletteSize(){return palette.length;}
+    int index(int i){return (int)(cells[i]&65535);}
+    BlockState state(int i){return palette[index(i)];}
     @Override public int size(){return size;}
     @Override public BlockState get(Object k){
         if(!(k instanceof BlockPos pos))return null;

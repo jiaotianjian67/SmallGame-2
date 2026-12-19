@@ -12,6 +12,20 @@ final class Pages {
     private static Field f(String id,String label,String value){return new Field(id,label,value,"minecraft:paper");}
     static final String WIN="活到最后";
     static String wording(String text){return text.replace("最后存活者获胜",WIN);}
+    private static boolean captureMode(Room r){
+        if(r.game!=null)return r.game.landing!=null&&r.game.landing.round.capture;
+        if(r.selectedMode()==null||!r.pack.data().getAsJsonObject("arena").has("landing"))return false;
+        for(var entry:r.pack.data().getAsJsonObject("rules").getAsJsonArray("modes")){
+            var mode=entry.getAsJsonObject();
+            if(mode.get("id").getAsString().equals(r.selectedMode().id())){
+                var options=mode.getAsJsonObject("landing");
+                return options.has("capture")&&options.get("capture").getAsBoolean();
+            }
+        }
+        return false;
+    }
+    static String goal(Room r){return captureMode(r)?"落点中心抢格，满池可互抢":goal(r.pack);}
+    static String victory(Room r){return captureMode(r)?"到时持格最多，并列同胜":victory(r.pack);}
     static String victory(Pack pack){
         if(pack.data().getAsJsonObject("rules").has("search"))return "全找到则寻找方胜，否则躲藏方胜";
         var arena=pack.data().getAsJsonObject("arena");
@@ -33,8 +47,9 @@ final class Pages {
         fields.add(f("capacity","人数",r.minimum()+"–"+r.maximum()+" 人"));
         fields.add(f("mode","模式",r.modeLabel()));
         fields.add(f("pvp","PvP",r.pvpLabel()));
-        fields.add(f("rules","规则",goal(r.pack)));
-        fields.add(f("win","获胜条件",victory(r.pack)));
+        if(r.profile()!=null)fields.add(f("species","目标",r.profile().label()));
+        fields.add(f("rules","规则",goal(r)));
+        fields.add(f("win","获胜条件",victory(r)));
         return fields;
     }
     static View readySidebar(Room r,long now){
@@ -285,8 +300,11 @@ final class Pages {
             buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
         }else{
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
-            fields.add(f("rules",goal(r.pack),victory(r.pack)));
+            fields.add(f("rules",goal(r),victory(r)));
         }
+        var profile=r.nextProfile();
+        if(profile!=null&&id.equals(r.leader()))
+            buttons.add(b("目标 · "+r.profile().label()+" → "+profile.label(),"species "+profile.id(),"name_tag"));
         var next=r.nextMode();
         if(next!=null&&id.equals(r.leader())){
             String label="切换至 "+next.label();

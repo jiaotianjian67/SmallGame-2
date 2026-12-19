@@ -446,3 +446,26 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 每席每刻至多一次。显式攻击优先且不改投，物理命中优先于容差；再按服务端延迟向上折算每 50 毫秒一刻，最多回看 rewind 刻同轮完整快照。现时仍需同房在场、面向前方、真实碰撞箱在触及距离内且路径未受阻。历史不回滚归属、保护、冷却或截止。关闭重叠锁后仍执行保护。
 
 主手挥手延至本刻末判定，显式攻击、交互、用物和挖掘压制同刻和下一刻挥手。仅接受无方块命中的空挥，按视线与目标箱夹角、距离、席位次序选择，物理前排挡住后排。原版独立挥手包不带动机，无法识别与主动挥手完全相同的自动输入。失败原因只给本人，过期恢复原显示，隐时不显示截止时刻。结算只汇总分类次数。
+
+### 限时落点覆盖 #190
+
+在 requires 增加 `rules:landing_capture`，沿用分席配色、中心落点和扣分能力声明。模式 landing.capture 为可选布尔值，默认 false。开启时须设 lives=0、limit 为 20–72000 刻、mixedLanding=true、penalty=0，使用 seatSeals，不可带保命或虚拟血量字段。错误组合拒载。
+每席每刻最多一个样本，每格最多一次改色，最多 16 席和 225 格。同刻以中心到格心最近者独占，最近等距保持原状。落自己格不增分，夺格原持有人减一，积分等于持格数。超时、失误和出界不扣分。满池仍可争抢，截止刻落点计入，离场者不参与胜负，最高分并列同胜。复用同房同步与恢复。
+
+### 静态落区半径 #95
+
+复用 arena:radius_steps。单层圆场使用 rules.zones，无 terrain、cover、underlay、innerMargin，outerMargin 为 0 或省略时，radiusSteps 上限为 20（1257 格）。其余上限不变。每批 32、同时 64 的预警预算不变。
+
+### 房间目标预设 #191、#192
+
+声明 room:target_profiles 与 targets:species，沿用原受控狼及计分能力。rules.targetProfiles.default 为默认短键，choices 含 1–8 个唯一 id、label、entity、looks。id 和模板 key 为小写字母开头的 1–24 位小写字母、数字或下划线。每模式模板 key 不能重复，所有预设必须逐一覆盖全包目标模板键的并集。旧包不填预设和 key。
+
+每个 look 含 key、name。minecraft:wolf 沿用模板狼铠，禁 variant。minecraft:cat 选择原版十一种猫的 variant 短键，minecraft:fox 仅 red 或 snow。color 可选六位 RGB 十六进制字符串，可选 particle 为 true 时必须提供 color。仅本房已追踪且 16 格内玩家可见粒子，每只至少间隔 10 刻，每房每刻最多 8 只。
+
+首位在线成员在建场前用房间菜单或 /sg species <profile> 切换，每刻至多一次，不改变模式、准备或倒计时。非法组合拒载，换包沿用房间原修订。
+
+### 捕捉计分与受控状态 #176、#180
+
+声明 targets:feedback 后，模板 feedback 可选 normal、baby、fast、gold、rainbow、lucky、ice、bomb、giant。带 feedback 时 points 范围为 −100 至 100，负分不翻倍。每刻按席汇总、按队入账，最低 0 分。本人提示显示个人贡献实际变化，持续 20 刻。每房每刻至多 16 处完成反馈，每处 12 粒，仅 16 格内同房在线参赛者可见，音效仅给捕捉者，每席每刻只播放首个完成反馈。luckyBoth 仅适用于 lucky，true 时总会抽取 2–5 分，可同时赠送道具；不填沿用旧包二选一。
+
+声明 targets:self_status 和既有 targets:effects 后，可配置 selfStatus。kind 为 freeze 时配 slow，fire 时配 blast。ticks 为 1–200，damage 为 0–20 HP，slowPercent 为 0–80。只给本人，击退沿用 blast。每刻合计扣血一次，至少保留 1 HP；并存减速取最强，同种状态保留至最晚到期。不放开原版环境伤害，房间退出清理本局效果，恢复入场存档。旧快照缺火焰和冻结字段时按零处理。

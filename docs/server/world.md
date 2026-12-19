@@ -6,7 +6,7 @@
 
 ### 导入与预览
 
-将可信的 .litematic 复制到实际存档的 smallgame/templates/，例如 world/smallgame/templates/castle.litematic。每 100 tick 检查新增和修改，/sg scene scan 强制重读。/sg scene list 查看模板名，括号、空格等会变为下划线，重名时请改文件名。/sg scene info castle 显示有效和跳过的格数。管理员可按以下顺序操作。
+将可信的 .litematic 复制到实际存档的 smallgame/templates/，例如 world/smallgame/templates/castle.litematic。每 100 tick 检查新增和修改，/sg scene scan 强制重读。/sg scene list 查看模板名、预检和写入或移除的分阶段进度、存盘状态及恢复队列。各阶段独立从零计数，等待玩家离开时不重复计数。文件名中括号、空格等会变为下划线，重名时请改文件名。/sg scene info castle 显示有效和跳过的格数。管理员可按以下顺序操作。
 
 | 指令 | 效果 |
 |---|---|
@@ -117,7 +117,7 @@ winter.gap=1
 
 ## 投影文件导入规范
 
-适用 Minecraft 26.1.2、SmallGame rc.51。world 代表 server.properties 中 level-name 对应的存档。框架不直接读取 .litematic。不要改扩展名或把投影放进 packs，需要在独立副本内粘贴成真实区块。
+本节仅供 0.1.0-rc.51 等旧版迁移参考，0.2.0 请使用本页开头的自动导入流程。world 代表 server.properties 中 level-name 对应的存档。框架不直接读取 .litematic。不要改扩展名或把投影放进 packs，需要在独立副本内粘贴成真实区块。
 
 | 用途 | 维度和地板中心 | 当前支持范围 |
 | --- | --- | --- |

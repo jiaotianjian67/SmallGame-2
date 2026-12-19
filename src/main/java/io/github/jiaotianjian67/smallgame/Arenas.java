@@ -970,15 +970,15 @@ public final class Arenas {
 
     record Snapshot(ServerLevel world,double x,double y,double z,float yaw,float pitch,
             GameType mode,Abilities.Packed abilities,float hp,int food,float saturation,
-            int selected,List<ItemStack> items,Room room) {
+            int selected,List<ItemStack> items,Room room,int fire,int frozen) {
         Snapshot(ServerPlayer p,Room room) {
             this(p.level(),p.getX(),p.getY(),p.getZ(),p.getYRot(),p.getXRot(),p.gameMode(),
                     p.getAbilities().pack(),p.getHealth(),p.getFoodData().getFoodLevel(),p.getFoodData().getSaturationLevel(),
-                    p.getInventory().getSelectedSlot(),copy(p),room);
+                    p.getInventory().getSelectedSlot(),copy(p),room,p.getRemainingFireTicks(),p.getTicksFrozen());
         }
 
         Snapshot at(Room next){
-            return new Snapshot(world,x,y,z,yaw,pitch,mode,abilities,hp,food,saturation,selected,items,next);
+            return new Snapshot(world,x,y,z,yaw,pitch,mode,abilities,hp,food,saturation,selected,items,next,fire,frozen);
         }
 
         private static List<ItemStack> copy(ServerPlayer p) {
@@ -996,6 +996,9 @@ public final class Arenas {
             p.getInventory().setChanged();
             p.inventoryMenu.broadcastFullState();
             p.setHealth(hp);
+            p.setRemainingFireTicks(fire);
+            p.setSharedFlagOnFire(fire>0);
+            p.setTicksFrozen(frozen);
             p.getFoodData().setFoodLevel(food);
             p.getFoodData().setSaturation(saturation);
         }
@@ -1207,6 +1210,7 @@ public final class Arenas {
             tag.putString("dimension",s.world.dimension().identifier().toString());
             tag.putDouble("x",s.x);tag.putDouble("y",s.y);tag.putDouble("z",s.z);
             tag.putFloat("yaw",s.yaw);tag.putFloat("pitch",s.pitch);
+            tag.putInt("fire",s.fire);tag.putInt("frozen",s.frozen);
             tag.putFloat("hp",s.hp);tag.putInt("food",s.food);tag.putFloat("sat",s.saturation);
             tag.put("mode",GameType.CODEC.encodeStart(ops,s.mode).getOrThrow());
             tag.put("abilities",Abilities.Packed.CODEC.encodeStart(ops,s.abilities).getOrThrow());
@@ -1249,14 +1253,14 @@ public final class Arenas {
             var items=ItemStack.OPTIONAL_CODEC.listOf().parse(ops,tag.get("items")).getOrThrow();
             int selected=tag.getIntOr("selected",-1);
             if(items.size()!=slots||selected<0||selected>=9)throw new IOException("背包尺寸不匹配");
-            if(!tag.contains("format"))return new Snapshot(null,0,0,0,0,0,null,null,0,0,0,selected,items,null);
+            if(!tag.contains("format"))return new Snapshot(null,0,0,0,0,0,null,null,0,0,0,selected,items,null,0,0);
             Snapshot snapshot=new Snapshot(w,tag.getDouble("x").orElseThrow(),
                 tag.getDouble("y").orElseThrow(),tag.getDouble("z").orElseThrow(),
                 tag.getFloat("yaw").orElseThrow(),tag.getFloat("pitch").orElseThrow(),
                 GameType.CODEC.parse(ops,tag.get("mode")).getOrThrow(),
                 Abilities.Packed.CODEC.parse(ops,tag.get("abilities")).getOrThrow(),
                 tag.getFloat("hp").orElseThrow(),tag.getInt("food").orElseThrow(),tag.getFloat("sat").orElseThrow(),
-                selected,items,Room.hall(tag.getString("game").orElseThrow()));
+                selected,items,Room.hall(tag.getString("game").orElseThrow()),tag.getIntOr("fire",0),tag.getIntOr("frozen",0));
             if(!Double.isFinite(snapshot.x)||!Double.isFinite(snapshot.y)||!Double.isFinite(snapshot.z)
                     ||!Float.isFinite(snapshot.yaw)||!Float.isFinite(snapshot.pitch)||!Float.isFinite(snapshot.hp)
                     ||!Float.isFinite(snapshot.saturation)||snapshot.hp<=0||snapshot.food<0||snapshot.food>20)

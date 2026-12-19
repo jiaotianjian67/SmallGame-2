@@ -71,6 +71,9 @@ public final class Game {
     }
 
     Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode) {
+        this(pack,players,start,seed,mode,null);
+    }
+    Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode,TargetProfiles.Profile profile) {
         stages=mode==null?List.of():mode.sparseStages();
         distanceOrder=stages.stream().anyMatch(s->s.minDistanceTenths()>0)?List.copyOf(players):List.of();
         distanceRandom=distanceOrder.isEmpty()?null:new Random(~seed);
@@ -120,6 +123,13 @@ public final class Game {
         if(supply!=null&&supply.survival!=null)
             limit=start+supply.survival.duration()+(soloGoal()?0:supply.survival.overtime());
         targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
+        if(targets!=null&&rules.has("targetProfiles")){
+            if(profile==null){
+                var configured=TargetProfiles.read(rules);
+                profile=configured.choices().get(configured.initial());
+            }
+            targets.profile(TargetMatch.spec(rules,mode==null?null:mode.id()),profile);
+        }
         landing=arena.has("landing")?new LandingMatch(arena,rules,mode.id(),players,floor):null;
         search=rules.has("search")?new SearchMatch(rules,mode.id(),players,seed,layout):null;
         territory=arena.has("territory")?new Territory(arena,rules,mode.id(),players,floor,seed):null;
@@ -192,7 +202,7 @@ public final class Game {
     }
     String metric(){
         if(territory!=null)return "占领格数";
-        if(landing!=null)return "落点积分";
+        if(landing!=null)return landing.round.capture?"持有格数":"落点积分";
         if(targets!=null)return targets.teams()?"团队积分":"捕捉积分";
         if(search!=null)return "发现与鸣铃";
         return "生存 · 2秒+1";
@@ -509,7 +519,7 @@ public final class Game {
                 territory!=null&&id.equals("color")?names.get(territory.colors.get(territory.owner(player))):
                 landing!=null&&LandingMatch.FIELDS.contains(id)?
                 landing.value(id,player,Math.toIntExact(now-start)):switch(id) {
-                case "target" -> target==null?str(views,"goal"):(materials==null?names:materials.names).get(target);
+                case "target" -> landing!=null&&landing.round.capture?"落点抢格，到时持格最多获胜":target==null?str(views,"goal"):(materials==null?names:materials.names).get(target);
                 case "alive" -> (roster.size()-eliminated.size())+" / "+roster.size();
                 case "time" -> String.format(Locale.ROOT,"%02d:%02d",score(player)/1200,score(player)/20%60);
                 case "stage" -> supply==null?Integer.toString(variables.get(id)):

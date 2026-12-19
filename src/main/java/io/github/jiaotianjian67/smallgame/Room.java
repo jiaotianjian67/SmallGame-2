@@ -17,6 +17,23 @@ final class Room {
     }
     final List<Mode> modes;
     private Mode selected;
+    final TargetProfiles profiles;
+    private TargetProfiles.Profile profile;
+    private long profileTick=Long.MIN_VALUE;
+    TargetProfiles.Profile profile(){return profile;}
+    TargetProfiles.Profile nextProfile(){
+        if(profile==null||profiles.choices().size()<2)return null;
+        var choices=List.copyOf(profiles.choices().values());
+        return choices.get((choices.indexOf(profile)+1)%choices.size());
+    }
+    void selectProfile(UUID id,String key,long tick){
+        if(game!=null||building||finished)throw new IllegalStateException("开局后不能更换目标");
+        if(!id.equals(leader()))throw new IllegalStateException("仅首位在线成员可选目标");
+        if(profiles==null||!profiles.choices().containsKey(key))throw new IllegalArgumentException("未知目标预设");
+        if(profileTick>=tick)throw new IllegalStateException("请稍后再切换目标");
+        profile=profiles.choices().get(key);
+        profileTick=tick;
+    }
     private int lastRound;
     net.minecraft.server.level.ServerLevel matchLevel;
     ZoneDisplay projection;
@@ -102,6 +119,8 @@ final class Room {
     }
     Room(Pack pack,int slot){
         this.pack=pack;targetRules=pack.data().getAsJsonObject("rules");minimum=pack.min();maximum=pack.max();this.slot=slot;key=pack.id()+":"+slot;
+        profiles=TargetProfiles.read(targetRules);
+        if(profiles!=null)profile=profiles.choices().get(profiles.initial());
         modes=modes(pack);
         selected=modes.isEmpty()?null:modes.getFirst();
     }
@@ -111,6 +130,7 @@ final class Room {
         next.minimum=minimum;
         next.maximum=maximum;
         next.pvp=pvp;
+        if(profile!=null)next.profile=next.profiles.choices().get(profile.id());
         if(selected!=null)next.selected=next.modes.get(modes.indexOf(selected));
         return next;
     }
@@ -284,7 +304,7 @@ final class Room {
     void begin(long now){
         evaluate(now);
         if(countdown==0||game!=null)throw new IllegalStateException("开局条件变化");
-        start=now;game=new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected);
+        start=now;game=new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile);
         if(hasLoadout())for(UUID id:members.keySet())belts.put(id,new Loadout.Belt(selected.loadout()));
     }
     boolean finish(){

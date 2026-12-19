@@ -51,7 +51,32 @@ public final class ZonesCheck {
             return new Foot(p.x()+.5,1,p.z()+.5,true);
         }
     }
+    static void largeStatic()throws Exception{
+        var data=fixture();
+        var arena=data.getAsJsonObject("arena");
+        arena.remove("innerMargin");
+        arena.remove("radius");
+        data.getAsJsonObject("manifest").getAsJsonArray("requires").add("arena:radius_steps");
+        var steps=com.google.gson.JsonParser.parseString("""
+            [{"from":1,"radius":12},{"from":12,"radius":18},{"from":14,"radius":20}]
+            """).getAsJsonArray();
+        arena.add("radiusSteps",steps);
+        var pack=Schema.validate(data,"wide");
+        for(int n=12;n<=16;n++){
+            var ids=java.util.stream.IntStream.range(0,n).mapToObj(i->new UUID(0,i)).toList();
+            var game=new Game(pack,ids,0,1);
+            ArenaGeometry.validate(game.board());
+            assert game.board().radius()==(n<14?18:20);
+            if(n>=14)assert game.board().cells().size()==1257;
+        }
+        arena.addProperty("innerMargin",1);
+        try{Schema.validate(data,"inset");throw new AssertionError();}catch(IllegalArgumentException ok){}
+        arena.remove("innerMargin");
+        steps.get(2).getAsJsonObject().addProperty("radius",21);
+        try{Schema.validate(data,"oversize");throw new AssertionError();}catch(IllegalArgumentException ok){}
+    }
     public static void main(String[] args)throws Exception{
+        largeStatic();
         assert ArenaGeometry.count(51)==8173;
         assert ArenaGeometry.safeCount(48,17,19,6)==60;
         assert ArenaGeometry.safeCount(16,17,21,6)==25;

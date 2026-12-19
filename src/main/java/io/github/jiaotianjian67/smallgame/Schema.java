@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:field_pickups","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","rules:transfer_assist","items:holder_speed",
-                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
+                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:search","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -148,13 +148,18 @@ final class Schema {
                 check(required.contains("arena:radius_steps"),"缺少 arena:radius_steps");
                 check(!a.has("radius")&&!a.has("maxLayers"),"半径表与固定半径、层数上限互斥");
                 check(a.get("radiusSteps").isJsonArray()&&!a.getAsJsonArray("radiusSteps").isEmpty(),"半径表不能为空");
+                var rules=data.getAsJsonObject("rules");
+                boolean staticZones=rules.has("zones")&&rules.get("zones").isJsonObject()
+                    &&!rules.getAsJsonObject("zones").has("terrain")&&!covered&&!a.has("underlay")
+                    &&!a.has("innerMargin")&&(!a.has("outerMargin")||exact(a,"outerMargin",0,6)==0);
+                int radiusLimit=covered&&required.contains("arena:large_cover")?51:staticZones?20:17;
                 int last=0,radius=4;
                 for(var raw:a.getAsJsonArray("radiusSteps")){
                     check(raw.isJsonObject(),"半径档位须为对象");
                     var step=raw.getAsJsonObject();
                     keys(step,"from radius");
                     last=number(step,"from",last==0?min:last+1,last==0?min:max);
-                    radius=number(step,"radius",radius,covered&&required.contains("arena:large_cover")?51:17);
+                    radius=number(step,"radius",radius,radiusLimit);
                 }
             }else number(a,"radius",4,16);
             if(a.has("outerMargin"))number(a,"outerMargin",0,6);
@@ -462,6 +467,10 @@ final class Schema {
     private static void targetCapabilities(TargetMatch.Settings settings,Set<String> required){
         if(settings.reachTenths()!=20||settings.pickPercent()!=100)
             check(required.contains("targets:pick"),"缺少 targets:pick");
+        for(var t:settings.templates()){
+            if(!t.feedback().isEmpty()||t.luckyBoth()||t.points()<0)check(required.contains("targets:feedback"),"缺少 targets:feedback");
+            if(t.selfStatus()!=null)check(required.contains("targets:self_status"),"缺少 targets:self_status");
+        }
         if(settings.wander())check(required.contains("targets:wander"),"缺少 targets:wander");
         if(settings.templates().stream().anyMatch(TargetMatch.Template::agile))
             check(required.contains("targets:agility"),"缺少 targets:agility");
@@ -579,7 +588,8 @@ final class Schema {
     }
 
     private static Set<String> rules(JsonObject r,int cells,Set<String> required,JsonObject arena) {
-        keys(r,"variables events end tie modes zones targets supply search");
+        keys(r,"variables events end tie modes zones targets supply search targetProfiles");
+        if(r.has("targetProfiles"))check(r.has("targets")&&required.containsAll(Set.of("room:target_profiles","targets:species")),"目标预设需声明房间和物种能力");
         if(r.has("search")){
             keys(r,"variables events end tie modes search");
             check(arena.has("enclosure")&&r.getAsJsonObject("variables").isEmpty()&&str(r,"end").equals("lastAlive")
@@ -625,7 +635,9 @@ final class Schema {
                 if(options.has("health"))check(required.contains("rules:landing_health"),"缺少 rules:landing_health");
                 if(options.has("mixedLanding"))check(required.contains("rules:mixed_landing"),"缺少 rules:mixed_landing");
                 if(options.has("keepLifeOnBadLanding"))check(required.contains("rules:landing_life"),"缺少 rules:landing_life");
-                LandingMatch.settings(options);
+                var settings=LandingMatch.settings(options);
+                if(options.has("capture"))check(required.contains("rules:landing_capture"),"缺少 rules:landing_capture");
+                if(settings.capture())check(arena.getAsJsonObject("landing").has("seatSeals"),"覆盖需要分席配色");
             }
         }
         if(r.has("supply")){
@@ -650,6 +662,7 @@ final class Schema {
             check(arena.has("enclosure") && required.containsAll(Set.of("targets:wolf","targets:capture","scores:events"))
                     ,"捕捉需封闭场地与目标、捕捉和计分能力");
             targetCapabilities(TargetMatch.parse(r),required);
+            TargetProfiles.read(r);
             check(!r.getAsJsonObject("variables").has("points"),"捕捉积分占用 points");
         }
         boolean grants=modes(r,required,arena);

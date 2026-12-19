@@ -43,6 +43,7 @@ final class LandingRound {
     private final int size,height,window,limit;
     final Map<Integer,Integer> owners=new HashMap<>();
     private final int penalty,damage;
+    final boolean capture;
     boolean healthMode(){return damage>0;}
     private final boolean keepLifeOnBadLanding,mixedLanding;
     private final Set<Integer> closed=new HashSet<>();
@@ -69,6 +70,13 @@ final class LandingRound {
     }
     LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit,int penalty,
                  boolean keepLifeOnBadLanding,boolean mixedLanding,int health,int damage) {
+        this(size,height,players,window,lives,limit,commit,penalty,keepLifeOnBadLanding,mixedLanding,health,damage,false);
+    }
+    LandingRound(int size,int height,int players,int window,int lives,int limit,Commit commit,int penalty,
+                 boolean keepLifeOnBadLanding,boolean mixedLanding,int health,int damage,boolean capture) {
+        if(capture&&(lives!=0||penalty!=0||keepLifeOnBadLanding||!mixedLanding||health!=0))
+            throw new IllegalArgumentException("覆盖参数冲突");
+        this.capture=capture;
         if(health<0||health>100||damage<0||damage>health||health>0&&(lives!=0||keepLifeOnBadLanding||damage==0))
             throw new IllegalArgumentException("虚拟血量或扣血无效");
         this.damage=damage;
@@ -102,11 +110,12 @@ final class LandingRound {
             boolean outside=x<0||z<0||x>=size*UNIT||z>=size*UNIT;
             if(!outside){
                 int cell=(int)(x/UNIT+z/UNIT*size);
-                if(!closed.contains(cell)){
+                if(capture||!closed.contains(cell)){
                     long dx=x%UNIT-UNIT/2,dz=z%UNIT-UNIT/2;
                     return new Hit(cell,dx*dx+dz*dz,null);
                 }
             }
+            if(capture)return new Hit(-1,0,Reason.OUTSIDE);
             // Half-open fixed point bounds. A tangent edge covers no water.
             if(x>-half&&z>-half&&x<size*UNIT+half&&z<size*UNIT+half){
                 for(long i=Math.max(0,x-half)/UNIT;i<=Math.min(size-1,(x+half-1)/UNIT);i++)
@@ -154,6 +163,17 @@ final class LandingRound {
             else if(!p.air && !(event instanceof Jump) && tick>=p.due) results.put(id,Reason.TIMEOUT);
         }
         valid.forEach((id,h)->results.put(id,h.distance==nearest.get(h.cell)?Reason.SUCCESS:Reason.RETRY));
+        if(capture){
+            // Resolve against the pre-tick owners, committing only actual colour changes.
+            var unique=new HashMap<Integer,Integer>();
+            valid.forEach((id,h)->{
+                if(results.get(id)==Reason.SUCCESS)unique.merge(h.cell,id,(a,b)->-1);
+            });
+            valid.forEach((id,h)->{
+                if(unique.get(h.cell).intValue()!=id||id.equals(owners.get(h.cell)))results.put(id,Reason.RETRY);
+            });
+            nearest.keySet().removeIf(cell->unique.get(cell)<0||unique.get(cell).equals(owners.get(cell)));
+        }
         if(!nearest.isEmpty()) {
             try {
                 if(!commit.seal(Set.copyOf(nearest.keySet()))) {
@@ -163,7 +183,11 @@ final class LandingRound {
             } catch(RuntimeException e) { ended=aborted=true; throw e; }
             closed.addAll(nearest.keySet());
             valid.forEach((id,h)->{
-                if(results.get(id)==Reason.SUCCESS)owners.merge(h.cell,id,Math::min);
+                if(results.get(id)!=Reason.SUCCESS)return;
+                if(capture){
+                    Integer old=owners.put(h.cell,id);
+                    if(old!=null)player(old).points--;
+                }else owners.merge(h.cell,id,Math::min);
             });
         }
         now=tick;
@@ -184,7 +208,7 @@ final class LandingRound {
                 p.failures++;
                 p.streak=0;
                 boolean badLanding=reason==Reason.CLOSED||reason==Reason.OUTSIDE;
-                int loss=badLanding?penalty:limit>0?1:0;
+                int loss=capture?0:badLanding?penalty:limit>0?1:0;
                 p.points=Math.max(0,p.points-loss);
                 if(badLanding&&healthMode())p.lives=Math.max(0,p.lives-damage);
                 if(limit==0&&!(badLanding&&keepLifeOnBadLanding))p.lives--;
@@ -195,7 +219,7 @@ final class LandingRound {
         });
         var live=new ArrayList<Integer>();
         for(int i=0;i<seats.size();i++) if(!departed.get(i)&&player(i).lives!=0) live.add(i);
-        ended=live.isEmpty()||remaining()==0 || (limit>0 ? now>=limit : live.isEmpty() || live.size()==1 && seats.size()>1);
+        ended=live.isEmpty()||(!capture&&remaining()==0) || (limit>0 ? now>=limit : live.isEmpty() || live.size()==1 && seats.size()>1);
         if(ended && seats.size()>1 && departed.cardinality()<seats.size() && (!healthMode()||!live.isEmpty())) {
             if(live.isEmpty()) for(int i=0;i<seats.size();i++) if(!departed.get(i))live.add(i);
             var points=Comparator.<Integer>comparingInt(id->player(id).points);

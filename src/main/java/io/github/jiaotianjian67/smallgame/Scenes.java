@@ -45,7 +45,7 @@ final class Scenes {
     private Iterator<Map.Entry<ArenaJournal.Cell,ArenaJournal.Entry>> recovery;
     private Job job;
     private boolean started;
-    private int clock,conflicts;
+    private int clock,conflicts,recovered;
     private String fault="",last="就绪",scanError="";
     Scenes(MinecraftServer server,Arenas arenas,Path root){
         this.server=server;this.arenas=arenas;
@@ -109,8 +109,20 @@ final class Scenes {
     private ServerLevel world(String key){
         return Objects.requireNonNull(server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse(key))),"维度未加载");
     }
+    static String progress(String phase,int count,int total){
+        return phase+" "+count+"/"+total+" "+(total==0?100:100L*count/total)+"%";
+    }
+    private String activity(){
+        if(!started)return "读取场景存档";
+        if(recovery!=null)return progress("恢复场地",recovered,journal.entries.size());
+        if(job==null)return replay.isEmpty()?"扫描模板":"等待回放 "+replay.size();
+        String phase=job.phase==0?"预检":job.remove?"移除":"写入";
+        if(job.restore)phase="恢复"+phase;
+        return job.s.name()+" "+(job.save!=null?"保存场景记录":progress(phase,job.count,job.s.blocks().size()))
+            +(job.retry==null?"":" 等待玩家离开")+" 已用 "+(clock-job.start)+" tick 待回放 "+replay.size();
+    }
     private String status(){
-        return (fault.isEmpty()?locked()?"处理中 "+(job==null?"恢复":job.s.name()+" "+job.phase+" "+job.count+(job.retry==null?"":" 等待玩家离开")):last:fault)
+        return (fault.isEmpty()?locked()?"处理中 "+activity():last:fault)
             +" 冲突 "+conflicts+" 模板 "+models.keySet()+" 场景 "+scenes.keySet()+" 待存盘 "+removing
             +(scan==null?scanError:" 扫描中");
     }
@@ -321,7 +333,7 @@ final class Scenes {
     }
     private void recover()throws IOException{
         if(!recovery.hasNext()){recovery=null;return;}
-        var e=recovery.next();var cell=e.getKey();var w=world(cell.dimension());
+        var e=recovery.next();recovered++;var cell=e.getKey();var w=world(cell.dimension());
         var pos=BlockPos.of(cell.pos());Arenas.check(w,pos);
         var now=w.getBlockState(pos);
         var before=restoreState(e.getValue(),now);

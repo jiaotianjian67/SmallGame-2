@@ -42,15 +42,33 @@ record SceneStore(String name,String dimension,String source,BlockPos origin,Map
         }finally{Files.deleteIfExists(tmp);}
     }
     private void encode(DataOutputStream out)throws IOException{
-            out.writeUTF("SG1");out.writeUTF(dimension);out.writeUTF(source);out.writeLong(origin.asLong());
-            var ids=new LinkedHashMap<BlockState,Integer>();
+        out.writeUTF("SG1");out.writeUTF(dimension);out.writeUTF(source);out.writeLong(origin.asLong());
+        var ids=new LinkedHashMap<BlockState,Integer>();
+        if(blocks instanceof SceneBlocks packed){
+            // SG1 uses first occurrence order, including after rotations that merge states.
+            int[] remap=new int[packed.paletteSize()];
+            Arrays.fill(remap,-1);
+            for(int i=0;i<packed.size();i++){
+                int key=packed.index(i);
+                if(remap[key]<0)remap[key]=ids.computeIfAbsent(packed.state(i),k->ids.size());
+                if(ids.size()==remap.length)break;
+            }
+            writePalette(out,ids);
+            for(int i=0;i<packed.size();i++){
+                out.writeLong(packed.pos(i).asLong());out.writeInt(remap[packed.index(i)]);
+            }
+        }else{
             for(var s:blocks.values())ids.computeIfAbsent(s,k->ids.size());
-            out.writeInt(ids.size());
-            for(var s:ids.keySet())out.writeUTF(s.toString());
-            out.writeInt(blocks.size());
+            writePalette(out,ids);
             for(var e:blocks.entrySet()){
                 out.writeLong(e.getKey().asLong());out.writeInt(ids.get(e.getValue()));
             }
+        }
+    }
+    private void writePalette(DataOutputStream out,Map<BlockState,Integer> ids)throws IOException{
+        out.writeInt(ids.size());
+        for(var s:ids.keySet())out.writeUTF(s.toString());
+        out.writeInt(blocks.size());
     }
     static SceneStore load(String name,Path path)throws IOException{
         if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>128L<<20)throw new IOException("场景文件异常");
@@ -68,10 +86,12 @@ record SceneStore(String name,String dimension,String source,BlockPos origin,Map
             int count=in.readInt();
             if(count<1||count>Projection.MAX)throw new IOException("场景大小错误");
             var blocks=new SceneBlocks.Builder(count);
+            int[] remap=new int[n];
+            for(int i=0;i<n;i++)remap[i]=blocks.id(palette[i]);
             for(int i=0;i<count;i++){
                 var pos=BlockPos.of(in.readLong());int id=in.readInt();
                 if(id<0||id>=n)throw new IOException("场景索引错误");
-                blocks.add(pos.getX(),pos.getY(),pos.getZ(),blocks.id(palette[id]));
+                blocks.add(pos.getX(),pos.getY(),pos.getZ(),remap[id]);
             }
             if(in.read()!=-1||!MessageDigest.isEqual(sum,hash.digest()))throw new IOException("场景摘要不符");
             var map=blocks.build();

@@ -530,7 +530,7 @@ public final class ClientMod implements ClientModInitializer {
             }
         }
         private int[] limits;
-        private Api.Button cycle,pvp;
+        private Api.Button cycle,pvp,profile;
         private int editing=-1;
         private String digits="";
         private final int[] input=new int[2];
@@ -558,7 +558,7 @@ public final class ClientMod implements ClientModInitializer {
             },-2,null));
         }
         private void settings(){
-            limits=null;cycle=null;pvp=null;editing=-1;
+            limits=null;cycle=null;pvp=null;profile=null;editing=-1;
             if(!players)return;
             int left=x+40,width=infoW-34,top=listY+17;
             for(var b:view().buttons()){
@@ -570,11 +570,17 @@ public final class ClientMod implements ClientModInitializer {
                 }
                 if(b.action().startsWith("mode ")&&cycle==null)cycle=b;
                 if(b.action().startsWith("pvp "))pvp=b;
+                if(b.action().startsWith("species "))profile=b;
             }
             int modeY=top+(limits==null?17:39);
             if(cycle!=null){
                 String current=view().fields().stream().filter(f->f.id().equals("mode")).findFirst().orElseThrow().value();
                 controls.add(new Control(left,modeY,width,17,current.split("\n",2)[0],()->choose(cycle.action()),-2,null));
+            }
+            if(profile!=null){
+                int y=modeY+(cycle==null?17:21)+(pvp==null?17:21);
+                view().fields().stream().filter(f->f.id().equals("species")).findFirst().ifPresent(f->
+                    controls.add(new Control(left,y,width,17,f.value(),()->choose(profile.action()),-2,null)));
             }
             if(pvp!=null){
                 var state=view().fields().stream().filter(f->f.id().equals("pvp")).findFirst();
@@ -729,7 +735,7 @@ public final class ClientMod implements ClientModInitializer {
             }
             hall=listing&&view().page().equals("detail")?view().buttons().stream()
                 .filter(b->b.action().startsWith("hall ")).findFirst().orElse(null):null;
-            footer=view().buttons().stream().filter(b->b!=hall&&!back(b)&&!(players&&(b.action().startsWith("limits ")||b.action().startsWith("mode ")||b.action().startsWith("pvp ")))&&(!listing||
+            footer=view().buttons().stream().filter(b->b!=hall&&!back(b)&&!(players&&(b.action().startsWith("limits ")||b.action().startsWith("mode ")||b.action().startsWith("pvp ")||b.action().startsWith("species ")))&&(!listing||
                 (!b.action().startsWith("join ")&&!b.action().startsWith("occupied ")))).toList();
         }
         private void layoutLists(int bottom){
@@ -768,6 +774,9 @@ public final class ClientMod implements ClientModInitializer {
                         top+=39;
                     }else if(players&&cycle!=null&&f.id().equals("mode")){
                         label(g,"模式",left+2,top+4,32,MUTED);
+                        top+=21;
+                    }else if(players&&profile!=null&&f.id().equals("species")){
+                        label(g,"目标",left+2,top+4,32,MUTED);
                         top+=21;
                     }else if(players&&pvp!=null&&f.id().equals("pvp")){
                         label(g,"PvP",left+2,top+4,32,MUTED);

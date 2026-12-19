@@ -16,37 +16,105 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.fox.Fox;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import static io.github.jiaotianjian67.smallgame.Api.Pos;
 
 /** Server-thread adapter. Only owns entities created by this instance, never by name. */
 final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureTools.Area {
-    private static final class TemporaryWolf extends Wolf {
+    private static final class Marks {
+        private EntityDataAccessor<Byte> flags;
+        private Animal animal;
+        private int glow,color=-1,lastParticle=-10;
         private final Set<ServerPlayer> tracking=new HashSet<>();
         private final Map<ServerPlayer,Byte> marked=new HashMap<>();
         void mark(ServerPlayer viewer,boolean show){
             if(!tracking.contains(viewer) || (!show && !marked.containsKey(viewer)))return;
-            byte flags=getEntityData().get(DATA_SHARED_FLAGS_ID);
+            byte flags=animal.getEntityData().get(this.flags);
             if(show){
-                byte visible=(byte)(flags | (1<<FLAG_GLOWING));
+                byte visible=(byte)(flags | glow);
                 if(Objects.equals(marked.put(viewer,visible),visible))return;
                 flags=visible;
             }else if(marked.remove(viewer)==null)return;
-            viewer.connection.send(new ClientboundSetEntityDataPacket(getId(),
-                    List.of(SynchedEntityData.DataValue.create(DATA_SHARED_FLAGS_ID,flags))));
+            viewer.connection.send(new ClientboundSetEntityDataPacket(animal.getId(),
+                    List.of(SynchedEntityData.DataValue.create(this.flags,flags))));
         }
         void clearMarks(){
             for(var player:List.copyOf(marked.keySet()))mark(player,false);
         }
+    }
+    private static final class TemporaryWolf extends Wolf {
+        private final Marks marks;
+        TemporaryWolf(ServerLevel level,Marks marks){
+            super(EntityType.WOLF,level);
+            this.marks=marks;
+            marks.flags=DATA_SHARED_FLAGS_ID;
+            marks.glow=1<<FLAG_GLOWING;
+        }
         @Override public void startSeenByPlayer(ServerPlayer viewer){
             super.startSeenByPlayer(viewer);
-            tracking.add(viewer);
+            marks.tracking.add(viewer);
         }
         @Override public void stopSeenByPlayer(ServerPlayer viewer){
-            tracking.remove(viewer);
-            marked.remove(viewer);
+            marks.tracking.remove(viewer);
+            marks.marked.remove(viewer);
             super.stopSeenByPlayer(viewer);
         }
-        TemporaryWolf(ServerLevel level){super(EntityType.WOLF,level);}
+        @Override public boolean shouldBeSaved(){return false;}
+        @Override public boolean canUsePortal(boolean passengers){return false;}
+        @Override public boolean isFood(net.minecraft.world.item.ItemStack item){return false;}
+        @Override public boolean canMate(net.minecraft.world.entity.animal.Animal other){return false;}
+        @Override public net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player,
+                net.minecraft.world.InteractionHand hand){return net.minecraft.world.InteractionResult.FAIL;}
+    }
+    private static final class TemporaryCat extends Cat {
+        private final Marks marks;
+        TemporaryCat(ServerLevel level,Marks marks){
+            super(EntityType.CAT,level);
+            this.marks=marks;
+            marks.flags=DATA_SHARED_FLAGS_ID;
+            marks.glow=1<<FLAG_GLOWING;
+        }
+        @Override public void startSeenByPlayer(ServerPlayer viewer){
+            super.startSeenByPlayer(viewer);
+            marks.tracking.add(viewer);
+        }
+        @Override public void stopSeenByPlayer(ServerPlayer viewer){
+            marks.tracking.remove(viewer);
+            marks.marked.remove(viewer);
+            super.stopSeenByPlayer(viewer);
+        }
+        @Override public boolean shouldBeSaved(){return false;}
+        @Override public boolean canUsePortal(boolean passengers){return false;}
+        @Override public boolean isFood(net.minecraft.world.item.ItemStack item){return false;}
+        @Override public boolean canMate(net.minecraft.world.entity.animal.Animal other){return false;}
+        @Override public net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player,
+                net.minecraft.world.InteractionHand hand){return net.minecraft.world.InteractionResult.FAIL;}
+    }
+    private static final class TemporaryFox extends Fox {
+        private final Marks marks;
+        TemporaryFox(ServerLevel level,Marks marks){
+            super(EntityType.FOX,level);
+            this.marks=marks;
+            marks.flags=DATA_SHARED_FLAGS_ID;
+            marks.glow=1<<FLAG_GLOWING;
+        }
+        @Override public void startSeenByPlayer(ServerPlayer viewer){
+            super.startSeenByPlayer(viewer);
+            marks.tracking.add(viewer);
+        }
+        @Override public void stopSeenByPlayer(ServerPlayer viewer){
+            marks.tracking.remove(viewer);
+            marks.marked.remove(viewer);
+            super.stopSeenByPlayer(viewer);
+        }
+        @Override public boolean canHoldItem(net.minecraft.world.item.ItemStack item){return false;}
         @Override public boolean shouldBeSaved(){return false;}
         @Override public boolean canUsePortal(boolean passengers){return false;}
         @Override public boolean isFood(net.minecraft.world.item.ItemStack item){return false;}
@@ -58,18 +126,66 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     private final Map<Integer,ServerPlayer> online=new HashMap<>();
     private final Map<UUID,Vec3> removed=new HashMap<>();
     private final Map<UUID,Integer> frozen=new HashMap<>();
+    static final class Condition {
+        int freezeEnd,fireEnd,damage;
+        final int[] slowEnds=new int[81];
+        void add(int tick,TargetMatch.Status effect){
+            int end=tick+effect.ticks();
+            if(effect.kind().equals("fire"))fireEnd=Math.max(fireEnd,end);
+            else freezeEnd=Math.max(freezeEnd,end);
+            int slow=effect.slowPercent();
+            slowEnds[slow]=Math.max(slowEnds[slow],end);
+            damage=Math.min(1280,damage+effect.damage());
+        }
+        int slow(int tick){
+            for(int i=80;i>0;i--)if(slowEnds[i]>tick)return i;
+            return 0;
+        }
+        float drain(float hp){
+            float result=Math.min(hp,Math.max(1,hp-damage));
+            damage=0;
+            return result;
+        }
+        boolean active(int tick){return fireEnd>tick||freezeEnd>tick;}
+    }
+    private final Map<ServerPlayer,Condition> conditions=new HashMap<>();
     private final Map<ServerPlayer,Integer> modified=new HashMap<>();
     private TargetMatch match;
     private int now;
     private int bursts;
+    private final BitSet sounded=new BitSet(16);
+    static boolean firstSound(BitSet sounded,int seat){
+        if(sounded.get(seat))return false;
+        sounded.set(seat);
+        return true;
+    }
+    private int particleCursor;
+    private void particles(){
+        if(owned.isEmpty())return;
+        var targets=List.copyOf(owned.values());
+        int sent=0;
+        for(int i=0;i<targets.size()&&sent<8;i++){
+            particleCursor%=targets.size();
+            var o=targets.get(particleCursor++);
+            var m=o.marks;
+            if(m.color<0||now-m.lastParticle<10||m.tracking.isEmpty())continue;
+            var v=o.entity.position();
+            var packet=new ClientboundLevelParticlesPacket(new DustParticleOptions(m.color,.65f),
+                false,false,v.x,v.y+o.entity.getBbHeight(),v.z,.08f,.05f,.08f,0,1);
+            for(var viewer:online.values())if(m.tracking.contains(viewer)&&viewer.distanceToSqr(v)<=256)
+                viewer.connection.send(packet);
+            m.lastParticle=now;
+            sent++;
+        }
+    }
     private void highlights(){
         for(var entry:owned.entrySet()){
-            var wolf=entry.getValue().entity;
+            var wolf=entry.getValue().marks;
             if(!wolf.marked.isEmpty())for(var viewer:List.copyOf(wolf.marked.keySet()))
                 if(!online.containsValue(viewer))wolf.mark(viewer,false);
             if(!match.rare(entry.getKey()))continue;
             online.forEach((seat,viewer)->wolf.mark(viewer,
-                    match.tools.highlight(seat,now,true,viewer.distanceToSqr(wolf))));
+                    match.tools.highlight(seat,now,true,viewer.distanceToSqr(wolf.animal))));
         }
     }
     void prepare(TargetMatch targets,int tick,Collection<ServerPlayer> players){
@@ -79,6 +195,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         now=tick;
         match.tools.area=this;
         bursts=0;
+        sounded.clear();
         removed.clear();
         online.clear();
         for(var player:players){
@@ -94,10 +211,17 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         var actual=level.getEntity(entityId);
         return actual==null?boxes.resolve(player,entityId):actual.getUUID();
     }
+    private void clearCondition(ServerPlayer p){
+        if(conditions.remove(p)==null)return;
+        p.clearFire();
+        p.setSharedFlagOnFire(false);
+        p.setTicksFrozen(0);
+    }
     void reset(ServerPlayer player){
+        clearCondition(player);
         boxes.detach(player);
         if(extended.remove(player))HolderDisplay.reach(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE),0);
-        for(var o:owned.values())o.entity.mark(player,false);
+        for(var o:owned.values())o.marks.mark(player,false);
         clearSpeed(player);
     }
     private void clearSpeed(ServerPlayer player){
@@ -127,6 +251,38 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         if(center!=null)online.forEach((i,p)->{if(p.position().distanceToSqr(center)<=9)victims.add(i);});
         return victims;
     }
+    public void status(int seat,TargetMatch.Status effect){
+        thread();
+        var p=online.get(seat);
+        if(p!=null&&p.isAlive())conditions.computeIfAbsent(p,k->new Condition()).add(now,effect);
+    }
+    public void feedback(UUID target,int seat,String theme){
+        thread();
+        var at=removed.get(target);
+        var source=online.get(seat);
+        if(at==null||source==null)return;
+        int color=switch(theme){
+            case "ice"->0x62dfff;case "bomb"->0xf44336;case "fast"->0x22eecc;
+            case "gold"->0xffbf00;case "lucky"->0x88ee66;case "giant"->0x9444ee;
+            case "baby"->0xff99bb;case "rainbow"->0xff44dd;default->0xffffff;
+        };
+        var sound=switch(theme){
+            case "ice"->net.minecraft.sounds.SoundEvents.NOTE_BLOCK_HAT;
+            case "bomb"->net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS;
+            case "gold","lucky","rainbow"->net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME;
+            default->net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING;
+        };
+        float pitch=switch(theme){
+            case "bomb","giant"->.6f;case "ice","lucky"->.85f;case "gold","baby"->1.5f;
+            case "rainbow","fast"->1.8f;default->1.1f;
+        };
+        if(firstSound(sounded,seat))source.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(sound,
+            net.minecraft.sounds.SoundSource.PLAYERS,at.x,at.y,at.z,.8f,pitch,now));
+        for(var effect:List.<net.minecraft.core.particles.ParticleOptions>of(ParticleTypes.POOF,ParticleTypes.CRIT,new DustParticleOptions(color,.85f))){
+            var packet=new ClientboundLevelParticlesPacket(effect,false,false,at.x,at.y+.5,at.z,.2f,.22f,.2f,.03f,4);
+            for(var viewer:online.values())if(viewer.distanceToSqr(at)<=256)viewer.connection.send(packet);
+        }
+    }
     public void burst(UUID target){
         thread();
         Vec3 at=removed.get(target);
@@ -149,7 +305,19 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     }
     private void syncSpeed(){
         online.forEach((i,p)->{
-            int percent=match.tools.slow[i]>now?-40:
+            var state=conditions.get(p);
+            int slow=match.tools.slow[i]>now?40:0;
+            if(state!=null){
+                if(!state.active(now))clearCondition(p);
+                else{
+                    if(state.damage>0&&p.isAlive())p.setHealth(state.drain(p.getHealth()));
+                    p.setTicksFrozen(state.freezeEnd>now?p.getTicksRequiredToFreeze():0);
+                    p.setRemainingFireTicks(Math.max(0,state.fireEnd-now));
+                    p.setSharedFlagOnFire(state.fireEnd>now);
+                    slow=Math.max(slow,state.slow(now));
+                }
+            }
+            int percent=slow>0?-slow:
                     match.tools.event.equals("speed")||match.tools.active(i,CaptureTools.Item.BOOTS,now)?30:0;
             if(modified.getOrDefault(p,0)==percent)return;
             clearSpeed(p);
@@ -165,6 +333,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         thread();
         syncSpeed();
         highlights();
+        particles();
         frozen.entrySet().removeIf(e->e.getValue()<=now || !owned.containsKey(e.getKey()));
         for(UUID id:frozen.keySet())owned.get(id).entity.setDeltaMovement(Vec3.ZERO);
         if(owned.isEmpty())return;
@@ -185,7 +354,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
                 advanceJump(o,held);
                 busy.add(local(o.entity));
             }else if(!held)walk(o,busy,threats);
-            if(match.settings.pickPercent()>100)boxes.sync(o.entity,match.settings.pickPercent(),players,o.entity.tracking);
+            if(match.settings.pickPercent()>100)boxes.sync(o.entity,match.settings.pickPercent(),players,o.marks.tracking);
         }
     }
     private int routes,routeOffset;
@@ -204,7 +373,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         Vec3 origin,travel;
         Flight(long seed){pace=new TargetRules.Pace(seed);jumps=new Random(seed);}
     }
-    private record Owned(TemporaryWolf entity,int until,double speed,TargetRules.Walk path,Flight flight) {}
+    private record Owned(Animal entity,Marks marks,int until,double speed,TargetRules.Walk path,Flight flight) {}
     private boolean jump(Owned o,Vec3 travel){
         var w=o.entity;
         var box=w.getBoundingBox();
@@ -261,7 +430,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     private void thread() {
         if(!level.getServer().isSameThread()) throw new IllegalStateException("仅服务器线程");
     }
-    private Pos local(Wolf w) {
+    private Pos local(Animal w) {
         BlockPos p=w.blockPosition().subtract(base);
         return new Pos(p.getX(),p.getY()-1,p.getZ());
     }
@@ -271,9 +440,9 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         tick=now;
         spawned=0;
         owned.values().removeIf(o->{
-            TemporaryWolf w=o.entity;
+            Animal w=o.entity;
             if(o.until>now && w.isAlive() && w.level()==level && layout.roads.contains(local(w))) return false;
-            w.clearMarks();
+            o.marks.clearMarks();
             w.discard();
             return true;
         });
@@ -290,12 +459,33 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         if(tick<0 || closed || spawned>=4 || owned.size()>=limit || !layout.roads.contains(tile)) return null;
         BlockPos p=base.offset(tile.x(),1,tile.z());
         if(!level.hasChunkAt(p) || !level.getBlockState(p.below()).isCollisionShapeFullBlock(level,p.below())) return null;
-        TemporaryWolf w=new TemporaryWolf(level);
+        var marks=new Marks();
+        var look=request.look();
+        Animal w=switch(look==null?"minecraft:wolf":look.entity()){
+            case "minecraft:cat"->{
+                var cat=new TemporaryCat(level,marks);
+                var key=ResourceKey.create(Registries.CAT_VARIANT,Identifier.parse("minecraft:"+look.variant()));
+                cat.setComponent(DataComponents.CAT_VARIANT,level.registryAccess().lookupOrThrow(Registries.CAT_VARIANT).getOrThrow(key));
+                yield cat;
+            }
+            case "minecraft:fox"->{
+                var fox=new TemporaryFox(level,marks);
+                fox.setComponent(DataComponents.FOX_VARIANT,look.variant().equals("snow")?Fox.Variant.SNOW:Fox.Variant.RED);
+                yield fox;
+            }
+            case "minecraft:wolf"->new TemporaryWolf(level,marks);
+            default->throw new IllegalArgumentException("未知受控目标");
+        };
+        marks.animal=w;
+        if(look!=null&&look.particle())marks.color=look.color();
+        w.setCanPickUpLoot(false);
         w.setNoAi(true);
         w.setInvulnerable(true);
         w.setBaby(baby);
         if(request.entityScale()!=1)w.getAttribute(Attributes.SCALE).setBaseValue(request.entityScale());
-        w.setCustomName(Component.literal(name));
+        var title=Component.literal(name);
+        if(look!=null&&look.color()>=0)title.withColor(look.color());
+        w.setCustomName(title);
         w.setCustomNameVisible(true);
         w.setPos(p.getX()+0.5,p.getY(),p.getZ()+0.5);
         if(!level.noCollision(w) || !level.getEntities(w,w.getBoundingBox()).isEmpty()) return null;
@@ -308,7 +498,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
             w.setDropChance(slot,0f);
         }
         if(!level.addFreshEntity(w)) return null;
-        owned.put(w.getUUID(),new Owned(w,expiry,0.16*request.speedPercent()/100.0,new TargetRules.Walk(w.getUUID().getLeastSignificantBits()),
+        owned.put(w.getUUID(),new Owned(w,marks,expiry,0.16*request.speedPercent()/100.0,new TargetRules.Walk(w.getUUID().getLeastSignificantBits()),
             request.agile()||match!=null&&match.settings.wander()?new Flight(w.getUUID().getMostSignificantBits()):null));
         spawned++;
         return w.getUUID();
@@ -397,19 +587,20 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         if(o==null) return false;
         boxes.remove(id);
         removed.put(id,o.entity.position());
-        o.entity.clearMarks();
+        o.marks.clearMarks();
         o.entity.discard();
         return true;
     }
     public void close() {
         thread();
         if(closed) return;
+        for(var p:List.copyOf(conditions.keySet()))reset(p);
         for(var p:List.copyOf(modified.keySet()))reset(p);
         for(var p:List.copyOf(extended))reset(p);
         boxes.clear();
         if(match!=null)match.tools.area=null;
         online.clear();removed.clear();frozen.clear();
-        for(Owned o:owned.values()){o.entity.clearMarks();o.entity.discard();}
+        for(Owned o:owned.values()){o.marks.clearMarks();o.entity.discard();}
         owned.clear();
         budget.release(limit);
         closed=true;

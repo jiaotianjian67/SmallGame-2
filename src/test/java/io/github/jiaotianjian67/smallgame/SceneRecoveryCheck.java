@@ -65,6 +65,10 @@ public final class SceneRecoveryCheck {
                 var t=Arenas.readPlayer(root.resolve("pending.nbt"),id);
                 var s=Arenas.decode(t,NbtOps.INSTANCE,null,43);
                 assert t.getString("dimension").orElseThrow().equals(DIM)&&s.x()==7.25&&s.y()==81.5&&s.z()==-6.75;
+                assert s.fire()==0&&s.frozen()==0;
+                t.putInt("fire",31);t.putInt("frozen",64);
+                var active=Arenas.decode(t,NbtOps.INSTANCE,null,43);
+                assert active.fire()==31&&active.frozen()==64;
                 assert s.hp()==16&&s.food()==18&&s.saturation()==3.5f&&s.yaw()==35&&s.pitch()==12;
                 assert s.mode()==GameType.CREATIVE&&s.abilities().flying()&&s.selected()==4;
                 assert s.items().get(4).is(Items.AMETHYST_SHARD)&&s.items().get(4).getCount()==3;
