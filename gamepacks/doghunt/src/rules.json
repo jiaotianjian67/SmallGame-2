@@ -41,7 +41,7 @@
     {
       "id": "party",
       "label": "派对",
-      "description": "九种狗和随机事件。巨型需抓 5 次，每次贡献 2 分。幸运奖励的道具在第 8 格，右键使用。",
+      "description": "九类目标和随机事件。巨型需抓 5 次，每次贡献 2 分。幸运奖励的道具在第 8 格，右键使用。",
       "targets": {
         "reachTenths": 40,
         "pickPercent": 200,
@@ -103,7 +103,7 @@
     {
       "id": "gold",
       "label": "黄金追逐",
-      "description": "全场只出现黄金狗，每只 10 分，10 秒后消失。",
+      "description": "全场只出现黄金目标，每只 10 分，10 秒后消失。",
       "targets": {
         "reachTenths": 40,
         "pickPercent": 200,

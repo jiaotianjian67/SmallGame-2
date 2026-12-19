@@ -175,9 +175,10 @@ final class EffectsCheck {
         inventory(pack,modes.getFirst());
         net(pack,modes.getFirst());
         protection(pack,modes);
-        for(int i=0;i<(args[0].equals("EffectsCheck")?16:6);i++){
+        for(int i=0;i<(args[0].equals("EffectsCheck")?18:6);i++){
             Files.copy(Path.of("bad"+i+".zip"),path,StandardCopyOption.REPLACE_EXISTING);
             status=loader.reload();
+            if(i>=16)assert status.contains("仅支持受控狼"):status;
             assert status.contains("失败 1") && loader.all().get("doghunt").hash().equals(pack.hash()):i+" "+status;
         }
         Files.copy(Path.of("legacy.zip"),path,StandardCopyOption.REPLACE_EXISTING);
