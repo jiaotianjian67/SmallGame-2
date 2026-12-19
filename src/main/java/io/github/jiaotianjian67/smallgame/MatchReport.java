@@ -37,6 +37,16 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
     }
     static MatchReport create(Room r,UUID id,long now){
         var game=r.game;
+        if(game.roles!=null){
+            boolean win=game.roles.won(id);
+            boolean draw=game.roles.outcome==RoleRound.Outcome.DRAW;
+            String outcome=draw?"无人获胜":game.roles.outcome==RoleRound.Outcome.ATTACKERS?"杀手获胜":"守方获胜";
+            var labels=Map.of(RoleRound.Role.ATTACKER,"杀手",RoleRound.Role.INVESTIGATOR,"侦探",RoleRound.Role.CIVILIAN,"平民");
+            return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
+                outcome,draw?"平局":win?"胜利":"失败",game.score(id)/20.0+" 秒",labels.get(game.roles.role(id)),
+                draw?Result.DRAW:win?Result.WIN:Result.LOSS,r.members.entrySet().stream()
+                    .map(e->e.getValue()+" · "+labels.get(game.roles.role(e.getKey()))).toList());
+        }
         if(game.search!=null){
             var s=game.search;
             var stats=s.round.stats(s.index(id));
@@ -109,6 +119,10 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
             .withClickEvent(new ClickEvent.RunCommand(command(action))));
     }
     static void eliminated(ServerPlayer p,Game game,UUID id){
+        if(game.roles!=null){
+            p.sendSystemMessage(Component.literal("你已倒下 · 阵营胜负将在本局结束后公布"));
+            return;
+        }
         String summary="第 "+game.rank(id)+" 名 · 生存 "+game.score(id)/20.0+" 秒";
         showScene(p,Result.LOSS,!game.reason(id).isEmpty()?game.reason(id):game.ownership()!=null&&game.ownership().expired(id)?"持有到期":"已淘汰",summary);
         p.sendSystemMessage(Component.literal("个人结算 · "+summary+" · 3 秒后可自由旁观").withStyle(ChatFormatting.YELLOW));

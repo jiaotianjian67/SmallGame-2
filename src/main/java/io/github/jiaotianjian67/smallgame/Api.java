@@ -8,6 +8,7 @@ public final class Api {
         String description, String icon, String alias, int min, int max, int countdown,
         int grace, JsonObject data) {
         public Pack { data=data.deepCopy(); }
+        String mapPool(){return data.getAsJsonObject("arena").getAsJsonObject("mapPool").get("pool").getAsString();}
         boolean mapped(){return data.has("arena")&&data.getAsJsonObject("arena").has("mapPool");}
         boolean capture(){return data.getAsJsonObject("rules")!=null && data.getAsJsonObject("rules").has("targets");}
         int soloTicks(){
@@ -25,7 +26,7 @@ public final class Api {
             this(size,layers,spacing,cells,underlay,radius,outerMargin,innerMargin,starts,islandBoundary,perimeter,radius>0||islandBoundary>0?"circle":"square");
         }
         boolean pillars(){return islandBoundary==30&&size==61;}
-        boolean masked(){return radius==0&&islandBoundary==0&&!footprint.equals("square");}
+        boolean masked(){return radius==0&&islandBoundary==0&&!footprint.equals("square")&&!footprint.equals("template");}
         public Board(int size,int layers,int spacing,Map<Pos,String> cells,String underlay,int radius,int outerMargin,int innerMargin,List<Pos> starts,int boundary){
             this(size,layers,spacing,cells,underlay,radius,outerMargin,innerMargin,starts,boundary,false);
         }

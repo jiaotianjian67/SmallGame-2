@@ -7,6 +7,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(Entity.class)
 public interface EntityFlags {
+    @Accessor("DATA_POSE")
+    static EntityDataAccessor<net.minecraft.world.entity.Pose> smallgamePose(){throw new AssertionError();}
     @Accessor("DATA_SHARED_FLAGS_ID")
     static EntityDataAccessor<Byte> smallgameFlags(){throw new AssertionError();}
 }

@@ -17,6 +17,29 @@ final class Room {
     }
     final List<Mode> modes;
     final RolePlan rolePlan;
+    Map<UUID,RoleRound.Weight> weights=Map.of();
+    RoleRuntime roleRuntime;
+    MapVote ballot;
+    MapLibrary.Catalog votingMaps;
+    MapLibrary.Copy copy;
+    private String votingMode;
+    private Set<UUID> voters;
+    boolean poll(MapLibrary.Catalog maps,String previous,long now){
+        if(rolePlan==null)return true;
+        String mode=selected.id();
+        if(ballot==null||!members.keySet().equals(voters)||!mode.equals(votingMode)){
+            var candidates=maps.copies().values().stream().filter(c->c.entry().pool().equals(rolePlan.maps().pool())).toList();
+            var locked=candidates.stream().filter(MapLibrary.Copy::locked).toList();
+            if(locked.size()>1)throw new IllegalArgumentException("地图池存在多个锁定项");
+            ballot=new MapVote(rolePlan.maps(),candidates.stream().map(MapLibrary.Copy::entry).toList(),members.keySet(),
+                previous,locked.isEmpty()?null:locked.getFirst().entry().card().id(),now,new Random(match.getMostSignificantBits()));
+            votingMaps=maps;votingMode=mode;voters=Set.copyOf(members.keySet());
+        }
+        if(now<ballot.deadline)return false;
+        var selectedMap=ballot.finish(members.keySet(),now);
+        copy=votingMaps.copies().get(selectedMap.card().id());
+        return true;
+    }
     private int modeMin(Mode mode){return rolePlan==null?1:rolePlan.modes().get(mode.id()).minimum();}
     private Mode selected;
     final TargetProfiles profiles;
@@ -80,6 +103,7 @@ final class Room {
             &&MatchItems.present(this,from)&&MatchItems.present(this,target);
     }
     void pvp(UUID id,boolean enabled){
+        if(rolePlan!=null)throw new IllegalStateException("阵营比赛由规则判定命中");
         if(game!=null||building||finished||!id.equals(leader()))
             throw new IllegalStateException("仅首位在线成员可在建场前调整 PvP");
         pvp=enabled;
@@ -303,7 +327,7 @@ final class Room {
         String reason=unavailable(current);
         if(!reason.isEmpty())throw new IllegalStateException(reason);
         if(members.putIfAbsent(id,name)!=null)throw new IllegalStateException("已占座");
-        countdown=0;
+        countdown=0;ballot=null;votingMaps=null;
     }
     void ready(UUID id,boolean yes,long now){
         if(game!=null||!members.containsKey(id))throw new IllegalStateException("当前阶段无法准备");
@@ -313,6 +337,7 @@ final class Room {
     void evaluate(long now){
         if(members.size()<minimum()||members.size()>maximum()||ready.size()!=members.size()||!offline.isEmpty())countdown=0;
         else if(countdown==0)countdown=now+Arenas.PREPARE;
+        if(countdown==0){ballot=null;votingMaps=null;}
     }
     void remove(UUID id,long now){
         if(projection!=null)projection.detach(id);
@@ -325,7 +350,8 @@ final class Room {
     void begin(long now,SceneRules rules){
         evaluate(now);
         if(countdown==0||game!=null)throw new IllegalStateException("开局条件变化");
-        start=now;game=new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile,
+        if(rolePlan!=null&&copy==null)throw new IllegalStateException("未锁定地图副本");
+        start=now;game=rolePlan!=null?new Game(this,now):new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile,
             (i,p)->rules==null?p:rules.spawn(pack.id(),slot,i,p));
         if(hasLoadout())for(UUID id:members.keySet())belts.put(id,new Loadout.Belt(selected.loadout()));
     }

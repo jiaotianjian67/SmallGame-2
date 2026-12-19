@@ -67,10 +67,14 @@ final class RoleRound {
     private void exchange(Seat s){
         if(s.role==Role.CIVILIAN&&!s.bow&&s.gold>=10){s.gold-=10;s.bow=true;}
     }
-    boolean collect(UUID id){
+    boolean canCollect(UUID id){
         if(!alive(id)||outcome!=Outcome.OPEN||tick<clock.reveal())return false;
         var s=roster.get(id);
-        if(s.gold>=(s.bow?989:999))return false;
+        return s.gold<(s.bow?989:999);
+    }
+    boolean collect(UUID id){
+        if(!canCollect(id))return false;
+        var s=roster.get(id);
         s.gold++;exchange(s);return true;
     }
     boolean spend(UUID id,int cost,java.util.function.BooleanSupplier activate){
@@ -118,6 +122,7 @@ final class RoleRound {
         hits.add(to);
         if(!attacker&&role(to)!=Role.ATTACKER)hits.add(from);
     }
+    void cancelCharge(UUID id){if(roster.containsKey(id))roster.get(id).charge=-1;}
     void hazard(UUID id){if(active()&&alive(id))hits.add(id);}
     void leave(UUID id){
         var s=roster.get(id);

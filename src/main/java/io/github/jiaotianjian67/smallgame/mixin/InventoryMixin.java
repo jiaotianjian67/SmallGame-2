@@ -80,6 +80,7 @@ abstract class InventoryMixin {
             case START_DESTROY_BLOCK,STOP_DESTROY_BLOCK,ABORT_DESTROY_BLOCK ->
                 SmallGame.dig(player,packet.getPos(),packet.getSequence(),
                     packet.getAction()==ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK);
+            case RELEASE_USE_ITEM -> SmallGame.releaseRoleItem(player);
             case DROP_ITEM,DROP_ALL_ITEMS,SWAP_ITEM_WITH_OFFHAND -> {
                 if(!SmallGame.storageAction(player,packet.getAction()))player.containerMenu.sendAllDataToRemote();
             }
@@ -102,6 +103,7 @@ abstract class InventoryMixin {
         if(!SmallGame.locked(player))return;
         SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
+        if(SmallGame.facility(player,packet.getHitResult().getBlockPos())){ci.cancel();return;}
         if(!SmallGame.floorTool(player,packet)&&!SmallGame.build(player,packet))SmallGame.use(player,packet.getHand(),packet.getSequence());
         ci.cancel();
     }

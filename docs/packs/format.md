@@ -490,3 +490,7 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 ### 扩展街巷
 
 启用寻找阵营并声明 arena:large_enclosure 与 arena:expanded_enclosure 时，沿用主场与 search.compact 结构。奇数边长至 63、内部半径至 30，各档至多 96 个矩形、6144 个实体方块、192 个装饰。坐标受对应场地和实际障碍格约束，仍要求 3×3 净宽可达、出生可用。仅两个障碍数组和两个装饰数组放宽，单文件 32 KiB 不变。不声明新能力时沿用原限制。
+
+## 地图私密阵营组合
+
+L1 需要 core:1、room:modes、room:large、arena:map_pool、rules:private_roles、items:ground_drops。arena.json 仅含 mapPool，字段 pool、voteTicks、choices、avoidRepeat。rules.json 的 modes 每项含 id、label、roles，roles 用 attackers 和 investigators 配席数。roundTicks 含 prepare、reveal、protect、play、result。groundDrops 含 interval、pointCooldown、lifetime、spacing、steps，人数档按 min 递增定义 initial、batch、cap。精确边界和互斥检查见 RolePlan、RoleRoundCheck。地图归管理员维护，字段见[场景](../server/world.md)。按实际席位不放回抽取，未抽中相应身份提升权重至多 10，抽中重置 1，仍有连续抽中可能。身份历史位于 world/smallgame/role-history，按包 ID 和 UUID 隔离。仅本人的等待页显示估算。房内投射由服务端计算首碰，客户端显示物品，不能等同于原版箭实体。

@@ -128,6 +128,10 @@ final class ArenaGeometry {
     }
     static void validate(Board board) {
         validateHeight(board.radius()!=0,board.layers(),board.spacing());
+        if(board.footprint().equals("template")){
+            if(board.starts().isEmpty()||board.layers()!=1||!board.cells().isEmpty())throw new IllegalArgumentException("副本布局无效");
+            return;
+        }
         if(board.masked()){
             int s=board.size(),r=s/2;
             if(s<19||s>25||s%2==0||board.layers()!=1||!board.underlay().isEmpty()||!board.starts().isEmpty())

@@ -6,7 +6,7 @@ import java.util.zip.*;
 import static io.github.jiaotianjian67.smallgame.RoleRound.Role.*;
 
 public final class RoleRoundCheck {
-    private static void pack(Path file,int cap)throws Exception{
+    static void pack(Path file,int cap)throws Exception{
         String[] bodies={
             """
             {"format":1,"id":"private_test","alias":"private_test","version":"1.0.0","name":"测试","mode":"单组",

@@ -30,6 +30,24 @@ public final class Game {
     private UUID winner;
     final TargetMatch targets;
     final LandingMatch landing;
+    RoleRound roles;
+    MapLibrary.Copy copy;
+    Game(Room room,long tick){
+        var ids=List.copyOf(room.members.keySet());
+        roster=Set.copyOf(ids);random=new java.security.SecureRandom();
+        copy=Objects.requireNonNull(room.copy);
+        if(!copy.entry().accepts(ids.size()))throw new IllegalArgumentException("地图人数已变化");
+        roles=new RoleRound(room.rolePlan,room.selectedMode().id(),ids,random,room.weights);
+        start=now=tick;limit=tick+roles.end();
+        views=room.pack.data().getAsJsonObject("views");
+        buttons=views.getAsJsonArray("buttons").asList().stream().map(JsonElement::getAsJsonObject)
+            .map(o->new Button(str(o,"label"),str(o,"action"),str(o,"icon"))).toList();
+        var starts=copy.starts().stream().map(p->new Pos(p.getX(),p.getY(),p.getZ())).toList();
+        board=new Board(253,1,4,Map.of(),"",0,0,0,starts,0,false,"template");
+        cover=null;reference=0;materials=null;targets=null;landing=null;territory=null;search=null;
+        pickups=null;retained=null;supply=null;supplySeed=0;ownership=null;zones=null;mask=null;
+        goal=false;finishOnLastAlive=false;stages=List.of();distanceOrder=List.of();distanceRandom=null;
+    }
     final Territory territory;
     final SearchMatch search;
     final FieldPickups pickups;
@@ -231,6 +249,10 @@ public final class Game {
     public boolean done() {return done;}
     public UUID winner() {return winner;}
     public long deadline() {
+        if(roles!=null&&!done){
+            if(roles.tick<roles.clock.reveal())return start+roles.clock.reveal();
+            if(roles.tick<roles.combatStart())return start+roles.combatStart();
+        }
         if(ownership!=null)return ownership.visibleDeadline();
         if(done || limit==0) return deadline;
         return deadline==0?limit:Math.min(deadline,limit);
@@ -302,6 +324,7 @@ public final class Game {
     public List<Button> buttons() {return buttons;}
     public void quit(UUID id,long tick) {
         standings=null; // An already eliminated spectator may also leave.
+        if(roles!=null)roles.leave(id);
         eliminate(id,tick,"离开比赛");
     }
     void eliminate(UUID id,long tick,String reason){
@@ -466,6 +489,17 @@ public final class Game {
         standings=null;
         now=goal&&limit!=0?Math.min(tick,limit):tick;
         writes=0;
+        if(roles!=null){
+            roles.begin(now-start);
+            for(var id:roles.settle())eliminate(id,now,"出局");
+            done=roles.outcome!=RoleRound.Outcome.OPEN;
+            if(done){
+                champions=roster.stream().filter(roles::won).toList();
+                if(champions.size()==1)winner=champions.getFirst();
+                limit=0;
+            }
+            return;
+        }
         if(search!=null){
             var round=search.round;
             while(round.finish<0&&round.tick<now-start){
@@ -561,6 +595,16 @@ public final class Game {
     }
 
     public List<Field> fields(UUID player) {
+        if(roles!=null){
+            String identity=switch(roles.role(player)){
+                case ATTACKER->"杀手";case INVESTIGATOR->"侦探";case CIVILIAN->"平民";
+            };
+            String phase=roles.tick<roles.clock.reveal()?"身份展示":roles.tick<roles.combatStart()?"探索保护":"正式比赛";
+            return List.of(new Field("target","身份",identity,"minecraft:paper"),
+                new Field("phase","阶段",phase,"minecraft:clock"),
+                new Field("balance","金锭",String.valueOf(roles.gold(player)),"minecraft:gold_ingot"),
+                new Field("alive","存活",String.valueOf(roster.size()-eliminated.size()),"minecraft:player_head"));
+        }
         var out=new ArrayList<Field>();
         for(var item:views.getAsJsonArray("fields")) {
             var f=item.getAsJsonObject();

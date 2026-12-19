@@ -153,6 +153,10 @@ public final class Hotbar {
         var bag=active&&match&&room.game.retained!=null&&MatchItems.present(room,p.getUUID())?room.game.retained.bags.get(p.getUUID()):null;
         boolean sameBelt=spent==spentTools&&bag==shownBag&&(bag==null||bag.revision==bagRevision)&&maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
+        if(match&&room.game.roles!=null&&!watching){
+            var roles=room.game.roles;
+            kind=roles.role(p.getUUID())==RoleRound.Role.ATTACKER?"blade":roles.bow(p.getUUID())?"bow":"civilian";
+        }
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
         boolean ending=active&&watching&&room.returnAt!=0;
@@ -178,7 +182,7 @@ public final class Hotbar {
             item=kind;
             boolean feather=kind.equals("double_jump_feather");
             boolean marker=kind.startsWith("minecraft:");
-            offhand=kind.isEmpty()?null:new ItemStack(marker?BuiltInRegistries.ITEM.getValue(Identifier.parse(kind)):feather?Items.FEATHER:Items.SNOWBALL);
+            offhand=kind.isEmpty()||match&&room.game.roles!=null?null:new ItemStack(marker?BuiltInRegistries.ITEM.getValue(Identifier.parse(kind)):feather?Items.FEATHER:Items.SNOWBALL);
             if(!kind.isEmpty()&&room.game!=null&&room.game.pickups!=null){
                 offhand=new ItemStack(FieldPickups.icon(kind));
                 offhand.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+FieldPickups.label(kind)+" · 交换副手键使用"));
@@ -259,6 +263,11 @@ public final class Hotbar {
                 var k=bag.slots[slot];
                 after=k==null?ItemStack.EMPTY:new ItemStack(k.icon());
                 if(k!=null)after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+k.label+" · 右键使用"));
+            }
+            if(match&&room.game.roles!=null&&!watching&&slot<8){
+                after=ItemStack.EMPTY;
+                if(slot==0&&kind.equals("blade"))after=new ItemStack(Items.IRON_SWORD);
+                if(kind.equals("bow")&&slot<2)after=new ItemStack(slot==0?Items.BOW:Items.ARROW);
             }
             if(storage!=null&&slot<8)after=storage.show(p.getUUID(),slot);
             // GUI-only models on enhanced clients. Vanilla has one model for both

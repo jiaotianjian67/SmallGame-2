@@ -778,7 +778,7 @@ public final class Arenas {
     }
 
     public boolean buildStep(String game,int slot,Board board,int budget) {
-        return buildStep(game,slot,board,null,Set.of(),budget,Arenas.PREPARE);
+        return buildStep(game,slot,board,null,Set.of(),budget,Arenas.PREPARE,null);
     }
 
     private final TargetRules.Budget targetBudget=new TargetRules.Budget();
@@ -789,10 +789,10 @@ public final class Arenas {
     }
 
     boolean buildStep(String game,int slot,Game match,int budget,int elapsed) {
-        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget,elapsed);
+        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget,elapsed,match.copy);
     }
 
-    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget,int elapsed) {
+    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget,int elapsed,MapLibrary.Copy copy) {
         if(budget<2)throw new IllegalArgumentException("建场预算不足");
         Room room=new Room(game,slot);
         if(!available(game))throw new IllegalStateException("场地未就绪");
@@ -807,8 +807,8 @@ public final class Arenas {
                 var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
                 next.area=limit;
                 next.waitingFloor=scenes.rules.waiting(game,slot,key.lobby());
-                next.border=scenes.border(game,board);
-                if(!next.border.isEmpty())SmallGame.LOG.info("Border {}:{} blocks={} fingerprint={}",
+                next.border=copy==null?scenes.border(game,board):copy.blocks();
+                if(copy==null&&!next.border.isEmpty())SmallGame.LOG.info("Border {}:{} blocks={} fingerprint={}",
                     game,slot,next.border.size(),ArenaBorder.fingerprint(next.border));
                 return next;
             }catch(RuntimeException failure){
@@ -862,9 +862,11 @@ public final class Arenas {
         int i=0;
         for (ServerPlayer p : players) {
             if (!room.equals(waiting.get(p.getUUID()))) throw new IllegalStateException("玩家不在本准备区");
-            Pos pos=scenes.rules.spawn(game,slot,i,ArenaGeometry.spawn(board,i,players.size()));
+            boolean template=board.footprint().equals("template");
+            Pos start=ArenaGeometry.spawn(board,i,players.size());
+            Pos pos=template?start:scenes.rules.spawn(game,slot,i,start);
             starts.add(pos);i++;
-            if(!occupied.add(pos) || !board.cells().containsKey(pos) || !field.safeSpawn(pos))
+            if(!occupied.add(pos) || !template&&!board.cells().containsKey(pos) || !field.safeSpawn(pos))
                 throw new IllegalStateException("出生点不可用");
         }
         i=0;

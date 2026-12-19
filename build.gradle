@@ -1,7 +1,7 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.16.3'
 }
-version = '0.2.0-dev.19'
+version = '0.2.0-dev.20'
 group = 'io.github.jiaotianjian67'
 loom {
     splitEnvironmentSourceSets()
@@ -32,7 +32,7 @@ processResources {
     }
     assemble.dependsOn zipTask
 }
-def checks=['BuildMaterialCheck','ArenaBorderCheck','SceneRecoveryCheck','SceneCheck','MapVoteCheck','RoleRoundCheck','CareerCheck','ArenaLeaseCheck','MaterialsCheck','ZonesCheck','HandsCheck','LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
+def checks=['BuildMaterialCheck','ArenaBorderCheck','SceneRecoveryCheck','SceneCheck','MapVoteCheck','RoleRoundCheck','MapRoomCheck','CareerCheck','ArenaLeaseCheck','MaterialsCheck','ZonesCheck','HandsCheck','LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
             'ArenaGeometryCheck','TimedItemsCheck','GrantDisplayCheck','TimedArenaCheck','RoundOptionsCheck','LobbyCheck','DimensionCheck','StandingsCheck','ReportCheck','FootCheck','OverlayCheck','ShapeCheck','OwnershipCheck','InsetCheck','ContactCheck','RelayCheck','EnclosedLayoutCheck','CaptureCheck','EnclosedPackCheck','MatchFoundationCheck','IslandPackCheck','SupplyCheck','BuildingCheck','LandingCheck','LandingPackCheck','TerritoryCheck','SearchCheck']
 checks.each { name ->
     def runCheck=tasks.register("verify${name}",JavaExec) {

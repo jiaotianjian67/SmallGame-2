@@ -30,6 +30,12 @@ final class FlightDisplay implements MatchItems.Projection {
         update(room,eye,token==null?SoundEvents.SNOWBALL_THROW:null);
     }
     @Override public void move(Room room,Vec3 point){update(room,point,null);}
+    void spin(Room room,Vec3 point,int age){
+        update(room,point,null);
+        model.setTransformation(new Transformation(null,new org.joml.Quaternionf().rotateZ(age*.65f),new Vector3f(.8f),null));
+        var data=model.getEntityData().packDirty();
+        if(data!=null)for(var p:viewers.values())if(connected(p))p.connection.send(new ClientboundSetEntityDataPacket(model.getId(),data));
+    }
     private void update(Room room,Vec3 point,SoundEvent sound){
         model.snapTo(point.x,point.y,point.z,0,0);
         var motion=ClientboundEntityPositionSyncPacket.of(model);

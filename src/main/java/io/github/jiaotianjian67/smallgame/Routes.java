@@ -41,7 +41,7 @@ final class Routes {
         new Route("resetspawn","恢复全服默认冰面出生点",true),
         new Route("init","仅隔离服，检查并初始化预设场地",true),
         new Route("reload","重新读取游戏包并更新目录、帮助和补全",true),
-        new Route("scene <args...>","投影 list / scan / info / preview / move / rotate / clip / align / border / apply / cancel / set / spawn / area / reset / remove",true),
+        new Route("scene <args...>","投影 list / scan / info / preview / move / rotate / clip / align / map / border / apply / cancel / set / spawn / area / reset / remove",true),
         new Route("status","查看房间、玩家、耗时及网络统计",true),
         new Route("edit <id> set <path> <json...>","修改草稿，如 arena.layers 8、arena.spacing 5（4–7）、arena.radius 16、arena.maxLayers 20、arena.outerMargin 3、rules.modes.1.grant.intervalTicks 400，字符串须带 JSON 双引号",true),
         new Route("edit <id> shape square <size>","草稿转方形，奇数边长 9–25，按各人数检查层数",true),

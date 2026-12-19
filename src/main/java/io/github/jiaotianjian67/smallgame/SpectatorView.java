@@ -103,7 +103,12 @@ final class SpectatorView {
     }
 
     boolean tick(ServerPlayer p,Room r,long now){
-        if(p.getCamera()!=p)p.setCamera(p);
+        if(p.getCamera()!=p){
+            var target=p.getCamera();
+            if(r.game.roles!=null&&!locked()&&r.returnAt==0&&target instanceof ServerPlayer other
+                &&MatchItems.present(r,other.getUUID())&&other.level()==r.matchLevel)return false;
+            p.setCamera(p);
+        }
         if(locked()){
             var feet=shot.eye.subtract(0,p.getEyeHeight(),0);
             if(p.level()!=r.matchLevel||p.position().distanceToSqr(feet)>.001)

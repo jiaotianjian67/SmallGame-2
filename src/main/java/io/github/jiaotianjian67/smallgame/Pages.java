@@ -230,6 +230,15 @@ final class Pages {
                 buttons.add(hallButton(pack));
                 if(r==null)buttons.add(b("返回主城","lobby","compass"));
             }
+            case "vote"->{
+                if(r==null||r.ballot==null||r.game!=null)return null;
+                title="地图投票 · 可改票";
+                for(var card:r.ballot.cards()){
+                    fields.add(f("map_"+card.id(),card.title(),card.author()+" · "+card.description()));
+                    buttons.add(b("选择 "+card.title(),"vote "+card.id(),"map"));
+                }
+                deadline=r.ballot.deadline;
+            }
             case "room"->{
                 if(r==null)return null;
                 title=r.pack.name()+" · "+r.slot+" 号房";
@@ -240,6 +249,11 @@ final class Pages {
                     break;
                 }
                 preparation(r,id,fields,buttons,Wire.enhanced(p));deadline=r.countdown;
+                if(r.rolePlan!=null){
+                    var rules=fields.getFirst();
+                    String probability=platform.roleHistory.estimate(r,id);
+                    fields.set(0,new Field(rules.id(),rules.label(),rules.value()+"\n"+probability,rules.icon()));
+                }
             }
             case "controls"->{
                 if(r==null||r.game==null)return null;
@@ -273,7 +287,7 @@ final class Pages {
                 HolderDisplay.fields(r,id,platform.now,fields);
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
                 else fields.add(f("out","已淘汰",r.game.ownership()!=null&&r.game.ownership().expired(id)?"持有到期 · /sg leave 退出":"自由旁观 · /sg leave 退出"));
-                r.game.standings(r.members).append(fields,id);
+                if(r.game.roles==null)r.game.standings(r.members).append(fields,id);
             }
             case "result"->{
                 var report=s.report;
@@ -352,7 +366,7 @@ final class Pages {
                 +"\n下一项 · "+next.label()+"\n"+wording(next.description());
             buttons.add(b(label,"mode "+next.id(),"repeater"));
         }
-        if(id.equals(r.leader())){
+        if(r.rolePlan==null&&id.equals(r.leader())){
             String target=r.pvp()?"off":"on";
             String title="PvP · "+r.pvpLabel();
             if(!enhanced)title+="\n点击"+(r.pvp()?"禁止":"允许")+"同房原版对战（致死淘汰）";

@@ -16,6 +16,8 @@ import net.minecraft.world.phys.AABB;
 final class Scenes {
     record Model(long time,long size,Projection model,String error){}
     private final Path templates,dir;
+    private final MapLibrary library;
+    MapLibrary.Catalog maps=new MapLibrary.Catalog(Map.of(),Map.of());
     final ArenaJournal journal;
     final SceneRules rules;
     private final Map<UUID,SceneDraft> drafts=new HashMap<>();
@@ -31,7 +33,7 @@ final class Scenes {
     private final Map<String,SceneStore> scenes=new TreeMap<>();
     private final Set<String> removing=new HashSet<>();
     private final Deque<SceneStore> replay=new ArrayDeque<>();
-    private record Catalog(Map<String,Model> models,Properties borders){}
+    private record Catalog(Map<String,Model> models,Properties borders,MapLibrary.Catalog maps){}
     private Properties borders=new Properties();
     private boolean catalogReady;
     private CompletableFuture<Catalog> scan;
@@ -49,6 +51,7 @@ final class Scenes {
     private String fault="",last="就绪",scanError="";
     Scenes(MinecraftServer server,Arenas arenas,Path root){
         this.server=server;this.arenas=arenas;
+        library=new MapLibrary(root);
         templates=root.resolve("templates");dir=root.resolve("scenes");
         journal=new ArenaJournal(root.resolve("arena.wal"));
         rules=new SceneRules(root);
@@ -100,7 +103,7 @@ final class Scenes {
                         result.put(name.replaceAll("[\\p{Cntrl}§]","_"),new Model(time,size,null,ex instanceof IOException?ex.getMessage():"格式或方块不兼容"));
                     }
                 }
-                return new Catalog(result,ArenaBorder.read(templates.resolveSibling("borders.properties")));
+                return new Catalog(result,ArenaBorder.read(templates.resolveSibling("borders.properties")),library.scan(result));
             }catch(IOException e){throw new UncheckedIOException(e);}
         },io);
     }
@@ -135,6 +138,13 @@ final class Scenes {
         String[] a=input.trim().split("\\s+");
         if(a.length==1||a[1].equals("list"))return status();
         if(a[1].equals("scan")){refresh(true);return "已请求扫描 world/smallgame/templates";}
+        if(a[1].equals("map")){
+            if(a.length<3||a[2].equals("list"))return "可用 "+maps.copies().keySet()+" 未就绪 "+maps.errors();
+            if(!idle)return "有活动房间或编辑，暂不能改图";
+            String msg=library.edit(a);
+            refresh(true);
+            return msg;
+        }
         if(a.length<3)return "/sg scene list | scan | info 名称 | preview 名称 模板 here | move 名称 dx dy dz | rotate 名称 90 | clip 名称 x1 y1 z1 x2 y2 z2 | show / apply / cancel / remove 名称 | area / spawn / reset";
         String name=a[2];
         if(a[1].equals("info")){
@@ -348,7 +358,7 @@ final class Scenes {
     }
     void tick(){
         if(scan!=null&&scan.isDone()){
-            try{var next=scan.join();models=next.models();borders=next.borders();scanError="";}
+            try{var next=scan.join();models=next.models();maps=next.maps();borders=next.borders();scanError="";}
             catch(Exception ex){scanError=" 扫描失败，保留旧目录，请检查数量、重名与包边配置";}
             scan=null;catalogReady=true;
         }

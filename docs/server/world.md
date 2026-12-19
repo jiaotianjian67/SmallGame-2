@@ -145,3 +145,25 @@ pitch=0
 
 5. 在停服状态下，只同步原世界副本中编辑过的 world/dimensions/smallgame/winter_hub 或 arena_N 目录内相关区块及必要的 entities、poi 数据。MCA 包含整片 32×32 区块，不能拿其他世界同名文件直接覆盖。保留原 level.dat、玩家数据、服务配置、绑定和游戏包。新主城核对启用文件与出生配置。自建地图后使用增量包更新。
 6. 启动验证主城日志、/hub、/sg spawninfo、游戏大厅、四房准备台、最大地图建场与清场后再次开局。管理员在雪城站稳可执行 /sg setspawn，保留默认冰面时可用 /sg resetspawn。出现占位冲突、出生回退或维度不符时正常停服并还原完整备份。
+
+## 投影比赛副本与地图池
+
+先导入并检查投影。管理员在 world/smallgame/maps/地图ID.properties 维护 UTF-8 定义，或逐条执行 /sg scene map 地图ID 字段 值，值为 - 删除字段。用 /sg scene map list 查看预检。正在投票或已开局的副本保留原修订。示例中的 manor 是池名，house 是已导入的模板名，坐标须改为实际地图的本地承载方块。
+
+    template=house
+    pool=manor
+    min=4
+    max=4
+    rotation=0
+    offset=0 0 0
+    spawn.01=0 0 0
+    spawn.02=4 0 0
+    spawn.03=0 0 4
+    spawn.04=4 0 4
+    spectator.a=5 0 5
+    region.a=8 0 0 20 0 12
+    pickup.a=7 0 7
+    facility.a=1 0 2
+    action.a=lift 10 0 15
+
+可选 title、author、description、enabled、locked。默认启用，每池最多锁一张。坐标先绕原点旋转 0/90/180/270 度，再平移。每图最多 65536 方块，局部 X/Z ±126，Y −120 至 145。按 max 补齐不同出生点，观战点一个。使用连续实心承载格和两格净空，出生与资源点须能以水平四邻、步高差不超过一格走通。楼梯、传送专用孤岛可能预检不通过。region 和 exclude 取两个对角坐标，禁区排除候选。资源不足时少生成，不放宽间距。设施以相同后缀配对，目标必须属于副本。door 开门、passage 密道、lift 电梯、drink 随机移动、trap 临时陷阱。密道、饮料和陷阱各花一金。最多 64 处。不执行任意命令。无通过预检的地图不能开局。

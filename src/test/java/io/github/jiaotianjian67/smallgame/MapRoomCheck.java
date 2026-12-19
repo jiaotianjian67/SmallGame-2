@@ -1,0 +1,75 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import java.nio.file.*;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.block.Blocks;
+
+public final class MapRoomCheck {
+    public static void main(String[] args)throws Exception{
+        SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
+        var builder=new SceneBlocks.Builder(169);
+        for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
+            builder.add(x,0,z,builder.id(Blocks.STONE.defaultBlockState()));
+        var model=new Projection(builder.build(),0);
+        String text="""
+            pool=test
+            min=4
+            max=24
+            rotation=90
+            template=house
+            spectator.1=11 0 11
+            pickup.1=10 0 10
+            facility.a=9 0 9
+            action.a=lift 9 0 10
+            """;
+        for(int i=0;i<24;i++)text+="spawn."+i+"="+i%8+" 0 "+i/8+"\n";
+        var a=MapLibrary.compile("a",text,model);
+        var b=MapLibrary.compile("b",text,model);
+        assert a.starts().size()==24&&a.spectator().getX()==-11&&a.devices().size()==1;
+        for(String bad:List.of("offset=128 0 0","spawn.1=0 0 0","exclude.wall=0 0 6 12 0 6","pickup.1=10 1 10","action.a=foo 1 0 1")){
+            try{MapLibrary.compile("bad",text+bad,model);throw new AssertionError(bad);}
+            catch(IllegalArgumentException expected){}
+        }
+        var maps=new MapLibrary.Catalog(Map.of("a",a,"b",b),Map.of());
+        var root=Files.createTempDirectory("map-check");
+        try{
+            var file=Files.createDirectory(root.resolve("packs")).resolve("test.zip");
+            RoleRoundCheck.pack(file,20);
+            var packs=new Packs(root);packs.reload();
+            var p=packs.all().get("private_test");
+            for(String mode:List.of("one","two"))for(int n=mode.equals("one")?4:8;n<=24;n++){
+                var room=new Room(p,n);
+                for(int i=0;i<n;i++)room.add(new UUID(0,i),"seat"+i,p);
+                var host=new UUID(0,0);
+                room.selectMode(host,mode);
+                for(var id:room.members.keySet())room.ready(id,true,1);
+                assert !room.poll(maps,null,1);
+                room.ready(host,false,2);assert room.ballot==null;
+                room.ready(host,true,3);
+                assert !room.poll(maps,null,3);
+                assert room.ballot.cast(host,"a",4);
+                assert room.poll(new MapLibrary.Catalog(Map.of(),Map.of()),null,203);
+                assert room.copy==a;
+                room.begin(203);
+                var game=room.game;
+                game.rebase(500);
+                game.tick(600,Map.of(),null);
+                assert game.roles.tick==100;
+                try(var history=new RoleHistory(root)){
+                    history.start(p.id(),room.match,room.members.keySet(),game.roles);
+                    history.start(p.id(),room.match,room.members.keySet(),game.roles);
+                }
+                try(var history=new RoleHistory(root)){
+                    assert history.seats(p.id(),room.members.keySet()).values().stream().anyMatch(w->!w.equals(RoleRound.DEFAULT));
+                }
+                game.tick(5600,Map.of(),null);
+                assert game.roles.outcome!=RoleRound.Outcome.OPEN;
+                assert room.finish()&&!room.finish();
+            }
+        }finally{
+            try(var paths=Files.walk(root)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}
+        }
+    }
+}
