@@ -11,9 +11,9 @@
 0.2.0-dev.18 #204–207 开发核支持 arena:map_pool、rules:private_roles、items:ground_drops 三项联合声明，复用 core:1、room:modes、room:large。仅加载、人数、身份与结算离线可验，未绑定安全地图的房间禁止进入。未计入交付统计。
 
 <!-- usage:start -->
-## 0.3.0-rc.12 接口复用统计
+## 0.3.0-rc.13 接口复用统计
 
-交付 11 款，已实现 86 项，跨游戏复用 9 项，单游戏使用 73 项，未使用 4 项。
+交付 11 款，已实现 87 项，跨游戏复用 9 项，单游戏使用 74 项，未使用 4 项。
 
 按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。未写全版本号的首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
 
@@ -31,7 +31,7 @@
 |hotpotato|arena:circle、arena:radius_steps、core:1、room:large、room:modes|arena:inner_margin、items:holder_speed、rules:holder_reach、rules:ownership、rules:transfer_assist|
 |luckypillars|core:1、room:large、room:modes、rules:survival_goal|arena:islands、arena:pillars、items:building、items:rewards、items:storage、items:supply、items:supply_events、rules:rising_lava、rules:survival_curve|
 |paintwar|core:1、room:modes|arena:territory、items:area_tools、items:floor_tool、rules:area_events、rules:territory、rules:territory_expansion|
-|shadowmanor|core:1、room:large、room:modes|arena:map_pool、items:ground_drops、rules:private_roles|
+|shadowmanor|core:1、room:large、room:modes|arena:map_pool、items:ground_drops、rules:private_roles、rules:role_environment|
 |snowfight|arena:circle、arena:radius_steps、arena:underlay、core:1、items:knockback_snowball、room:large、room:modes|arena:cover、arena:cover_terrain、arena:harvest_base、arena:large_cover、arena:segmented_cover、items:field_pickups、items:loadout、rules:finish_on_last_alive|
 |tntrun|arena:circle、arena:underlay、core:1、items:knockback_snowball、room:modes|effects:step_sound、items:double_jump_feather、items:retained_pool|
 
@@ -123,6 +123,7 @@
 |targets:feedback|捕捉反馈及有符号计分 #176|0.2.0-rc.10|已实现|1|doghunt|—|
 |targets:self_status|捕捉者受控状态 #180|0.2.0-rc.10|已实现|1|doghunt|—|
 |arena:map_pool|地图池与席位投票及副本点区 #204 #209 #210|0.2.0-rc.14|已实现|1|shadowmanor|—|
+|rules:role_environment|身份副本静态水域与禁用交互 #232 #210|0.3.0-rc.13|已实现|1|shadowmanor|—|
 |rules:private_roles|私密身份与同刻裁定及替身观战和历史权重 #206 #211 #212 #213|0.2.0-rc.14|已实现|1|shadowmanor|—|
 |items:ground_drops|房间受控掉落继承与角色投射 #205 #207|0.2.0-rc.14|已实现|1|shadowmanor|—|
 
