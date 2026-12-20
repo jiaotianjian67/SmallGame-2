@@ -18,6 +18,13 @@ final class Routes {
     static final List<Route> BASE=List.of(
         new Route("","增强端打开控制面板首页，原版打开当前场景面板",false),
         new Route("help","查看全部可用指令",false),
+        new Route("friend","查看好友与在线状态",false),
+        new Route("friend <action...>","add、accept、reject、remove、invite 或 watch 后接玩家名",false),
+        new Route("party","查看队伍成员与队长",false),
+        new Route("party <action...>","create、leave、disband，invite、accept、reject、kick、transfer 后接玩家名，chat 后接消息",false),
+        new Route("quick","优先加入有人的准备房，组队时由队长操作",false),
+        new Route("quick <game>","按游戏 ID 快速匹配",false),
+        new Route("random","按人数随机选游戏并整队匹配",false),
         new Route("help <page>","查看指定页，页码从 1 开始",false),
         new Route("lobby","返回主城（也可用 /hub），准备中直接退房，比赛中需确认",false),
         new Route("game <alias>","未入房时进入该游戏大厅并选房，已入房时查看详情",false),

@@ -285,6 +285,7 @@ final class Platform {
     final Set<String> blocked=new HashSet<>();
     final Map<UUID,Session> sessions=new HashMap<>();
     final Career career;
+    final Social social;
     final RoleHistory roleHistory;
     private final MatchReport.Inbox reports=new MatchReport.Inbox();
     // Location index includes guests for inventory locking, commands and recovery.
@@ -325,6 +326,7 @@ final class Platform {
     }
     Platform(MinecraftServer s){
         server=s;root=s.getWorldPath(LevelResource.ROOT).resolve("smallgame");
+        social=new Social(root);
         career=new Career(root);roleHistory=new RoleHistory(root);
         packs=new Packs(root);arenas=new Arenas(s,root);
         serverLobby=Boolean.parseBoolean(System.getProperty("smallgame.serverLobby",Boolean.toString(s.isDedicatedServer())));
@@ -639,6 +641,9 @@ final class Platform {
         }
         var p=src.getPlayer();
         if(p==null)throw new IllegalArgumentException("需要玩家身份");
+        if(Set.of("friend","party","quick","random").contains(a[0])){
+            socialCommand(p,a,input);return;
+        }
         if(a[0].equals("report")){
             Session s=session(p);
             String token=a.length==1&&s.report!=null?s.report.ticket():a.length>1?a[1]:"";
@@ -660,6 +665,153 @@ final class Platform {
             default->input;
         };
         act(p,action);
+    }
+    private String onlineName(UUID id){
+        var p=player(id);
+        return p==null?"离线":p.getScoreboardName();
+    }
+    private String socialState(UUID id){
+        if(player(id)==null)return "离线";
+        var room=seats.get(id);
+        if(room==null)return "在线";
+        if(room.spectators.containsKey(id)||room.guests.contains(id))return "观战中";
+        return room.game==null?"准备中":"游戏中";
+    }
+    private UUID lookup(String name){
+        var other=server.getPlayerList().getPlayerByName(name);
+        if(other==null)throw new IllegalArgumentException("未找到在线玩家");
+        return other.getUUID();
+    }
+    private void socialCommand(ServerPlayer p,String[] args,String input){
+        var id=p.getUUID();
+        var r=seats.get(id);
+        String cmd=args[0],verb=args.length>1?args[1]:"list";
+        if(cmd.equals("quick")||cmd.equals("random")){
+            quick(p,cmd.equals("random"),args.length>1?verb:"");
+            return;
+        }
+        if(cmd.equals("friend")&&verb.equals("list")){
+            var friends=social.list(id);
+            tell(p,"好友 "+friends.size()+" / 100");
+            friends.forEach((other,name)->tell(p,(player(other)==null?name:onlineName(other))+" · "+socialState(other)));
+            return;
+        }
+        if(cmd.equals("party")&&verb.equals("list")){
+            if(!social.grouped(id)){tell(p,"尚未组队 · /sg party create");return;}
+            for(var other:social.roster(id))tell(p,(social.leader(other)?"队长 ":"队员 ")+onlineName(other)+" · "+socialState(other));
+            return;
+        }
+        if(cmd.equals("party")&&verb.equals("leave")){
+            social.leave(id);tell(p,"已离队");return;
+        }
+        // Do not use team chat, invites or presence actions to bypass hidden-role isolation.
+        Social.require(r==null||r.game==null&&!r.building,"比赛期间暂停社交操作");
+        if(cmd.equals("party")){
+            switch(verb){
+                case "create"->{social.create(id);tell(p,"队伍已创建 · /sg party invite 玩家名");return;}
+                case "disband"->{social.manage(id,verb,id);tell(p,"已解散队伍");return;}
+                case "chat"->{
+                    Social.require(social.grouped(id)&&args.length>=3,"组队后输入 /sg party chat 消息");
+                    var text=input.split("\\s+",3)[2];
+                    Social.require(text.length()<=160&&text.indexOf('§')<0,"消息过长或含格式码");
+                    for(var member:social.roster(id)){
+                        var target=player(member);var seat=seats.get(member);
+                        if(target!=null&&(seat==null||seat.game==null&&!seat.building))
+                            tell(target,"[队伍] "+p.getScoreboardName()+" · "+text);
+                    }
+                    return;
+                }
+            }
+        }
+        Social.require(args.length==3,"请指定一名玩家");
+        if(cmd.equals("friend")&&verb.equals("remove")){
+            var matches=social.list(id).entrySet().stream().filter(e->(player(e.getKey())==null?e.getValue():onlineName(e.getKey()))
+                .equalsIgnoreCase(args[2])).toList();
+            Social.require(matches.size()==1,"好友名称不存在或不唯一");
+            social.forget(id,matches.getFirst().getKey());tell(p,"好友关系已解除");return;
+        }
+        UUID other=lookup(args[2]);var target=player(other);var seat=seats.get(other);
+        if(cmd.equals("friend")&&verb.equals("watch")){
+            Social.require(social.has(id,other)&&seat!=null&&seat.liveMatch()&&seat.members.containsKey(other),"好友当前未在比赛");
+            act(p,"join "+seat.key);return;
+        }
+        Social.require(seat==null||seat.game==null&&!seat.building,"对方正在比赛");
+        switch(cmd+" "+verb){
+            case "party transfer","party kick"->social.manage(id,verb,other);
+            case "party accept"->social.join(id,other,now);
+            case "friend accept"->social.accept(id,onlineName(id),other,onlineName(other),now);
+            case "friend reject","party reject"->social.reply(id,other,cmd,now);
+            case "friend add","party invite"->{
+                social.offer(id,other,cmd,now);
+                tell(target,onlineName(id)+(cmd.equals("party")?" 邀请你组队":" 申请成为好友")+" · 60 秒内 /sg "+cmd+" accept "+onlineName(id));
+                tell(p,"已发送");return;
+            }
+            case "friend invite"->{
+                Social.require(r!=null&&social.has(id,other),"请在准备房间邀请好友");
+                tell(target,onlineName(id)+" 邀请你加入 "+r.pack.name()+" · /sg join "+r.key);
+                tell(p,"已发送");return;
+            }
+            default->throw new IllegalArgumentException("未知操作，使用 /sg help");
+        }
+        tell(p,"已处理 "+onlineName(other)+" · "+verb);
+        tell(target,onlineName(id)+" · "+verb);
+    }
+    private void quick(ServerPlayer captain,boolean random,String filter){
+        var id=captain.getUUID();
+        Social.require(!social.grouped(id)||social.leader(id),"请由队长匹配");
+        var group=social.roster(id);
+        var options=new ArrayList<Social.Choice>();
+        for(var pack:catalog.values()){
+            if(!filter.isEmpty()&&!filter.equals(pack.id())&&!filter.equals(pack.alias()))continue;
+            for(int i=1;i<=4;i++){
+                String key=pack.id()+":"+i;
+                var room=rooms.get(key);
+                if(room!=null&&(room.game!=null||room.countdown>0)||!reason(pack,i).isEmpty())continue;
+                options.add(new Social.Choice(key,room==null?0:room.members.size(),room==null?pack.max():room.maximum()));
+            }
+        }
+        var key=Social.pick(options,group.size(),random,java.util.concurrent.ThreadLocalRandom.current()).room();
+        if(group.size()==1){
+            Social.require(!seats.containsKey(id),"请先返回大厅");
+            join(captain,key,null);
+        }else partyJoin(group,key);
+    }
+    private void partyJoin(List<UUID> group,String key){
+        int slot=Lobby.targetSlot(key);
+        var pack=catalog.get(key.substring(0,key.indexOf(':')));
+        Social.require(pack!=null&&reason(pack,slot).isEmpty(),"该房间不可加入");
+        Room existing=rooms.get(key);
+        var room=existing==null?new Room(pack,slot):existing;
+        Social.require(room.game==null&&room.countdown==0&&room.members.size()+group.size()<=room.maximum(),"队伍无法完整加入");
+        var members=new ArrayList<ServerPlayer>();
+        for(var id:group){
+            var p=player(id);
+            Social.require(p!=null&&!seats.containsKey(id)&&!room.members.containsKey(id)&&!arenas.hub.editing(p),"请全队在线并返回大厅");
+            members.add(p);
+        }
+        var entered=new ArrayList<ServerPlayer>();
+        try{
+            for(var p:members){
+                String error=arenas.enter(p,pack.id(),slot);
+                Social.require(error.isEmpty(),error);
+                entered.add(p);
+            }
+            for(var p:members)room.add(p.getUUID(),p.getScoreboardName(),pack);
+        }catch(RuntimeException failure){
+            for(var p:entered.reversed()){
+                room.members.remove(p.getUUID());
+                try{arenas.restore(p);}catch(RuntimeException rollback){blocked.add(key);failure.addSuppressed(rollback);}
+            }
+            throw failure;
+        }
+        rooms.put(key,room);
+        for(var p:members)seats.put(p.getUUID(),room);
+        for(var p:members){
+            var s=session(p);s.report=null;s.pending="";s.detail="";
+            display(p);tell(p,"队伍已加入 "+key);
+            if(Wire.enhanced(p)||p.containerMenu instanceof Vanilla.Menu)open(p,"room");else close(p);
+        }
+        update(room);
     }
     int online(){return server.getPlayerCount();}
     int capacity(){return server.getMaxPlayers();}
@@ -908,6 +1060,9 @@ final class Platform {
         String msg=reason(pack,slot);
         if(!msg.isEmpty())throw new IllegalStateException(msg);
         UUID id=p.getUUID();Room r=rooms.get(target);
+        if(from==null&&social.leader(id)&&social.roster(id).size()>1&&(r==null||!r.liveMatch())){
+            partyJoin(social.roster(id),target);return;
+        }
         if(r==null)r=new Room(pack,slot);
         if(from!=null&&from==r)throw new IllegalStateException("已在该房间");
         String error=from==null?arenas.enter(p,pack.id(),slot)
@@ -1109,6 +1264,7 @@ final class Platform {
         }
     }
     void disconnect(ServerPlayer p){
+        social.disconnect(p.getUUID());
         arenas.scenes.drop(p.getUUID());
         arrivals.remove(p);
         var receipt=sessions.get(p.getUUID());

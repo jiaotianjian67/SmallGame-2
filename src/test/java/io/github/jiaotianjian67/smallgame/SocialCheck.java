@@ -1,0 +1,45 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.nio.file.*;
+import java.util.*;
+
+public final class SocialCheck {
+    static void reject(Runnable r){
+        try{r.run();throw new AssertionError("应拒绝");}catch(IllegalStateException expected){}
+    }
+    public static void main(String[] args)throws Exception{
+        var root=Files.createTempDirectory("sg-social");
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var c=UUID.randomUUID();
+        var s=new Social(root);
+        reject(()->s.offer(a,a,"friend",0));
+        s.offer(a,b,"friend",1);
+        reject(()->s.accept(c,"C",a,"A",2));
+        reject(()->s.accept(b,"B",a,"A",1201));
+        s.offer(a,b,"friend",1202);
+        s.accept(b,"B",a,"A",1203);
+        var reboot=new Social(root);
+        assert reboot.has(a,b)&&reboot.has(b,a)&&!reboot.has(a,c);
+        reboot.forget(b,a);
+        assert !new Social(root).has(a,b);
+        s.create(a);
+        s.offer(a,b,"party",1);s.join(b,a,2);
+        reject(()->s.manage(b,"kick",a));
+        s.offer(a,c,"party",3);s.manage(a,"transfer",b);
+        reject(()->s.join(c,a,4));
+        assert s.leader(b)&&s.roster(a).equals(List.of(b,a));
+        s.disconnect(b);assert s.leader(a)&&!s.grouped(b);
+        s.offer(a,c,"party",5);s.join(c,a,6);
+        s.manage(a,"kick",c);assert !s.grouped(c);
+        s.manage(a,"disband",a);assert !s.grouped(a);
+        var choices=List.of(new Social.Choice("a:1",7,8),new Social.Choice("b:1",0,8),
+            new Social.Choice("b:2",4,6),new Social.Choice("c:1",1,4));
+        var rng=new Random(3);
+        assert Social.pick(choices,2,false,rng).room().equals("b:2");
+        reject(()->Social.pick(choices,9,true,rng));
+        var hits=new HashSet<String>();
+        for(int i=0;i<1000;i++)hits.add(Social.pick(choices,2,true,rng).room());
+        assert hits.equals(Set.of("b:2","c:1"));
+        Files.delete(root.resolve("friends.tsv"));Files.delete(root);
+        System.out.println("SocialCheck PASS");
+    }
+}

@@ -18,8 +18,9 @@ export function compatibility({version,args,step,dir}){
     const root=resolve(dir);
     step('matrix-compile','javac',['-encoding','UTF-8','-proc:none','-cp',cp,'-d',root,...files.slice(0,2)]);
     const override=args.filter(a=>a.startsWith('--previous='));
-    assert.ok(!override.length||override.length===1&&version.includes('-dev.')&&/^--previous=0\.1\.0-rc\.[1-9]\d*$/.test(override[0]),
-        '只有开发版可显式对照一个 0.1.0-rc.N');
+    assert.ok(!override.length||override.length===1&&version.includes('-dev.')&&(/^--previous=0\.1\.0-rc\.[1-9]\d*$/.test(override[0])||
+        version.startsWith('0.3.0-dev.')&&/^--previous=0\.2\.0-rc\.[1-9]\d*$/.test(override[0])),
+        '开发版仅可指定之前版本线的单一候选');
     args=args.filter(a=>!override.includes(a));
     const previous=override.length?override[0].slice('--previous='.length):version==='0.2.0-rc.1'?'0.1.0-rc.54':version.replace(/\d+$/,n=>String(+n-1));
     // Development worktrees use read-only originals from the registered primary worktree.
