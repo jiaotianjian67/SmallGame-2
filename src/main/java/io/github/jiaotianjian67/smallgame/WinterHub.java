@@ -22,7 +22,7 @@ final class WinterHub {
 
     private static final HubSpawn ICE=new HubSpawn(X+0.5,FLOOR+1,Z+0.5,-114,0);
     private final Path file;
-    private HubSpawn custom;
+    private HubSpawn custom,base;
     private RespawnData original;
     private HubSpawn published;
 
@@ -33,11 +33,11 @@ final class WinterHub {
             return;
         }
         var level=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.parse("smallgame:winter_hub")));
-        try{custom=HubSpawn.read(file);}
+        try{base=HubSpawn.read(root.resolve("hub-default.properties"));custom=HubSpawn.read(file);}
         catch(IOException|IllegalArgumentException ex){
             SmallGame.LOG.warn("Invalid hub.properties, using default ice spawn");
         }
-        if(level==null||(!valid(level,custom)&&!safeSpawn(level))){
+        if(level==null||(!valid(level,custom)&&!valid(level,base)&&!safeSpawn(level))){
             SmallGame.LOG.error("Winter hub unavailable or unsafe ice spawn, keeping original spawn");
             world=null;
             return;
@@ -68,6 +68,7 @@ final class WinterHub {
     }
     HubSpawn destination(){
         if(valid(world,custom))return custom;
+        if(valid(world,base))return base;
         return safeSpawn(world)?ICE:null;
     }
     private void publish(HubSpawn at){
@@ -84,7 +85,7 @@ final class WinterHub {
         if(action.equals("spawninfo")){
             var at=destination();
             if(at==null)return "主城无安全出生点，请重新设置";
-            return (at==custom?"全服自定义出生点":custom==null?"全服默认冰面":"自定义点失效，回退冰面")+" · "+at.description();
+            return (at==custom?"全服自定义出生点":custom==null?"全服默认出生点":"自定义点失效，回退默认点")+" · "+at.description();
         }
         try{
             if(action.equals("setspawn")){
@@ -97,6 +98,11 @@ final class WinterHub {
                 return "已设置全服出生点 · "+at.description();
             }
             if(!action.equals("resetspawn"))throw new IllegalArgumentException("未知出生点操作");
+            if(base!=null){
+                if(!valid(world,base))throw new IllegalStateException("默认出生点不安全");
+                Files.deleteIfExists(file);custom=null;publish(base);
+                return "已恢复主城默认出生点 · "+base.description();
+            }
             if(!safeSpawn(world))throw new IllegalStateException("默认冰面已改变，请先修复冰面及上方净空");
             Files.deleteIfExists(file);
             custom=null;

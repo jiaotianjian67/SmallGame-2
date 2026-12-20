@@ -59,7 +59,7 @@ final class Routes {
         new Route("gate <entry...>","游戏ID npc|villager|snow|item|block|remove，积分榜用 top rank；distance 8–128，游戏ID skin 名称或UUID或- / pose stand|crouch|swim|glide|wave / hand auto|off",true),
         new Route("setspawn","将当前雪城位置和朝向设为全服主城出生点",true),
         new Route("spawninfo","查看全服主城出生点及生效状态",true),
-        new Route("resetspawn","恢复全服默认冰面出生点",true),
+        new Route("resetspawn","恢复全服默认主城出生点",true),
         new Route("init","仅隔离服，检查并初始化预设场地",true),
         new Route("reload","重新读取游戏包并更新目录、帮助和补全",true),
         new Route("scene <args...>","投影 list / scan / info / preview / move / rotate / clip / align / map / border / apply / cancel / set / spawn / area / reset / remove",true),

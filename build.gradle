@@ -1,7 +1,7 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.16.3'
 }
-version = '0.3.0-rc.7'
+version = '0.3.0-rc.8'
 group = 'io.github.jiaotianjian67'
 loom {
     splitEnvironmentSourceSets()

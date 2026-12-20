@@ -680,9 +680,19 @@ final class Platform {
         act(p,action);
     }
     boolean gate(ServerPlayer p,int entity,BlockPos pos){
-        if(!arenas.hub.contains(p.level())||arenas.hub.editing(p)||seats.containsKey(p.getUUID()))return false;
+        if(arenas.hub.editing(p)||seats.containsKey(p.getUUID()))return false;
+        String hall=arenas.hall(p.getUUID());
+        if(!arenas.hub.contains(p.level())&&hall.isEmpty())return false;
         var gate=gates.click(p,entity,pos);
         if(gate==null||!catalog.containsKey(gate.game()))return false;
+        if(gate.slot()>0){
+            if(!hall.equals(gate.game())||!arenas.matches(hall,p.level().dimension().identifier().toString()))return false;
+            try{act(p,"join "+hall+":"+gate.slot());}
+            catch(IllegalStateException|IllegalArgumentException ex){tell(p,ex.getMessage());}
+            var s=session(p);s.lastCompass=now;s.lastShortcut=0;
+            return true;
+        }
+        if(!arenas.hub.contains(p.level()))return false;
         if(gate.direct()){
             try{
                 visitHall(p,gate.game(),null);

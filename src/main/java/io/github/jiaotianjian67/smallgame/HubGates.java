@@ -16,7 +16,8 @@ import net.minecraft.world.phys.*;
 
 /** Hub projections never spawn or save world entities. Server thread only. */
 final class HubGates {
-    record Gate(String game,String kind,int x,int y,int z,float yaw){
+    record Gate(String game,String kind,int x,int y,int z,float yaw,int slot){
+        Gate(String game,String kind,int x,int y,int z,float yaw){this(game,kind,x,y,z,yaw,0);}
         Gate{
             Social.require(game.matches("[a-z0-9_-]{1,40}")&&Set.of("npc","villager","snow","item","block","rank").contains(kind)
                 &&Float.isFinite(yaw)&&Math.abs((long)x)<30000000&&Math.abs((long)z)<30000000&&y>=-64&&y<320,"入口配置无效");
@@ -140,7 +141,7 @@ final class HubGates {
             label=Objects.requireNonNull(EntityType.TEXT_DISPLAY.create(world,EntitySpawnReason.COMMAND));
             label.setBillboardConstraints(Display.BillboardConstraints.CENTER);
             label.setViewRange(Math.max(1f,settings.distance()/64f));
-            label.setPos(point.add(0,model==null?.6:2.15,0));parts.add(label);
+            label.setPos(point.add(0,model==null?(g.kind.equals("rank")?1.65:.6):2.15,0));parts.add(label);
         }
         void detach(UUID id){
             var p=shown.remove(id);
@@ -188,8 +189,38 @@ final class HubGates {
         return "§b"+app.catalog.get(g.game).name()+"\n§f在线 "+online+" 人 · "+matches+" 间比赛中\n§e"+(g.direct()?"右键进入大厅":"右键查看");
     }
     void tick(Platform app,ServerPlayer p,long now){
-        if(gates.isEmpty())return;
-        if(!app.arenas.hub.contains(p.level())||p.isChangingDimension()||!p.connection.hasClientLoaded()){
+        String hall=app.arenas.hall(p.getUUID());
+        boolean city=app.arenas.hub.contains(p.level());
+        var layout=app.arenas.layout(hall);
+        if(nearby.contains(p.getUUID())&&models.values().stream().anyMatch(m->
+                m.shown.containsKey(p.getUUID())&&m.label.level()!=p.level()))detach(p.getUUID());
+        if(!city&&layout!=null&&app.catalog.containsKey(hall)&&app.arenas.matches(hall,p.level().dimension().identifier().toString())
+                &&!p.isChangingDimension()&&p.connection.hasClientLoaded()){
+            if(now%10!=0)return;
+            for(int i=0;i<=4;i++){
+                String key=hall+":"+i;
+                var pos=(i==0?layout.board():layout.pads().get(i-1)).above();
+                var projection=models.get(key);
+                if(pos.distToCenterSqr(p.position().x,p.position().y,p.position().z)>settings.distance()*settings.distance()){
+                    if(projection!=null)projection.detach(p.getUUID());
+                    continue;
+                }
+                var pack=app.catalog.get(hall);
+                if(projection==null){
+                    Gate gate=new Gate(hall,i==0?"rank":"npc",pos.getX(),pos.getY(),pos.getZ(),HallLayout.face(pos,layout.spawn()),i);
+                    projection=new Projection(gate,p.level(),settings,pack.icon());
+                    models.put(key,projection);
+                }
+                var r=app.rooms.get(key);
+                String title=i==0?"§6"+pack.name()+" · 胜场榜\n"+app.career.hallBoard(hall):
+                    "§b"+i+" 号房  §f"+(r==null?0:r.members.size())+"/"+(r==null?pack.max():r.maximum())+
+                    "\n"+(r!=null&&r.restricted()?"§6私人房间":r!=null&&r.liveMatch()?"§e比赛中":"§a右键加入");
+                nearby.add(p.getUUID());
+                projection.show(p,title);
+            }
+            return;
+        }
+        if(!city||p.isChangingDimension()||!p.connection.hasClientLoaded()){
             detach(p.getUUID());return;
         }
         if(now%10!=0)return;
@@ -210,7 +241,7 @@ final class HubGates {
     Gate click(ServerPlayer p,int entity,BlockPos block){
         for(var model:models.values()){
             var g=model.gate;
-            if(model.shown.get(p.getUUID())!=p||g.kind.equals("rank"))continue;
+            if(model.shown.get(p.getUUID())!=p||g.kind.equals("rank")||model.label.level()!=p.level())continue;
             if(block!=null){
                 if(!g.kind.equals("block")||!g.pos().equals(block))continue;
                 var hit=p.pick(4.5,1,false);

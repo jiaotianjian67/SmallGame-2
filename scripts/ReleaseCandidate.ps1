@@ -4,7 +4,7 @@
 param(
  [Parameter(ParameterSetName='Build',Mandatory)][switch]$Prepare,
  [Parameter(ParameterSetName='Live',Mandatory)][switch]$Apply,
- [string]$PackSource,[string]$Evidence,
+ [string]$PackSource,[string]$Evidence,[string]$PlazaSource,
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Game,
  [ValidateSet('Lobby','Opening','Match','Recovery','HotReload','Network','MultiRoom','ConstructionLoad','Compatibility')]
  [string[]]$Scene=@('Opening'))
@@ -53,7 +53,21 @@ if((git rev-parse HEAD) -ne $head -or (git status --porcelain -- src build.gradl
 if(!$existing){
     Copy-Item -LiteralPath "build/libs/$jar" -Destination $stage
     foreach($file in '安装与回退.md','验证记录.md','指令树.md'){Copy-Item -LiteralPath "$Evidence/$file" -Destination $stage}
-    Copy-Item -LiteralPath "$PSScriptRoot/winter-entrances.txt" -Destination "$stage/hub-entrances.txt"
+    if(!$PlazaSource -and (Test-Path "$source/plaza.txt")){$PlazaSource=$source}
+    if($PlazaSource){
+        . "$PSScriptRoot/Plaza.ps1"
+        $plaza=Read-Plaza $PlazaSource
+        foreach($key in $plaza.Keys){
+            $to=Join-Path $stage $key
+            [void][IO.Directory]::CreateDirectory((Split-Path $to))
+            [IO.File]::Copy("$PlazaSource/$key",$to,$false)
+        }
+        Copy-Item "$PlazaSource/plaza.txt" $stage
+        $null=Read-Plaza $stage
+        Copy-Item "$stage/world/smallgame/hub-entrances.txt" $stage
+    }else{
+        Copy-Item -LiteralPath "$PSScriptRoot/winter-entrances.txt" -Destination "$stage/hub-entrances.txt"
+    }
     Get-ChildItem -LiteralPath $stage -File|Sort-Object Name|ForEach-Object {
         "$((Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"
     }|Set-Content "$stage/SHA256SUMS.txt" -Encoding utf8NoBOM

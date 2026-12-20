@@ -43,7 +43,7 @@ public final class Arenas {
                 return new Anchor(w,BlockPos.containing(p.x(),p.y()-.01,p.z()));
             }
         }else if(prepared.contains(game)){
-            if(kind.equals("hall")&&slot==0)return new Anchor(level(game),Room.hall(game).lobby());
+            if(kind.equals("hall")&&slot==0)return new Anchor(level(game),waitingFloor(Room.hall(game)));
             if(slot>=1&&slot<=4){
                 if(kind.equals("wait"))return new Anchor(level(game),new Room(game,slot).lobby());
                 if(kind.equals("arena"))return new Anchor(level(game),center(slot));
@@ -62,6 +62,12 @@ public final class Arenas {
     static final int DEFAULT_CAPACITY=32;
     private int capacity = DEFAULT_CAPACITY;
     private boolean enabled;
+    private final Map<String,HallLayout> halls=new HashMap<>();
+    HallLayout layout(String game){return halls.get(game);}
+    private BlockPos waitingFloor(Room room){
+        var layout=room.hall?layout(room.game):null;
+        return layout!=null?layout.spawn():scenes.rules.waiting(room.game,room.slot,room.lobby());
+    }
     private boolean overworldRain;
     private String problem;
 
@@ -95,6 +101,14 @@ public final class Arenas {
                     int n = Integer.parseInt(p.getProperty(k));
                     if (n < 1 || n > 64 || ids.containsValue(n)) throw new IllegalArgumentException("重复或越界的维度映射");
                     ids.put(k.substring(5), n);
+                }
+                Path layoutFile=root.resolve("hall-layout.properties");
+                if(Files.isRegularFile(layoutFile)){
+                    Properties hallConfig=read(layoutFile);
+                    var layout=HallLayout.parse(hallConfig);
+                    ids.forEach((game,id)->{
+                        if(id.toString().equals(hallConfig.getProperty("game."+game)))halls.put(game,layout);
+                    });
                 }
                 enabled = Boolean.parseBoolean(p.getProperty("enabled"));
             }
@@ -189,6 +203,7 @@ public final class Arenas {
         ServerLevel world = level(game);
         Map<BlockPos,BlockState> plan = new LinkedHashMap<>(), legacy = new HashMap<>();
         for (int slot=0;slot<=4;slot++) {
+            if(slot==0&&layout(game)!=null)continue;
             Room room = slot==0?Room.hall(game):new Room(game,slot);
             check(world,room.center().offset(-12,-96,-12));
             check(world,room.center().offset(12,4,12));
@@ -1149,7 +1164,7 @@ public final class Arenas {
     private BlockPos benchSpawn(ServerPlayer p,Room room) {
         String game=room.game;
         ServerLevel world=level(game);
-        BlockPos center=scenes.rules.waiting(room.game,room.slot,room.lobby());
+        BlockPos center=waitingFloor(room);
         if(!center.equals(room.lobby())&&safe(world,center)&&world.players().stream().noneMatch(other->other!=p&&
                 other.distanceToSqr(center.getX()+.5,center.getY()+1,center.getZ()+.5)<2.25))return center;
         BlockPos spawn=center;
@@ -1180,8 +1195,9 @@ public final class Arenas {
     private void bench(ServerPlayer p,Room room,BlockPos spawn){
         if (!saved.containsKey(p.getUUID())) throw new IllegalStateException("缺少玩家快照");
         ServerLevel world=level(room.game);
-        BlockPos center=scenes.rules.waiting(room.game,room.slot,room.lobby());
+        BlockPos center=waitingFloor(room);
         float yaw=(float)Math.toDegrees(Math.atan2(spawn.getX()-center.getX(),center.getZ()-spawn.getZ()));
+        if(room.hall&&layout(room.game)!=null)yaw=HallLayout.face(spawn,layout(room.game).board());
         teleport(p,world,spawn.getX()+.5,spawn.getY()+1,spawn.getZ()+.5,yaw,15);
         clearSky(p);
         waiting.put(p.getUUID(),room);
@@ -1226,7 +1242,12 @@ public final class Arenas {
             }
             Room room = waiting.get(e.getKey());
             if (room == null) continue;
-            BlockPos b = scenes.rules.waiting(room.game,room.slot,room.lobby());
+            BlockPos b = waitingFloor(room);
+            if(room.hall&&layout(room.game)!=null){
+                if(p.level()!=level(room.game)||!layout(room.game).contains(p.blockPosition()))
+                    bench(p,room);
+                continue;
+            }
             if (p.level()!=level(room.game) || p.getY()<b.getY() || p.getY()>b.getY()+6
                     || Math.abs(p.getX()-b.getX()-.5)>5 || Math.abs(p.getZ()-b.getZ()-.5)>5) {
                 if (safe(level(room.game),b)) move(p,level(room.game),b);
@@ -1377,7 +1398,7 @@ public final class Arenas {
             var spawnWorld = server.findRespawnDimension();
             BlockPos safeSpawn = spawn.pos().below();
             if (safe(spawnWorld,safeSpawn)) move(p,spawnWorld,safeSpawn);
-            else move(p,level(s.room.game),s.room.lobby());
+            else move(p,level(s.room.game),waitingFloor(s.room));
             p.sendSystemMessage(Component.literal("原落点失效，已转移至安全点"));
         }
     }

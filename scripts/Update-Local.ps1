@@ -1,6 +1,6 @@
 #requires -Version 7.2
 # 由 Deliver.ps1 传入已检查的候选。仅限本机原服，保留全部在用 ZIP。
-param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.[123]\.0-rc\.[0-9]+$')][string]$FromVersion,[switch]$ExpandTo32,[switch]$InstallEntrances)
+param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.[123]\.0-rc\.[0-9]+$')][string]$FromVersion,[switch]$ExpandTo32,[switch]$InstallEntrances,[switch]$ReplacePlaza)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $root=(Resolve-Path '.local/server').Path
@@ -14,6 +14,12 @@ if($Hashes.ContainsKey('map-assets.txt')){
     if((Get-FileHash "$dir/map-assets.txt").Hash -ne $Hashes['map-assets.txt']){throw '地图清单不符'}
     $assets=@(Get-MapAssets $dir)
     Install-MapAssets $assets $root
+}
+if($ReplacePlaza){
+    . "$PSScriptRoot/Plaza.ps1"
+    $plazaDir="$PWD/dist/$Version"
+    if($InstallEntrances -or (File-Hash "$plazaDir/plaza.txt") -ne $Hashes['plaza.txt']){throw '主城清单或参数冲突'}
+    Install-Plaza $plazaDir $root
 }
 $target=$Hashes["smallgame-$Version.jar"]
 . "$PSScriptRoot/FixedServer.ps1"
@@ -136,6 +142,7 @@ if($InstallEntrances){
     [IO.File]::Copy($layout,$entrances,$false)
     if((File-Hash $entrances) -ne $nextHashes['hub-entrances.txt']){throw '入口摘要不一致'}
 }
+if($ReplacePlaza){Install-Plaza $plazaDir $root "$backup-previous-plaza"}
 [IO.File]::Move("$root/mods/smallgame.stage",$serverJar,$true)
 $process=Start-Process -FilePath $node -ArgumentList @('.local/fixed14.mjs',$next) -WindowStyle Hidden -PassThru
 for($i=0;$i -lt 120;$i++){

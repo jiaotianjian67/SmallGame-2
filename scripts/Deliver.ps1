@@ -86,7 +86,7 @@ if(!$body){throw '缺少更新说明'}
 $description=@(
     "# SmallGame $version 更新说明",'',$body,'',
     '## 远程服升级','',
-    '适用于已安装 Minecraft 26.1.2、Fabric Loader 0.19.3、Fabric API 和 Java 25 的服务器。完整包包含圣诞小镇地图、冰面出生点、永久白日雪天、核心和随附游戏包，不含服务端运行库、玩家数据或 server.properties。沿用远端原有配置。','',
+    '适用于已安装 Minecraft 26.1.2、Fabric Loader 0.19.3、Fabric API 和 Java 25 的服务器。完整包包含主城地图、默认出生点、永久白日雪天、核心和随附游戏包，不含服务端运行库、玩家数据或 server.properties。沿用远端原有配置。','',
     '1. 确认无人、无活动房间和未保存编辑。执行 save-all flush，正常停服并完整备份。',
     '2. 将旧 SmallGame JAR 移出 mods，保留 Fabric API 与其他模组。检查下列同名游戏包，有自定义编辑时先比对，避免覆盖。',
     '3. 先解压到临时目录，将 world 对应到实际存档。首次安装且目标维度为空时复制完整包内容，启动后由管理员执行 /sg init。已有雪城升级仅复制核心和确认无编辑冲突的包，保留原地图、出生点、维度绑定和自定义容量，切勿整包覆盖。',
@@ -123,7 +123,7 @@ if(!(Test-Path $notes)){[IO.File]::WriteAllText($notes,$extra['更新说明.md']
 "$version 远程包 $archive  SHA256 $(Digest $archive)"
 "核心 $dir/$jar  游戏包 $($ids.Count) 个  说明 $notes"
 # 仅接受冰面出生点已验证的原始地图。禁止从活动世界复制区块或玩家数据。
-if(Test-Path -LiteralPath '.local/winter28'){
+if($manifest.ContainsKey('plaza.txt') -or (Test-Path -LiteralPath '.local/winter28')){
     $regions=@{
         'entities/r.-1.0.mca'='F43BFBC4C11CFFCF75608B602EE1AAFF184DBED9F0094EF56DD2FABE550FFBAE'
         'region/r.-1.-1.mca'='23AA7ADAE64ADCA460AA91220AC5DFB905BBAB4D1812C08E986EF1BD4551671B'
@@ -135,6 +135,15 @@ if(Test-Path -LiteralPath '.local/winter28'){
     $spawn="x=-53.5`ny=-54.0`nz=23.5`nyaw=-114`npitch=0`n"
     $expected=@{}
     foreach($key in $inputs.Keys){$expected[$key]=$hashes[$key]}
+    if($manifest.ContainsKey('plaza.txt')){
+        . "$PSScriptRoot/Plaza.ps1"
+        $plaza=Read-Plaza $dir
+        foreach($key in $plaza.Keys){
+            $inputs[$key]="$dir/$key"
+            $expected[$key]=$plaza[$key]
+        }
+        $meta=@{'world/smallgame/dimensions.properties'=("capacity=32"+[char]10);'更新说明.md'=$extra['更新说明.md']}
+    }else{
     foreach($file in $regions.Keys){
         $key="world/dimensions/smallgame/winter_hub/$file"
         $inputs[$key]="$PWD/.local/winter28/$file"
@@ -154,6 +163,7 @@ if(Test-Path -LiteralPath '.local/winter28'){
             $spots[$pos]=1
         }
         $meta['world/smallgame/hub-entrances.txt']=[IO.File]::ReadAllText("$dir/hub-entrances.txt")
+    }
     }
     foreach($key in $meta.Keys){
         $expected[$key]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($meta[$key])))
@@ -176,6 +186,6 @@ if(Test-Path -LiteralPath '.local/winter28'){
         } finally {if(Test-Path -LiteralPath $tmp){Remove-Item -LiteralPath $tmp}}
     }
     Check-Archive $winter $expected
-    "含圣诞小镇 $winter  SHA256 $(Digest $winter)"
+    "含主城地图 $winter  SHA256 $(Digest $winter)"
 }else{throw '缺少经核验的雪城原件，不能完成完整包交付'}
 if(!$PackageOnly){ & "$PSScriptRoot/Update-Local.ps1" -Version $version -Jar "$dir/$jar" -Hashes $manifest -Games $ids }

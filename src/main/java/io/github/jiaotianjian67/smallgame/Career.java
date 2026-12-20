@@ -46,6 +46,25 @@ final class Career implements AutoCloseable {
     private final ExecutorService writer=Executors.newSingleThreadExecutor();
     private volatile Exception failure;
     private List<UUID> order;
+    private final Map<String,String> hallBoards=new HashMap<>();
+    String hallBoard(String game){
+        return hallBoards.computeIfAbsent(game,key->{
+            var leaders=players.values().stream().filter(p->p.games.containsKey(key)&&p.games.get(key).games>0)
+                .sorted(Comparator.<PlayerStats>comparingLong(p->p.games.get(key).wins).reversed().thenComparing(p->p.name))
+                .limit(5).toList();
+            if(leaders.isEmpty())return "§7暂无战绩";
+            int rank=0,index=0;
+            long previous=-1;
+            var text=new StringJoiner("\n");
+            for(var p:leaders){
+                long wins=p.games.get(key).wins;
+                index++;
+                if(wins!=previous){rank=index;previous=wins;}
+                text.add("§f"+rank+" · "+p.name+"  §e"+wins+" 胜");
+            }
+            return text.toString();
+        });
+    }
     private final Map<UUID,Integer> ranks=new HashMap<>();
     Career(Path root){
         path=root.resolve("results-v1.jsonl");
@@ -80,7 +99,7 @@ final class Career implements AutoCloseable {
     }
     private void apply(Batch b){
         for(var e:b.entries)players.computeIfAbsent(e.player,k->new PlayerStats()).add(b,e);
-        order=null;
+        order=null;hallBoards.clear();
     }
     void record(Batch b){
         if(!healthy()||b.entries.isEmpty())return;

@@ -11,7 +11,7 @@ public final class CareerCheck {
             new Career.Entry(a,"same","胜利",1200,"第 1 名"),new Career.Entry(b,"B","胜利",800,"并列"),
             new Career.Entry(c,"same","失败",600,"第 3 名")));
         try(var db=new Career(root)){
-            assert db.rank(a)==0;
+            assert db.rank(a)==0&&db.hallBoard("one").contains("暂无");
             db.record(first);db.record(first);
             assert db.rank(a)==1&&db.rank(b)==1&&db.rank(c)==3;
             for(int i=0;i<110;i++)db.record(new Career.Batch(UUID.randomUUID(),200+i,"two","另一个游戏","派对",2,
@@ -26,6 +26,9 @@ public final class CareerCheck {
             assert s.recent.size()==100&&s.recent.getFirst().date()==309&&s.recent.getLast().room()==2;
             assert db.rank(a)==1&&db.rank(b)==2&&db.rank(c)==3;
             assert db.stats(c).total.wins==0;
+            assert db.hallBoard("two").lines().count()==1&&!db.hallBoard("two").contains(" · B ");
+            assert db.hallBoard("one").lines().count()==3&&db.hallBoard("one").contains("3 · same");
+            assert !db.hallBoard("one").contains("2 胜");
             assert Career.time(73220).equals("1小时1分1秒");
         }
         var file=root.resolve("results-v1.jsonl");
