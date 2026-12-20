@@ -131,7 +131,7 @@ final class Scenes {
     }
     String command(net.minecraft.server.level.ServerPlayer player,String input,boolean idle){
         try{return execute(player,input,idle);}
-        catch(IOException ex){return "场景操作失败 "+ex.getMessage();}
+        catch(IOException|IllegalArgumentException ex){return "场景操作失败 "+ex.getMessage();}
     }
     private String execute(net.minecraft.server.level.ServerPlayer player,String input,boolean idle)throws IOException{
         UUID user=player==null?CONSOLE:player.getUUID();
@@ -140,8 +140,20 @@ final class Scenes {
         if(a[1].equals("scan")){refresh(true);return "已请求扫描 world/smallgame/templates";}
         if(a[1].equals("map")){
             if(a.length<3||a[2].equals("list"))return "可用 "+maps.copies().keySet()+" 未就绪 "+maps.errors();
-            if(!idle)return "有活动房间或编辑，暂不能改图";
-            String msg=library.edit(a);
+            if(a.length==4&&a[3].equals("spawns"))return library.listStarts(a[2]);
+            if(scan!=null||locked()||!scanError.isEmpty())return "地图扫描中或未就绪，请检查场景状态";
+            BlockPos floor=null,center=null;
+            if(a.length>=5&&a[3].startsWith("spawn.")&&a[4].equals("here")){
+                if(player==null||a.length!=5)return "请在选定的已开局地图使用 spawn.编号 here";
+                var room=SmallGame.live.seats.get(user);
+                if(room==null||!room.liveMatch()||room.matchLevel!=player.level()||room.copy==null
+                    ||!room.copy.entry().card().id().equals(a[2]))return "请进入指定的比赛副本后取点";
+                var current=maps.copies().get(a[2]);
+                if(current==null||!current.blocks().equals(room.copy.blocks()))return "地图版本不符，请重新进场";
+                center=Arenas.center(room.slot);
+                floor=player.blockPosition().below();
+            }else if(!idle)return "有活动房间或编辑，暂不能改图";
+            String msg=library.edit(a,models,floor,center);
             refresh(true);
             return msg;
         }

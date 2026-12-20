@@ -158,6 +158,8 @@ pitch=0
 
 ## 投影比赛副本与地图池
 
+管理员用 `/sg scene map 地图ID spawns` 查看本地点位。进入已开局的对应副本（可观战），站在目标格上执行 `/sg scene map 地图ID spawn.001 here`。系统扣除房间中心与 offset 再逆转 rotation，取脚下承载方块。空服可用 `/sg scene map 地图ID spawn.001 -` 删除。现有有效地图修改前预检，重复、越界、无承载、净空或点数不足均不写入。修改只影响后续选图。
+
 先导入并检查投影。管理员在 world/smallgame/maps/地图ID.properties 维护 UTF-8 定义，或逐条执行 /sg scene map 地图ID 字段 值，值为 - 删除字段。用 /sg scene map list 查看预检。正在投票或已开局的副本保留原修订。示例中的 manor 是池名，house 是已导入的模板名，坐标须改为实际地图的本地承载方块。
 
     template=house

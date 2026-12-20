@@ -55,7 +55,7 @@ final class MapLibrary {
                 }catch(Exception e){errors.put(id,e.getMessage()==null?"地图配置无效":e.getMessage());}
             }
         }
-        cache.keySet().retainAll(maps.keySet());
+        cache.keySet().removeIf(id->!maps.containsKey(id)&&!"已停用".equals(errors.get(id)));
         return new Catalog(Collections.unmodifiableMap(maps),Map.copyOf(errors));
     }
 
@@ -158,20 +158,50 @@ final class MapLibrary {
         return new Copy(entry,blocks,markers,List.copyOf(starts),List.copyOf(drops),spectator,Boolean.parseBoolean(p.getProperty("locked","false")),Map.copyOf(devices));
     }
 
-    String edit(String[] a)throws IOException{
+    static BlockPos local(BlockPos floor,BlockPos center,Properties p){
+        var offset=pos(p.getProperty("offset","0 0 0").split(" +"),0);
+        return floor.subtract(center).subtract(offset).rotate(SceneDraft.rotation(-Integer.parseInt(p.getProperty("rotation","0"))));
+    }
+    String listStarts(String id)throws IOException{
+        if(!id.matches("[a-z0-9_-]{1,40}")||Files.isSymbolicLink(dir))throw new IOException("地图 ID 无效");
+        var p=properties(read(dir.resolve(id+".properties")));
+        var lines=new StringJoiner("\n");
+        for(var key:new TreeSet<>(p.stringPropertyNames()))
+            if(key.startsWith("spawn."))lines.add(key+" = "+p.getProperty(key));
+        return lines.length()==0?"尚无出生点":lines.toString();
+    }
+    String edit(String[] a)throws IOException{return edit(a,Map.of(),null,null);}
+    String edit(String[] a,Map<String,Scenes.Model> models,BlockPos floor,BlockPos center)throws IOException{
         if(a.length<5)return "scene map 地图ID 字段 值";
         String id=a[2],key=a[3];
         if(!id.matches("[a-z0-9_-]{1,40}")||!key.matches("[a-z0-9_.-]{1,40}"))throw new IOException("地图ID或字段无效");
         Files.createDirectories(dir);
         if(Files.isSymbolicLink(dir))throw new IOException("禁止目录链接");
         Path file=dir.resolve(id+".properties");
-        var p=Files.exists(file)?properties(read(file)):new Properties();
+        String original=Files.exists(file)?read(file):"";
+        var p=properties(original);
+        var old=cache.get(id);
+        if(old!=null&&!old.text.equals(original))throw new IOException("点表已变更，请先扫描");
         String value=String.join(" ",Arrays.copyOfRange(a,4,a.length));
+        if(floor!=null){
+            if(old==null||!key.matches("spawn[.][a-z0-9_-]{1,24}"))throw new IOException("请指定已预检地图的出生点");
+            var at=local(floor,center,p);
+            value=at.getX()+" "+at.getY()+" "+at.getZ();
+        }
         if(value.equals("-"))p.remove(key);else p.setProperty(key,value);
         var temp=Files.createTempFile(dir,"map-",".tmp");
         try{
             try(var writer=Files.newBufferedWriter(temp)){p.store(writer,null);}
             if(Files.size(temp)>65536)throw new IOException("地图定义超过 64 KiB");
+            if(old!=null){
+                var template=models.get(p.getProperty("template",""));
+                var model=models.isEmpty()&&Objects.equals(p.getProperty("template"),properties(original).getProperty("template"))
+                    ?old.model:template==null?null:template.model();
+                if(model==null)throw new IOException("模板未就绪，保留原图");
+                try{compile(id,read(temp),model);}
+                catch(Exception e){throw new IOException("预检未通过，保留原图 · "+e.getMessage(),e);}
+            }
+            if(!original.equals(Files.exists(file)?read(file):""))throw new IOException("点表已变更，取消写入");
             Files.move(temp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         }finally{Files.deleteIfExists(temp);}
         return "已保存 "+id+" 的 "+key+"，请用 /sg scene map list 核对预检";

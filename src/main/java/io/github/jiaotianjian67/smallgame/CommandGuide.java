@@ -58,7 +58,7 @@ final class CommandGuide {
                     "scene apply <名称>|应用预览","scene cancel <名称>|取消预览",
                     "scene area <名称> <游戏ID> <房号> <x1> <y1> <z1> <x2> <y2> <z2>|绑定比赛区域",
                     "scene spawn <名称> <游戏ID> <房号> <序号> <x> <y> <z>|绑定出生地板，0 为等待区",
-                    "scene map list|地图预检","scene map <地图ID> <字段> <值>|配置局部点区，- 删除字段",
+                    "scene map list|地图预检","scene map <地图ID> spawns|列出出生点","scene map <地图ID> spawn.001 here|在同图比赛副本脚下取点，下局生效","scene map <地图ID> <字段> <值>|配置局部点区，- 删除字段",
                     "scene border <名称> <游戏ID> <房号> <边长> <半径或形状> <层数> <层距> <外沿> [here]|预览自动包边",
                     "scene set <名称> <模板> <锚点> <游戏ID> <房号> <dx> <dy> <dz>|直接放置，建议先预览",
                     "scene reset <名称>|清除绑定，保留建筑","scene remove <名称>|移除场景，等待存盘");

@@ -35,7 +35,24 @@ final class RoleRuntime {
     private long nextBatch;
     private record Drop(RoomDrop entity,UUID token,long expires,Set<UUID> glow){}
     private record Shot(UUID owner,Vec3 pos,Vec3 velocity,boolean blade,int age,FlightDisplay display){}
+    private final Map<UUID,String> names;
+    static void title(ServerPlayer p,String title,String subtitle){
+        p.connection.send(new ClientboundSetTitlesAnimationPacket(4,55,10));
+        p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
+        p.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
+    }
+    void reveal(){
+        var result=round.reveal(names);
+        if(result.isEmpty())return;
+        var recipients=new HashSet<>(room.members.keySet());
+        recipients.addAll(room.guests);
+        for(var id:recipients){
+            var p=player(id);
+            if(p!=null)note(p,"本局身份 · "+result);
+        }
+    }
     RoleRuntime(Room room){
+        names=Map.copyOf(room.members);
         this.room=room;round=room.game.roles;world=room.matchLevel;center=Arenas.center(room.slot);
         facilities=new RoomFacilities(this);
         points=new ArrayList<>(room.copy.pickups());Collections.shuffle(points,random);
@@ -44,11 +61,14 @@ final class RoleRuntime {
             var p=Objects.requireNonNull(player(id));
             profiles.put(id,p.getGameProfile());positions.put(id,p.position());
             String names=String.join("、",room.members.keySet().stream().filter(other->round.visible(id,other)&&!other.equals(id)).map(room.members::get).toList());
-            note(p,switch(round.role(id)){
+            String mission=switch(round.role(id)){
                 case CIVILIAN->"平民 · 每十金兑换一把弓";
                 case INVESTIGATOR->"侦探 · 保护平民，避免误伤";
                 case ATTACKER->"杀手 · 清除守方"+(names.isEmpty()?"":" · 同伴 "+names);
-            });
+            };
+            note(p,mission);
+            var parts=mission.split(" · ",2);
+            title(p,parts[0],parts[1]);
         }
     }
     ServerPlayer player(UUID id){
@@ -96,13 +116,17 @@ final class RoleRuntime {
     void attack(ServerPlayer p,int entity){
         if(!held(p)||round.role(p.getUUID())!=ATTACKER)return;
         var eye=p.getEyePosition();
-        var end=clip(p,eye,eye.add(p.getLookAngle().scale(3)));
+        // The attack packet has already selected its target. Never retarget from a later look vector.
         for(var id:positions.keySet()){
             if(!round.alive(id)||id.equals(p.getUUID()))continue;
             var victim=player(id);var proxy=figures.get(id);
             if(victim!=null?victim.getId()!=entity:proxy==null||proxy.down||proxy.entity!=entity)continue;
-            var hit=MatchItems.contact(box(id),eye,end);
-            if(hit.isPresent()&&round.melee(p.getUUID(),id,eye.distanceTo(hit.get())))drawing.remove(p.getUUID());
+            var bounds=box(id);
+            double distance=Math.sqrt(bounds.distanceToSqr(eye));
+            if(distance>3||!p.isWithinEntityInteractionRange(bounds,0))return;
+            Vec3 aim=victim==null?bounds.getCenter():victim.getEyePosition();
+            if(clip(p,eye,aim).distanceToSqr(aim)>1e-8)return;
+            if(round.melee(p.getUUID(),id,distance))drawing.remove(p.getUUID());
             return;
         }
     }
@@ -115,8 +139,7 @@ final class RoleRuntime {
     void release(ServerPlayer p){
         if(!held(p)||round.role(p.getUUID())==ATTACKER)return;
         var at=drawing.remove(p.getUUID());if(at==null)return;
-        double f=Math.min(1,(round.tick-at)/20.0);
-        double power=(f*f+2*f)/3;
+        double power=net.minecraft.world.item.BowItem.getPowerForTime((int)(round.tick-at));
         if(power>=.1)launch(p,false,power*3);
     }
     private void launch(ServerPlayer p,boolean blade,double speed){
@@ -134,9 +157,19 @@ final class RoleRuntime {
             var stop=clip(p,s.pos,end);
             double best=s.pos.distanceToSqr(stop);
             UUID victim=null;
+            if(!s.blade){
+                var area=new AABB(s.pos,stop).inflate(1);
+                var hit=net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(world,p,s.pos,stop,area,
+                    e->e instanceof ServerPlayer other&&player(other.getUUID())==other&&round.alive(other.getUUID())
+                        &&other!=p&&!other.isSpectator(),.3f);
+                if(hit!=null){
+                    best=s.pos.distanceToSqr(hit.getLocation());
+                    victim=hit.getEntity().getUUID();
+                }
+            }
             for(var id:positions.keySet()){
-                if(!round.alive(id)||id.equals(s.owner))continue;
-                var contact=MatchItems.contact(box(id).inflate(.12),s.pos,stop);
+                if(!round.alive(id)||id.equals(s.owner)||!s.blade&&player(id)!=null)continue;
+                var contact=MatchItems.contact(box(id).inflate(s.blade?.12:.3),s.pos,stop);
                 if(contact.isPresent()&&s.pos.distanceToSqr(contact.get())<best){
                     victim=id;best=s.pos.distanceToSqr(contact.get());
                 }

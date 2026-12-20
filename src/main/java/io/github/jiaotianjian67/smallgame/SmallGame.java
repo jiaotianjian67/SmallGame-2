@@ -1328,6 +1328,7 @@ final class Platform {
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall,boolean transferring){
         if(r.game!=null&&!r.building&&r.returnAt==0&&r.members.containsKey(id))
             saveResults(r,List.of(new Career.Entry(id,r.members.get(id),"退出",r.playTicks.getOrDefault(id,0L),"提前离场")));
+        if(r.rolePlan!=null&&r.game==null&&p!=null)p.sendOverlayMessage(Component.empty());
         if(r.roleRuntime!=null&&p!=null)r.roleRuntime.detach(p);
         if(r.search!=null&&p!=null)r.search.detach(p);
         if(r.guests.contains(id)&&r.projection!=null)r.projection.detach(id);
@@ -1532,6 +1533,10 @@ final class Platform {
         for(var e:Map.copyOf(r.offline).entrySet())if(now>=e.getValue())remove(r,e.getKey(),null);
         if(r.members.isEmpty()){finish(r,false);return;}
         if(r.game==null){
+            if(r.rolePlan!=null&&now%20==0)for(var id:r.members.keySet()){
+                var p=player(id);
+                if(p!=null&&!r.offline.containsKey(id))p.sendOverlayMessage(Component.literal(roleHistory.estimate(r,id)));
+            }
             if(r.countdown!=0&&!clearing.contains(r.key)){
                 if(r.rolePlan!=null){
                     var before=r.ballot;
@@ -1555,6 +1560,10 @@ final class Platform {
                     var p=Objects.requireNonNull(player(id));
                     session(p).report=null;
                     close(p);
+                    if(r.copy!=null){
+                        p.sendOverlayMessage(Component.empty());
+                        RoleRuntime.title(p,r.copy.entry().card().title(),"本局地图 · "+r.modeLabel());
+                    }
                 }
                 SmallGame.LOG.info("Construction {} tick={} columns={} countdownEnd={}",r.key,now,r.game.board().cells().size(),r.countdown);
                 terrain.addLast(r);update(r);
@@ -1669,6 +1678,7 @@ final class Platform {
             }
         }
         if(r.game.done()){
+            if(r.roleRuntime!=null)r.roleRuntime.reveal();
             endAudience(r);
             closeTargets(r);
             r.returnAt=now+(r.rolePlan==null?SpectatorView.SETTLEMENT:r.rolePlan.clock().result());

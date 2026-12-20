@@ -54,6 +54,9 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
     private static MatchReport individual(Room r,UUID id,long now){
         var game=r.game;
         if(game.roles!=null){
+            if(game.roles.outcome==RoleRound.Outcome.OPEN)
+                return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
+                    "提前离场","退出",game.score(id)/20.0+" 秒","本局仍在进行",Result.LOSS,List.of());
             boolean win=game.roles.won(id);
             boolean draw=game.roles.outcome==RoleRound.Outcome.DRAW;
             String outcome=draw?"无人获胜":game.roles.outcome==RoleRound.Outcome.ATTACKERS?"杀手获胜":"守方获胜";

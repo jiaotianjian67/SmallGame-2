@@ -71,7 +71,9 @@ public final class RoleRoundCheck {
             r.begin(4500);assert r.guide();
             r.begin(5100);
             for(var id:ids)if(r.alive(id))r.hazard(id);
+            assert r.reveal(Map.of()).isEmpty();
             r.settle();assert r.outcome==RoleRound.Outcome.DRAW;
+            assert r.reveal(Map.of(civ,"接任",d,"原侦探")).contains("原侦探")&&r.reveal(Map.of(civ,"接任")).contains("接任");
             var next=new RoleRound(plan,mode,ids,random,Map.of());
             next.begin(300);
             var officer=ids.stream().filter(id->next.role(id)==INVESTIGATOR).findFirst().orElseThrow();

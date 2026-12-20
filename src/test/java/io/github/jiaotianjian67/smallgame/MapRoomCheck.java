@@ -25,6 +25,30 @@ public final class MapRoomCheck {
             action.a=lift 9 0 10
             """;
         for(int i=0;i<24;i++)text+="spawn."+i+"="+i%8+" 0 "+i/8+"\n";
+        {
+        var root=Files.createTempDirectory("map-edit");
+        var file=Files.createDirectories(root.resolve("maps")).resolve("a.properties");
+        Files.writeString(file,text);
+        var library=new MapLibrary(root);
+        var templates=Map.of("house",new Scenes.Model(0,0,model,""));
+        var old=library.scan(templates).copies().get("a");
+        assert old!=null&&library.listStarts("a").lines().count()==24;
+        for(String invalid:List.of("1 0 0","13 0 0","0 1 0","-","32768 0 0")){
+            try{library.edit(("scene map a spawn.0 "+invalid).split(" "));throw new AssertionError(invalid);}
+            catch(java.io.IOException expected){assert Files.readString(file).equals(text);}
+        }
+        var local=new net.minecraft.core.BlockPos(4,0,7);
+        for(int angle:new int[]{0,90,180,270})for(int slot=1;slot<=4;slot++){
+            var props=new Properties();props.setProperty("offset","-10 3 6");props.setProperty("rotation",""+angle);
+            var center=Arenas.center(slot);
+            var at=local.rotate(SceneDraft.rotation(angle)).offset(-10,3,6).offset(center);
+            assert MapLibrary.local(at,center,props).equals(local);
+        }
+        var center=Arenas.center(3);
+        library.edit("scene map a spawn.0 here".split(" "),templates,center.offset(-7,0,4),center);
+        assert library.listStarts("a").contains("spawn.0 = 4 0 7");
+        assert !old.starts().equals(library.scan(templates).copies().get("a").starts());
+        }
         var a=MapLibrary.compile("a",text,model);
         var b=MapLibrary.compile("b",text,model);
         assert a.starts().size()==24&&a.spectator().getX()==-11&&a.devices().size()==1;

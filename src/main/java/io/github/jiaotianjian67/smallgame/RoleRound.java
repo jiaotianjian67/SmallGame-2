@@ -16,6 +16,7 @@ final class RoleRound {
     static final Weight DEFAULT=new Weight(1,1);
     private static final class Seat {
         Role role;
+        boolean inherited;
         int gold;
         boolean bow,dead,left;
         long melee,throwAt,shoot,charge=-1;
@@ -86,7 +87,20 @@ final class RoleRound {
         if(outcome!=Outcome.OPEN||!alive(id)||role(id)!=Role.CIVILIAN||!tokens.remove(token))return false;
         Seat s=roster.get(id);
         if(s.bow){s.bow=false;s.gold+=10;}
-        s.role=Role.INVESTIGATOR;return true;
+        s.role=Role.INVESTIGATOR;s.inherited=true;return true;
+    }
+    String reveal(Map<UUID,String> names){
+        if(outcome==Outcome.OPEN)return "";
+        var groups=new StringJoiner(" · ");
+        for(String label:List.of("杀手","侦探","继承者")){
+            var list=new StringJoiner("、");
+            roster.forEach((id,s)->{
+                String kind=s.inherited?"继承者":s.role==Role.ATTACKER?"杀手":s.role==Role.INVESTIGATOR?"侦探":"";
+                if(kind.equals(label))list.add(names.getOrDefault(id,"已离场"));
+            });
+            groups.add(label+" "+(list.length()==0?"无":list));
+        }
+        return groups.toString();
     }
     boolean melee(UUID from,UUID to,double distance){
         if(!active()||!alive(from)||!alive(to)||role(from)!=Role.ATTACKER||role(to)==Role.ATTACKER
