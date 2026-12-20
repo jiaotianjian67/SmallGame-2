@@ -21,6 +21,7 @@ final class HubGates {
             Social.require(game.matches("[a-z0-9_-]{1,40}")&&Set.of("npc","villager","snow","item","block","rank").contains(kind)
                 &&Float.isFinite(yaw)&&Math.abs((long)x)<30000000&&Math.abs((long)z)<30000000&&y>=-64&&y<320,"入口配置无效");
         }
+        boolean direct(){return kind.equals("npc");}
         BlockPos pos(){return new BlockPos(x,y,z);}
         Vec3 at(){return new Vec3(x+.5,y+(kind.equals("block")?1:0),z+.5);}
         String line(){return game+" "+kind+" "+x+" "+y+" "+z+" "+yaw;}
@@ -151,7 +152,7 @@ final class HubGates {
             online+=r.members.size()-r.offline.size()+r.guests.size();
             if(r.game!=null)matches++;
         }
-        return "§b"+app.catalog.get(g.game).name()+"\n§f在线 "+online+" 人 · "+matches+" 间比赛中\n§e右键查看";
+        return "§b"+app.catalog.get(g.game).name()+"\n§f在线 "+online+" 人 · "+matches+" 间比赛中\n§e"+(g.direct()?"右键进入大厅":"右键查看");
     }
     void tick(Platform app,ServerPlayer p,long now){
         if(gates.isEmpty())return;
@@ -170,19 +171,19 @@ final class HubGates {
             nearby.add(p.getUUID());model.checked=now;model.show(p,title);
         }
     }
-    String click(ServerPlayer p,int entity,BlockPos block){
+    Gate click(ServerPlayer p,int entity,BlockPos block){
         for(var model:models.values()){
             var g=model.gate;
             if(model.shown.get(p.getUUID())!=p||g.kind.equals("rank"))continue;
             if(block!=null){
                 if(!g.kind.equals("block")||!g.pos().equals(block))continue;
                 var hit=p.pick(4.5,1,false);
-                if(hit instanceof BlockHitResult b&&hit.getType()==HitResult.Type.BLOCK&&b.getBlockPos().equals(block))return g.game;
+                if(hit instanceof BlockHitResult b&&hit.getType()==HitResult.Type.BLOCK&&b.getBlockPos().equals(block))return g;
             }else if(model.parts.stream().anyMatch(e->e.getId()==entity)){
                 var eye=p.getEyePosition();var end=eye.add(p.getLookAngle().scale(4.5));
                 var box=new AABB(g.pos()).expandTowards(0,1,0);
                 var hit=box.clip(eye,end);
-                if(hit.isPresent()&&p.level().clip(new ClipContext(eye,hit.get(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS)return g.game;
+                if(hit.isPresent()&&p.level().clip(new ClipContext(eye,hit.get(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS)return g;
             }
         }
         return null;

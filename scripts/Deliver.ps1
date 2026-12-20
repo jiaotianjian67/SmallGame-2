@@ -135,6 +135,19 @@ if(Test-Path -LiteralPath '.local/winter28'){
         if((Digest $inputs[$key]) -ne $expected[$key]){throw "雪城原件不符 $file"}
     }
     $meta=@{'world/smallgame/dimensions.properties'=("capacity=32"+[char]10);'更新说明.md'=$extra['更新说明.md'];'world/smallgame/winter-hub.enabled'='';'world/smallgame/hub.properties'=$spawn}
+    if($manifest.ContainsKey('hub-entrances.txt')){
+        $gates=@{}
+        $spots=@{}
+        foreach($line in Get-Content "$dir/hub-entrances.txt"){
+            if($line -cnotmatch '^([a-z0-9_-]+) npc (-?\d+) (-?\d+) (-?\d+) (-?\d+)$'){throw '入口格式错误'}
+            $id=$Matches[1]
+            $pos=@($Matches[2],$Matches[3],$Matches[4]) -join ','
+            if(!$ids.ContainsKey($id) -or $gates.ContainsKey($id) -or $spots.ContainsKey($pos)){throw "入口无效或重叠 $id"}
+            $gates[$id]=1
+            $spots[$pos]=1
+        }
+        $meta['world/smallgame/hub-entrances.txt']=[IO.File]::ReadAllText("$dir/hub-entrances.txt")
+    }
     foreach($key in $meta.Keys){
         $expected[$key]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($meta[$key])))
     }

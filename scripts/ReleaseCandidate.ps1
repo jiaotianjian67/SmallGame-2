@@ -46,6 +46,7 @@ if((git rev-parse HEAD) -ne $head -or (git status --porcelain -- src build.gradl
 if(!$existing){
     Copy-Item -LiteralPath "build/libs/$jar" -Destination $stage
     foreach($file in '安装与回退.md','验证记录.md','指令树.md'){Copy-Item -LiteralPath "$Evidence/$file" -Destination $stage}
+    Copy-Item -LiteralPath "$PSScriptRoot/winter-entrances.txt" -Destination "$stage/hub-entrances.txt"
     Get-ChildItem -LiteralPath $stage -File|Sort-Object Name|ForEach-Object {
         "$((Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"
     }|Set-Content "$stage/SHA256SUMS.txt" -Encoding utf8NoBOM

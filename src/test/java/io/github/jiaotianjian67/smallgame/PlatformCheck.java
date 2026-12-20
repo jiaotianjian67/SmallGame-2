@@ -44,6 +44,7 @@ public final class PlatformCheck {
         for(var kind:List.of("npc","villager","snow","item","block","rank")){
             var gate=new HubGates.Gate("example",kind,-20,-45,120,270f);
             assert HubGates.Gate.parse(gate.line()).equals(gate);
+            assert gate.direct()==kind.equals("npc");
         }
         for(var bad:List.of("a npc 1 1 1 NaN","a npc 1 999 1 0","a bad 1 1 1 0","a npc")){
             try{HubGates.Gate.parse(bad);throw new AssertionError();}catch(IllegalStateException expected){}

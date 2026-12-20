@@ -1,6 +1,6 @@
 #requires -Version 7.2
 # 由 Deliver.ps1 传入已检查的候选。仅限本机原服，保留全部在用 ZIP。
-param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.[123]\.0-rc\.[0-9]+$')][string]$FromVersion,[switch]$ExpandTo32)
+param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.[123]\.0-rc\.[0-9]+$')][string]$FromVersion,[switch]$ExpandTo32,[switch]$InstallEntrances)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $root=(Resolve-Path '.local/server').Path
@@ -38,6 +38,11 @@ function Update-Desktop {
     "增强端仅替换 SmallGame，备份 $backup"
 }
 if(!$target -or (File-Hash $Jar) -ne $target){throw '候选摘要不符'}
+$entrances="$root/world/smallgame/hub-entrances.txt"
+$layout="dist/$Version/hub-entrances.txt"
+if($InstallEntrances -and ((Test-Path $entrances) -or !$Hashes['hub-entrances.txt'] -or (File-Hash $layout) -ne $Hashes['hub-entrances.txt'])){
+    throw '已有入口或预设未核验，保留原配置'
+}
 $properties=Get-Content "$root/server.properties" -Raw
 foreach($setting in 'server-ip=127.0.0.1','server-port=25585','level-name=world'){
     if($properties -notmatch ('(?m)^'+[regex]::Escape($setting)+'\s*$')){throw '原服配置不符'}
@@ -117,6 +122,10 @@ Assert-Packs
 if($ExpandTo32){
     if((File-Hash $config) -ne (File-Hash "$backup/world/smallgame/dimensions.properties")){throw '维度配置发生变化'}
     [IO.File]::WriteAllText($config,"capacity=32"+[char]10)
+}
+if($InstallEntrances){
+    [IO.File]::Copy($layout,$entrances,$false)
+    if((File-Hash $entrances) -ne $nextHashes['hub-entrances.txt']){throw '入口摘要不一致'}
 }
 [IO.File]::Move("$root/mods/smallgame.stage",$serverJar,$true)
 $process=Start-Process -FilePath $node -ArgumentList @('.local/fixed14.mjs',$next) -WindowStyle Hidden -PassThru

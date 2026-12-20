@@ -680,9 +680,15 @@ final class Platform {
     }
     boolean gate(ServerPlayer p,int entity,BlockPos pos){
         if(!arenas.hub.contains(p.level())||arenas.hub.editing(p)||seats.containsKey(p.getUUID()))return false;
-        String game=gates.click(p,entity,pos);
-        if(game==null||!catalog.containsKey(game))return false;
-        session(p).detail=game;open(p,"detail");return true;
+        var gate=gates.click(p,entity,pos);
+        if(gate==null||!catalog.containsKey(gate.game()))return false;
+        if(gate.direct()){
+            try{visitHall(p,gate.game(),null);}
+            catch(IllegalStateException|IllegalArgumentException ex){tell(p,ex.getMessage());}
+        }else{
+            session(p).detail=gate.game();open(p,"detail");
+        }
+        return true;
     }
     private void hostCommand(ServerPlayer p,String[] a){
         var id=p.getUUID();var r=seats.get(id);
