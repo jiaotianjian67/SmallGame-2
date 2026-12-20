@@ -942,6 +942,13 @@ public final class Arenas {
         return field.advance(budget,elapsed);
     }
 
+    String copyProgress(String game,int slot){
+        var field=games.get(new Room(game,slot));
+        if(field==null)return "等待建场";
+        int size=field.border.size();
+        return field.scanned<size?Scenes.progress("检查场地",field.scanned,size):Scenes.progress("搭建地图",field.written,size);
+    }
+
     boolean tripleCost(String game,int slot){
         var field=games.get(new Room(game,slot));
         return field!=null&&field.build!=null&&field.columnCost()==3;

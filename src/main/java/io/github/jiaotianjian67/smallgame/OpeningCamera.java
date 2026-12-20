@@ -29,12 +29,14 @@ final class OpeningCamera {
     private final Map<ServerPlayer,Vec3> spawns=new HashMap<>();
     private final Map<ServerPlayer,Abilities.Packed> abilities=new HashMap<>();
     private boolean hover;
+    private final boolean local;
     boolean hovering(){return hover;}
     private final Display.BlockDisplay anchor;
     private final long start,end;
     private final List<ServerPlayer> viewers;
 
     OpeningCamera(Room r,List<ServerPlayer> players,long start){
+        local=r.copy!=null&&r.copy.large();
         this.start=start;
         this.end=start+ORBIT+HOLD;
         viewers=List.copyOf(players);
@@ -59,6 +61,8 @@ final class OpeningCamera {
         }
         // Refresh existing tracking pairs too: spectators normally see each other's heads.
         for(var p:viewers)p.level().getChunkSource().move(p);
+        // Large maps can place the shared orbit hundreds of blocks outside a viewer's loaded chunks.
+        if(local)return;
         var spawn=new ClientboundAddEntityPacket(anchor.getId(),anchor.getUUID(),anchor.getX(),anchor.getY(),anchor.getZ(),
             anchor.getXRot(),anchor.getYRot(),anchor.getType(),0,Vec3.ZERO,anchor.getYRot());
         var data=new ClientboundSetEntityDataPacket(anchor.getId(),Objects.requireNonNull(anchor.getEntityData().getNonDefaultValues()));
@@ -73,6 +77,7 @@ final class OpeningCamera {
         if(now>=end)return true;
         long elapsed=now-start;
         if(elapsed<ORBIT){
+            if(local)return false;
             // Continuously feed the display interpolator. Lead by its two ticks of lag.
             position(r,(elapsed+2.0)/ORBIT);
             var packet=ClientboundEntityPositionSyncPacket.of(anchor);
@@ -92,7 +97,7 @@ final class OpeningCamera {
                 held.flying=true;
                 held.setFlyingSpeed(0);
                 p.onUpdateAbilities();
-                if(!p.teleportTo(r.matchLevel,at.x,at.y+LIFT,at.z,Set.of(),yaw,42,false))
+                if(!p.teleportTo(r.matchLevel,at.x,at.y+(local?0:LIFT),at.z,Set.of(),yaw,42,false))
                     throw new IllegalStateException("悬停传送失败");
                 p.setDeltaMovement(Vec3.ZERO);
                 p.resetFallDistance();
@@ -117,12 +122,12 @@ final class OpeningCamera {
             p.onUpdateAbilities();
             // Discard queued hover movement until the client acknowledges its release position.
             var at=spawns.get(p);
-            Arenas.teleport(p,p.level(),at.x,at.y+LIFT,at.z,p.getYRot(),p.getXRot());
+            Arenas.teleport(p,p.level(),at.x,at.y+(local?0:LIFT),at.z,p.getYRot(),p.getXRot());
         }
         for(var p:viewers)p.level().getChunkSource().move(p);
     }
     void detach(ServerPlayer p){
-        if(p==null||p.hasDisconnected()||hover)return;
+        if(local||p==null||p.hasDisconnected()||hover)return;
         p.connection.send(new ClientboundSetCameraPacket(p));
         p.connection.send(new ClientboundRemoveEntitiesPacket(anchor.getId()));
     }

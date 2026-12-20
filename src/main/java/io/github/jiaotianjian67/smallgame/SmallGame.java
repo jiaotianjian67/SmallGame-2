@@ -1576,6 +1576,7 @@ final class Platform {
                     close(p);
                     if(r.copy!=null){
                         p.sendOverlayMessage(Component.empty());
+                        if(r.copy.large())continue;
                         var card=r.copy.entry().card();
                         var pursuit=r.rolePlan.pursuit();
                         RoleRuntime.title(p,pursuit.title(card),pursuit.sourceTitles().containsKey(card.id())
@@ -1822,6 +1823,13 @@ final class Platform {
                 r.sceneReady=true;
                 SmallGame.LOG.info("SceneReady {} tick={}",r.key,now);
             }
+            if(!r.sceneReady&&r.copy!=null&&r.copy.large()&&now%40==0){
+                String progress=arenas.copyProgress(r.pack.id(),r.slot);
+                for(var id:r.members.keySet()){
+                    var player=player(id);
+                    if(player!=null)player.sendOverlayMessage(Component.literal(progress));
+                }
+            }
             if(!r.sceneReady||now<r.countdown){
                 terrain.addLast(r);return;
             }
@@ -1834,6 +1842,10 @@ final class Platform {
             r.countdown=now+OpeningCamera.ORBIT+OpeningCamera.HOLD;
             r.opening=new OpeningCamera(r,players,now);
             r.opening.attach();
+            if(r.copy!=null&&r.copy.large()){
+                var card=r.copy.entry().card();
+                for(var p:players)RoleRuntime.title(p,r.rolePlan.pursuit().title(card),r.modeLabel());
+            }
             SmallGame.LOG.info("Preview {} {} tick={} startAt={}",r.key,r.match,now,r.countdown);
         }catch(Exception e){
             if(r.finished){blocked.add(r.key);SmallGame.LOG.error("Quarantine "+r.key,e);}
