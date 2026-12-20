@@ -226,6 +226,8 @@ final class Vanilla {
             case "back"->45;
             case "leave"->53;
             case "refresh"->52;
+            case "host teams 2","host teams 3","host teams 4","host teams off"->12;
+            case "host practice on","host practice off"->14;
             case "pvp on","pvp off"->PVP_SLOT;
             default->action.startsWith("species ")?SPECIES_SLOT:MODE_SLOT;
         };

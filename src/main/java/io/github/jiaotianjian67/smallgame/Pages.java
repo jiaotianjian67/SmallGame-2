@@ -391,6 +391,13 @@ final class Pages {
             if(id.equals(r.leader())&&!r.fixedSeats())
                 buttons.add(b("当前人数","limits "+r.minimum()+" "+r.maximum(),"paper"));
         }
+        if(id.equals(r.leader())&&r.countdown==0&&!r.building&&r.game==null&&!r.finished){
+            int nextCount=r.nextTeamCount();
+            if(nextCount>=0)buttons.add(b("分队 · "+(r.teamCount==0?"关":r.teamCount+" 队")+" → "+(nextCount==0?"关":nextCount+" 队"),
+                "host teams "+(nextCount==0?"off":nextCount),"blue_banner"));
+            buttons.add(b(r.practice?"关闭练习 · 恢复战绩":"开启练习 · 不计战绩",
+                "host practice "+(r.practice?"off":"on"),"target"));
+        }
         var profile=r.nextProfile();
         if(profile!=null&&id.equals(r.leader()))
             buttons.add(b("目标 · "+r.profile().label()+" → "+profile.label(),"species "+profile.id(),"name_tag"));

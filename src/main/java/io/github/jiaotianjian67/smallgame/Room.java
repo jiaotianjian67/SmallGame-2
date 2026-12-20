@@ -145,6 +145,10 @@ final class Room {
             &&!targetRules.has("search")&&(selected==null||selected.ownership()==null)?1:baseMinimum();
         return Math.max(teamCount,floor);
     }
+    int nextTeamCount(){
+        if(!customTeams(selected)||maximum()<2)return -1;
+        return teamCount==0?2:teamCount>=Math.min(4,maximum())?0:teamCount+1;
+    }
     void format(UUID id,int count,boolean training){
         requireHost(id);
         Social.require(count==0||count>=2&&count<=4&&count<=maximum()&&customTeams(selected),

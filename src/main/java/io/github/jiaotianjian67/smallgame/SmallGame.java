@@ -955,6 +955,11 @@ final class Platform {
             if(Lobby.socialPage(s.page))open(p,seats.containsKey(p.getUUID())&&op.startsWith("quick")?"room":"social");
             return;
         }
+        if(action.matches("host (teams (2|3|4|off)|practice (on|off))")){
+            Social.require(session(p).page.equals("room"),"请重新打开房间面板");
+            hostCommand(p,action.split(" "));
+            return;
+        }
         if(action.equals("refresh")){session(p).invalidate();render(p);return;}
         if(action.equals("leave")&&seats.containsKey(p.getUUID())&&!seats.get(p.getUUID()).guests.contains(p.getUUID()))confirm(p,action);
         else act(p,action);

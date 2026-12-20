@@ -102,6 +102,11 @@ class ReadyMatrix {
       assert Frames.encode(snapshot,side,false)==null;
       var compact=new ArrayList<Field>();var actions=new ArrayList<Button>();
       Pages.preparation(r,leader,compact,actions,false);
+      var host=actions.stream().filter(b->b.action().startsWith("host ")).toList();
+      assert host.equals(buttons.stream().filter(b->b.action().startsWith("host ")).toList());
+      assert host.stream().filter(b->b.action().equals("host practice on")).count()==(yes?0:1);
+      assert host.size()<=(yes?0:2);
+      actions.removeAll(host);
       if(yes)prior=List.copyOf(actions);else assert prior.equals(actions);
       assert compact.size()==size+1;
       String seconds=java.math.BigDecimal.valueOf(pack.soloTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString();
@@ -127,6 +132,10 @@ class ReadyMatrix {
       assert actions.removeIf(b->b.action().startsWith("limits "))==!r.fixedSeats();
       assert actions.size()<=5;
       var slots=new HashSet<>(List.of(45,48,50,51));
+      for(var b:host){
+       int slot=Vanilla.preparationSlot(b.action());
+       assert slot==(b.action().equals("host practice on")?14:12)&&slots.add(slot);
+      }
       for(var action:actions)assert slots.add(Vanilla.preparationSlot(action.action()));
       assert slots.contains(52);
       assert slots.contains(46)==(option!=null);
@@ -166,6 +175,16 @@ class ReadyMatrix {
      continue;
     }
     room.format(lead,count,true);
+    for(boolean enhanced:new boolean[]{false,true}){
+     var options=new ArrayList<Api.Button>();
+     Pages.preparation(room,lead,new ArrayList<>(),options,enhanced);
+     assert options.stream().anyMatch(b->b.action().equals("host practice off"));
+     int next=count==0?2:count>=Math.min(4,room.maximum())?0:count+1;
+     assert options.stream().anyMatch(b->b.action().equals("host teams "+(next==0?"off":next)))==!hidden;
+     options.clear();
+     Pages.preparation(room,new UUID(5,2),new ArrayList<>(),options,enhanced);
+     assert options.stream().noneMatch(b->b.action().startsWith("host "));
+    }
     room.privacy(lead,true);
     assert !room.permits(guest,1,true);
     room.invite(lead,guest,10);
@@ -174,6 +193,12 @@ class ReadyMatrix {
     room.audience=true;room.late=false;assert !room.permits(guest,100,true);
     room.late=true;
     for(var id:room.members.keySet())room.ready(id,true,2);
+    for(boolean enhanced:new boolean[]{false,true}){
+     var locked=new ArrayList<Api.Button>();
+     Pages.preparation(room,lead,new ArrayList<>(),locked,enhanced);
+     assert locked.stream().noneMatch(b->b.action().startsWith("host "));
+    }
+    try{room.format(lead,0,false);throw new AssertionError("locked");}catch(IllegalStateException expected){}
     room.begin(room.countdown);
     room.admitGuest(guest);
     assert room.resumeWatch(guest)&&!room.permits(guest,1220,true);
