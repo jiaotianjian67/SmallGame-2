@@ -121,12 +121,14 @@ final class RoleRound {
         }
         return groups.toString();
     }
-    boolean melee(UUID from,UUID to,double distance){
+    boolean melee(UUID from,UUID to,double distance){return melee(from,to,distance,20);}
+    boolean melee(UUID from,UUID to,double distance,int delay){
+        if(delay<1||delay>200)return false;
         if(!active()||!alive(from)||!alive(to)||role(from)!=Role.ATTACKER||role(to)==Role.ATTACKER
             ||flying.contains(from)||!(distance>=0&&distance<=3))return false;
         var s=roster.get(from);
         if(s.melee>tick)return false;
-        s.melee=tick+20;s.charge=-1;hits.add(to);return true;
+        s.melee=tick+delay;s.charge=-1;hits.add(to);return true;
     }
     boolean charge(UUID id){
         if(!active()||!alive(id)||role(id)!=Role.ATTACKER||flying.contains(id))return false;

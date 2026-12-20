@@ -153,7 +153,13 @@ final class SpectatorView {
             return true;
         }
         var here=p.position();
-        var bounded=constrain(r.game.board(),r.slot,here);
+        Vec3 bounded;
+        if(r.copy!=null&&r.copy.large()){
+            var base=r.mapOrigin();
+            var at=new Vec3(Math.clamp(here.x,base.getX()-384,base.getX()+384),Math.clamp(here.y,-32,318),
+                Math.clamp(here.z,base.getZ()-384,base.getZ()+384));
+            bounded=at.equals(here)?here:at;
+        }else bounded=constrain(r.game.board(),r.slot,here);
         if(p.level()!=r.matchLevel||bounded!=here)move(p,r,bounded,p.getYRot(),p.getXRot());
         return false;
     }

@@ -30,7 +30,7 @@ final class Room {
         if(rolePlan==null)return true;
         String mode=selected.id();
         if(ballot==null||!members.keySet().equals(voters)||!mode.equals(votingMode)){
-            var candidates=maps.copies().values().stream().filter(c->c.entry().pool().equals(rolePlan.maps().pool())).toList();
+            var candidates=maps.copies().values().stream().filter(c->c.entry().pool().equals(rolePlan.maps().pool())&&c.large()==(rolePlan.field()!=null)).toList();
             var locked=candidates.stream().filter(MapLibrary.Copy::locked).toList();
             if(locked.size()>1)throw new IllegalArgumentException("地图池存在多个锁定项");
             ballot=new MapVote(rolePlan.maps(),candidates.stream().map(MapLibrary.Copy::entry).toList(),members.keySet(),

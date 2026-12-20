@@ -16,12 +16,14 @@ final class MapWater {
     static String read(Path dir,String id)throws IOException{
         var path=dir.resolve(id+".water");
         if(Files.notExists(path,LinkOption.NOFOLLOW_LINKS))return "";
-        if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>196608)
+        if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>1572864)
             throw new IOException("水域文件超限或非普通文件");
         return Files.readString(path);
     }
     static SceneBlocks merge(SceneBlocks base,String text,Rotation rotation,BlockPos offset,
-                             MapMarkers markers,Collection<BlockPos> drops)throws IOException{
+                             MapMarkers markers,Collection<BlockPos> drops,boolean large)throws IOException{
+        check(text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=(large?1572864:196608),"水域文件超限");
+        int radius=large?384:126;
         if(text.isBlank())return base;
         var extra=new LinkedHashMap<BlockPos,Integer>();
         var protectedCells=new HashSet<BlockPos>();
@@ -34,10 +36,10 @@ final class MapWater {
             var raw=MapLibrary.pos(v,0);
             var q=raw.rotate(rotation).offset(offset);
             int level=Integer.parseInt(v[3]);
-            check(raw.distSqr(BlockPos.ZERO)<=3.0*32768*32768&&Math.abs((long)q.getX())<=126
-                &&Math.abs((long)q.getZ())<=126&&q.getY()>=-120&&q.getY()<=145&&level>=0&&level<=15,"水格越界");
+            check(raw.distSqr(BlockPos.ZERO)<=3.0*32768*32768&&Math.abs((long)q.getX())<=radius
+                &&Math.abs((long)q.getZ())<=radius&&q.getY()>=(large?-190:-120)&&q.getY()<=(large?154:145)&&level>=0&&level<=15,"水格越界");
             check(!base.containsKey(q)&&!protectedCells.contains(q)&&extra.putIfAbsent(q,level)==null,"水格与地图或点位冲突");
-            check(extra.size()<=8192&&base.size()+extra.size()<=65536,"水格或副本超限");
+            check(extra.size()<=(large?65536:8192)&&base.size()+extra.size()<=(large?1900000:65536),"水格或副本超限");
         }
         var builder=new SceneBlocks.Builder(base.size()+extra.size());
         for(var e:base.entrySet()){

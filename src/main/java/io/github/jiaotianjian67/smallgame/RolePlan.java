@@ -5,7 +5,14 @@ import com.google.gson.*;
 import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** Bounded contract for hidden factions on administrator-provided maps. */
-record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops drops,String waterDeath,boolean blockUse,Pursuit pursuit) {
+record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops drops,String waterDeath,boolean blockUse,Pursuit pursuit,Field field) {
+    record Field(int interval,int chance,boolean swordSpeed){
+        static Field read(JsonObject o){
+            keys(o,"interval chance swordSpeed");
+            check(o.get("swordSpeed") instanceof JsonPrimitive flag&&flag.isBoolean(),"swordSpeed 须为布尔值");
+            return new Field(exact(o,"interval",100,2400),exact(o,"chance",1,100),o.get("swordSpeed").getAsBoolean());
+        }
+    }
     record Pursuit(int swordDelay,int compassTicks,int bladeCost,Map<String,String> sourceTitles){
         static Pursuit read(JsonObject o,Clock clock){
             keys(o,"swordDelay compassTicks bladeCost sourceTitles");
@@ -40,7 +47,7 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops d
         keys(arena,"mapPool");
         var policy=MapVote.Policy.parse(arena.getAsJsonObject("mapPool"));
         var rules=data.getAsJsonObject("rules");
-        keys(rules,"modes roundTicks groundDrops environment pursuit");
+        keys(rules,"modes roundTicks groundDrops environment pursuit field");
         String waterDeath="";
         boolean blockUse=true;
         if(rules.has("environment")){
@@ -87,6 +94,7 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops d
         check(!bands.isEmpty(),"缺少掉落档位");
         return new RolePlan(policy,Map.copyOf(modes),clock,new Drops(exact(g,"interval",20,1200),
             exact(g,"pointCooldown",0,1200),exact(g,"lifetime",20,6000),exact(g,"spacing",1,32),List.copyOf(bands)),waterDeath,blockUse,
-            rules.has("pursuit")?Pursuit.read(rules.getAsJsonObject("pursuit"),clock):new Pursuit(0,0,0,Map.of()));
+            rules.has("pursuit")?Pursuit.read(rules.getAsJsonObject("pursuit"),clock):new Pursuit(0,0,0,Map.of()),
+            rules.has("field")?Field.read(rules.getAsJsonObject("field")):null);
     }
 }

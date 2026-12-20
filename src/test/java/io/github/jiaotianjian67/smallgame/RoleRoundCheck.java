@@ -85,6 +85,9 @@ public final class RoleRoundCheck {
             assert r.charge(a)&&!r.launch(a)&&r.gold(a)==10;
             r.begin(220);assert r.launch(a)&&r.gold(a)==0&&!r.launch(a);
             r.impact(a,null);r.begin(380);assert !r.charge(a);
+            assert r.melee(a,first,3,13);
+            r.begin(392);assert !r.melee(a,second,2,13);
+            r.begin(393);assert r.melee(a,second,2,13);
             r.begin(7199);assert !r.tracking(a);
             r.begin(7200);assert r.tracking(a)&&!r.tracking(first);
             assert r.nearest(a,i->r.role(i)==ATTACKER?0:i.equals(first)?1:4).equals(first);

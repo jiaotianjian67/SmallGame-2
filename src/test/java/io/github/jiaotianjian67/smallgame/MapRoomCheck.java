@@ -33,6 +33,43 @@ public final class MapRoomCheck {
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
             builder.add(x,0,z,builder.id(Blocks.STONE.defaultBlockState()));
         var model=new Projection(builder.build(),0);
+        var clock=new GoldClock();
+        var field=new RolePlan.Field(600,50,true);
+        var points=List.of(BlockPos.ZERO,BlockPos.ZERO.east(),BlockPos.ZERO.north());
+        var pending=new HashSet<BlockPos>();
+        var random=new Random(1){
+            int n;
+            public int nextInt(int bound){assert bound==100;return n++%2==0?49:50;}
+        };
+        clock.roll(599,field,points,random,pending,Set.of());assert random.n==0;
+        clock.roll(600,field,points,random,pending,Set.of(points.getFirst()));
+        assert pending.equals(Set.of(points.getLast()))&&random.n==3;
+        clock.roll(600,field,points,random,pending,Set.of());assert random.n==3;
+        clock.roll(1200,field,points,random,pending,Set.of());assert pending.size()==2&&random.n==6;
+        for(var init:net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS
+            .build(net.minecraft.data.registries.VanillaRegistries.createLookup()))init.apply();
+        var speed=net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED;
+        var mods=net.minecraft.world.item.Items.IRON_SWORD.components().get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+        assert Math.ceil(20/mods.compute(speed,4,net.minecraft.world.entity.EquipmentSlot.MAINHAND))==13;
+        var dir6=Files.createTempDirectory("large-copy");
+        var file6=dir6.resolve("test.wal");
+        var log=new CopyJournal(file6);
+        var cells=(SceneBlocks)model.blocks();
+        for(int slot=1;slot<=4;slot++){
+            var center=Arenas.largeCenter(slot);
+            log.before("arena",center,cells,0,100);
+            log.before("arena",center,cells,100,cells.size());
+        }
+        log.close();log.open();
+        for(int slot=1;slot<=4;slot++)for(int i=0;i<cells.size();i++){
+            var cell=log.next();
+            assert cell.at().equals(cells.at(i,Arenas.largeCenter(slot)))&&cell.state()==cells.state(i);
+        }
+        assert log.next()==null;
+        byte[] bytes=Files.readAllBytes(file6);bytes[10]^=1;Files.write(file6,bytes);
+        log.open();
+        try{log.next();throw new AssertionError();}catch(java.io.IOException expected){}
+        log.checkpoint();Files.delete(dir6);
         var odds=new RoleHistory.Odds(30,10);var prior=new RoleHistory.Odds(20,20);
         assert odds.display(prior,0).contains("§a▲20%")&&odds.display(prior,10).contains("§c▼15%");
         assert odds.display(prior,20).contains("§a▲30%")&&odds.display(odds,20).contains("§710%");

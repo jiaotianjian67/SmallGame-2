@@ -23,7 +23,7 @@ function Install-MapAssets($Assets,[string]$Root,[switch]$Apply) {
         }else{$missing+=$asset}
     }
     foreach($water in $Assets|Where-Object Name -Like '*.water'){
-        if(!($Assets.Name -ccontains ($water.Name -creplace '\.water$','.properties')) -or (Get-Item $water.Path).Length -gt 196608){throw '水域缺少点表或文件超限'}
+        if(!($Assets.Name -ccontains ($water.Name -creplace '\.water$','.properties')) -or (Get-Item $water.Path).Length -gt 1572864){throw '水域缺少点表或文件超限'}
     }
     foreach($dir in 'templates','maps'){
         $path=Join-Path $Root "world/smallgame/$dir"

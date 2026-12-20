@@ -19,6 +19,7 @@ final class Scenes {
     private final MapLibrary library;
     MapLibrary.Catalog maps=new MapLibrary.Catalog(Map.of(),Map.of());
     final ArenaJournal journal;
+    final CopyJournal copies;
     final SceneRules rules;
     private final Map<UUID,SceneDraft> drafts=new HashMap<>();
     private static final UUID CONSOLE=new UUID(0,0);
@@ -54,12 +55,13 @@ final class Scenes {
         library=new MapLibrary(root);
         templates=root.resolve("templates");dir=root.resolve("scenes");
         journal=new ArenaJournal(root.resolve("arena.wal"));
+        copies=new CopyJournal(root.resolve("copies.wal"));
         rules=new SceneRules(root);
         startup=CompletableFuture.supplyAsync(()->{
             try{
                 Files.createDirectories(dir);Files.createDirectories(templates);
                 if(Files.isSymbolicLink(dir)||Files.isSymbolicLink(templates))throw new IOException("目录链接");
-                journal.read();rules.read();
+                journal.read();copies.open();rules.read();
                 var result=new ArrayList<SceneStore>();
                 try(var files=Files.list(dir)){
                     int total=0;
@@ -361,7 +363,15 @@ final class Scenes {
         try{rules.forget(name);}catch(IOException e){throw new UncheckedIOException(e);}
     }
     private void recover()throws IOException{
-        if(!recovery.hasNext()){recovery=null;return;}
+        if(!recovery.hasNext()){
+            var cell=copies.next();
+            if(cell==null){recovery=null;return;}
+            var w=world(cell.world());var pos=cell.at();Arenas.check(w,pos);
+            var current=w.getBlockState(pos);
+            if(current==cell.state())Arenas.put(w,pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            else if(!current.isAir())conflicts++;
+            return;
+        }
         var e=recovery.next();recovered++;var cell=e.getKey();var w=world(cell.dimension());
         var pos=BlockPos.of(cell.pos());Arenas.check(w,pos);
         var now=w.getBlockState(pos);
@@ -395,7 +405,7 @@ final class Scenes {
                 rules.validate(arenas,scenes);
                 recovery=journal.entries.entrySet().iterator();started=true;
             }
-            journal.sync();
+            journal.sync();copies.sync();
             long end=System.nanoTime()+2000000;
             for(int i=0;i<4096&&System.nanoTime()<end;i++){
                 if(recovery!=null){recover();continue;}
@@ -416,7 +426,7 @@ final class Scenes {
     void checkpoint(){
         if(locked()||!arenas.idle())return;
         try{
-            journal.checkpoint();
+            journal.checkpoint();copies.checkpoint();
             for(String name:List.copyOf(removing)){
                 Files.deleteIfExists(path(name,true));scenes.remove(name);removing.remove(name);
             }
@@ -424,6 +434,6 @@ final class Scenes {
     }
     void stop(){
         io.shutdown();
-        try{journal.close();}catch(IOException e){SmallGame.LOG.error("场地日志关闭异常",e);}
+        try{copies.close();journal.close();}catch(IOException e){SmallGame.LOG.error("场地日志关闭异常",e);}
     }
 }

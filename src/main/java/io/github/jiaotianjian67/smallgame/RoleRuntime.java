@@ -134,7 +134,15 @@ final class RoleRuntime {
             if(distance>3||!p.isWithinEntityInteractionRange(bounds,0))return;
             Vec3 aim=victim==null?bounds.getCenter():victim.getEyePosition();
             if(clip(p,eye,aim).distanceToSqr(aim)>1e-8)return;
-            if(round.melee(p.getUUID(),id,distance))drawing.remove(p.getUUID());
+            var field=room.rolePlan.field();
+            int delay=20;
+            if(field!=null&&field.swordSpeed()){
+                var speed=net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED;
+                var modifiers=Items.IRON_SWORD.components().get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+                double rate=modifiers.compute(speed,p.getAttributeBaseValue(speed),net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+                delay=(int)Math.ceil(20.0/rate);
+            }
+            if(round.melee(p.getUUID(),id,distance,delay))drawing.remove(p.getUUID());
             return;
         }
     }
@@ -187,7 +195,7 @@ final class RoleRuntime {
             }
             int age=s.age+1;
             if(victim!=null||stop.distanceToSqr(end)>1e-8||age>=(s.blade?24:100)
-                ||!ArenaGeometry.inside(room.game.board(),end.x-center.getX(),end.z-center.getZ())){
+                ||!(room.copy.large()?room.copy.within(end.x-center.getX(),end.z-center.getZ()):ArenaGeometry.inside(room.game.board(),end.x-center.getX(),end.z-center.getZ()))){
                 s.display.clear();round.impact(s.owner,victim);it.remove();
             }else{
                 if(s.blade)s.display.spin(room,end,age);else s.display.move(room,end);
@@ -198,10 +206,29 @@ final class RoleRuntime {
     private void spawn(Vec3 at,UUID token){
         var drop=new RoomDrop(world,at,token==null?Items.GOLD_INGOT:Items.BOW);
         if(!world.addFreshEntity(drop))throw new IllegalStateException("掉落物创建失败");
-        drops.add(new Drop(drop,token,token==null?round.tick+room.rolePlan.drops().lifetime():Long.MAX_VALUE,new HashSet<>()));
+        drops.add(new Drop(drop,token,token==null&&room.rolePlan.field()==null?round.tick+room.rolePlan.drops().lifetime():Long.MAX_VALUE,new HashSet<>()));
+    }
+    private final Set<BlockPos> pendingGold=new HashSet<>();
+    private final Map<BlockPos,RoomDrop> visibleGold=new HashMap<>();
+    private final GoldClock goldClock=new GoldClock();
+    private void gold(RolePlan.Field field){
+        goldClock.roll(round.tick,field,points,random,pendingGold,visibleGold.keySet());
+        if(round.tick%5!=0)return;
+        for(var it=pendingGold.iterator();it.hasNext();){
+            var q=it.next();
+            var floor=center.offset(q);
+            if(!world.hasChunkAt(floor))continue;
+            var at=Vec3.atBottomCenterOf(floor.above()).add(0,.12,0);
+            if(!world.getBlockState(floor).is(net.minecraft.world.level.block.Blocks.GOLD_BLOCK)
+                ||!Arenas.safe(world,floor))continue;
+            spawn(at,null);
+            visibleGold.put(q,drops.getLast().entity);
+            it.remove();
+        }
     }
     private int outstanding;
     private void replenish(){
+        if(room.rolePlan.field()!=null){gold(room.rolePlan.field());return;}
         var rules=room.rolePlan.drops();
         int alive=(int)positions.keySet().stream().filter(round::alive).count();
         if(alive==0||round.tick<round.clock.reveal())return;
@@ -224,7 +251,13 @@ final class RoleRuntime {
     private void pickup(){
         for(var it=drops.iterator();it.hasNext();){
             Drop d=it.next();var item=d.entity;
-            if(round.tick>=d.expires||item.isRemoved()){item.discard();it.remove();continue;}
+            if(round.tick>=d.expires||item.isRemoved()){
+                if(d.token==null&&room.rolePlan.field()!=null){
+                    var q=item.blockPosition().below().subtract(center);
+                    if(visibleGold.remove(q,item))pendingGold.add(q);
+                }
+                item.discard();it.remove();continue;
+            }
             double best=2.25;int ties=0;
             UUID winner=null;
             for(var id:positions.keySet()){
@@ -247,6 +280,7 @@ final class RoleRuntime {
                 if(random.nextInt(++ties)==0)winner=id;
             }
             if(winner!=null&&(d.token==null?round.collect(winner):round.inherit(winner,d.token))){
+                visibleGold.remove(item.blockPosition().below().subtract(center),item);
                 item.discard();it.remove();
                 var p=player(winner);
                 note(p,(d.token==null?"拾取金锭":"已继承侦探弓")+" · 余额 "+round.gold(winner));
@@ -272,7 +306,12 @@ final class RoleRuntime {
                 continue;
             }
             var floor=p.blockPosition().below().subtract(center);
-            if(Math.abs(floor.getX())>126||Math.abs(floor.getZ())>126||floor.getY()<-121
+            var bounds=room.copy.wet().bounds;
+            boolean outside=room.copy.large()?
+                !room.copy.within(floor.getX(),floor.getZ())
+                ||floor.getY()<bounds.low().getY()-2||floor.getY()>bounds.high().getY()+8:
+                Math.abs(floor.getX())>126||Math.abs(floor.getZ())>126||floor.getY()<-121;
+            if(outside
                 ||room.copy.markers().zones().stream().anyMatch(z->z.kind()==MapMarkers.Area.EXCLUDE&&z.contains(floor)))round.hazard(id);
             if(drawing.containsKey(id)){
                 if(!held(p)){drawing.remove(id);round.cancelCharge(id);}

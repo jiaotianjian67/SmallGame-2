@@ -1793,6 +1793,7 @@ final class Platform {
         harvestWrites=0;
         int jobs=terrain.size();
         if(jobs==0||budget<3)return;
+        if(jobs==1&&terrain.getFirst().copy!=null&&terrain.getFirst().copy.large())budget+=3072;
         if(shares.length<jobs)shares=new int[jobs];
         int i=0;
         boolean triple=true;

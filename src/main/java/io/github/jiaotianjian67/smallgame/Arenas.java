@@ -74,6 +74,7 @@ public final class Arenas {
     static boolean canShift(SceneBlocks map){
         return map.bounds!=null&&map.bounds.low().getZ()>=-35&&map.bounds.high().getZ()<=54;
     }
+    static BlockPos largeCenter(int slot){return new BlockPos(slot*1024,160,2048);}
     static BlockPos center(int slot){return new BlockPos(512 * slot,160,0);}
     private record Room(String game,int slot,boolean hall) {
         Room(String game,int slot){this(game,slot,false);}
@@ -417,11 +418,52 @@ public final class Arenas {
             for(int i=1;i<=clear;i++)
                 if (!world.getBlockState(b.above(i)).isAir()) throw new IllegalStateException("场地净空不足 " + b);
         }
+        private CopyJournal copies;
+        private int scanned,written;
+        private boolean largeStep(int budget){
+            var map=(SceneBlocks)border;
+            long until=System.nanoTime()+6_000_000;
+            int max=Math.min(map.size(),scanned+Math.min(16384,budget*8));
+            while(scanned<max){
+                checkTrim(map.at(scanned++,center));
+                if((scanned&127)==0&&System.nanoTime()>=until)return false;
+            }
+            if(scanned<map.size())return false;
+            while(written<map.size()&&budget>0){
+                int end=Math.min(map.size(),written+Math.min(512,budget));
+                for(int i=written;i<end;i++)checkTrim(map.at(i,center));
+                try{copies.before(world.dimension().identifier().toString(),center,map,written,end);}
+                catch(IOException ex){throw new UncheckedIOException(ex);}
+                while(written<end){
+                    int i=written++;budget--;
+                    Arenas.put(world,map.at(i,center),map.state(i));
+                }
+                if(System.nanoTime()>=until)break;
+            }
+            return built=written==map.size();
+        }
+        private boolean largeClear(int budget){
+            var map=(SceneBlocks)border;
+            long until=System.nanoTime()+6_000_000;
+            live=false;
+            while(written>0&&budget-->0){
+                int i=written-1;
+                var pos=map.at(i,center);
+                var state=world.getBlockState(pos);
+                if(state==map.state(i))Arenas.put(world,pos,Blocks.AIR.defaultBlockState());
+                else if(!state.isAir())trimConflict=pos;
+                written--;
+                if((written&127)==0&&System.nanoTime()>=until)return false;
+            }
+            if(written==0&&trimConflict!=null)throw new IllegalStateException("保留副本内外来修改 "+trimConflict.toShortString());
+            return written==0;
+        }
         int firstPlacement;
         private Map.Entry<Pos,String> pending;
         boolean advance(int budget,int elapsed) {
             if (!live) throw new IllegalStateException("场地正在清理");
             if (built) return true;
+            if(copies!=null)return largeStep(budget);
             if (build==null) {
                 if(!checkMargin(Math.min(65536,budget)*16))return false;
                 int remaining=budget;
@@ -497,6 +539,7 @@ public final class Arenas {
         }
         int columnCost(){return bases.isEmpty()?(supports.isEmpty()?1:2):3;}
         boolean clean(int budget) {
+            if(copies!=null)return largeClear(budget);
             budget=Math.min(budget,cleanLimit(board));
             live=false;
             if(!trim.isEmpty())budget=ArenaBorder.clear(trim,border,budget,
@@ -855,7 +898,7 @@ public final class Arenas {
     }
 
     public boolean buildStep(String game,int slot,Board board,int budget) {
-        return buildStep(game,slot,board,null,Set.of(),budget,Arenas.PREPARE,null);
+        return buildStep(game,slot,board,null,Set.of(),budget,Arenas.PREPARE,null,false);
     }
 
     private final TargetRules.Budget targetBudget=new TargetRules.Budget();
@@ -866,22 +909,23 @@ public final class Arenas {
     }
 
     boolean buildStep(String game,int slot,Game match,int budget,int elapsed) {
-        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget,elapsed,match.copy==null?null:match.waterHazard?match.copy.wet():match.copy.blocks());
+        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget,elapsed,match.copy==null?null:match.waterHazard?match.copy.wet():match.copy.blocks(),match.copy!=null&&match.copy.large());
     }
 
-    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget,int elapsed,SceneBlocks copy) {
+    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget,int elapsed,SceneBlocks copy,boolean large) {
         if(budget<2)throw new IllegalArgumentException("建场预算不足");
         Room room=new Room(game,slot);
         if(!available(game))throw new IllegalStateException("场地未就绪");
         var field=games.computeIfAbsent(room,key->{
             var world=level(game);
-            var origin=scenes.rules.origin(game,slot,board);
+            var origin=large?largeCenter(slot):scenes.rules.origin(game,slot,board);
             int x=key.center().getX(),z=key.center().getZ();
             var limit=scenes.rules.area(game,slot,board,origin);
-            var lease=leases.acquire(limit==null?new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128)
+            var lease=leases.acquire(large?new ArenaLeases.Region<>(world.dimension(),origin.getX()-384,origin.getZ()-384,origin.getX()+384,origin.getZ()+384):limit==null?new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128)
                     :new ArenaLeases.Region<>(world.dimension(),limit.min().getX(),limit.min().getZ(),limit.max().getX(),limit.max().getZ()));
             try{
                 var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
+                if(large)next.copies=scenes.copies;
                 next.area=limit;
                 next.waitingFloor=scenes.rules.waiting(game,slot,key.lobby());
                 next.border=copy==null?scenes.border(game,board):copy;
@@ -907,6 +951,7 @@ public final class Arenas {
     int demand(String game,int slot,int elapsed,boolean clearing){
         var field=games.get(new Room(game,slot));
         if(field==null)return clearing?3:WRITE_LIMIT;
+        if(field.copies!=null)return Math.max(3,clearing?field.written:field.border.size()-field.written);
         if(clearing){
             var board=field.board;
             return Math.clamp((field.cover==null||field.placed.isEmpty()?0:field.cover.height(field.placed.getLast()))+field.trim.size()+field.installedRails.size()+field.placed.size()*field.columnCost(),3,cleanLimit(board));
