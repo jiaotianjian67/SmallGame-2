@@ -9,7 +9,7 @@
 0.2.0-dev.18 #204–207 开发核支持 arena:map_pool、rules:private_roles、items:ground_drops 三项联合声明，复用 core:1、room:modes、room:large。仅加载、人数、身份与结算离线可验，未绑定安全地图的房间禁止进入。未计入交付统计。
 
 <!-- usage:start -->
-## 0.3.0-rc.11 接口复用统计
+## 0.3.0-rc.12 接口复用统计
 
 交付 11 款，已实现 86 项，跨游戏复用 9 项，单游戏使用 73 项，未使用 4 项。
 
