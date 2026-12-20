@@ -229,6 +229,22 @@ public final class Arenas {
         if(name.endsWith("_leaves"))state=state.setValue(LeavesBlock.PERSISTENT,true);
         return state.is(Blocks.COBWEB)||state.is(Blocks.HONEY_BLOCK)||state.isCollisionShapeFullBlock(world,b)?state:null;
     }
+    boolean fluid(ServerLevel w,BlockPos origin,BlockPos target,BlockState next,long now){
+        for(var f:games.values()){
+            if(f.world!=w||f.ledger==null||f.ledger.water.isEmpty())continue;
+            var a=origin.subtract(f.center);
+            var from=new Pos(a.getX(),a.getY(),a.getZ());
+            if(!f.ledger.water.contains(from))continue;
+            if(!f.live||!f.built)return true;
+            var b=target.subtract(f.center);
+            int depth=next.isAir()?-1:next.getValue(net.minecraft.world.level.block.LiquidBlock.LEVEL);
+            if(!f.ledger.liquid(from,new Pos(b.getX(),b.getY(),b.getZ()),depth,now)
+                    &&(origin.equals(target)||f.ledger.water.size()<128&&f.ledger.cells.size()<4096&&f.ledger.busy(now)))
+                f.schedule(origin);
+            return true;
+        }
+        return false;
+    }
     private static final class FieldState implements Effects,BuildLedger.World {
         private final ArenaJournal journal;
         private SceneRules.Rule area;
@@ -496,6 +512,31 @@ public final class Arenas {
                 }
             }
         }
+        private BuildLedger ledger;
+        public void attach(BuildLedger value){ledger=value;}
+        public boolean wettable(Pos p){
+            var b=at(p);
+            return live&&built&&(area==null||SceneRules.contains(area,b))&&world.hasChunkAt(b)
+                &&world.getWorldBorder().isWithinBounds(b)&&world.getBlockState(b).isAir();
+        }
+        public void water(Pos p,int depth){
+            var b=at(p);
+            var state=Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,depth);
+            if(expected.containsKey(p))checkOwned(p,b);
+            else {originals.put(p,world.getBlockState(b));placed.addLast(p);}
+            expected.put(p,state);
+            put(world,b,state);
+            wake(b);
+        }
+        private void wake(BlockPos b){
+            for(var d:net.minecraft.core.Direction.values())schedule(b.relative(d));
+            schedule(b);
+        }
+        private void schedule(BlockPos b){
+            var fluid=world.getFluidState(b);
+            if(!fluid.isEmpty())world.scheduleTick(b,fluid.getType(),fluid.getType().getTickDelay(world));
+        }
+        public void dry(Pos p){erase(p);}
         public boolean empty(Pos p){
             BlockPos b=at(p);
             return live&&built&&(area==null||SceneRules.contains(area,b))&&world.hasChunkAt(b)&&world.getWorldBorder().isWithinBounds(b)
@@ -516,6 +557,7 @@ public final class Arenas {
             checkOwned(p,b);
             put(world,b,originals.get(p));
             expected.remove(p);placed.remove(p);originals.remove(p);
+            if(ledger!=null&&!ledger.water.isEmpty())wake(b);
         }
         BlockPos at(Pos p) { return center.offset(p.x(),p.y(),p.z()); }
         void require(Pos p) {

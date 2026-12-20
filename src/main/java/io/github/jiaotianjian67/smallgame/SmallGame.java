@@ -24,6 +24,10 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 public final class SmallGame implements ModInitializer {
     static final Logger LOG=LoggerFactory.getLogger("smallgame");
     static Platform live;
+    public static boolean managedWater(ServerLevel w,BlockPos from,BlockPos to,net.minecraft.world.level.block.state.BlockState next){
+        return live!=null&&live.arenas!=null&&w.getServer().isSameThread()
+            &&(next.isAir()||next.is(net.minecraft.world.level.block.Blocks.WATER))&&live.arenas.fluid(w,from,to,next,live.now);
+    }
     public static void levelLoaded(ServerPlayer player){
         if(live==null)return;
         var session=live.sessions.get(player.getUUID());
@@ -181,6 +185,7 @@ public final class SmallGame implements ModInitializer {
         var room=live==null?null:live.seats.get(p.getUUID());
         return room!=null&&room.game!=null&&room.game.supply!=null;
     }
+    public static boolean buildingBag(ServerPlayer p){var run=SupplyRuntime.active(p);return run!=null&&run.build!=null;}
     public static boolean storageAction(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action action){
         var room=live==null?null:live.seats.get(p.getUUID());
         if(room!=null&&room.game!=null&&room.game.pickups!=null&&p.containerMenu==p.inventoryMenu
@@ -199,7 +204,7 @@ public final class SmallGame implements ModInitializer {
             else storage.drop(p,slot,live.now,action==net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS);
             live.display(p);
         }
-        p.containerMenu.sendAllDataToRemote();
+        if(p.containerMenu!=p.inventoryMenu)p.containerMenu.sendAllDataToRemote();
         return true;
     }
     public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
@@ -512,7 +517,11 @@ final class Platform {
             }
             if(r.supplies!=null&&r.supplies.rewards!=null&&sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND
                 &&SupplyRuntime.active(p)!=null){
-                try{r.supplies.rewards.use(p,now);display(p);}
+                try{if(!r.supplies.scoop(p,now)){
+                    var held=r.supplies.bags.get(p.getUUID(),p.getInventory().getSelectedSlot());
+                    if(held!=null&&held.key().equals("water_bucket"))r.supplies.place(p,r.supplies.ray(p),now);
+                    else r.supplies.rewards.use(p,now);
+                }display(p);}
                 catch(RuntimeException ex){SmallGame.LOG.error("Reward aborted",ex);finish(r,false);}
                 return;
             }

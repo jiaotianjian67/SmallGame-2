@@ -12,7 +12,14 @@ public final class RoomDrop extends ItemEntity {
         super(world,at.x,at.y,at.z,new ItemStack(item),0,0,0);
         setNeverPickUp();setNoGravity(true);setInvulnerable(true);
     }
-    @Override public void tick(){baseTick();}
+    private boolean thrown;
+    RoomDrop(ServerLevel world,Vec3 at,ItemStack item,Vec3 motion){
+        super(world,at.x,at.y,at.z,item,motion.x,motion.y,motion.z);
+        thrown=true;
+        setNeverPickUp();
+        setInvulnerable(true);
+    }
+    @Override public void tick(){if(thrown)super.tick();else baseTick();}
     @Override public void playerTouch(Player p){}
     @Override public boolean shouldBeSaved(){return false;}
 }

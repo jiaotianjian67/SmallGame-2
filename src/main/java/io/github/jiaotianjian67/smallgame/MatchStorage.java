@@ -103,6 +103,21 @@ final class MatchStorage {
         bag.slots[slot]=stack.wear()+1>=limit?null:new Stack(stack.key(),1,stack.wear()+1);
         changed(bag);
     }
+    boolean exchange(UUID id,int slot,Stack before,Stack after,java.util.function.BooleanSupplier operation){
+        if(!active(id)||before==null||before.count()!=1||!fits(slot,after)
+                ||!before.equals(get(id,slot))||!operation.getAsBoolean())return false;
+        var bag=bags.get(id);
+        bag.slots[slot]=after;
+        changed(bag);
+        return true;
+    }
+    Optional<UUID> loot(Stack stack,long tick){
+        expire(tick);
+        if(!fits(0,stack)||drops.size()>=64)return Optional.empty();
+        var key=UUID.randomUUID();
+        drops.put(key,new Drop(stack,tick+300));
+        return Optional.of(key);
+    }
     boolean spend(UUID id,int slot,Stack expected,java.util.function.BooleanSupplier operation){
         if(!active(id)||!fits(slot,null)||expected==null||!expected.equals(get(id,slot))||!operation.getAsBoolean())return false;
         var bag=bags.get(id);
@@ -122,6 +137,27 @@ final class MatchStorage {
         return bag!=null && !bag.restoring && bag.revision==expected;
     }
     // Client-facing requests must include the last acknowledged inventory revision.
+    boolean distribute(UUID id,Set<Integer> targets,boolean single,long tick,long revision){
+        var bag=bags.get(id);
+        if(!current(id,revision)||targets.isEmpty()||targets.size()>36||!bag.accept(tick))return false;
+        var hand=bag.slots[CURSOR];
+        if(hand==null||hand.count()<targets.size())return false;
+        int share=single?1:hand.count()/targets.size(),left=hand.count();
+        var next=bag.slots.clone();
+        for(int slot:targets){
+            if(slot>=CURSOR||!fits(slot,hand))return false;
+            var old=next[slot];
+            if(old!=null&&(!old.key().equals(hand.key())||old.wear()!=hand.wear()))return false;
+            int count=old==null?0:old.count();
+            int add=Math.min(share,allowed.get(hand.key()).limit()-count);
+            if(add==0)return false;
+            next[slot]=hand.withCount(count+add);left-=add;
+        }
+        next[CURSOR]=left==0?null:hand.withCount(left);
+        System.arraycopy(next,0,bag.slots,0,next.length);
+        changed(bag);
+        return true;
+    }
     boolean quickMove(UUID player,int slot,long tick,long expected) {
         return current(player,expected) && quickMove(player,slot,tick);
     }
@@ -196,6 +232,13 @@ final class MatchStorage {
     boolean quickMove(UUID player,int slot,long tick) {
         Bag bag=bags.get(player);
         if (bag==null || !bag.accept(tick) || slot<0 || slot>=CURSOR || slot==MENU) return false;
+        var source=bag.slots[slot];
+        if(source!=null&&slot<OFFHAND){
+            int armor=allowed.get(source.key()).armorSlot();
+            if(armor!=0&&bag.slots[armor]==null){
+                bag.slots[armor]=source;bag.slots[slot]=null;changed(bag);return true;
+            }
+        }
         int start=slot<MENU?MENU+1:0;
         int end=slot<MENU?OFFHAND:MENU;
         if (!insert(bag,bag.slots[slot],start,end)) return false;
@@ -234,6 +277,7 @@ final class MatchStorage {
         changed(bag);
         return true;
     }
+    boolean onGround(UUID key){return drops.containsKey(key);}
     void expire(long tick) { drops.values().removeIf(d->d.expiry()<=tick); }
     Optional<UUID> drop(UUID player,int slot,long tick) {
         return drop(player,slot,tick,true);

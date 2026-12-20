@@ -41,7 +41,7 @@ public final class InventoryLock {
             finally{
                 int before=menu.getStateId();
                 SmallGame.live.display(p);
-                if(menu.getStateId()==before)menu.sendAllDataToRemote();
+                if(menu.getStateId()==before&&!storage.dragging(p.getUUID()))menu.sendAllDataToRemote();
             }
             return true;
         }

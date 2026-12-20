@@ -31,6 +31,37 @@ public final class Hotbar {
     private int revision;
     SupplyRuntime storage;
     long storageRevision=-1;
+    private final MatchStorage.Stack[] shown=new MatchStorage.Stack[42];
+    private boolean refreshStorage;
+    private int awardState=-1;
+    private final BitSet awardSlots=new BitSet();
+    boolean compatibleClick(int state,int source){
+        return state==awardState&&source>=0&&!awardSlots.get(source)&&!awardSlots.get(MatchStorage.CURSOR);
+    }
+    private void storageDelta(ServerPlayer p,boolean initial){
+        var id=p.getUUID();
+        var menu=p.inventoryMenu;
+        awardState=-1;
+        awardSlots.clear();
+        for(int i=0;i<shown.length;i++){
+            var stack=storage.bags.get(id,i);
+            if(!Objects.equals(shown[i],stack))awardSlots.set(i);
+            shown[i]=stack;
+        }
+        if(initial){menu.sendAllDataToRemote();return;}
+        if(awardSlots.isEmpty())return;
+        int state=menu.getStateId();
+        // Only isolated incoming grants may rebase an in-flight pickup of an unrelated slot.
+        if(storage.lastAward.getOrDefault(id,-1L)==storageRevision)awardState=state;
+        if(awardSlots.nextSetBit(0)!=MatchStorage.CURSOR)state=menu.incrementStateId();
+        for(int i=5;i<=45;i++){
+            int slot=SupplyRuntime.slot(i);
+            if(slot>=0&&awardSlots.get(slot))
+                p.connection.send(new ClientboundContainerSetSlotPacket(0,state,i,storage.show(id,slot)));
+        }
+        if(awardSlots.get(MatchStorage.CURSOR))
+            p.connection.send(new ClientboundSetCursorItemPacket(storage.show(id,MatchStorage.CURSOR)));
+    }
     int opening=-1;
     private final Hands hands=new Hands();
 
@@ -101,14 +132,16 @@ public final class Hotbar {
         if(owner!=p)hands.changes(null,null);
         var current=active?SupplyRuntime.active(p):null;
         boolean changed=current!=storage||current!=null&&(owner!=p||storageRevision!=current.bags.revision(p.getUUID()));
+        boolean initial=current!=storage||owner!=p;
+        refreshStorage=changed&&!initial;
         if(changed){
             storage=current;storageRevision=current==null?-1:current.bags.revision(p.getUUID());
-            owner=null;offhand=null;item="";
+            if(initial){owner=null;offhand=null;item="";}
         }
         updateOverlay(p,active,room);
         if(changed){
             InventoryLock.sync(p,active&&current==null);
-            p.inventoryMenu.sendAllDataToRemote();
+            if(current!=null)storageDelta(p,initial);else p.inventoryMenu.sendAllDataToRemote();
         }
         // Selection can change without a new belt revision or target.
         int mask=hands.changes(selected(),offhand);
@@ -162,7 +195,7 @@ public final class Hotbar {
         boolean ending=active&&watching&&room.returnAt!=0;
         boolean marked=waiting&&room.ready.contains(p.getUUID());
         boolean rematch=ending?!room.queuedReady.contains(p.getUUID()):waiting&&room.replay.contains(p.getUUID());
-        if(!fresh && settlement==ending && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
+        if(!refreshStorage&&!fresh && settlement==ending && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
         boolean changeVisibility=(hidden||ending)!=(shownRole==SearchRound.Role.HIDE||settlement)||fresh&&(hidden||ending);
         spentTools=spent;
         shownBag=bag;bagRevision=bag==null?0:bag.revision;
@@ -277,6 +310,7 @@ public final class Hotbar {
                 else if(maskedSlot<0)after.set(DataComponents.ITEM_MODEL,Identifier.parse("smallgame:tool_"+slot));
             }
             overlay[slot]=after;
+            if(refreshStorage)continue;
             if(before==null && after==null)continue;
             if(!fresh && before!=null && after!=null && ItemStack.matches(before,after))continue;
             p.connection.send(new ClientboundSetPlayerInventoryPacket(slot,after==null?p.getInventory().getItem(slot):after));

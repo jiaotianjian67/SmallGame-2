@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.particles.ParticleTypes;
 import io.github.jiaotianjian67.smallgame.MatchStorage.Stack;
 
-/** One room owns the ledgers. No ItemEntity, real cursor or real inventory mutation. */
+/** One room owns the ledgers. No transferable entity, real cursor or real inventory mutation. */
 final class SupplyRuntime implements SupplyClock.Sink {
     final MatchStorage bags;
     final SupplyClock clock;
@@ -45,7 +45,10 @@ final class SupplyRuntime implements SupplyClock.Sink {
         int taken=0;
         for(var it=ground.entrySet().iterator();it.hasNext()&&taken<8;){
             var e=it.next();
-            if(p.position().distanceToSqr(e.getValue().pos)<=64&&bags.pickup(p.getUUID(),e.getKey(),now)){it.remove();taken++;}
+            var g=e.getValue();
+            if(now>=g.ready&&g.entity.isAlive()&&p.distanceToSqr(g.entity)<=64&&bags.pickup(p.getUUID(),e.getKey(),now)){
+                g.entity.discard();it.remove();taken++;
+            }
         }
         return taken>0;
     }
@@ -59,7 +62,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(lava!=null&&room.pvp())disconnectedHP.put(id,player.getHealth());
         gravity(player,false);
         present.remove(id);
-        waterViewsOnDisconnect(id);
+        if(lava!=null)lava.detach(id);mining.remove(id);drags.remove(id);
     }
     void resume(ServerPlayer player){
         Float hp=disconnectedHP.remove(player.getUUID());
@@ -69,11 +72,12 @@ final class SupplyRuntime implements SupplyClock.Sink {
     final Map<UUID,Integer> health=new HashMap<>();
     final Map<UUID,Double> peaks=new HashMap<>();
     final Map<UUID,Long> guard=new HashMap<>();
-    private record Dig(Api.Pos cell,long since){}
+    private record Dig(Api.Pos cell,long since,int slot,Stack tool,BuildLedger.Cell original){}
     private final Map<UUID,Dig> mining=new HashMap<>();
     final Map<UUID,ServerPlayer> present=new LinkedHashMap<>();
-    private record Ground(Vec3 pos,long born,UUID owner){}
+    private record Ground(RoomDrop entity,long ready){}
     private final Map<UUID,Ground> ground=new LinkedHashMap<>();
+    final Map<UUID,Long> lastAward=new HashMap<>();
     private long serial;
     record Notice(String text,long until){
         static Notice merge(Notice old,String next,long tick){
@@ -106,7 +110,13 @@ final class SupplyRuntime implements SupplyClock.Sink {
             for(UUID id:seats)clocks.put(id,new SupplyClock(plan,List.of(id),rng.nextLong()));
         }
         rewards=plan.rewards?new SupplyRewards(this):null;
-        bags=new MatchStorage(plan.allowed,new MatchStorage.Backup(){
+        var allowed=new HashMap<>(plan.allowed);
+        if(build!=null){
+            allowed.put("bucket",new MatchStorage.Item(1,0));
+            for(String key:List.of("apple","stick","oak_sapling","cherry_sapling","string","cobblestone","snowball"))
+                allowed.putIfAbsent(key,new MatchStorage.Item(key.equals("snowball")?16:64,0));
+        }
+        bags=new MatchStorage(allowed,new MatchStorage.Backup(){
             public boolean save(UUID id){return arenas.supplyBackup(id);}
             // The original snapshot stays owned by Arenas until the player exits the lobby.
             public boolean restore(UUID id){return true;}
@@ -140,12 +150,32 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(name!=null)item.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal(name));
         return item;
     }
+    private record Drag(int type,long revision,Set<Integer> slots){}
+    private final Map<UUID,Drag> drags=new HashMap<>();
+    boolean dragging(UUID id){return drags.containsKey(id);}
     void click(ServerPlayer p,ServerboundContainerClickPacket packet,long tick){
         var id=p.getUUID();
         var bar=SmallGame.live.sessions.get(id).bar;
+        var drag=drags.remove(id);
         int from=slot(packet.slotNum()),button=packet.buttonNum();
         if(packet.containerId()!=0||packet.stateId()!=p.inventoryMenu.getStateId()
-            ||bar.storage!=this||bar.storageRevision!=bags.revision(id)||from<0)return;
+            &&!(packet.containerInput()==net.minecraft.world.inventory.ContainerInput.PICKUP&&bar.compatibleClick(packet.stateId(),from)
+                &&((packet.stateId()+1)&32767)==p.inventoryMenu.getStateId())
+            ||bar.storage!=this||bar.storageRevision!=bags.revision(id))return;
+        if(packet.containerInput()==net.minecraft.world.inventory.ContainerInput.QUICK_CRAFT){
+            int type=button>>>2,phase=button&3;
+            if(type>1||bags.get(id,MatchStorage.CURSOR)==null)return;
+            if(phase==0&&packet.slotNum()==-999)drags.put(id,new Drag(type,bags.revision(id),new LinkedHashSet<>()));
+            else if(drag!=null&&drag.type==type&&drag.revision==bags.revision(id)){
+                if(phase==1&&from>=0&&from<MatchStorage.HEAD&&drag.slots.size()<36){
+                    drag.slots.add(from);drags.put(id,drag);
+                }else if(phase==2&&packet.slotNum()==-999)bags.distribute(id,drag.slots,type==1,tick,drag.revision);
+            }
+            return;
+        }
+        if(packet.slotNum()==-999&&packet.containerInput()==net.minecraft.world.inventory.ContainerInput.PICKUP&&(button==0||button==1))
+            drop(p,MatchStorage.CURSOR,tick,button==0);
+        if(from<0)return;
         if(survival!=null&&!survival.damage()&&from>=37)return;
         long rev=bags.revision(id);
         switch(packet.containerInput()){
@@ -158,7 +188,13 @@ final class SupplyRuntime implements SupplyClock.Sink {
     }
     void drop(ServerPlayer p,int slot,long tick,boolean whole){
         var id=p.getUUID();
-        bags.drop(id,slot,tick,whole).ifPresent(key->ground.put(key,new Ground(p.position(),tick,id)));
+        var old=bags.get(id,slot);
+        if(old==null||ground.size()>=64||slot==MatchStorage.MENU)return;
+        var item=show(id,slot);
+        if(!whole)item.setCount(1);
+        var entity=new RoomDrop(room.matchLevel,p.getEyePosition().add(0,-.3,0),item,p.getLookAngle().scale(.3).add(0,.1,0));
+        if(!room.matchLevel.addFreshEntity(entity))return;
+        bags.drop(id,slot,tick,whole).ifPresentOrElse(key->ground.put(key,new Ground(entity,tick+40)),entity::discard);
     }
     public void issue(UUID id,List<Stack> groups,int tier){
         long number=++serial;
@@ -171,6 +207,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(result==MatchStorage.Result.REJECTED||result==MatchStorage.Result.NOTICE_REQUIRED)
             throw new IllegalStateException("补给事务失败");
         if(result==MatchStorage.Result.QUEUED)Platform.tell(p,bags.get(id,41)==null?"背包已满，补给已整份暂存":"正在整理，放下手中物品后补发");
+        if(result==MatchStorage.Result.APPLIED)lastAward.put(id,bags.revision(id));
         if(tier==-1)return;
         if(tier>=0)room.game.previewTier.remove(id);
         var plan=room.game.supply;
@@ -263,34 +300,23 @@ final class SupplyRuntime implements SupplyClock.Sink {
             }
         }
     }
-    private final Map<UUID,Set<Api.Pos>> waterViews=new HashMap<>();
-    // No fluid is written to the world. Send only changed cells and bound motion on the server.
-    void water(ServerPlayer p,boolean clear){
-        if(build==null)return;
-        var next=clear?Set.<Api.Pos>of():build.water;
-        var old=waterViews.getOrDefault(p.getUUID(),Set.of());
-        if(old.equals(next))return;
-        var all=new HashSet<>(old);all.addAll(next);
-        for(var pos:all){
-            if(old.contains(pos)==next.contains(pos))continue;
-            var b=Arenas.center(room.slot).offset(pos.x()+room.shiftX,pos.y(),pos.z()+room.shiftZ);
-            if(p.level()==room.matchLevel)p.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(b,
-                next.contains(pos)?net.minecraft.world.level.block.Blocks.WATER.defaultBlockState():p.level().getBlockState(b)));
-        }
-        if(clear)waterViews.remove(p.getUUID());else waterViews.put(p.getUUID(),Set.copyOf(next));
+    void close(){
+        if(lava!=null)lava.close();
+        for(var g:ground.values())g.entity.discard();
+        ground.clear();
+        for(var p:present.values())gravity(p,false);
     }
-    void waterViewsOnDisconnect(UUID id){if(lava!=null)lava.detach(id);waterViews.remove(id);mining.remove(id);}
-    void close(){if(lava!=null)lava.close();for(var p:present.values()){gravity(p,false);water(p,true);}}
     void leave(UUID id){
+        mining.remove(id);drags.remove(id);
         if(lava!=null)lava.detach(id);
-        if(present.containsKey(id)){gravity(present.get(id),false);water(present.get(id),true);}
+        if(present.containsKey(id)){gravity(present.get(id),false);}
         present.remove(id);
         bags.leave(id);
     }
     Api.Pos local(net.minecraft.core.BlockPos b){
         return new Api.Pos(b.getX()-room.centerX(),b.getY()-160,b.getZ()-room.shiftZ);
     }
-    private net.minecraft.world.phys.BlockHitResult ray(ServerPlayer p){
+    net.minecraft.world.phys.BlockHitResult ray(ServerPlayer p){
         var eye=p.getEyePosition();
         return p.level().clip(new net.minecraft.world.level.ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),
             net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,p));
@@ -300,8 +326,22 @@ final class SupplyRuntime implements SupplyClock.Sink {
             Set.of("stone","cobblestone","dirt","glass","snow_block","stone_bricks","polished_andesite",
                 "quartz_block","bricks","calcite","hay_block","moss_block","pumpkin","slime_block","honey_block","packed_ice","ice","oak_leaves","cherry_leaves","ladder","cobweb","water_bucket").contains(key);
     }
+    boolean scoop(ServerPlayer p,long tick){
+        if(build==null||p.containerMenu!=p.inventoryMenu)return false;
+        var id=p.getUUID();int slot=p.getInventory().getSelectedSlot();var stack=bags.get(id,slot);
+        if(stack==null||!stack.key().equals("bucket"))return false;
+        var eye=p.getEyePosition();
+        var hit=p.level().clip(new net.minecraft.world.level.ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),
+            net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.SOURCE_ONLY,p));
+        var target=local(hit.getBlockPos());
+        if(hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&build.water.contains(target)
+                &&p.level().getFluidState(hit.getBlockPos()).isSource())
+            bags.exchange(id,slot,stack,new Stack("water_bucket",1),()->build.dismantle(id,target,tick));
+        return true;
+    }
     void place(ServerPlayer p,net.minecraft.world.phys.BlockHitResult hit,long tick){
         if(build==null||p.level()!=room.matchLevel||p.containerMenu!=p.inventoryMenu)return;
+        if(scoop(p,tick))return;
         var actual=ray(p);
         if(actual.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK||
             !hit.getBlockPos().equals(actual.getBlockPos())||hit.getDirection()!=actual.getDirection())return;
@@ -312,7 +352,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(stack==null||!solid(stack.key()))return;
         var target=local(actual.getBlockPos().relative(actual.getDirection()));
         if(stack.key().equals("water_bucket")){
-            if(bags.spend(id,slot,stack,()->build.flow(id,target,tick)))count(id,5);
+            if(bags.exchange(id,slot,stack,new Stack("bucket",1),()->build.flow(id,target,tick)))count(id,5);
             return;
         }
         if(stack.key().equals("ladder")&&(!actual.getDirection().getAxis().isHorizontal()||
@@ -327,7 +367,9 @@ final class SupplyRuntime implements SupplyClock.Sink {
     void dig(ServerPlayer p,net.minecraft.core.BlockPos pos,boolean start,long tick){
         UUID id=p.getUUID();mining.remove(id);
         if(build==null||!start||!build.cells.containsKey(local(pos)))return;
-        mining.put(id,new Dig(local(pos),tick));
+        int slot=p.getInventory().getSelectedSlot();
+        if(slot!=8&&!build.water.contains(local(pos)))
+            mining.put(id,new Dig(local(pos),tick,slot,bags.get(id,slot),build.cells.get(local(pos))));
     }
     private void mine(long now){
         mining.entrySet().removeIf(e->{
@@ -335,10 +377,32 @@ final class SupplyRuntime implements SupplyClock.Sink {
             if(p==null||p.level()!=room.matchLevel||p.containerMenu!=p.inventoryMenu)return true;
             var hit=ray(p);var dig=e.getValue();
             if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK||!local(hit.getBlockPos()).equals(dig.cell))return true;
-            if(now-dig.since<10)return false;
-            var cell=build.cells.get(dig.cell);
-            if(cell!=null&&(cell.owner().equals(e.getKey())||!protectedAt(e.getKey(),now)))
-                if(build.dismantle(e.getKey(),dig.cell,now))count(e.getKey(),6);
+            var id=e.getKey();
+            if(p.getInventory().getSelectedSlot()!=dig.slot||!Objects.equals(dig.tool,bags.get(id,dig.slot))
+                ||dig.original!=build.cells.get(dig.cell)||!dig.original.owner().equals(id)&&protectedAt(id,now))return true;
+            var pos=hit.getBlockPos();
+            var state=p.level().getBlockState(pos);
+            var tool=show(id,dig.slot);
+            boolean harvest=!state.requiresCorrectToolForDrops()||tool.isCorrectToolForDrops(state);
+            float hardness=state.getDestroySpeed(p.level(),pos);
+            if(hardness<0)return true;
+            float speed=tool.getDestroySpeed(state)*p.getDestroySpeed(state);
+            if((now-dig.since+1)*speed<hardness*(harvest?30:100))return false;
+            if(!build.dismantle(id,dig.cell,now))return false;
+            count(id,6);
+            if(hardness>0&&tool.isDamageableItem()){
+                var stats=tool.get(net.minecraft.core.component.DataComponents.TOOL);
+                int cost=stats==null?0:stats.damagePerBlock();
+                for(int i=0;i<cost&&bags.get(id,dig.slot)!=null;i++)bags.damage(id,dig.slot,tool.getMaxDamage());
+            }
+            if(harvest)for(var result:net.minecraft.world.level.block.Block.getDrops(state,room.matchLevel,pos,null,p,tool)){
+                if(result.isEmpty())continue;
+                var stack=new Stack(BuiltInRegistries.ITEM.getKey(result.getItem()).getPath(),result.getCount());
+                bags.loot(stack,now).ifPresent(key->{
+                    var entity=new RoomDrop(room.matchLevel,Vec3.atCenterOf(pos),result,new Vec3(0,.15,0));
+                    if(room.matchLevel.addFreshEntity(entity))ground.put(key,new Ground(entity,now+10));
+                });
+            }
             return true;
         });
     }
@@ -348,17 +412,11 @@ final class SupplyRuntime implements SupplyClock.Sink {
             if(rewards!=null)rewards.relic(id,now);
             leave(id);
         }
-        for(var old:present.values())if(!room.game.alive(old.getUUID()))water(old,true);
         present.clear();
         for(var p:online)if(room.game.alive(p.getUUID())&&bags.active(p.getUUID()))present.put(p.getUUID(),p);
         if(build!=null){if(survival==null)build.advance(now,-24);mine(now);}
         if(build!=null)for(var p:present.values()){
-            water(p,false);
-            if(build.water.contains(local(p.blockPosition()))){
-                peaks.put(p.getUUID(),p.getY()-160);
-                var v=p.getDeltaMovement();
-                if(v.y<-.1){p.setDeltaMovement(v.x,-.1,v.z);p.hurtMarked=true;}
-            }
+            if(p.isInWater())peaks.put(p.getUUID(),p.getY()-160);
         }
         if(lava!=null)lava.frame(now-room.start,present,survival);
         if(survival!=null)for(var p:present.values()){
@@ -383,14 +441,18 @@ final class SupplyRuntime implements SupplyClock.Sink {
 
         for(var it=ground.entrySet().iterator();it.hasNext();){
             var e=it.next();var g=e.getValue();
-            if(now-g.born>=300){it.remove();continue;}
-            boolean emit=now%10==0;
+            var entity=g.entity;
+            if(!entity.isAlive()||!bags.onGround(e.getKey())||entity.getY()<130
+                    ||Math.hypot(entity.getX()-room.centerX()-.5,entity.getZ()-room.shiftZ-.5)>room.game.board().islandBoundary()+1){
+                entity.discard();it.remove();continue;
+            }
+            if(now<g.ready)continue;
             for(var p:present.values()){
-                double dist=p.position().distanceToSqr(g.pos);
-                if(emit&&dist<256&&particle())p.level().sendParticles(p,ParticleTypes.HAPPY_VILLAGER,false,false,
-                    g.pos.x,g.pos.y+.3,g.pos.z,1,0,0,0,0);
-                if(dist>1.5||g.owner.equals(p.getUUID())&&now-g.born<20)continue;
-                if(bags.pickup(p.getUUID(),e.getKey(),now)){it.remove();break;}
+                if(!p.getBoundingBox().inflate(1,.5,1).intersects(entity.getBoundingBox()))continue;
+                if(bags.pickup(p.getUUID(),e.getKey(),now)){
+                    p.take(entity,entity.getItem().getCount());
+                    entity.discard();it.remove();break;
+                }
             }
         }
     }

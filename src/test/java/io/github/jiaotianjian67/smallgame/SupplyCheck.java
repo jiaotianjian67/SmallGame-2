@@ -144,6 +144,28 @@ public final class SupplyCheck {
             assert !history.subList(Math.max(0,t-cooldown),t).contains(key);
             history.add(key);
         }
+        var test=new MatchStorage(Map.of("stone",new MatchStorage.Item(64,0),"bucket",new MatchStorage.Item(1,0),
+            "water_bucket",new MatchStorage.Item(1,0)),new MatchStorage.Backup(){
+                public boolean save(UUID id){return true;}public boolean restore(UUID id){return true;}
+            });
+        var who=UUID.randomUUID();
+        assert test.enter(who)&&test.grant(who,new Stack("stone",6));
+        assert test.click(who,0,false,0,test.revision(who));
+        long held=test.revision(who);
+        assert test.issue(who,1,List.of(new Stack("water_bucket",1)),-1)==MatchStorage.Result.QUEUED;
+        assert !test.distribute(who,Set.of(8,9),false,1,held);
+        assert test.distribute(who,Set.of(1,2,3),false,1,held)&&test.get(who,41)==null;
+        assert test.get(who,1).count()==2&&test.get(who,2).count()==2&&test.get(who,3).count()==2;
+        var full=new Stack("water_bucket",1);var empty=new Stack("bucket",1);
+        assert !test.exchange(who,0,full,empty,()->false)&&test.get(who,0).equals(full);
+        assert test.exchange(who,0,full,empty,()->true)&&test.exchange(who,0,empty,full,()->true);
+        var thrown=test.drop(who,1,2,false).orElseThrow();
+        assert test.get(who,1).count()==1&&test.pickup(who,thrown,42)&&!test.pickup(who,thrown,42);
+        var mined=test.loot(new Stack("stone",1),43).orElseThrow();
+        assert test.pickup(who,mined,53)&&!test.pickup(who,mined,54);
+        assert test.click(who,2,false,55,test.revision(who));
+        var outside=test.drop(who,41,56,true).orElseThrow();
+        assert test.get(who,41)==null&&test.pickup(who,outside,96);
         var bag=new MatchStorage(plan.allowed,new MatchStorage.Backup(){
             public boolean save(UUID id){return true;}public boolean restore(UUID id){return true;}
         });
