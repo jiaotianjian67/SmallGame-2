@@ -25,7 +25,7 @@ export function selectRepo(){
     return join(home,'.local/context',hash(repo))+'/';
 }
 const compact=p=>p.replace(/^src\/(main|client|test)\/java\/io\/github\/jiaotianjian67\/smallgame\//,'$1/');
-export function brief(){
+export function brief(history=false){
     const version=read('build.gradle').match(/^version\s*=\s*'([^']+)'/m)?.[1];
     console.log(git('branch','--show-current')||'detached',git('rev-parse','--short','HEAD'),version);
     const dirty=git('status','--porcelain=v1','-z').split('\0').filter(Boolean);
@@ -42,7 +42,15 @@ export function brief(){
         const diff=games.filter(([h,f])=>check(packs+'/'+f,h)!=='一致').map(x=>x[1]).concat(extra);
         console.log('磁盘对照',version,'服'+check(server+'/mods/smallgame.jar',jar?.[0]),'客'+check(join(client,jar?.[1]||'missing'),jar?.[0]),'包'+games.length,(diff.length?'差异 '+diff.join(','):'一致'));
     }else console.log('未找到交付摘要');
-    if(existsSync('HANDOFF.md'))console.log(read('HANDOFF.md').split('\n').filter(s=>/未测|待验|阻塞|待办|待下次/.test(s)).join('\n'));
+    if(existsSync('HANDOFF.md')){
+        const notes=read('HANDOFF.md');
+        if(history)console.log(notes.split('\n').filter(s=>/未测|待验|阻塞|待办|待下次/.test(s)).join('\n'));
+        else {
+            const current=notes.split(/\n(?=# 0\.\d+\.\d+\b)/,1)[0].trim();
+            console.log(current.length>650?current.slice(0,650)+'… 详见 HANDOFF.md 首节':current);
+            console.log('历史待验项用 brief --history');
+        }
+    }
     const result='.local/workflow/latest.json';
     if(existsSync(result)){
         const r=JSON.parse(read(result));console.log('上次记录（非当前结论）',r.mode,r.head,r.result,r.dir);

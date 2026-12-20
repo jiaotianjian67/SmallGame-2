@@ -21,7 +21,7 @@ function bounded(lines) {
     if (lines.length>24) console.log('另有 '+(lines.length-24)+' 项，请缩小范围');
 }
 function run() {
-    if(action==='brief')return brief();
+    if(action==='brief')return brief(process.argv.includes('--history'));
     if(action==='changed')return console.log(git('diff','--stat','HEAD'),git('ls-files','--others','--exclude-standard'));
     if (action==='status') {
         console.log(git('log','-1','--format=%h %s'));

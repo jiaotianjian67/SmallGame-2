@@ -2,7 +2,8 @@
 
 ## 每次任务
 
-1. 先读 AGENTS、AI_CONTEXT 和当前 HANDOFF。运行 `node scripts/Context.mjs brief` 看分支、脏文件、磁盘包对照、待办及上次检查。结果不能证明运行服状态。需要详情用 `status`、`changed`。专题查对应功能页，历史查 HANDOFF_HISTORY、CHANGELOG，原始验证留 .local。不得以摘要覆盖原记录。
+1. 先读 AGENTS、AI_CONTEXT 和当前 HANDOFF。运行 `node scripts/Context.mjs brief` 看分支、脏文件、磁盘包对照、待办及上次检查。默认只列最新交接首节，超过 650 字提示读原文。历史待验行用 brief --history，按主题查原记录用 rg 关键词 HANDOFF.md。测试和旁路验证只回传修订、结果、失败项与日志位置，完整输出保留在本地。结果不能证明运行服状态。需要详情用 `status`、`changed`。专题查对应功能页，历史查 HANDOFF_HISTORY、CHANGELOG，原始验证留 .local。不得以摘要覆盖原记录。
+   - #111 复测方法是在同一 HEAD、工作树和 latest.json 下分别将 brief --history 与 brief 输出重定向到 .local，用同一分词表比较两份命令输出。rc.18 e1d3a1a 开发工作区，o200k_base 估算 5320 → 197，约减少 96%。这是单项测量，不含模型输出、系统消息和测试运行消耗。
 2. 用 `node scripts/GitCheck.mjs begin 唯一任务号` 留下基线。先列失败例。下列子命令接在 `node scripts/Context.mjs` 后，旁路可从主工作区调用并追加 `--repo "已登记工作树路径"`，缓存只写主工作区。
    - `find 词`、`refs 词 --full`、`callers 词`、`impact 词`、`symbol 方法`。文本命中是线索，仍查注入、注册与真实调用点。
    - `method 唯一类名.方法名 任务号` 用 JDK 25 解析，不猜重载。歧义或超过 80 行用 `read 类名 1-40 任务号`。同任务跳过已读行，文件内容改变则重读。新对话换任务号，丢失上下文用 `--force`。
