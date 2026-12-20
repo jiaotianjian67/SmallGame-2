@@ -61,6 +61,15 @@ final class BuildProbe implements BuildLedger.World {
         if(plan.allowed.containsKey("water_bucket")){
             assert !ledger.flow(ids.getFirst(),new Pos(0,0,0),11);
             assert ledger.flow(ids.getFirst(),new Pos(0,4,0),11);
+            if(Boolean.getBoolean("scheduledWater")){
+                var source=new Pos(0,4,0);
+                assert ledger.water.equals(Set.of(source));
+                ledger.advance(111,-24);
+                assert ledger.water.equals(Set.of(source));
+                assert ledger.dismantle(ids.getFirst(),source,112);
+                assert ledger.water.isEmpty() && ledger.cells.isEmpty() && world.blocks.equals(board.cells());
+                return ids.size();
+            }
             assert ledger.water.size()==4 && world.blocks.equals(board.cells());
             ledger.advance(110,-24);
             assert ledger.water.size()==4;

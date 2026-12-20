@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][string]$Core,[string]$JavaHome=$env:JAVA_HOME,[switch]$Candidate,[switch]$Preview6,[switch]$Rc5,[string]$Dev103,[string]$Dev101,[string]$Dev106,[string]$Dev98)
 $ErrorActionPreference='Stop'
+$scheduledWater=$false
 $probeArgs=@()
 if($Preview6 -and $Rc5){throw 'select one baseline'}
 $revisionArgs=@('legacy')
@@ -7,7 +8,8 @@ if($Candidate -and !$Dev98){throw '1.0.1 requires the event baseline'}
 if($Dev98){
   if($Dev106 -or $Dev101 -or $Dev103 -or $Preview6 -or $Rc5){throw 'select one baseline'}
   $jar=(Resolve-Path -LiteralPath $Dev98).Path
-  if((Get-FileHash $jar).Hash -notin @('88867DBC62F22E75DB32B34323019A82DC8ED2B7E63AA36650067F55C41C550C','DCC52B2214F704CC14D3A25E790E81408C65D50CD64F023DEE46997294BCD0A3','BD0F71426E742E45F7BC5647DDBA9E6CA7178FFE1EE82F437B7851C06D8858A3')){throw 'unexpected #98 JAR'}
+  $scheduledWater=(Get-FileHash $jar).Hash -eq '174A3AB3F003FC2E54E99487164586376BFC7B63CFCA73771B789EB19717E786'
+  if(!$scheduledWater -and (Get-FileHash $jar).Hash -notin @('88867DBC62F22E75DB32B34323019A82DC8ED2B7E63AA36650067F55C41C550C','DCC52B2214F704CC14D3A25E790E81408C65D50CD64F023DEE46997294BCD0A3','BD0F71426E742E45F7BC5647DDBA9E6CA7178FFE1EE82F437B7851C06D8858A3')){throw 'unexpected #98 JAR'}
   $revisionArgs=@('pillars')
 } elseif($Dev106){
   if($Dev101 -or $Dev103 -or $Preview6 -or $Rc5 -or $Candidate){throw 'dev106 is for isolated verification only'}
@@ -53,7 +55,7 @@ try {
   if($LASTEXITCODE){throw 'compile failed'}
   & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.GrantPlacementProbe @probeArgs
   if($LASTEXITCODE){throw 'grant/placement failed'}
-  & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.IslandProbe $pack $dist
+  & "$JavaHome/bin/java.exe" -ea "-DscheduledWater=$scheduledWater" -cp ".;$cp" io.github.jiaotianjian67.smallgame.IslandProbe $pack $dist
   if($LASTEXITCODE){throw 'island test failed'}
   & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.SupplyProbe
   if($LASTEXITCODE){throw 'storage replay failed'}
@@ -73,7 +75,8 @@ try {
     & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.EventProbe $pack
     if($LASTEXITCODE){throw 'event test failed'}
   }
-  $matrix=git -C $Core show 54254fb8fb9a7d986a0b680b7e07d5b238b607e0:scripts/ReadyMatrix.java
+  $matrixRef=if($scheduledWater){'a0a99c34d0ee2fed1e6a481edecc42f8c1936e46'}else{'54254fb8fb9a7d986a0b680b7e07d5b238b607e0'}
+  $matrix=git -C $Core show "${matrixRef}:scripts/ReadyMatrix.java"
   if($LASTEXITCODE){throw 'pinned matrix source unavailable'}
   $matrix | Set-Content -Encoding utf8NoBOM ReadyMatrix.java
   & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp $cp ReadyMatrix.java
@@ -86,7 +89,7 @@ try {
     if($LASTEXITCODE){throw "ready matrix $count failed"}
   }
   if(!$Preview6 -and !$Rc5){
-    $matrix=git -C $Core show 47a0c6583fe57b8a32e52b319f4de4b70e5497d9:scripts/ReadyMatrix.java
+    if(!$scheduledWater){$matrix=git -C $Core show 47a0c6583fe57b8a32e52b319f4de4b70e5497d9:scripts/ReadyMatrix.java}
     if($LASTEXITCODE){throw 'rc.6 matrix source unavailable'}
     $matrix | Set-Content -Encoding utf8NoBOM ReadyMatrix.java
     & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp $cp ReadyMatrix.java
@@ -101,6 +104,22 @@ try {
     try {
       & "$JavaHome/bin/java.exe" -ea -cp "..;$cp" io.github.jiaotianjian67.smallgame.ReadyMatrix 10
       if($LASTEXITCODE){throw 'rc.6 ready matrix failed'}
+    } finally {Pop-Location}
+  }
+  if($scheduledWater){
+    & "$JavaHome/bin/javac.exe" -encoding UTF-8 -proc:none -d . -cp $cp "$PSScriptRoot/WaterTimingProbe.java"
+    if($LASTEXITCODE){throw 'water timing probe compilation failed'}
+    & "$JavaHome/bin/java.exe" -ea -cp ".;$cp" io.github.jiaotianjian67.smallgame.WaterTimingProbe
+    if($LASTEXITCODE){throw 'water timing probe failed'}
+    $release=New-Item -ItemType Directory -Path 'release/fixture/packs'
+    Get-ChildItem -LiteralPath "$Core/dist/0.2.0-rc.17" -Filter '*.zip' -File | Copy-Item -Destination $release.FullName
+    if((Get-FileHash "$release/luckypillars.zip").Hash -ne (Get-FileHash 'verified101.zip').Hash){
+      throw 'rc.17 archived pack differs'
+    }
+    Push-Location release
+    try {
+      & "$JavaHome/bin/java.exe" -ea -cp "..;$cp" io.github.jiaotianjian67.smallgame.ReadyMatrix 10
+      if($LASTEXITCODE){throw 'rc.17 ready matrix failed'}
     } finally {Pop-Location}
   }
   if($Candidate){
