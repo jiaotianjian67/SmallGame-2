@@ -132,14 +132,28 @@ public final class LobbyCheck {
         assert compact.title().endsWith(a.slot+"号房");
         assert compact.fields().size()==7&&compact.fields().stream().noneMatch(f->Set.of("area","hint").contains(f.id()));
         for(int[] screen:new int[][]{{1280,720},{1920,1080},{2560,1440},{3440,1440},{3840,2160},{1080,1920},{854,480}}){
-            float base=PanelMetrics.zoom(screen[0],screen[1],1);
+            float previous=0;
             for(int scale=1;scale<=screen[1]/240&&scale<=screen[0]/320;scale++){
                 int w=screen[0]/scale,h=screen[1]/scale;
-                float zoom=PanelMetrics.zoom(w,h,scale);
-                assert Math.abs(zoom*scale-base)<.05;
+                float zoom=PanelMetrics.zoom(w,h);
+                assert zoom<=1&&zoom*scale>previous;
+                if(w>=320&&h>=252)assert zoom==1;
+                previous=zoom*scale;
+                int height=Math.round(h/zoom);
+                for(int top:new int[]{32,49,63})for(int count=0;count<=16;count++)for(int n=0;n<=7;n++){
+                    int max=height-48;
+                    int ranks=Math.min(n,PanelMetrics.slots(max-top,count,true));
+                    var rail=PanelMetrics.rail(height,top,max,count,true,ranks);
+                    assert rail.y()>=top&&rail.step()>=14&&rail.fit()>0&&rail.fit()<=1;
+                    assert rail.ranking()>=rail.y()+count*rail.step()+14;
+                    assert rail.y()+(rail.ranking()-rail.y()+ranks*15)*rail.fit()<=max+.01f;
+                }
                 assert 309*zoom<=w&&249*zoom<=h;
             }
         }
+        var rail=PanelMetrics.rail(540,32,492,3,true,5);
+        assert rail.y()==191&&rail.ranking()==282&&rail.fit()==1;
+        assert PanelMetrics.rail(540,32,492,0,false,4).ranking()==248;
         assert PanelMetrics.sidebarWidth(320)==99;
         assert !PanelMetrics.wrapValue(15,65,99)&&PanelMetrics.wrapValue(15,67,99);
         assert Pages.hallButton(a.pack).action().equals("hall "+a.pack.id());

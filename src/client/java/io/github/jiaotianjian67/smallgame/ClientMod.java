@@ -182,13 +182,12 @@ public final class ClientMod implements ClientModInitializer {
     private static int guiScale(){return Minecraft.getInstance().getWindow().getGuiScale();}
     private static float zoom(){
         var window=Minecraft.getInstance().getWindow();
-        return PanelMetrics.zoom(window.getGuiScaledWidth(),window.getGuiScaledHeight(),guiScale());
+        return PanelMetrics.zoom(window.getGuiScaledWidth(),window.getGuiScaledHeight());
     }
     private static int canvasWidth(){return Math.round(Minecraft.getInstance().getWindow().getGuiScaledWidth()/zoom());}
     private static int canvasHeight(){return Math.round(Minecraft.getInstance().getWindow().getGuiScaledHeight()/zoom());}
-    private static float scale(){return Math.max(.75f,1f/(guiScale()*zoom()));}
-    private static int pixels(String s){return (int)Math.ceil(Minecraft.getInstance().font.width(s)*scale());}
-    private static int units(int pixels){return Math.max(1,(int)(pixels/scale()));}
+    private static int pixels(String s){return Minecraft.getInstance().font.width(s);}
+    private static int units(int pixels){return Math.max(1,pixels);}
     private static void small(GuiGraphicsExtractor g,String s,int x,int y,int color){
         small(g,Component.literal(s).getVisualOrderText(),x,y,color);
     }
@@ -196,7 +195,7 @@ public final class ClientMod implements ClientModInitializer {
         textAt(g,line,x,y+1,color);
     }
     private static void textAt(GuiGraphicsExtractor g,net.minecraft.util.FormattedCharSequence line,float x,float y,int color){
-        textAt(g,line,x,y,color,scale());
+        textAt(g,line,x,y,color,1f);
     }
     private static void textAt(GuiGraphicsExtractor g,net.minecraft.util.FormattedCharSequence line,float x,float y,int color,float size){
         var pose=g.pose();
@@ -209,8 +208,8 @@ public final class ClientMod implements ClientModInitializer {
         var font=Minecraft.getInstance().font;
         int room=units(w-4);
         String fit=font.width(text)<=room?text:font.plainSubstrByWidth(text,Math.max(0,room-font.width("…")))+"…";
-        float left=PanelMetrics.center(x,w,font.width(fit)*scale(),guiScale());
-        float top=PanelMetrics.center(y,h,(font.lineHeight-1)*scale(),guiScale());
+        float left=PanelMetrics.center(x,w,font.width(fit),guiScale());
+        float top=PanelMetrics.center(y,h,font.lineHeight-1,guiScale());
         textAt(g,Component.literal(fit).getVisualOrderText(),left,top,color);
     }
     private static float ease(long start,int millis){
@@ -293,7 +292,17 @@ public final class ClientMod implements ClientModInitializer {
             boolean below=PanelMetrics.wrapValue(pixels(f.label()),pixels(f.value()),width);
             height+=13+(below?11*font.split(Component.literal(f.value()),units(width-14)).size():0);
         }
-        int x=canvasWidth()-width-5+Math.round((width+6)*exit),y=Math.max(4,(canvasHeight()-height)/2);
+        int x=canvasWidth()-width-5+Math.round((width+6)*exit);
+        int y=Math.max(20,(canvasHeight()-height)/2);
+        g.pose().pushMatrix();
+        try{
+            fitRight(g,x+width,y,Math.min(1f,(canvasHeight()-y-24)/(float)height));
+            readyFields(g,snapshot,opacity,x,y,width,height);
+        }finally{g.pose().popMatrix();}
+    }
+    private static void readyFields(GuiGraphicsExtractor g,View snapshot,float opacity,int x,int y,int width,int height){
+        var fields=snapshot.fields();
+        var font=Minecraft.getInstance().font;
         card(g,x,y,width,height,fade(0xf6101d2c,opacity));
         card(g,x+2,y+2,width-4,18,fade(0xff1b3449,opacity));
         g.fill(x+4,y+6,x+6,y+16,fade(MINT,opacity));
@@ -341,7 +350,7 @@ public final class ClientMod implements ClientModInitializer {
         if(available<=0)return;
         var font=Minecraft.getInstance().font;
         var line=Component.literal(name).getVisualOrderText();
-        float normal=scale();
+        float normal=1f;
         float size=PanelMetrics.nameScale(normal,font.width(line),available);
         textAt(g,line,x+41,y+4+(normal-size)*font.lineHeight/2,color,size);
     }
@@ -380,7 +389,7 @@ public final class ClientMod implements ClientModInitializer {
         }
         int rowW=Math.min(165,canvasWidth()/2-25);
         if(rowW<32) return;
-        int leftY=top,rightY=top,rightX=canvasWidth()-rowW-2;
+        int leftY=top,rightX=canvasWidth()-rowW-5;
         int bottom=canvasHeight()-48;
         int rightCount=0;
         for(var f:view().fields()){
@@ -388,38 +397,46 @@ public final class ClientMod implements ClientModInitializer {
             if(grant>0&&(GrantClock.end(f)>0||f.id().equals("sg:notice")))continue;
             rightCount++;
         }
-        int available=bottom-top;
-        int slots=Math.max(0,Math.min((available-6)/15,Math.max(4,(available-rightCount*21-6)/15)));
-        var ranks=Standings.visible(view().fields(),slots);
-        int rulesBottom=bottom-(ranks.isEmpty()?0:6+ranks.size()*15);
-        for(var f:view().fields()) {
-            if(Standings.contains(f))continue;
+        boolean hint=!view().buttons().isEmpty();
+        var ranks=Standings.visible(view().fields(),PanelMetrics.slots(bottom-top,rightCount,hint));
+        var rail=PanelMetrics.rail(canvasHeight(),top,bottom,rightCount,hint,ranks.size());
+        for(var f:view().fields()){
+            if(!"left".equals(f.region())||Standings.contains(f))continue;
             if(grant>0&&(GrantClock.end(f)>0||f.id().equals("sg:notice")))continue;
-            boolean left="left".equals(f.region())||rightY+21>rulesBottom;
-            int x=left?5:rightX, y=left?leftY:rightY;
-            if(y+21>bottom) continue;
-            card(g,x,y,rowW,20,0xd5112032);
-            icon(g,f.icon(),x+3,y+2);
-            int pad=f.icon().isBlank()?6:23,space=rowW-pad-4;
-            String data=value(f),text=f.label()+"  "+data;
-            if(pixels(text)>space && !data.isBlank()) text=data;
-            label(g,text,x+pad,y+5,space,TEXT);
-            if(left) leftY+=21; else rightY+=21;
+            if(leftY+21>bottom)break;
+            hudField(g,f,5,leftY,rowW,21);
+            leftY+=21;
         }
-        if(!view().buttons().isEmpty()) {
-            boolean left=rightY+14>rulesBottom;
-            int y=left?leftY:rightY;
-            if(y+14<=bottom) label(g,"["+actions.getTranslatedKeyMessage().getString()+"] 操作",
-                left?8:rightX+3,y+3,rowW-3,MINT);
-            if(!left)rightY+=14;
-        }
-        if(rightY>top)rightY+=6;
-        int rankW=PanelMetrics.rankWidth(rowW);
-        int rankX=rightX+rowW-rankW;
-        for(var f:ranks){
-            rankRow(g,f,rankX,rightY,rankW);
-            rightY+=15;
-        }
+        g.pose().pushMatrix();
+        try{
+            fitRight(g,rightX+rowW,rail.y(),rail.fit());
+            int rightY=rail.y();
+            for(var f:view().fields()){
+                if(Standings.contains(f)||"left".equals(f.region()))continue;
+                if(grant>0&&(GrantClock.end(f)>0||f.id().equals("sg:notice")))continue;
+                hudField(g,f,rightX,rightY,rowW,rail.step());
+                rightY+=rail.step();
+            }
+            if(hint)label(g,"["+actions.getTranslatedKeyMessage().getString()+"] 操作",rightX+3,rightY+2,rowW-3,MINT);
+            int rankW=PanelMetrics.rankWidth(rowW);
+            int rankY=rail.ranking();
+            for(var f:ranks){
+                rankRow(g,f,rightX+rowW-rankW,rankY,rankW);
+                rankY+=15;
+            }
+        }finally{g.pose().popMatrix();}
+    }
+    private static void fitRight(GuiGraphicsExtractor g,int edge,int top,float fit){
+        if(fit<1)g.pose().translate(edge,top).scale(fit,fit).translate(-edge,-top);
+    }
+    private static void hudField(GuiGraphicsExtractor g,Field f,int x,int y,int width,int step){
+        card(g,x,y,width,step-1,0xd5112032);
+        boolean showIcon=step>=18&&!f.icon().isBlank();
+        if(showIcon)icon(g,f.icon(),x+3,y+(step-17)/2);
+        int pad=showIcon?23:6,space=width-pad-4;
+        String data=value(f),text=f.label()+"  "+data;
+        if(pixels(text)>space&&!data.isBlank())text=data;
+        label(g,text,x+pad,y+(step-11)/2,space,TEXT);
     }
 
     private static final class Panel extends Screen {
@@ -466,8 +483,8 @@ public final class ClientMod implements ClientModInitializer {
             int width=canvasWidth(),height=canvasHeight();
             var lines=font.split(Component.literal(tip.text()),units(Math.min(182,width-20)));
             int tw=10;
-            for(var line:lines)tw=Math.max(tw,10+(int)Math.ceil(font.width(line)*scale()));
-            int gap=(int)Math.ceil(font.lineHeight*scale())+2;
+            for(var line:lines)tw=Math.max(tw,10+font.width(line));
+            int gap=font.lineHeight+2;
             int th=lines.size()*gap+7;
             int left=Math.clamp(tip.x()+tw+10<=width?tip.x()+8:tip.x()-tw-6,2,Math.max(2,width-tw-2));
             int top=Math.clamp(tip.y()-th-5,2,Math.max(2,height-th-2));

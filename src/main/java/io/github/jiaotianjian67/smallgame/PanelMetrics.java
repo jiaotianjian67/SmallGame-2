@@ -2,11 +2,25 @@ package io.github.jiaotianjian67.smallgame;
 
 /** Coordinates are logical GUI units. Round once, at the final physical pixel. */
 final class PanelMetrics {
-    // Convert GUI units to the same design canvas across Minecraft GUI scales.
-    static float zoom(int width,int height,int gui){
-        float fit=Math.min(width/600f,height/338f);
-        float min=1f/gui;
-        return Math.min(Math.min(width/320f,height/252f),Math.max(min,fit));
+    // The window already reports scaled GUI units. Shrink only if the menu cannot fit.
+    static float zoom(int width,int height){
+        return Math.min(1f,Math.min(width/320f,height/252f));
+    }
+    record Rail(int y,int step,int ranking,float fit){}
+    static int slots(int available,int fields,boolean actions){
+        return Math.max(2,(available-fields*14-(actions?14:0)-6)/15);
+    }
+    static Rail rail(int height,int top,int bottom,int fields,boolean actions,int ranks){
+        int available=bottom-top;
+        int hint=actions?14:0;
+        int gap=ranks>0&&(fields>0||actions)?6:0;
+        int step=Math.clamp((available-hint-ranks*15-gap)/Math.max(1,fields),14,21);
+        int before=fields*step+hint+gap;
+        int total=before+ranks*15;
+        float fit=Math.min(1f,available/(float)Math.max(1,total));
+        int y=Math.clamp((height-total)/2,top,Math.max(top,bottom-total));
+        int down=ranks==0?0:Math.clamp(bottom-y-total,0,8);
+        return new Rail(y,step,y+before+down,fit);
     }
     static float snap(float value,int scale){
         return Math.round(value*scale)/(float)scale;
