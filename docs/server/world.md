@@ -89,7 +89,7 @@ winter.gap=1
 
 雪城维度 smallgame:winter_hub 仅向玩家发送下雪效果，服务端禁止自然降雪落层。保留现有雪景、手动放雪和其他维度原规则。
 
-投影完整包的主城中心红羊毛上方为默认出生点。11 个入口环绕出生点。每个已绑定的游戏大厅读取 world/smallgame/hall-layout.properties 中的独立维度绑定、出生地板、边界、榜单地板和四个房间标记。按该游戏累计胜场展示前五名，同分同名次。旧世界无配置沿用平台。替换前备份，存在同名游戏区块时停止，勿覆盖原编辑。
+投影完整包的主城中心红羊毛上方为默认出生点。11 个入口环绕出生点。每个已绑定的游戏大厅读取 world/smallgame/hall-layout.properties 中的独立维度绑定、出生地板、边界、榜单地板和四个房间标记。默认出生点位于亮红石灯区，中心有人时优先选其余八个安全位置。主城、大厅、准备区增加 40% 移速，原版疾跑仍可用，进入比赛、观战、飞行时清除该加成。按该游戏累计胜场展示前五名，同分同名次。旧世界无配置沿用平台。替换前备份，存在同名游戏区块时停止，勿覆盖原编辑。
 
 主城入口中，右键 npc 直接进对应游戏大厅，无需先打开详情，不自动占席。村民、雪人同样直接入厅，物品与方块查看详情。管理员用 `/sg gate distance 96` 设置全服展示距离（8–128 格，默认 64），实际可见范围还受客户端视距和实体渲染设置限制。交互仍限近距离。`/sg gate doghunt skin <正版用户名或UUID>` 设置人形皮肤，`-` 恢复默认，纹理由客户端获取。`/sg gate doghunt pose wave` 设置挥手，可选 stand、crouch、swim、glide。`/sg gate doghunt hand auto` 显示原版菜单对应物品，off 关闭。外观独立保存在 world/smallgame/hub-npcs.properties。原服已有 hub-entrances.txt 时不要覆盖。管理员在主城站到预定位置，面朝玩家来向，执行 /sg gate doghunt npc。可将 npc 替换为 villager、snow、item，使用 block 时瞄准 5 格内已有方块。每个游戏 ID 对应一个入口，再次设置会更新位置。/sg gate 查看，/sg gate doghunt remove 移除。/sg gate top rank 设置榜单，/sg gate top remove 删除。入口和展示不会写入原建筑。
 

@@ -1406,6 +1406,7 @@ final class Platform {
         }
     }
     void disconnect(ServerPlayer p){
+        Arenas.clearLobbySpeed(p);
         gates.detach(p.getUUID());
         social.disconnect(p.getUUID());
         arenas.scenes.drop(p.getUUID());
@@ -1459,6 +1460,7 @@ final class Platform {
         terrainStep();
         for(var p:server.getPlayerList().getPlayers()){
             arenas.hub.tick(p,now);
+            arenas.updateLobbySpeed(p);
             gates.tick(this,p,now);
             display(p);
             Session s=sessions.get(p.getUUID());
@@ -1867,6 +1869,7 @@ final class Platform {
         catch(Exception e){SmallGame.LOG.error("Shutdown cleanup "+r.key,e);}
         terrain.clear();
         for(var p:server.getPlayerList().getPlayers()){
+            Arenas.clearLobbySpeed(p);
             timers.clear(p);close(p);
             try{arenas.restore(p);display(p);}catch(RuntimeException ex){SmallGame.LOG.error("Hall restore",ex);}
             Wire.disconnect(p);

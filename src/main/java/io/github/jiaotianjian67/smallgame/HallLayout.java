@@ -21,6 +21,21 @@ record HallLayout(BlockPos spawn,BlockPos board,List<BlockPos> pads,BlockPos min
         if(a.length!=3)throw new IllegalArgumentException("缺少大厅坐标 "+key);
         return new BlockPos(Integer.parseInt(a[0]),Integer.parseInt(a[1]),Integer.parseInt(a[2]));
     }
+    // Centre, cardinals, then corners. Once full, reuse a safe pad instead of spawning outside.
+    BlockPos landing(java.util.function.Predicate<BlockPos> safe,java.util.function.Predicate<BlockPos> occupied){
+        BlockPos fallback=null;
+        for(int distance=0;distance<=2;distance++){
+            for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+                if(Math.abs(x)+Math.abs(z)!=distance)continue;
+                var at=spawn.offset(x,0,z);
+                if(!contains(at)||!safe.test(at))continue;
+                if(!occupied.test(at))return at;
+                if(fallback==null)fallback=at;
+            }
+        }
+        if(fallback==null)throw new IllegalStateException("大厅出生区没有安全落点");
+        return fallback;
+    }
     boolean contains(BlockPos q){
         return q.getX()>=min.getX()&&q.getX()<=max.getX()&&q.getY()>=min.getY()&&q.getY()<=max.getY()
             &&q.getZ()>=min.getZ()&&q.getZ()<=max.getZ();

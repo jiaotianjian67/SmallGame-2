@@ -95,6 +95,13 @@ public final class RelayCheck {
             assert reach.getValue()==Math.nextUp(4.0)&&reach.getPermanentModifiers().isEmpty();
             HolderDisplay.reach(reach,0);
             assert reach.getValue()==3;
+            Arenas.lobbySpeed(speed,true);
+            Arenas.lobbySpeed(speed,true);
+            assert Math.abs(speed.getValue()-.14)<1e-8;
+            assert speed.getPermanentModifiers().isEmpty();
+            HolderDisplay.speed(speed,10);
+            Arenas.lobbySpeed(speed,false);
+            assert Math.abs(speed.getValue()-.11)<1e-8;
             HolderDisplay.speed(speed,10);
             HolderDisplay.speed(speed,10);
             assert Math.abs(speed.getValue()-.11)<1e-8;

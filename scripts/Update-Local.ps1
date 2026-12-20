@@ -1,6 +1,6 @@
 #requires -Version 7.2
 # 由 Deliver.ps1 传入已检查的候选。仅限本机原服，保留全部在用 ZIP。
-param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.[123]\.0-rc\.[0-9]+$')][string]$FromVersion,[switch]$ExpandTo32,[switch]$InstallEntrances,[switch]$ReplacePlaza)
+param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.[123]\.0-rc\.[0-9]+$')][string]$FromVersion,[switch]$ExpandTo32,[switch]$InstallEntrances,[switch]$ReplacePlaza,[switch]$UpdateHallSpawn)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $root=(Resolve-Path '.local/server').Path
@@ -20,6 +20,21 @@ if($ReplacePlaza){
     $plazaDir="$PWD/dist/$Version"
     if($InstallEntrances -or (File-Hash "$plazaDir/plaza.txt") -ne $Hashes['plaza.txt']){throw '主城清单或参数冲突'}
     Install-Plaza $plazaDir $root
+}
+if($UpdateHallSpawn){
+    if(!$FromVersion -or $ReplacePlaza){throw '大厅坐标升级需要明确原版且不能同时替换主城'}
+    . "$PSScriptRoot/Plaza.ps1"
+    $relative='world/smallgame/hall-layout.properties'
+    $hallFile="$root/$relative"
+    $newFile="$PWD/dist/$Version/$relative"
+    if((File-Hash "$PWD/dist/$Version/plaza.txt") -ne $Hashes['plaza.txt']){throw '大厅清单异常'}
+    $before=(Read-Plaza "$PWD/dist/$FromVersion")[$relative]
+    $after=(Read-Plaza "$PWD/dist/$Version")[$relative]
+    if((Get-Item -LiteralPath $hallFile).LinkType -or (File-Hash $hallFile) -ne $before){throw '保留自定义大厅，未改动文件'}
+    $oldLines=Get-Content -LiteralPath $hallFile
+    $newLines=Get-Content -LiteralPath $newFile
+    if(@($newLines -cmatch '^spawn=-?\d+,-?\d+,-?\d+$').Count -ne 1 -or
+       (Compare-Object ($oldLines -cnotmatch '^spawn=') ($newLines -cnotmatch '^spawn=') -CaseSensitive)){throw '检测到出生点以外的配置变更'}
 }
 $target=$Hashes["smallgame-$Version.jar"]
 . "$PSScriptRoot/FixedServer.ps1"
@@ -141,6 +156,14 @@ if($ExpandTo32){
 if($InstallEntrances){
     [IO.File]::Copy($layout,$entrances,$false)
     if((File-Hash $entrances) -ne $nextHashes['hub-entrances.txt']){throw '入口摘要不一致'}
+}
+if($UpdateHallSpawn){
+    if((File-Hash $hallFile) -ne $before -or (File-Hash "$backup/$relative") -ne $before){throw '大厅配置已发生变化'}
+    $stageFile="$hallFile.$([guid]::NewGuid()).tmp"
+    [IO.File]::Copy($newFile,$stageFile,$false)
+    if((File-Hash $stageFile) -ne $after){throw '大厅坐标暂存失败'}
+    [IO.File]::Move($stageFile,$hallFile,$true)
+    "已更新大厅出生点，保留维度、区块和入口"
 }
 if($ReplacePlaza){Install-Plaza $plazaDir $root "$backup-previous-plaza"}
 [IO.File]::Move("$root/mods/smallgame.stage",$serverJar,$true)

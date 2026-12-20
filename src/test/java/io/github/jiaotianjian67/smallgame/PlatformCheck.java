@@ -38,6 +38,16 @@ public final class PlatformCheck {
                 second.write(config);
             }
         }finally{Files.deleteIfExists(config);Files.deleteIfExists(config.getParent());}
+        var origin=new net.minecraft.core.BlockPos(-1217,176,256);
+        var layout=new HallLayout(origin,origin.west(48),List.of(),origin.offset(-5,-5,-5),origin.offset(5,5,5));
+        var occupied=new java.util.HashSet<net.minecraft.core.BlockPos>();
+        for(int i=0;i<9;i++){
+            var point=layout.landing(q->true,occupied::contains);
+            assert (i!=0||point.equals(origin))&&point.distSqr(origin)<=2&&occupied.add(point);
+        }
+        assert layout.landing(q->true,occupied::contains).equals(origin);
+        assert layout.landing(q->q.equals(origin.east()),q->false).equals(origin.east());
+        try{layout.landing(q->false,q->false);throw new AssertionError();}catch(IllegalStateException expected){}
         var packs=new Packs(Path.of("build"));
         System.out.println(packs.reload());
         var pack=Objects.requireNonNull(packs.all().get("tntrun"));

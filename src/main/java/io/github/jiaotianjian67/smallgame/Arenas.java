@@ -1165,6 +1165,10 @@ public final class Arenas {
         String game=room.game;
         ServerLevel world=level(game);
         BlockPos center=waitingFloor(room);
+        if(room.hall&&layout(game)!=null){
+            return layout(game).landing(q->safe(world,q),q->world.players().stream().anyMatch(other->other!=p&&
+                other.distanceToSqr(q.getX()+.5,q.getY()+1,q.getZ()+.5)<.81));
+        }
         if(!center.equals(room.lobby())&&safe(world,center)&&world.players().stream().noneMatch(other->other!=p&&
                 other.distanceToSqr(center.getX()+.5,center.getY()+1,center.getZ()+.5)<2.25))return center;
         BlockPos spawn=center;
@@ -1207,6 +1211,20 @@ public final class Arenas {
         p.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.STOP_RAINING,0));
         p.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.RAIN_LEVEL_CHANGE,0));
         p.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE,0));
+    }
+
+    private static final Identifier LOBBY_SPEED=Identifier.parse("smallgame:lobby_speed");
+    static void lobbySpeed(net.minecraft.world.entity.ai.attributes.AttributeInstance speed,boolean enable){
+        MatchItems.modifier(speed,LOBBY_SPEED,enable?.4:0);
+    }
+    static void clearLobbySpeed(ServerPlayer p){
+        lobbySpeed(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED),false);
+    }
+    void updateLobbySpeed(ServerPlayer p){
+        var room=waiting.get(p.getUUID());
+        boolean lobby=hub.contains(p.level())||room!=null&&level(room.game)==p.level();
+        lobbySpeed(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED),
+            lobby&&!p.isSpectator()&&!p.getAbilities().flying);
     }
 
     public void tick() {
