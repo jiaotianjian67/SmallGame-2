@@ -2,7 +2,7 @@
 
 0.3.0-dev.6 #234 #205 #207 新增 [rules:role_field](docs/server/world.md#大型身份副本)。
 
-0.3.0-dev.5 #207 #209。开发核新增 [rules:role_pursuit](docs/server/world.md#身份赛追踪)，支持延迟发剑、末段追踪、飞刀扣金和原投影标题。候选统计仍为 rc.13。
+0.3.0-dev.5 #207 #209。开发核新增 [rules:role_pursuit](docs/server/world.md#身份赛追踪)，支持延迟发剑、末段追踪、飞刀扣金和原投影标题。已随 rc.14 接入。
 
 0.3.0-dev.4 #232 #210。身份模式可选 rules:role_environment，rules.json 顶层 environment.waterDeath 为私发提示（1–48 字符），blockUse=false 禁止方块和设施交互。默认不启用水淘汰且允许原设施。地图可配 maps/<地图ID>.water，UTF-8 每行局部 x y z level（原版水等级 0–15），192 KiB、8192 格、合计最多 65536 格，不能重叠建筑、出生、观战、拾取和设施点及其上方两格。仅在声明遇水淘汰的房间加入静态水格。
 
@@ -15,9 +15,9 @@
 0.2.0-dev.18 #204–207 开发核支持 arena:map_pool、rules:private_roles、items:ground_drops 三项联合声明，复用 core:1、room:modes、room:large。仅加载、人数、身份与结算离线可验，未绑定安全地图的房间禁止进入。未计入交付统计。
 
 <!-- usage:start -->
-## 0.3.0-rc.13 接口复用统计
+## 0.3.0-rc.14 接口复用统计
 
-交付 11 款，已实现 87 项，跨游戏复用 9 项，单游戏使用 74 项，未使用 4 项。
+交付 11 款，已实现 89 项，跨游戏复用 9 项，单游戏使用 76 项，未使用 4 项。
 
 按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。未写全版本号的首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
 
@@ -35,7 +35,7 @@
 |hotpotato|arena:circle、arena:radius_steps、core:1、room:large、room:modes|arena:inner_margin、items:holder_speed、rules:holder_reach、rules:ownership、rules:transfer_assist|
 |luckypillars|core:1、room:large、room:modes、rules:survival_goal|arena:islands、arena:pillars、items:building、items:rewards、items:storage、items:supply、items:supply_events、rules:rising_lava、rules:survival_curve|
 |paintwar|core:1、room:modes|arena:territory、items:area_tools、items:floor_tool、rules:area_events、rules:territory、rules:territory_expansion|
-|shadowmanor|core:1、room:large、room:modes|arena:map_pool、items:ground_drops、rules:private_roles、rules:role_environment|
+|shadowmanor|core:1、room:large、room:modes|arena:map_pool、items:ground_drops、rules:private_roles、rules:role_environment、rules:role_field、rules:role_pursuit|
 |snowfight|arena:circle、arena:radius_steps、arena:underlay、core:1、items:knockback_snowball、room:large、room:modes|arena:cover、arena:cover_terrain、arena:harvest_base、arena:large_cover、arena:segmented_cover、items:field_pickups、items:loadout、rules:finish_on_last_alive|
 |tntrun|arena:circle、arena:underlay、core:1、items:knockback_snowball、room:modes|effects:step_sound、items:double_jump_feather、items:retained_pool|
 
@@ -127,6 +127,8 @@
 |targets:feedback|捕捉反馈及有符号计分 #176|0.2.0-rc.10|已实现|1|doghunt|—|
 |targets:self_status|捕捉者受控状态 #180|0.2.0-rc.10|已实现|1|doghunt|—|
 |arena:map_pool|地图池与席位投票及副本点区 #204 #209 #210|0.2.0-rc.14|已实现|1|shadowmanor|—|
+|rules:role_pursuit|身份赛追踪及延迟发剑与投影标题 #207 #209|0.3.0-rc.14|已实现|1|shadowmanor|—|
+|rules:role_field|大型身份副本与金块独立抽签及铁剑冷却 #234 #205 #207|0.3.0-rc.14|已实现|1|shadowmanor|—|
 |rules:role_environment|身份副本静态水域与禁用交互 #232 #210|0.3.0-rc.13|已实现|1|shadowmanor|—|
 |rules:private_roles|私密身份与同刻裁定及替身观战和历史权重 #206 #211 #212 #213|0.2.0-rc.14|已实现|1|shadowmanor|—|
 |items:ground_drops|房间受控掉落继承与角色投射 #205 #207|0.2.0-rc.14|已实现|1|shadowmanor|—|
