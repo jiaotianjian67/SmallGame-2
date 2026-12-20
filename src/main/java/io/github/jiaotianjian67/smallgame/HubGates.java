@@ -21,7 +21,7 @@ final class HubGates {
             Social.require(game.matches("[a-z0-9_-]{1,40}")&&Set.of("npc","villager","snow","item","block","rank").contains(kind)
                 &&Float.isFinite(yaw)&&Math.abs((long)x)<30000000&&Math.abs((long)z)<30000000&&y>=-64&&y<320,"入口配置无效");
         }
-        boolean direct(){return kind.equals("npc");}
+        boolean direct(){return kind.equals("npc")||kind.equals("villager")||kind.equals("snow");}
         BlockPos pos(){return new BlockPos(x,y,z);}
         Vec3 at(){return new Vec3(x+.5,y+(kind.equals("block")?1:0),z+.5);}
         String line(){return game+" "+kind+" "+x+" "+y+" "+z+" "+yaw;}
@@ -32,11 +32,13 @@ final class HubGates {
         }
     }
     private final Path path;
+    private final NpcSettings settings;
     private final Map<String,Gate> gates=new LinkedHashMap<>();
     private final Map<String,Projection> models=new HashMap<>();
     private final Set<UUID> nearby=new HashSet<>();
     private boolean invalid;
     HubGates(Path root){
+        settings=new NpcSettings(root);
         path=root.resolve("hub-entrances.txt");
         if(!Files.exists(path))return;
         try{
@@ -50,8 +52,23 @@ final class HubGates {
         }
     }
     String configure(Platform app,ServerPlayer p,String[] args){
-        Social.require(!invalid&&p!=null&&app.arenas.hub.contains(p.level()),"请在雪城操作并检查入口配置");
-        if(args.length==1)return "已设入口 "+gates.keySet();
+        Social.require(!invalid,"请检查入口配置");
+        if(args.length==1)return "显示距离 "+settings.distance()+" 格 · 已设入口 "+gates.keySet();
+        if(args[1].equals("distance")&&(args.length==2||args.length==3&&args[2].matches("-?[0-9]+"))){
+            if(args.length==3){settings.change(null,"distance",args[2]);clear();}
+            return "入口显示距离 "+settings.distance()+" 格";
+        }
+        if(args.length==2||args.length==4){
+            var gate=gates.get(args[1]);
+            Social.require(gate!=null&&gate.kind.equals("npc"),"请先设置对应游戏的 npc 入口");
+            if(args.length==4){
+                settings.change(gate.game,args[2],args[3]);
+                var old=models.remove(gate.game);
+                if(old!=null)for(var viewer:List.copyOf(old.shown.keySet()))old.detach(viewer);
+            }
+            return gate.game+" · 皮肤 姿势 手持 · "+settings.look(gate.game).line();
+        }
+        Social.require(p!=null&&app.arenas.hub.contains(p.level()),"请在雪城操作");
         Social.require(args.length==3,"使用 /sg gate 游戏ID npc|villager|snow|item|block|remove，积分榜用 /sg gate top rank");
         String id=args[1],kind=args[2];
         var copy=new LinkedHashMap<>(gates);
@@ -84,7 +101,9 @@ final class HubGates {
         final Map<UUID,ServerPlayer> shown=new HashMap<>();
         String text="";
         long checked=-1;
-        Projection(Gate g,ServerLevel world){
+        final ItemStack held;
+        final boolean wave;
+        Projection(Gate g,ServerLevel world,NpcSettings settings,String icon){
             gate=g;
             var point=g.at();
             Entity model=switch(g.kind){
@@ -99,6 +118,17 @@ final class HubGates {
                 }
                 default->null;
             };
+            var look=settings.look(g.game);
+            held=g.kind.equals("npc")&&look.hand().equals("auto")?Vanilla.icon(icon):ItemStack.EMPTY;
+            wave=g.kind.equals("npc")&&look.pose().equals("wave");
+            if(model instanceof net.minecraft.world.entity.decoration.Mannequin npc){
+                if(!look.skin().equals("-")){
+                    var head=new ItemStack(Items.PLAYER_HEAD);
+                    head.set(net.minecraft.core.component.DataComponents.PROFILE,look.profile());
+                    npc.applyComponentsFromItemStack(head);
+                }
+                npc.setPose(look.stance());
+            }
             if(model!=null){
                 model.snapTo(point.x,point.y+(g.kind.equals("item")?1:0),point.z,g.yaw,0);
                 model.setNoGravity(true);parts.add(model);
@@ -109,6 +139,7 @@ final class HubGates {
             }
             label=Objects.requireNonNull(EntityType.TEXT_DISPLAY.create(world,EntitySpawnReason.COMMAND));
             label.setBillboardConstraints(Display.BillboardConstraints.CENTER);
+            label.setViewRange(Math.max(1f,settings.distance()/64f));
             label.setPos(point.add(0,model==null?.6:2.15,0));parts.add(label);
         }
         void detach(UUID id){
@@ -128,6 +159,8 @@ final class HubGates {
                 var data=m.getEntityData().getNonDefaultValues();
                 if(data!=null)packets.add(new ClientboundSetEntityDataPacket(m.getId(),data));
             }
+            if(!held.isEmpty())packets.add(new ClientboundSetEquipmentPacket(parts.getFirst().getId(),
+                List.of(com.mojang.datafixers.util.Pair.of(EquipmentSlot.MAINHAND,held))));
             p.connection.send(new ClientboundBundlePacket(packets));
         }
     }
@@ -162,13 +195,16 @@ final class HubGates {
         if(now%10!=0)return;
         for(var g:gates.values()){
             if(!g.kind.equals("rank")&&!app.catalog.containsKey(g.game))continue;
-            if(g.at().distanceToSqr(p.position())>32*32){
+            double distance=g.at().distanceToSqr(p.position());
+            if(distance>settings.distance()*settings.distance()){
                 var old=models.get(g.game);if(old!=null)old.detach(p.getUUID());
                 continue;
             }
-            var model=models.computeIfAbsent(g.game,k->new Projection(g,p.level()));
+            var model=models.computeIfAbsent(g.game,k->new Projection(g,p.level(),settings,g.direct()?app.catalog.get(g.game).icon():null));
             String title=model.checked==now?model.text:title(app,g);
             nearby.add(p.getUUID());model.checked=now;model.show(p,title);
+            if(model.wave&&distance<=24*24&&now%60==0)
+                p.connection.send(new ClientboundAnimatePacket(model.parts.getFirst(),ClientboundAnimatePacket.SWING_MAIN_HAND));
         }
     }
     Gate click(ServerPlayer p,int entity,BlockPos block){

@@ -22,10 +22,13 @@ final class Vanilla {
     private List<String> previous=List.of();
     private String title="";
     private List<String> titleLines=List.of();
-    private static ItemStack item(String id,String name,String lore){
+    static ItemStack icon(String id){
         Identifier key=id==null?null:Identifier.tryParse(id);
         Item type=key==null?null:BuiltInRegistries.ITEM.getValue(key);
-        var stack=new ItemStack(type==null||type==Items.AIR?Items.PAPER:type);
+        return new ItemStack(type==null||type==Items.AIR?Items.PAPER:type);
+    }
+    private static ItemStack item(String id,String name,String lore){
+        var stack=icon(id);
         stack.set(DataComponents.CUSTOM_NAME,Component.literal(name));
         List<Component> lines=new ArrayList<>();
         for(String line:lore.split("\n"))for(int i=0;i<line.length();i+=28)
@@ -68,6 +71,7 @@ final class Vanilla {
                 return;
             }
             boolean lobby=v.page().equals("lobby");
+            boolean records=records(v.page());
             box.setItem(49,item("minecraft:name_tag","§b"+v.title(),"当前页面"));
             int i=0;
             for(Field f:v.fields()){
@@ -91,7 +95,7 @@ final class Vanilla {
                     continue;
                 }
                 String text=f.value();
-                int fieldSlot=v.page().equals("server")?Lobby.rowSlot(i++):i++;
+                int fieldSlot=records?memberSlot(i++):v.page().equals("server")?Lobby.rowSlot(i++):i++;
                 box.setItem(fieldSlot,item(f.icon(),"§b"+f.label()+" §f"+(text.length()>22?text.substring(0,21)+"…":text),text));
             }
             if(v.deadline()>0)box.setItem(26,item("clock","§e剩余 "+seconds(v)+" 秒",""));
@@ -126,7 +130,7 @@ final class Vanilla {
                     actions.put(index,b.action());
                     continue;
                 }
-                int slot=switch(b.action()){
+                int slot=records?recordButton(b.action(),i++):switch(b.action()){
                     case "back"->45;
                     case "lobby","cancel"->52;
                     case "directory"->45;
@@ -232,6 +236,8 @@ final class Vanilla {
             default->action.startsWith("species ")?SPECIES_SLOT:MODE_SLOT;
         };
     }
+    static boolean records(String page){return page.equals("profile")||page.equals("points")||page.equals("history");}
+    static int recordButton(String action,int index){return action.equals("back")?45:50+index;}
     static int memberSlot(int index){
         if(index<0||index>=21)throw new IllegalArgumentException("成员序号越界");
         return 19+index/7*9+index%7;

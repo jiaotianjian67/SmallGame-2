@@ -44,11 +44,39 @@ public final class PlatformCheck {
         for(var kind:List.of("npc","villager","snow","item","block","rank")){
             var gate=new HubGates.Gate("example",kind,-20,-45,120,270f);
             assert HubGates.Gate.parse(gate.line()).equals(gate);
-            assert gate.direct()==kind.equals("npc");
+            assert gate.direct()==Set.of("npc","snow","villager").contains(kind);
         }
         for(var bad:List.of("a npc 1 1 1 NaN","a npc 1 999 1 0","a bad 1 1 1 0","a npc")){
             try{HubGates.Gate.parse(bad);throw new AssertionError();}catch(IllegalStateException expected){}
         }
+        var rootNpc=Files.createTempDirectory("entrances");
+        try{
+            var looks=new NpcSettings(rootNpc);
+            assert looks.distance()==64&&looks.look("sample").hand().equals("auto");
+            looks.change(null,"distance","128");
+            looks.change("sample","skin","Player_12");
+            looks.change("sample","pose","wave");
+            looks.change("sample","hand","off");
+            var saved=new NpcSettings(rootNpc);
+            assert saved.distance()==128&&saved.look("sample").line().equals("Player_12 wave off");
+            for(String bad:List.of("7","129","NaN","-3")){
+                try{saved.change(null,"distance",bad);throw new AssertionError();}catch(IllegalStateException expected){}
+            }
+            for(String bad:List.of("bad/url","12345678901234567","a b")){
+                try{saved.change("sample","skin",bad);throw new AssertionError();}catch(IllegalStateException expected){}
+            }
+            assert new NpcSettings(rootNpc).look("sample").equals(saved.look("sample"));
+            var uuid=UUID.randomUUID();
+            saved.change("sample","skin",uuid.toString().replace("-",""));
+            assert saved.look("sample").skin().equals(uuid.toString());
+            for(String page:List.of("profile","points","history")){
+                assert Vanilla.records(page);
+                var slots=new HashSet<>(List.of(45,49,50,51));
+                for(int i=0;i<21;i++)assert slots.add(Vanilla.memberSlot(i))&&Vanilla.memberSlot(i)==19+i%7+i/7*9;
+                assert Vanilla.recordButton(page+" 0",0)==50&&Vanilla.recordButton(page+" 2",1)==51;
+                assert Vanilla.recordButton("back",2)==45;
+            }
+        }finally{Files.deleteIfExists(rootNpc.resolve("hub-npcs.properties"));Files.delete(rootNpc);}
         var privateRoom=new Room(pack,1);
         var chief=UUID.randomUUID();var guest=UUID.randomUUID();var visitor=UUID.randomUUID();
         privateRoom.add(chief,"房主",pack);
@@ -110,7 +138,11 @@ public final class PlatformCheck {
         assert other.members.isEmpty()&&other.game==null;
         var md=Routes.markdown(packs.all().values());
         var rows=Routes.list(packs.all().values(),true);
-        assert rows.size()==Routes.BASE.size()+10;
+        assert CommandGuide.sections(packs.all().values(),true).values().stream().mapToInt(List::size).sum()==rows.size();
+        assert CommandGuide.keys(false).equals(List.of("play","games","room","host","social","watch"));
+        assert CommandGuide.keys(true).containsAll(List.of("gate","scene","edit","admin"));
+        assert rows.stream().anyMatch(r->r.path().startsWith("gate <游戏ID> pose"));
+        assert rows.stream().filter(r->r.path().startsWith("game ")&&!r.path().contains("<")).count()==packs.all().size();
         for(boolean admin:List.of(true,false)){
             var commands=Routes.list(packs.all().values(),admin);
             for(var path:List.of("setspawn","spawninfo","resetspawn"))
@@ -118,7 +150,7 @@ public final class PlatformCheck {
             for(int i=0;i<commands.size();i++){
                 var route=commands.get(i);
                 assert md.contains(route.usage());
-                assert Routes.help(packs.all().values(),admin,i/7+1).get(i%7+1).contains(route.usage());
+                assert !route.path().isBlank()||route.usage().equals("/sg");
                 assert admin||!route.admin();
             }
         }

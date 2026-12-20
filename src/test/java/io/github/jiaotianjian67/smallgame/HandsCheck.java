@@ -25,7 +25,7 @@ public final class HandsCheck {
             public void sendInitialData(AbstractContainerMenu m,List<ItemStack> items,ItemStack cursor,int[] data){
                 snapshots++;
                 assert items.size()==90&&cursor.isEmpty()&&m.containerId==1;
-                var occupied=menu.view==room?List.of(4,19,45,47,49,53):List.of(0,45,49);
+                var occupied=menu.view==room?List.of(4,19,45,47,49,53):List.of(19,45,49);
                 for(int i=0;i<54;i++)assert items.get(i).isEmpty()!=occupied.contains(i):i;
                 assert "pvp on".equals(menu.actions.get(47))==(menu.view==room);
                 if(menu.view==room)assert items.get(47).is(net.minecraft.world.item.Items.IRON_SWORD);
@@ -39,6 +39,15 @@ public final class HandsCheck {
             menu.sendAllDataToRemote();
         }
         assert remote.snapshots>=100;
+        for(var page:List.of("profile","points","history")){
+            var rows=new java.util.ArrayList<Field>();
+            for(int n=0;n<17;n++)rows.add(new Field("f"+n,"item"+n,"x","minecraft:paper"));
+            menu.update(new View(page,page,"复测",rows,List.of(new Button("前",page+" 0","minecraft:arrow"),
+                new Button("后",page+" 2","minecraft:arrow"),button),0,0,0));
+            for(int n=0;n<17;n++)assert menu.getSlot(Vanilla.memberSlot(n)).getItem().getHoverName().getString().contains("item"+n+" ");
+            assert menu.getSlot(0).getItem().isEmpty()&&menu.getSlot(18).getItem().isEmpty()&&menu.getSlot(26).getItem().isEmpty();
+            assert menu.actions.equals(java.util.Map.of(45,"back",50,page+" 0",51,page+" 2"));
+        }
         menu.update(new View("game","detail","测试 · 游戏大厅",List.of(),List.of(
             new Button("进入大厅","hall test","minecraft:ender_pearl"),
             new Button("返回主城","lobby","minecraft:compass")),0,0,0));

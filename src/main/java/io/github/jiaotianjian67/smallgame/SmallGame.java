@@ -624,10 +624,11 @@ final class Platform {
             default->List.of();
         };
     }
+    boolean lobbyHelp(){return serverLobby;}
     void command(CommandSourceStack src,String input){
         String[] a=input.split("\\s+",4);
         if(a[0].equals("help")){
-            for(String l:Routes.help(catalog.values(),Routes.admin(src),a.length==1?1:Integer.parseInt(a[1])))answer(src,l);
+            CommandGuide.show(src,catalog.values(),input.substring(4).trim());
             return;
         }
         if(Routes.admin(src)){
@@ -683,7 +684,11 @@ final class Platform {
         var gate=gates.click(p,entity,pos);
         if(gate==null||!catalog.containsKey(gate.game()))return false;
         if(gate.direct()){
-            try{visitHall(p,gate.game(),null);}
+            try{
+                visitHall(p,gate.game(),null);
+                // One right-click may also send a use-item packet after the dimension change.
+                var s=session(p);s.lastCompass=now;s.lastShortcut=0;
+            }
             catch(IllegalStateException|IllegalArgumentException ex){tell(p,ex.getMessage());}
         }else{
             session(p).detail=gate.game();open(p,"detail");
