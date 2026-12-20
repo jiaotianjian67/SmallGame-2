@@ -166,6 +166,14 @@ public final class SupplyCheck {
         assert test.click(who,2,false,55,test.revision(who));
         var outside=test.drop(who,41,56,true).orElseThrow();
         assert test.get(who,41)==null&&test.pickup(who,outside,96);
+        assert MatchStorage.sameTool(new Stack("stone",1),new Stack("stone",2));
+        assert !MatchStorage.sameTool(new Stack("stone",1),new Stack("bucket",1));
+        assert !MatchStorage.sameTool(null,new Stack("stone",1));
+        var keys=new HashSet<UUID>();
+        for(int i=0;i<64;i++)keys.add(test.loot(new Stack("stone",1),100).orElseThrow());
+        assert keys.size()==64&&test.loot(new Stack("stone",1),100).isEmpty();
+        keys.forEach(test::cancelLoot);
+        assert test.loot(new Stack("stone",1),101).isPresent();
         var bag=new MatchStorage(plan.allowed,new MatchStorage.Backup(){
             public boolean save(UUID id){return true;}public boolean restore(UUID id){return true;}
         });

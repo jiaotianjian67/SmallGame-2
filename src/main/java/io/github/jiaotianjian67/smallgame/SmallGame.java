@@ -199,12 +199,13 @@ public final class SmallGame implements ModInitializer {
         if(p.containerMenu==p.inventoryMenu){
             int slot=p.getInventory().getSelectedSlot();
             var id=p.getUUID();
+            long before=storage.bags.revision(id);
             if(action==net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND)
                 storage.bags.swap(id,slot,MatchStorage.OFFHAND,live.now,storage.bags.revision(id));
             else storage.drop(p,slot,live.now,action==net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS);
             live.display(p);
-        }
-        if(p.containerMenu!=p.inventoryMenu)p.containerMenu.sendAllDataToRemote();
+            if(before==storage.bags.revision(id))p.inventoryMenu.sendAllDataToRemote();
+        }else p.containerMenu.sendAllDataToRemote();
         return true;
     }
     public static void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){

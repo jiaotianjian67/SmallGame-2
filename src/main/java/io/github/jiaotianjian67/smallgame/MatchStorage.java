@@ -111,6 +111,10 @@ final class MatchStorage {
         changed(bag);
         return true;
     }
+    static boolean sameTool(Stack a,Stack b){
+        return a==b||a!=null&&b!=null&&a.key().equals(b.key())&&a.wear()==b.wear();
+    }
+    void cancelLoot(UUID key){drops.remove(key);}
     Optional<UUID> loot(Stack stack,long tick){
         expire(tick);
         if(!fits(0,stack)||drops.size()>=64)return Optional.empty();

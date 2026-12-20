@@ -365,8 +365,14 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(bags.spend(id,slot,stack,()->build.place(id,Map.of(target,material),tick,0)))count(id,5);
     }
     void dig(ServerPlayer p,net.minecraft.core.BlockPos pos,boolean start,long tick){
-        UUID id=p.getUUID();mining.remove(id);
-        if(build==null||!start||!build.cells.containsKey(local(pos)))return;
+        UUID id=p.getUUID();
+        if(!start){
+            var old=mining.get(id);
+            if(old!=null&&old.cell.equals(local(pos)))mining.remove(id);
+            return;
+        }
+        mining.remove(id);
+        if(build==null||!build.cells.containsKey(local(pos)))return;
         int slot=p.getInventory().getSelectedSlot();
         if(slot!=8&&!build.water.contains(local(pos)))
             mining.put(id,new Dig(local(pos),tick,slot,bags.get(id,slot),build.cells.get(local(pos))));
@@ -378,7 +384,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
             var hit=ray(p);var dig=e.getValue();
             if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK||!local(hit.getBlockPos()).equals(dig.cell))return true;
             var id=e.getKey();
-            if(p.getInventory().getSelectedSlot()!=dig.slot||!Objects.equals(dig.tool,bags.get(id,dig.slot))
+            if(p.getInventory().getSelectedSlot()!=dig.slot||!MatchStorage.sameTool(dig.tool,bags.get(id,dig.slot))
                 ||dig.original!=build.cells.get(dig.cell)||!dig.original.owner().equals(id)&&protectedAt(id,now))return true;
             var pos=hit.getBlockPos();
             var state=p.level().getBlockState(pos);
@@ -388,23 +394,42 @@ final class SupplyRuntime implements SupplyClock.Sink {
             if(hardness<0)return true;
             float speed=tool.getDestroySpeed(state)*p.getDestroySpeed(state);
             if((now-dig.since+1)*speed<hardness*(harvest?30:100))return false;
-            if(!build.dismantle(id,dig.cell,now))return false;
+            var loot=harvest?net.minecraft.world.level.block.Block.getDrops(state,room.matchLevel,pos,null,p,tool)
+                    :List.<ItemStack>of();
+            if(!breakWithDrops(id,dig.cell,pos,loot,now)){
+                p.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(p.level(),pos));
+                return true;
+            }
             count(id,6);
             if(hardness>0&&tool.isDamageableItem()){
                 var stats=tool.get(net.minecraft.core.component.DataComponents.TOOL);
                 int cost=stats==null?0:stats.damagePerBlock();
                 for(int i=0;i<cost&&bags.get(id,dig.slot)!=null;i++)bags.damage(id,dig.slot,tool.getMaxDamage());
             }
-            if(harvest)for(var result:net.minecraft.world.level.block.Block.getDrops(state,room.matchLevel,pos,null,p,tool)){
-                if(result.isEmpty())continue;
-                var stack=new Stack(BuiltInRegistries.ITEM.getKey(result.getItem()).getPath(),result.getCount());
-                bags.loot(stack,now).ifPresent(key->{
-                    var entity=new RoomDrop(room.matchLevel,Vec3.atCenterOf(pos),result,new Vec3(0,.15,0));
-                    if(room.matchLevel.addFreshEntity(entity))ground.put(key,new Ground(entity,now+10));
-                });
-            }
             return true;
         });
+    }
+    // Reserve every ledger entry and entity before committing the world change.
+    private boolean breakWithDrops(UUID id,Api.Pos cell,net.minecraft.core.BlockPos pos,List<ItemStack> loot,long now){
+        var staged=new HashMap<UUID,Ground>();
+        boolean committed=false;
+        try{
+            for(var result:loot){
+                if(result.isEmpty())continue;
+                var stack=new Stack(BuiltInRegistries.ITEM.getKey(result.getItem()).getPath(),result.getCount());
+                var entity=new RoomDrop(room.matchLevel,Vec3.atCenterOf(pos),result,new Vec3(0,.2,0));
+                var key=bags.loot(stack,now);
+                if(key.isEmpty())return false;
+                staged.put(key.get(),new Ground(entity,now+10));
+                if(!room.matchLevel.addFreshEntity(entity))return false;
+            }
+            if(!build.dismantle(id,cell,now))return false;
+            ground.putAll(staged);
+            committed=true;
+            return true;
+        }finally{
+            if(!committed)staged.forEach((key,g)->{bags.cancelLoot(key);g.entity.discard();});
+        }
     }
     void tick(long now,Collection<ServerPlayer> online){
         particles=0;
