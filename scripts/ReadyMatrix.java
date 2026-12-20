@@ -8,6 +8,25 @@ class ReadyMatrix {
   var packs=new Packs(Path.of("fixture"));packs.reload();assert packs.all().size()==Integer.parseInt(args[0]);
   int cases=0,formats=0;
   for(var pack:packs.all().values()){
+      if(pack.mapped()){
+          for(int n=pack.min();n<=pack.max();n++){
+              var room=new Room(pack,1);
+              var leader=new UUID(0,1);
+              for(int i=1;i<=n;i++)room.add(new UUID(0,i),"T"+i,pack);
+              for(var mode:room.modes){
+                  if(!room.supports(mode))continue;
+                  room.selectMode(leader,mode.id());
+                  for(var id:room.members.keySet())room.ready(id,true,1);
+                  if(n<room.minimum()){assert room.countdown==0;continue;}
+                  assert room.countdown>0;
+                  var view=Pages.readySidebar(room,2);
+                  assert Frames.decode(null,Frames.encode(null,view,true)).view().equals(view);
+                  cases++;
+              }
+          }
+          System.out.println(pack.id()+" mapped ready/frame PASS (map start checked separately)");
+          continue;
+      }
       if(args.length>1&&args[1].equals("formats"))formats+=verifyFormats(pack);
       var arena=pack.data().getAsJsonObject("arena");
       boolean limited=arena.has("enclosure")||arena.has("islands")||arena.has("landing")||arena.has("territory");

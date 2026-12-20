@@ -87,6 +87,8 @@ winter.gap=1
 
 ### 雪城入口与房主赛制
 
+雪城维度 smallgame:winter_hub 仅向玩家发送下雪效果，服务端禁止自然降雪落层。保留现有雪景、手动放雪和其他维度原规则。
+
 雪城完整包附带十个冰面入口，右键 npc 直接进对应游戏大厅，无需先打开详情，不自动占席。村民、雪人同样直接入厅，物品与方块查看详情。管理员用 `/sg gate distance 96` 设置全服展示距离（8–128 格，默认 64），实际可见范围还受客户端视距和实体渲染设置限制。交互仍限近距离。`/sg gate doghunt skin <正版用户名或UUID>` 设置人形皮肤，`-` 恢复默认，纹理由客户端获取。`/sg gate doghunt pose wave` 设置挥手，可选 stand、crouch、swim、glide。`/sg gate doghunt hand auto` 显示原版菜单对应物品，off 关闭。外观独立保存在 world/smallgame/hub-npcs.properties。原服已有 hub-entrances.txt 时不要覆盖。管理员在主城站到预定位置，面朝玩家来向，执行 /sg gate doghunt npc。可将 npc 替换为 villager、snow、item，使用 block 时瞄准 5 格内已有方块。每个游戏 ID 对应一个入口，再次设置会更新位置。/sg gate 查看，/sg gate doghunt remove 移除。/sg gate top rank 设置榜单，/sg gate top remove 删除。入口和展示不会写入原建筑。
 
 准备倒计时前，房主可在房间面板切换分队和练习。原版第二排第 4 格循环分队，第 6 格切换练习。增强端使用成员列表下方按钮。原生阵营不提供额外分队。准备区房主使用 /sg host teams 2 至 4 或 off，/sg host practice on 或 off。普通队伍按开赛时的社交队伍和容量分配，同房玩家人数差不超过一人，固有阵营不叠加。合计个人榜分数，退出者不计，第一名可并列。练习不录战绩，快配跳过。设置改变后须重新准备。再来一局保留赛制、私密和观战设置，旧口令与邀请失效。/sg host 查看当前房间。

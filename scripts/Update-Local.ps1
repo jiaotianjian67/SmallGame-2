@@ -7,6 +7,14 @@ $root=(Resolve-Path '.local/server').Path
 $mods="$HOME/Desktop/.minecraft/versions/26.1.2-Fabric_0.19.3/mods"
 $serverJar="$root/mods/smallgame.jar"
 $packs="$root/world/smallgame/packs"
+. "$PSScriptRoot/MapAssets.ps1"
+$assets=@()
+if($Hashes.ContainsKey('map-assets.txt')){
+    $dir="$PWD/dist/$Version"
+    if((Get-FileHash "$dir/map-assets.txt").Hash -ne $Hashes['map-assets.txt']){throw '地图清单不符'}
+    $assets=@(Get-MapAssets $dir)
+    Install-MapAssets $assets $root
+}
 $target=$Hashes["smallgame-$Version.jar"]
 . "$PSScriptRoot/FixedServer.ps1"
 function Assert-Baseline($file,$current){
@@ -105,6 +113,7 @@ foreach($f in Get-ChildItem $root -Recurse -File -Force){
 Assert-Packs
 Assert-Baseline $serverJar $current
 if(netstat -ano -p tcp|Select-String ':25585\s+.*LISTENING'){throw '端口已被占用'}
+if($assets.Count){Install-MapAssets $assets $root -Apply}
 Copy-Item -LiteralPath $Jar -Destination "$root/mods/smallgame.stage"
 if((File-Hash "$root/mods/smallgame.stage") -ne $target){throw '核心暂存失败'}
 foreach($name in $changed){

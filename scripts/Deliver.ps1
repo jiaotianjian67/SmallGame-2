@@ -70,6 +70,13 @@ foreach($f in $binaries | Sort-Object Name){
     $inputs[$path]=$f.FullName
     $hashes[$path]=$manifest[$f.Name]
 }
+if($manifest.ContainsKey('map-assets.txt')){
+    . "$PSScriptRoot/MapAssets.ps1"
+    foreach($asset in Get-MapAssets $dir){
+        $inputs[$asset.Name]=$asset.Path
+        $hashes[$asset.Name]=$asset.Hash
+    }
+}
 if(!$ids.Count){throw '缺少游戏包'}
 & "$PSScriptRoot/Interfaces.ps1" -Write
 $changes=(Get-Content CHANGELOG.md -Raw) -split '(?m)^## ' | Where-Object { $_.StartsWith("$version ") }
@@ -79,7 +86,7 @@ if(!$body){throw '缺少更新说明'}
 $description=@(
     "# SmallGame $version 更新说明",'',$body,'',
     '## 远程服升级','',
-    '适用于已安装 Minecraft 26.1.2、Fabric Loader 0.19.3、Fabric API 和 Java 25 的服务器。完整包包含圣诞小镇地图、冰面出生点、永久白日雪天、核心和十包，不含服务端运行库、玩家数据或 server.properties。沿用远端原有配置。','',
+    '适用于已安装 Minecraft 26.1.2、Fabric Loader 0.19.3、Fabric API 和 Java 25 的服务器。完整包包含圣诞小镇地图、冰面出生点、永久白日雪天、核心和随附游戏包，不含服务端运行库、玩家数据或 server.properties。沿用远端原有配置。','',
     '1. 确认无人、无活动房间和未保存编辑。执行 save-all flush，正常停服并完整备份。',
     '2. 将旧 SmallGame JAR 移出 mods，保留 Fabric API 与其他模组。检查下列同名游戏包，有自定义编辑时先比对，避免覆盖。',
     '3. 先解压到临时目录，将 world 对应到实际存档。首次安装且目标维度为空时复制完整包内容，启动后由管理员执行 /sg init。已有雪城升级仅复制核心和确认无编辑冲突的包，保留原地图、出生点、维度绑定和自定义容量，切勿整包覆盖。',

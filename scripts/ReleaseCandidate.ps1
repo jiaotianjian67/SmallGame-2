@@ -40,6 +40,13 @@ if(!$existing){
 # 在测试前固定交付输入，避免并行修改后把未验包带入交付。
 $stage=(New-Item -ItemType Directory ".local/candidate-$([guid]::NewGuid())").FullName
 Get-ChildItem -LiteralPath $source -File -Filter '*.zip'|Copy-Item -Destination $stage
+if(Test-Path "$source/map-assets.txt"){
+    . "$PSScriptRoot/MapAssets.ps1"
+    $assets=@(Get-MapAssets $source)
+    Install-MapAssets $assets $stage -Apply
+    Copy-Item "$source/map-assets.txt" $stage
+    if(@(Get-MapAssets $stage).Count -ne $assets.Count){throw '地图暂存异常'}
+}
 Check-Step @('T3')
 Check-Step @('compat',$stage)
 if((git rev-parse HEAD) -ne $head -or (git status --porcelain -- src build.gradle settings.gradle gradle gradlew gradlew.bat)){throw '构建期间源码发生变化'}
