@@ -28,8 +28,14 @@ cases = [
     ('rules.roundTicks.prepare',201), ('rules.roundTicks.play',12001),
     ('rules.roundTicks.reveal',19), ('rules.roundTicks.protect',-1),
     ('rules.roundTicks.result',601),
+    ('rules.pursuit.swordDelay',201), ('rules.pursuit.compassTicks',8201),
+    ('rules.pursuit.bladeCost',0), ('rules.pursuit.bladeCost',100),
+    ('rules.field.interval',99), ('rules.field.interval',2401), ('rules.field.chance',0),
+    ('rules.field.interval',0), ('rules.field.chance',101), ('rules.field.swordSpeed','true'),
+    ('rules.environment.waterDeath','死'*49), ('rules.environment.blockUse','false'),
+    ('rules.environment',{'blockUse':True}),
 ]
-for name in ['rules:private_roles','items:ground_drops','arena:map_pool']:
+for name in ['rules:private_roles','items:ground_drops','arena:map_pool','rules:role_environment','rules:role_pursuit','rules:role_field']:
     cases.append(('manifest.requires',[s for s in src['manifest']['requires'] if s != name]))
 
 
@@ -42,9 +48,21 @@ def save(path, data):
 with tempfile.TemporaryDirectory(dir=base) as tmp:
     root = Path(tmp)
     (root/'packs').mkdir()
-    for p in (core/'dist/0.2.0-rc.13').glob('*.zip'):
-        shutil.copyfile(p, root/'packs'/p.name)
-    save(root/'valid.zip', src)
+    dist = core/'dist/0.3.0-rc.13'
+    sums = {s[66:]:s[:64].lower() for s in (dist/'SHA256SUMS.txt').read_text(encoding='utf-8-sig').splitlines()}
+    for p in dist.glob('*.zip'):
+        if hashlib.sha256(p.read_bytes()).hexdigest() != sums[p.name]:
+            raise RuntimeError(p.name)
+        if p.name != 'shadowmanor.zip':
+            shutil.copyfile(p, root/'packs'/p.name)
+    if '--candidate' in sys.argv:
+        candidate = Path(sys.argv[sys.argv.index('--candidate') + 1])
+        with zipfile.ZipFile(candidate) as z:
+            assert sorted(z.namelist()) == sorted(k+'.json' for k in src)
+            assert all(z.read(k+'.json') == (base/'src'/(k+'.json')).read_text(encoding='utf8').encode('utf8') for k in src)
+        shutil.copyfile(candidate, root/'valid.zip')
+    else:
+        save(root/'valid.zip', src)
     bad = []
     for i,(path,value) in enumerate(cases):
         data = copy.deepcopy(src)
@@ -64,8 +82,13 @@ with tempfile.TemporaryDirectory(dir=base) as tmp:
     subprocess.run([jdk/'javac.exe','-encoding','UTF-8','-cp',cp,'-d','.',*files],cwd=root,check=True)
     subprocess.run([jdk/'java.exe','-ea','-cp',cp,'io.github.jiaotianjian67.smallgame.RoleLoaderCheck',
                     root,*bad],cwd=root,check=True)
+    if '--pursuit' in sys.argv:
+        subprocess.run([jdk/'javac.exe','-encoding','UTF-8','-cp',cp,'-d','.',base/'tests/ManorRoundCheck.java'],cwd=root,check=True)
+        subprocess.run([jdk/'java.exe','-ea','-cp',cp,'io.github.jiaotianjian67.smallgame.ManorRoundCheck',root],cwd=root,check=True)
     if '--round' in sys.argv:
-        sha = 'b0c152d2c68de8e96be4196b7c5543331ff5b0b4'
+        sha = sys.argv[sys.argv.index('--round') + 1]
+        if len(sha) != 40 or not all(c in '0123456789abcdef' for c in sha):
+            raise ValueError('请为 --round 指定与 JAR 匹配的完整核心提交 SHA')
         test = 'src/test/java/io/github/jiaotianjian67/smallgame/RoleRoundCheck.java'
         upstream = root/'RoleRoundCheck.java'
         upstream.write_bytes(subprocess.check_output(['git','-C',core,'show',sha+':'+test]))

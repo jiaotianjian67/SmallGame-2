@@ -12,7 +12,10 @@ drops = rules['groundDrops']
 assert [(s['min'], s['initial'], s['batch'], s['cap']) for s in drops['steps']] == [
     (1 if not i else G['bands'][i-1][0]+1, *b[1:]) for i, b in enumerate(G['bands'])]
 assert [drops[k] for k in ('interval','pointCooldown','lifetime','spacing')] == [40,240,1200,3]
-assert list(rules['roundTicks'].values()) == [200,100,200,4800,200]
+assert rules['roundTicks'] == dict(prepare=200,reveal=100,protect=100,play=8200,result=200)
+assert rules['field'] == dict(interval=600,chance=50,swordSpeed=True)
+assert rules['pursuit'] == dict(swordDelay=200,compassTicks=1200,bladeCost=10)
+assert T['identity'] + T['protection'] + T['play'] == 8400
 MapVoteCheck.check()
 MapCheck.check()
 count = 0
@@ -33,6 +36,7 @@ for mode in rules['modes']:
             assert roles.count('civil') == n - 2 * special
             count += 1
 
+# The following Gold model covers the retained legacy groundDrops fields.
 points = [(x, 0, 0) for x in range(200)]
 for n in range(1, 25):
     g = Gold()
@@ -81,9 +85,9 @@ assert r.live == {0,3}
 assert r.resolve(T['play']) == 'civil'
 for hits in permutations([(0,1),(1,0)]):
     r = game()
-    assert r.resolve(4800, hits, traps=[2,3]) == 'draw'
+    assert r.resolve(T['play'], hits, traps=[2,3]) == 'draw'
     assert not any(r.rewarded(i) for i in range(4))
 r = Round(['killer','killer','civil'])
 r.resolve(1, [(0,1)])
-assert len(r.live)==3 and r.resolve(4800, [(1,2)]) == 'killer'
+assert len(r.live)==3 and r.resolve(T['play'], [(1,2)]) == 'killer'
 print('OFFLINE PASS', count, 'assignments, 24 population bands, exchange, succession, reconnect and outcomes')

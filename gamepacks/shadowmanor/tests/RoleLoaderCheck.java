@@ -29,7 +29,11 @@ public class RoleLoaderCheck {
         check(hashes(cold).equals(accepted),status);
         var plan = RolePlan.read(cold.all().get(id));
         check(plan.modes().get("classic").minimum()==4 && plan.modes().get("double").minimum()==8,"min");
-        check(plan.clock().equals(new RolePlan.Clock(200,100,200,4800,200)),"time");
+        check(!plan.blockUse() && "你被神秘黑魔法杀死".equals(plan.waterDeath()),"environment");
+        check(plan.clock().equals(new RolePlan.Clock(200,100,100,8200,200)),"time");
+        check(plan.pursuit().swordDelay()==200 && plan.pursuit().compassTicks()==1200 && plan.pursuit().bladeCost()==10,"pursuit");
+        check(plan.maps().pool().equals("manor_full") && plan.maps().voteTicks()==200 && plan.maps().choices()==3,"pool");
+        check(plan.field().equals(new RolePlan.Field(600,50,true)),"field");
         int[][] tiers = {{1,6,1,12},{5,10,2,20},{9,14,3,28},{13,18,4,36},{17,24,5,48}};
         for(int n=1;n<=24;n++){
             var band = plan.drops().forCount(n);

@@ -21,7 +21,7 @@ policy = json.loads((base/'src/arena.json').read_text(encoding='utf8'))['mapPool
 old = '{"pool":"test","choices":3,"voteTicks":200,"avoidRepeat":true}'
 if old not in source or 'Entry("test",' not in source:
     raise RuntimeError('请核对夹具')
-source = source.replace(old, json.dumps(policy)).replace('Entry("test",','Entry("manor",')
+source = source.replace(old, json.dumps(policy)).replace('Entry("test",', 'Entry("' + policy['pool'] + '",')
 with tempfile.TemporaryDirectory(dir=base) as tmp:
     file = Path(tmp)/'MapVoteCheck.java'
     file.write_text(source,encoding='utf8')

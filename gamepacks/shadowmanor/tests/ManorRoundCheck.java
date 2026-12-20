@@ -28,8 +28,13 @@ public class ManorRoundCheck {
                 var k=killers.getFirst();var d=officers.getFirst();var p=people.getFirst();
                 for(var i:ids)for(var j:ids)
                     assert r.visible(i,j)==(i.equals(j)||killers.contains(i)&&killers.contains(j));
-                r.begin(299);
+                assert r.end()==8400 && r.combatStart()==200;
+                r.begin(199);assert !r.sword(k);
                 assert !r.charge(k)&&!r.launch(d)&&!r.melee(k,p,1);
+                r.begin(200);assert r.sword(k)&&!r.sword(d)&&!r.charge(k);
+                for(int i=0;i<9;i++)assert r.collect(k);
+                assert !r.charge(k)&&r.collect(k)&&r.charge(k);
+                r.cancelCharge(k);assert r.gold(k)==10;
                 r.begin(300);
                 for(int i=0;i<20;i++)assert r.collect(p);
                 assert r.bow(p)&&r.gold(p)==10&&r.launch(p);
@@ -38,22 +43,27 @@ public class ManorRoundCheck {
                 assert r.launch(d);r.impact(d,null);
                 assert r.charge(k);
                 r.begin(319);assert !r.launch(k);
-                r.begin(320);assert r.launch(k)&&!r.melee(k,d,1);
+                r.begin(320);assert r.launch(k)&&r.gold(k)==0&&!r.launch(k)&&!r.melee(k,d,1);
                 r.impact(k,null);
                 assert !r.melee(k,d,3.001)&&!r.melee(k,killers.getLast(),1);
                 r.begin(399);assert !r.launch(d);
                 r.begin(400);assert r.launch(d);r.impact(d,null);
-                assert r.melee(k,d,3)&&r.settle().equals(List.of(d));
+                assert r.melee(k,d,3,13)&&r.settle().equals(List.of(d));
                 assert !r.inherit(k,d)&&r.inherit(p,d)&&r.gold(p)==10;
                 assert !r.inherit(people.getLast(),d);
-                r.begin(419);assert !r.melee(k,p,1);
-                r.begin(420);assert r.melee(k,p,1);
+                r.begin(412);assert !r.melee(k,p,1,13);
+                r.begin(413);assert r.melee(k,p,1,13);
                 r.settle();assert r.inherit(people.getLast(),p);
+                for(int i=0;i<10;i++)assert r.collect(k);
                 r.begin(479);assert !r.charge(k);
                 r.begin(480);assert r.charge(k);
-                int hints=0;
-                for(int t=4499;t<=5100;t++){r.begin(t);if(r.guide())hints++;}
-                assert hints==6;
+                r.cancelCharge(k);
+                r.begin(7199);assert !r.tracking(k);
+                r.begin(7200);assert r.tracking(k)&&!r.tracking(d);
+                var target=r.nearest(k,id->1.0);
+                assert target!=null&&r.alive(target)&&!killers.contains(target);
+                r.begin(8399);assert r.tracking(k);
+                r.begin(8400);assert !r.tracking(k);
                 r.settle();assert r.won(d)&&!r.won(k);
                 runs++;
             }
@@ -64,7 +74,7 @@ public class ManorRoundCheck {
             var k=ids.stream().filter(i->r.role(i)==ATTACKER).findFirst().orElseThrow();
             var d=ids.stream().filter(i->r.role(i)==INVESTIGATOR).findFirst().orElseThrow();
             var c=ids.stream().filter(i->r.role(i)==CIVILIAN).toList();
-            r.begin(5100);
+            r.begin(8400);
             if(order==0)assert r.melee(k,d,2);
             assert r.launch(d);r.impact(d,k);
             if(order==1)assert r.melee(k,d,2);

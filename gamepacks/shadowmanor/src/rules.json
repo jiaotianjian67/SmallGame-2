@@ -3,7 +3,10 @@
     {"id":"classic","label":"经典","roles":{"attackers":1,"investigators":1}},
     {"id":"double","label":"双重危机","roles":{"attackers":2,"investigators":2}}
   ],
-  "roundTicks":{"prepare":200,"reveal":100,"protect":200,"play":4800,"result":200},
+  "environment":{"waterDeath":"你被神秘黑魔法杀死","blockUse":false},
+  "roundTicks":{"prepare":200,"reveal":100,"protect":100,"play":8200,"result":200},
+  "pursuit":{"swordDelay":200,"compassTicks":1200,"bladeCost":10},
+  "field":{"interval":600,"chance":50,"swordSpeed":true},
   "groundDrops":{
     "interval":40,"pointCooldown":240,"lifetime":1200,"spacing":3,
     "steps":[
