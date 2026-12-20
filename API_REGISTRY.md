@@ -9,13 +9,13 @@
 0.2.0-dev.18 #204–207 开发核支持 arena:map_pool、rules:private_roles、items:ground_drops 三项联合声明，复用 core:1、room:modes、room:large。仅加载、人数、身份与结算离线可验，未绑定安全地图的房间禁止进入。未计入交付统计。
 
 <!-- usage:start -->
-## 0.3.0-rc.6 接口复用统计
+## 0.3.0-rc.7 接口复用统计
 
-交付 10 款，已实现 86 项，跨游戏复用 9 项，单游戏使用 70 项，未使用 7 项。
+交付 11 款，已实现 86 项，跨游戏复用 9 项，单游戏使用 73 项，未使用 4 项。
 
 按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。未写全版本号的首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
 
-未使用接口　rules:exclude_previous、items:timed、rules:landing_life、rules:zone_terrain、arena:map_pool、rules:private_roles、items:ground_drops
+未使用接口　rules:exclude_previous、items:timed、rules:landing_life、rules:zone_terrain
 
 ### 按游戏查找
 
@@ -29,6 +29,7 @@
 |hotpotato|arena:circle、arena:radius_steps、core:1、room:large、room:modes|arena:inner_margin、items:holder_speed、rules:holder_reach、rules:ownership、rules:transfer_assist|
 |luckypillars|core:1、room:large、room:modes、rules:survival_goal|arena:islands、arena:pillars、items:building、items:rewards、items:storage、items:supply、items:supply_events、rules:rising_lava、rules:survival_curve|
 |paintwar|core:1、room:modes|arena:territory、items:area_tools、items:floor_tool、rules:area_events、rules:territory、rules:territory_expansion|
+|shadowmanor|core:1、room:large、room:modes|arena:map_pool、items:ground_drops、rules:private_roles|
 |snowfight|arena:circle、arena:radius_steps、arena:underlay、core:1、items:knockback_snowball、room:large、room:modes|arena:cover、arena:cover_terrain、arena:harvest_base、arena:large_cover、arena:segmented_cover、items:field_pickups、items:loadout、rules:finish_on_last_alive|
 |tntrun|arena:circle、arena:underlay、core:1、items:knockback_snowball、room:modes|effects:step_sound、items:double_jump_feather、items:retained_pool|
 
@@ -36,12 +37,12 @@
 
 |接口或申请|功能|首版|状态|游戏数|已使用游戏|计划复用|
 |---|---|---|---|---:|---|---|
-|core:1|基础包格式与运行契约|rc.1|已实现|10|blockhide、blockrain、colorparty、doghunt、dropzone、hotpotato、luckypillars、paintwar、snowfight、tntrun|—|
+|core:1|基础包格式与运行契约|rc.1|已实现|11|blockhide、blockrain、colorparty、doghunt、dropzone、hotpotato、luckypillars、paintwar、shadowmanor、snowfight、tntrun|—|
 |arena:underlay|场地下层联动撤板|rc.2|已实现|2|snowfight、tntrun|—|
 |views:hotbar|目标物品快捷栏提示|rc.2|已实现|1|colorparty|—|
 |arena:patterns|目标格布局图案|rc.3|已实现|1|colorparty|—|
 |rules:exclude_previous|排除上一轮目标|rc.3|已实现|0|—|—|
-|room:modes|房间模式切换|rc.3|已实现|9|blockhide、colorparty、doghunt、dropzone、hotpotato、luckypillars、paintwar、snowfight、tntrun|—|
+|room:modes|房间模式切换|rc.3|已实现|10|blockhide、colorparty、doghunt、dropzone、hotpotato、luckypillars、paintwar、shadowmanor、snowfight、tntrun|—|
 |items:knockback_snowball|击退雪球|rc.3|已实现|3|colorparty、snowfight、tntrun|—|
 |arena:circle|圆形场地|rc.4|已实现|4|blockrain、hotpotato、snowfight、tntrun|paintwar|
 |effects:step_sound|踩踏音效|rc.4|已实现|1|tntrun|—|
@@ -51,7 +52,7 @@
 |rules:repeat_chance|目标重复概率|rc.5|已实现|1|colorparty|—|
 |items:repeat_from|按轮次重复发放|rc.5|已实现|1|colorparty|—|
 |room:sparse_stages|分阶段减少安全格|rc.5|已实现|1|colorparty|—|
-|room:large|扩展房间人数|rc.9|已实现|6|blockhide、blockrain、dropzone、hotpotato、luckypillars、snowfight|—|
+|room:large|扩展房间人数|rc.9|已实现|7|blockhide、blockrain、dropzone、hotpotato、luckypillars、shadowmanor、snowfight|—|
 |arena:radius_steps|按人数调整半径|rc.9|已实现|3|blockrain、hotpotato、snowfight|paintwar|
 |arena:cover|覆盖层采集|rc.9|已实现|1|snowfight|—|
 |items:loadout|工具与初始装备|rc.9|已实现|1|snowfight|—|
@@ -119,9 +120,9 @@
 |targets:species|受控目标物种 #192|0.2.0-rc.10|已实现|1|doghunt|—|
 |targets:feedback|捕捉反馈及有符号计分 #176|0.2.0-rc.10|已实现|1|doghunt|—|
 |targets:self_status|捕捉者受控状态 #180|0.2.0-rc.10|已实现|1|doghunt|—|
-|arena:map_pool|地图池与席位投票及副本点区 #204 #209 #210|0.2.0-rc.14|已实现|0|—|shadowmanor|
-|rules:private_roles|私密身份与同刻裁定及替身观战和历史权重 #206 #211 #212 #213|0.2.0-rc.14|已实现|0|—|shadowmanor|
-|items:ground_drops|房间受控掉落继承与角色投射 #205 #207|0.2.0-rc.14|已实现|0|—|shadowmanor|
+|arena:map_pool|地图池与席位投票及副本点区 #204 #209 #210|0.2.0-rc.14|已实现|1|shadowmanor|—|
+|rules:private_roles|私密身份与同刻裁定及替身观战和历史权重 #206 #211 #212 #213|0.2.0-rc.14|已实现|1|shadowmanor|—|
+|items:ground_drops|房间受控掉落继承与角色投射 #205 #207|0.2.0-rc.14|已实现|1|shadowmanor|—|
 
 ### 潜在重复接口
 
