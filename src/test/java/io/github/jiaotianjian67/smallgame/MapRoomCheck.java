@@ -13,6 +13,10 @@ public final class MapRoomCheck {
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
             builder.add(x,0,z,builder.id(Blocks.STONE.defaultBlockState()));
         var model=new Projection(builder.build(),0);
+        var odds=new RoleHistory.Odds(30,10);var prior=new RoleHistory.Odds(20,20);
+        assert odds.display(prior,0).contains("§a▲20%")&&odds.display(prior,10).contains("§c▼15%");
+        assert odds.display(prior,20).contains("§a▲30%")&&odds.display(odds,20).contains("§710%");
+        assert !odds.display(null,0).contains("§");
         String text="""
             pool=test
             min=4
@@ -51,6 +55,7 @@ public final class MapRoomCheck {
         }
         var a=MapLibrary.compile("a",text,model);
         var b=MapLibrary.compile("b",text,model);
+        assert Arenas.canShift(b.blocks());
         assert a.starts().size()==24&&a.spectator().getX()==-11&&a.devices().size()==1;
         for(String bad:List.of("offset=128 0 0","spawn.1=0 0 0","exclude.wall=0 0 6 12 0 6","pickup.1=10 1 10","action.a=foo 1 0 1")){
             try{MapLibrary.compile("bad",text+bad,model);throw new AssertionError(bad);}
@@ -77,6 +82,8 @@ public final class MapRoomCheck {
                 assert room.poll(new MapLibrary.Catalog(Map.of(),Map.of()),null,203);
                 assert room.copy==a;
                 room.begin(203);
+                room.shiftZ=72;
+                assert room.mapOrigin().equals(Arenas.center(room.slot).offset(0,0,72));
                 var game=room.game;
                 game.rebase(500);
                 game.tick(600,Map.of(),null);
@@ -86,6 +93,7 @@ public final class MapRoomCheck {
                     history.start(p.id(),room.match,room.members.keySet(),game.roles);
                 }
                 try(var history=new RoleHistory(root)){
+                    assert history.estimate(room,host).contains("§");
                     assert history.seats(p.id(),room.members.keySet()).values().stream().anyMatch(w->!w.equals(RoleRound.DEFAULT));
                 }
                 game.tick(5600,Map.of(),null);

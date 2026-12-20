@@ -27,11 +27,12 @@ final class RoleRound {
     private final Set<UUID> flying=new HashSet<>();
     private final Set<UUID> projectiles=new HashSet<>();
     final RolePlan.Clock clock;
+    final RolePlan.Counts counts;
     Outcome outcome=Outcome.OPEN;
     long tick;
     RoleRound(RolePlan plan,String mode,List<UUID> ids,RandomGenerator random,Map<UUID,Weight> history){
         clock=plan.clock();
-        var counts=plan.modes().get(mode);
+        counts=plan.modes().get(mode);
         check(counts!=null&&ids.size()>=counts.minimum()&&ids.size()<=24&&Set.copyOf(ids).size()==ids.size(),"身份席位不符");
         var pool=new ArrayList<>(ids);
         for(var role:List.of(Role.ATTACKER,Role.INVESTIGATOR)){

@@ -19,6 +19,8 @@ final class Room {
     final RolePlan rolePlan;
     Map<UUID,RoleRound.Weight> weights=Map.of();
     RoleRuntime roleRuntime;
+    final Map<UUID,Long> probabilitySince=new HashMap<>();
+    net.minecraft.core.BlockPos mapOrigin(){return Arenas.center(slot).offset(shiftX,0,shiftZ);}
     MapVote ballot;
     MapLibrary.Catalog votingMaps;
     MapLibrary.Copy copy;
@@ -443,6 +445,7 @@ final class Room {
         if(game!=null&&game.pickups!=null)game.pickups.remove(id);
         belts.remove(id);charges.remove(id);consumed.remove(id);notices.remove(id);
         if(id.equals(appointed))appointed=null;
+        probabilitySince.remove(id);
         members.remove(id);queuedReady.remove(id);replay.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
     }

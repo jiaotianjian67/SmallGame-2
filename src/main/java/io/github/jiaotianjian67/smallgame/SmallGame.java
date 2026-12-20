@@ -1533,9 +1533,11 @@ final class Platform {
         for(var e:Map.copyOf(r.offline).entrySet())if(now>=e.getValue())remove(r,e.getKey(),null);
         if(r.members.isEmpty()){finish(r,false);return;}
         if(r.game==null){
-            if(r.rolePlan!=null&&now%20==0)for(var id:r.members.keySet()){
+            if(r.rolePlan!=null&&now%4==0)for(var id:r.members.keySet()){
                 var p=player(id);
-                if(p!=null&&!r.offline.containsKey(id))p.sendOverlayMessage(Component.literal(roleHistory.estimate(r,id)));
+                if(p==null||r.offline.containsKey(id))continue;
+                long age=now-r.probabilitySince.computeIfAbsent(id,k->now);
+                if(age<=20||age%20==0)p.sendOverlayMessage(Component.literal(roleHistory.estimate(r,id,(int)Math.min(age,20))));
             }
             if(r.countdown!=0&&!clearing.contains(r.key)){
                 if(r.rolePlan!=null){
@@ -1723,7 +1725,7 @@ final class Platform {
 
     private SpectatorView.Shot shot(Room r){
         if(r.copy!=null)return new SpectatorView.Shot(net.minecraft.world.phys.Vec3.atBottomCenterOf(
-            Arenas.center(r.slot).offset(r.copy.spectator()).above()).add(0,1.62,0),0,15);
+            r.mapOrigin().offset(r.copy.spectator()).above()).add(0,1.62,0),0,15);
         double height=161;
         for(UUID id:r.members.keySet()){
             if(!r.game.alive(id)||r.offline.containsKey(id))continue;

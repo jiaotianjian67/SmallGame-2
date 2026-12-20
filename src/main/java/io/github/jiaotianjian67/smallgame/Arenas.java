@@ -71,6 +71,9 @@ public final class Arenas {
     private boolean overworldRain;
     private String problem;
 
+    static boolean canShift(SceneBlocks map){
+        return map.bounds!=null&&map.bounds.low().getZ()>=-35&&map.bounds.high().getZ()<=54;
+    }
     static BlockPos center(int slot){return new BlockPos(512 * slot,160,0);}
     private record Room(String game,int slot,boolean hall) {
         Room(String game,int slot){this(game,slot,false);}
@@ -288,7 +291,8 @@ public final class Arenas {
         }
         final ServerLevel world;
         final ArenaLeases.Lease<ResourceKey<net.minecraft.world.level.Level>> lease;
-        final BlockPos center;
+        private BlockPos center;
+        private boolean shifted;
         final Map<Pos,BlockState> originals = new LinkedHashMap<>();
         final Map<Pos,BlockState> supports = new HashMap<>();
         final Map<Pos,BlockState> bases = new HashMap<>();
@@ -421,7 +425,19 @@ public final class Arenas {
                 if(scan.hasNext())return false;
                 if(!border.isEmpty()){
                     if(borderScan==null)borderScan=border.entrySet().iterator();
-                    while(remaining-->0&&borderScan.hasNext())checkTrim(center.offset(borderScan.next().getKey()));
+                    while(remaining-->0&&borderScan.hasNext()){
+                        var pos=center.offset(borderScan.next().getKey());
+                        if(!shifted&&area==null&&board.footprint().equals("template")&&border instanceof SceneBlocks map
+                                &&canShift(map)&&!world.getBlockState(pos).isAir()){
+                            // No writes have begun. Recheck the entire copy in the same lease, with the same tick budget.
+                            center=center.offset(0,0,72);
+                            shifted=true;
+                            borderScan=border.entrySet().iterator();
+                            SmallGame.LOG.info("Map copy shifted +72 Z to avoid occupied block {}",pos.toShortString());
+                            return false;
+                        }
+                        checkTrim(pos);
+                    }
                     if(borderScan.hasNext())return false;
                     borderBuild=border.entrySet().iterator();
                 }

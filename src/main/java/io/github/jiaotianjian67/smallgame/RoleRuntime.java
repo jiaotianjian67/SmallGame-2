@@ -53,7 +53,7 @@ final class RoleRuntime {
     }
     RoleRuntime(Room room){
         names=Map.copyOf(room.members);
-        this.room=room;round=room.game.roles;world=room.matchLevel;center=Arenas.center(room.slot);
+        this.room=room;round=room.game.roles;world=room.matchLevel;center=room.mapOrigin();
         facilities=new RoomFacilities(this);
         points=new ArrayList<>(room.copy.pickups());Collections.shuffle(points,random);
         nextBatch=round.clock.reveal();

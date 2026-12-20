@@ -150,7 +150,7 @@ final class Scenes {
                     ||!room.copy.entry().card().id().equals(a[2]))return "请进入指定的比赛副本后取点";
                 var current=maps.copies().get(a[2]);
                 if(current==null||!current.blocks().equals(room.copy.blocks()))return "地图版本不符，请重新进场";
-                center=Arenas.center(room.slot);
+                center=room.mapOrigin();
                 floor=player.blockPosition().below();
             }else if(!idle)return "有活动房间或编辑，暂不能改图";
             String msg=library.edit(a,models,floor,center);
