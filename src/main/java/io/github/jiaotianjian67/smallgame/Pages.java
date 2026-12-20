@@ -115,7 +115,7 @@ final class Pages {
         var exit=b("离开平台","exit","oak_door");
         switch(s.page){
             case "lobby"->{
-                buttons.addAll(Lobby.tabs);
+                for(var tab:Lobby.tabs)if(!tab.action().equals("social")||r==null||r.game==null&&!r.building)buttons.add(tab);
                 var packs=List.copyOf(platform.catalog.values());
                 boolean scroll=Wire.enhanced(p);
                 int count=scroll?Math.max(1,packs.size()):Lobby.GAMES_PER_PAGE;
@@ -140,6 +140,10 @@ final class Pages {
                 if(r!=null)buttons.add(currentRoom(r));
                 if(scroll)buttons.add(b("返回主城","lobby","compass"));
                 if(r==null)buttons.add(exit);
+            }
+            case "social","people","contact"->{
+                if(r!=null&&(r.game!=null||r.building))return null;
+                title=SocialPanel.build(platform,id,s,fields,buttons);
             }
             case "profile"->{
                 title="个人信息";
@@ -264,7 +268,12 @@ final class Pages {
                 if(r==null||r.game==null)return null;
                 title="控制中心 · "+r.pack.name()+" "+r.slot+" 号房";
                 fields.add(f("mode","模式",r.modeLabel()));
-                if(r.guests.contains(id)){
+                if(r.spectators.containsKey(id)){
+                    if(SpectatorView.switchable(r)){
+                        buttons.add(b("上一位","view prev","arrow"));
+                        buttons.add(b("下一位","view next","spectral_arrow"));
+                        buttons.add(b("自由飞行","view free","feather"));
+                    }
                     publicScores(r,fields);
                     buttons.add(b("继续观战","room","ender_pearl"));
                     buttons.add(b("结束观战","leave","barrier"));

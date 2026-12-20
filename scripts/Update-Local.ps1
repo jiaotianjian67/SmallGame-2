@@ -1,6 +1,6 @@
 #requires -Version 7.2
 # 由 Deliver.ps1 传入已检查的候选。仅限本机原服，保留全部在用 ZIP。
-param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.[12]\.0-rc\.[0-9]+$')][string]$FromVersion,[switch]$ExpandTo32)
+param([string]$Version,[string]$Jar,[hashtable]$Hashes,[hashtable]$Games,[ValidatePattern('^0\.[123]\.0-rc\.[0-9]+$')][string]$FromVersion,[switch]$ExpandTo32)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $root=(Resolve-Path '.local/server').Path
@@ -10,7 +10,7 @@ $packs="$root/world/smallgame/packs"
 $target=$Hashes["smallgame-$Version.jar"]
 . "$PSScriptRoot/FixedServer.ps1"
 function Assert-Baseline($file,$current){
-    if($current -notmatch '^0\.[12]\.0-rc\.(\d+)$' -or [version]($current.Replace('-rc.','.')) -ge [version]($Version.Replace('-rc.','.'))){
+    if($current -notmatch '^0\.[123]\.0-rc\.(\d+)$' -or [version]($current.Replace('-rc.','.')) -ge [version]($Version.Replace('-rc.','.'))){
         throw '服务器或客户端版本未知、同号不同内容或更高，停止替换'
     }
     if((File-Hash $file) -ne (File-Hash "dist/$current/smallgame-$current.jar")){throw '旧核心与归档不符'}
@@ -20,7 +20,7 @@ function Update-Desktop {
     if($old.Count -ne 1){throw '增强客户端核心不唯一'}
     $file=$old[0].FullName
     if((File-Hash $file) -eq $target){'增强客户端已是同一构建，跳过';return}
-    if($old[0].Name -notmatch '^smallgame-(0\.[12]\.0-rc\.\d+)\.jar$'){throw '未知客户端 JAR'}
+    if($old[0].Name -notmatch '^smallgame-(0\.[123]\.0-rc\.\d+)\.jar$'){throw '未知客户端 JAR'}
     Assert-Baseline $file $Matches[1]
     if(Get-CimInstance Win32_Process -Filter "Name='javaw.exe' OR Name='java.exe'"|Where-Object {$_.CommandLine -like '*26.1.2-Fabric_0.19.3*'}){
         throw '增强客户端运行中，保留进程，退出后重跑'
@@ -76,7 +76,7 @@ if((File-Hash $serverJar) -eq $target){
     Update-Desktop
     return
 }
-if((Get-Content -LiteralPath $ctl.Log -Raw) -notmatch '(?m)- smallgame (0\.[12]\.0-rc\.\d+)\s*$'){throw '未知运行版本'}
+if((Get-Content -LiteralPath $ctl.Log -Raw) -notmatch '(?m)- smallgame (0\.[123]\.0-rc\.\d+)\s*$'){throw '未知运行版本'}
 $current=$Matches[1]
 Assert-Baseline $serverJar $current
 if(Get-ChildItem $root -Force -Recurse -Attributes ReparsePoint){throw '备份源包含链接'}

@@ -73,7 +73,7 @@ final class Vanilla {
             for(Field f:v.fields()){
                 if(i==(lobby?Lobby.GAMES_PER_PAGE:27))break;
                 if(Lobby.directory(v.page())){
-                    int slot=lobby?memberSlot(i++):Lobby.rowSlot(i++);
+                    int slot=lobby||Lobby.socialPage(v.page())?memberSlot(i++):Lobby.rowSlot(i++);
                     String action=Lobby.action(f);
                     var option=v.buttons().stream().filter(b->b.action().equals(action)).findFirst();
                     String prompt=option.map(b->"\n§a点击"+b.label()).orElse("");
@@ -108,7 +108,7 @@ final class Vanilla {
                         actions.put(tab,b.action());
                         continue;
                     }
-                    if(b.action().startsWith("detail ")||b.action().startsWith("join "))continue;
+                    if(b.action().startsWith("ui ")||b.action().startsWith("detail ")||b.action().startsWith("join "))continue;
                 }
                 if(v.page().equals("detail")&&b.action().startsWith("hall ")){
                     box.setItem(53,item(b.icon(),"§a"+b.label(),v.title()));

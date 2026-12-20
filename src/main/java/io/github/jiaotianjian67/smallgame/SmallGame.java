@@ -323,7 +323,9 @@ final class Platform {
         boolean canOpen(ServerPlayer p,long tick){
             return tick>=loadDeadline&&p.connection.hasClientLoaded()&&!p.isChangingDimension();
         }
-        int historyPage,pointsPage,profilePage;
+        int historyPage,pointsPage,profilePage,socialPage;
+        String socialList="friends";
+        UUID contact;
         long last=-100,expires;
         View sent;
         void invalidate(){key="";sent=null;}
@@ -729,7 +731,7 @@ final class Platform {
         var p=player(id);
         return p==null?"离线":p.getScoreboardName();
     }
-    private String socialState(UUID id){
+    String socialState(UUID id){
         if(player(id)==null)return "离线";
         var room=seats.get(id);
         if(room==null)return "在线";
@@ -876,7 +878,8 @@ final class Platform {
     int online(){return server.getPlayerCount();}
     int capacity(){return server.getMaxPlayers();}
     private Session session(ServerPlayer p){return sessions.computeIfAbsent(p.getUUID(),id->new Session());}
-    private ServerPlayer player(UUID id){return server.getPlayerList().getPlayer(id);}
+    List<UUID> onlineIds(){return server.getPlayerList().getPlayers().stream().map(ServerPlayer::getUUID).toList();}
+    ServerPlayer player(UUID id){return server.getPlayerList().getPlayer(id);}
     static void tell(ServerPlayer p,String text){p.sendSystemMessage(Component.literal("§b[SG] §f"+text));}
     void closed(ServerPlayer p,String key){
         Session s=sessions.get(p.getUUID());
@@ -917,6 +920,32 @@ final class Platform {
         catch(RuntimeException e){tell(p,e.getMessage());render(p);}
     }
     private void panelAction(ServerPlayer p,String action){
+        if(action.startsWith("ui ")){
+            var s=session(p);
+            Social.require(Lobby.socialPage(s.page),"请重新打开社交面板");
+            var seat=seats.get(p.getUUID());
+            Social.require(seat==null||seat.game==null&&!seat.building,"比赛期间暂停社交操作");
+            String op=action.substring(3);
+            if(op.startsWith("list ")){
+                var parts=op.split(" ");
+                s.socialList=parts[1];s.socialPage=Integer.parseInt(parts[2]);
+                open(p,"people");return;
+            }
+            if(op.startsWith("contact ")){
+                s.contact=UUID.fromString(op.substring(8));open(p,"contact");return;
+            }
+            if(op.equals("forget")){
+                social.forget(p.getUUID(),s.contact);open(p,"social");return;
+            }
+            if(s.page.equals("contact")){
+                var target=player(s.contact);
+                Social.require(target!=null,"玩家已离线");
+                op+=" "+target.getScoreboardName();
+            }
+            socialCommand(p,op.split(" "),op);
+            if(Lobby.socialPage(s.page))open(p,seats.containsKey(p.getUUID())&&op.startsWith("quick")?"room":"social");
+            return;
+        }
         if(action.equals("refresh")){session(p).invalidate();render(p);return;}
         if(action.equals("leave")&&seats.containsKey(p.getUUID())&&!seats.get(p.getUUID()).guests.contains(p.getUUID()))confirm(p,action);
         else act(p,action);
@@ -955,6 +984,16 @@ final class Platform {
                 open(p,parent);
             }
             case "directory"->open(p,"lobby");
+            case "social"->{
+                Social.require(r==null||r.game==null&&!r.building,"比赛期间暂停社交操作");
+                open(p,"social");
+            }
+            case "view"->{
+                Social.require(r!=null&&r.spectators.containsKey(id)&&r.liveMatch(),"请在观战期间使用");
+                if(a.length==1){open(p,"controls");return;}
+                r.spectators.get(id).select(p,r,a[1]);
+                open(p,"hud");
+            }
             case "controls"->open(p,"controls");
             case "profile","points","history"->{
                 int page=a.length==1?0:Integer.parseInt(a[1]);
@@ -1161,7 +1200,7 @@ final class Platform {
             view.start(p,r);
             display(p);
             open(p,"hud");
-            tell(p,"正在观战 "+r.pack.name()+" · "+r.slot+" 号房 · /sg leave 退出");
+            tell(p,"正在观战 "+r.pack.name()+" · "+r.slot+" 号房 · /sg view 视角 · /sg leave 退出");
         }catch(RuntimeException error){
             if(r.guests.contains(id))remove(r,id,p);
             else arenas.restore(p);
@@ -1212,7 +1251,7 @@ final class Platform {
             s.key=Long.toString(++serial,36);
         View sent=new View(s.key,v.page(),v.title(),v.fields(),v.buttons(),now,v.deadline(),v.started());
         if(s.sent==null||!sent.page().equals(s.sent.page()))
-            SmallGame.LOG.info("View {} {} {} fields={} actions={}",Wire.enhanced(p)?"enhanced":"vanilla",sent.page(),sent.title(),sent.fields().stream().map(Field::id).toList(),sent.buttons().size());
+            SmallGame.LOG.info("View {} {} {} fields={} actions={}",Wire.enhanced(p)?"enhanced":"vanilla",sent.page(),sent.title(),Lobby.socialPage(sent.page())?sent.fields().size():sent.fields().stream().map(Field::id).toList(),sent.buttons().size());
         s.sent=sent;
         String negotiation=Wire.negotiation(p);
         if(!negotiation.equals(s.negotiation)){

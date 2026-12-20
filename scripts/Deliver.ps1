@@ -31,7 +31,7 @@ function Check-Archive($File,$Expected){
         if($seen.Count -ne $Expected.Count){throw '更新包缺文件'}
     } finally { $zip.Dispose() }
 }
-if((Get-Content build.gradle -Raw) -notmatch "(?m)^version\s*=\s*'(0\.[12]\.0-rc\.[1-9]\d*)'"){throw '仅支持 0.1.0 或 0.2.0 候选版'}
+if((Get-Content build.gradle -Raw) -notmatch "(?m)^version\s*=\s*'(0\.[123]\.0-rc\.[1-9]\d*)'"){throw '仅支持 0.1.0 至 0.3.0 候选版'}
 $version=$Matches[1]
 $dir=(Resolve-Path "dist/$version").Path
 $stem="$PWD/dist/SmallGame-$version"

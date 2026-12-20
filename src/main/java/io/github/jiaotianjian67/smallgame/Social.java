@@ -56,6 +56,13 @@ final class Social {
         }catch(IOException e){throw new IllegalStateException("好友保存失败，操作已撤销",e);}
     }
     static void require(boolean condition,String error){if(!condition)throw new IllegalStateException(error);}
+    boolean pending(UUID from,UUID to,String kind,long now){
+        return offers.getOrDefault(new Offer(from,to,kind),Long.MIN_VALUE)>now;
+    }
+    List<UUID> inbox(UUID to,long now){
+        return offers.entrySet().stream().filter(e->e.getValue()>now&&e.getKey().recipient.equals(to))
+            .map(e->e.getKey().sender).distinct().sorted().toList();
+    }
     void offer(UUID a,UUID b,String kind,long now){
         require(!a.equals(b),"不能邀请自己");
         if(kind.equals("friend"))require(!has(a,b)&&!readOnly,"已经是好友或好友服务不可用");

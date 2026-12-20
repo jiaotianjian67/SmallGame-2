@@ -518,7 +518,7 @@ public final class ClientMod implements ClientModInitializer {
                     icon(g,option.icon(),x+(w-16)/2,y+3);
                     String name=switch(option.action()){
                         case "profile"->"个人";case "points"->"积分";case "history"->"战绩";
-                        case "occupied"->"房间";default->"服务器";
+                        case "social"->"社交";case "occupied"->"房间";default->"服务器";
                     };
                     if(pixels(name)>w-2)name="服务";
                     centered(g,name,x,y+19,w,h-19,hover?GOLD:TEXT);
@@ -676,7 +676,7 @@ public final class ClientMod implements ClientModInitializer {
                     int left=inner*slot/9;
                     controls.add(new Control(x+8+left,top,inner*(slot+1)/9-left-2,34,
                         option.label(),()->choose(option.action()),-1,option));
-                }else if(!option.action().startsWith("detail ")&&!option.action().startsWith("join "))footer.add(option);
+                }else if(!option.action().startsWith("ui ")&&!option.action().startsWith("detail ")&&!option.action().startsWith("join "))footer.add(option);
             }
             if(v.page().equals("lobby"))top+=40;
             int bottom=y+h-42;
@@ -932,7 +932,7 @@ public final class ClientMod implements ClientModInitializer {
                 if(rooms)refreshIcon(x+6,y+5,19);
                 button("← 返回",x+(rooms?28:6),y+5,38,()->choose("back"));
             }
-            directory=view().page().equals("lobby");
+            directory=view().page().equals("lobby")||Lobby.socialPage(view().page());
             listing=false;
             if(directory){players=false;directoryWidgets();return;}
             setupLists();

@@ -11,6 +11,7 @@ final class Lobby {
         new Button("个人信息","profile","minecraft:player_head"),
         new Button("总积分","points","minecraft:gold_ingot"),
         new Button("历史战绩","history","minecraft:written_book"),
+        new Button("好友与队伍","social","minecraft:campfire"),
         new Button("有人的房间","occupied","minecraft:ender_eye"),
         new Button("服务器信息","server","minecraft:nether_star"));
 
@@ -34,6 +35,8 @@ final class Lobby {
                 default->"lobby";
             };
             case "result"->"detail";
+            case "people"->"social";
+            case "contact"->"people";
             default->"lobby";
         };
     }
@@ -42,13 +45,16 @@ final class Lobby {
             case "profile"->0;
             case "points"->1;
             case "history"->2;
+            case "social"->3;
             case "occupied"->7;
             case "server"->8;
             default->-1;
         };
     }
-    static boolean directory(String page){return page.equals("lobby")||page.equals("occupied");}
+    static boolean directory(String page){return socialPage(page)||page.equals("lobby")||page.equals("occupied");}
+    static boolean socialPage(String page){return page.equals("social")||page.equals("people")||page.equals("contact");}
     static String action(Field field){
+        if(field.id().startsWith("do:"))return field.id().substring(3);
         String id=field.id();
         if(id.startsWith("game_"))return "detail "+id.substring(5);
         if(id.startsWith("seat_"))return "join "+id.substring(5);

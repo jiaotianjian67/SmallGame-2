@@ -19,6 +19,30 @@ final class SpectatorView {
     private final long release;
     private final Shot shot;
     private int camera;
+    private java.util.UUID following;
+
+    static boolean switchable(Room r){
+        return r.liveMatch()&&r.game.roles==null&&r.game.search==null;
+    }
+
+    static <T> T cycle(java.util.List<T> ids,T current,String direction){
+        Social.require(direction.equals("next")||direction.equals("prev"),"使用 next、prev 或 free");
+        Social.require(!ids.isEmpty(),"没有可跟随的玩家");
+        int i=current==null?-1:ids.indexOf(current);
+        if(i<0)i=direction.equals("next")?-1:0;
+        return ids.get(Math.floorMod(i+(direction.equals("next")?1:-1),ids.size()));
+    }
+
+    void select(ServerPlayer p,Room r,String direction){
+        Social.require(!locked()&&p.isSpectator()&&p.level()==r.matchLevel&&switchable(r),"当前不能切换视角");
+        if(direction.equals("free")){
+            following=null;p.setCamera(p);return;
+        }
+        var targets=r.members.keySet().stream().filter(id->MatchItems.present(r,id))
+            .filter(id->r.matchLevel.getPlayerByUUID(id) instanceof ServerPlayer target&&!target.hasDisconnected()).toList();
+        following=cycle(targets,following,direction);
+        p.setCamera(r.matchLevel.getPlayerByUUID(following));
+    }
 
     SpectatorView(long now,Shot shot){
         release=now+DURATION;
@@ -94,6 +118,8 @@ final class SpectatorView {
     }
 
     void detach(ServerPlayer p){
+        if(following!=null&&p!=null&&!p.hasDisconnected())p.setCamera(p);
+        following=null;
         if(camera==0)return;
         int old=camera;
         camera=0;
@@ -103,6 +129,12 @@ final class SpectatorView {
     }
 
     boolean tick(ServerPlayer p,Room r,long now){
+        if(following!=null){
+            if(switchable(r)&&p.getCamera() instanceof ServerPlayer other&&following.equals(other.getUUID())
+                &&!other.hasDisconnected()&&other.level()==r.matchLevel&&MatchItems.present(r,following))return false;
+            following=null;
+            p.setCamera(p);
+        }
         if(p.getCamera()!=p){
             var target=p.getCamera();
             if(!r.guests.contains(p.getUUID())&&r.game.roles!=null&&!locked()&&r.returnAt==0&&target instanceof ServerPlayer other

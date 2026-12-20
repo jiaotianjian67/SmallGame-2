@@ -13,7 +13,7 @@ Set-StrictMode -Version Latest
 Set-Location "$PSScriptRoot/.."
 if(!$Prepare -and !$Apply){'PLAN T3 → compat → dist + audit → 远程包 → 仅 -Apply 本机升级及指定实测 → Git 审查';return}
 if($Apply -and !$Game){throw '实测需要指定 -Game'}
-if((Get-Content build.gradle -Raw) -notmatch "(?m)^version\s*=\s*'(0\.[12]\.0-rc\.[1-9]\d*)'"){throw '非候选版'}
+if((Get-Content build.gradle -Raw) -notmatch "(?m)^version\s*=\s*'(0\.[123]\.0-rc\.[1-9]\d*)'"){throw '非候选版'}
 $version=$Matches[1]
 $dest="$PWD/dist/$version"
 $jar="smallgame-$version.jar"

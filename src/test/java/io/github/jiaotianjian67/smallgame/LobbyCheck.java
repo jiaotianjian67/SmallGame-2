@@ -6,8 +6,8 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 
 public final class LobbyCheck {
     public static void main(String[] args) throws Exception {
-        assert Lobby.tabs.stream().map(b->Lobby.slot(b.action())).toList().equals(List.of(0,1,2,7,8));
-        assert Lobby.tabs.stream().map(Button::icon).distinct().count()==5;
+        assert Lobby.tabs.stream().map(b->Lobby.slot(b.action())).toList().equals(List.of(0,1,2,3,7,8));
+        assert Lobby.tabs.stream().map(Button::icon).distinct().count()==6;
         assert Lobby.slot("occupied 1")==-1;
         var loader=new Packs(Path.of("build"));
         loader.reload();
