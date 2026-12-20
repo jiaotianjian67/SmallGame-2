@@ -67,6 +67,7 @@ public final class HandsCheck {
                     actions.add(new Button("查看","detail g"+k,"minecraft:apple"));
                 }
                 menu.update(new View("list","lobby","大厅",games,actions,0,0,0));
+                assert "social".equals(menu.actions.get(3))&&menu.getSlot(3).getItem().is(Items.CAMPFIRE);
                 assert "room".equals(menu.actions.get(4));
                 assert menu.getSlot(49).getItem().is(Items.NAME_TAG);
                 assert menu.actions.containsKey(45)==(count>21);
@@ -77,6 +78,12 @@ public final class HandsCheck {
                 }
             }
         }
+        var social=new SocialPanel(new java.util.ArrayList<>(),new java.util.ArrayList<>());
+        for(int i=0;i<16;i++)social.row("玩家"+i,"在线","contact "+i,"player_head");
+        social.buttons().add(button);
+        menu.update(new View("social","people","好友",social.fields(),social.buttons(),1,0,0));
+        for(int i=0;i<16;i++)assert ("ui contact "+i).equals(menu.actions.get(Vanilla.memberSlot(i)));
+        assert "back".equals(menu.actions.get(45));
         var stats=List.of("player_head","chest","ender_eye","nether_star");
         menu.update(new View("info","server","服务器信息",stats.stream()
             .map(s->new Field(s,s,"1","minecraft:"+s)).toList(),List.of(button),0,0,0));
@@ -103,7 +110,7 @@ public final class HandsCheck {
         Bootstrap.bootStrap();
         // Standalone test has no world data pack to supply item defaults.
         for(var item:java.util.List.of(Items.IRON_SWORD,Items.DIAMOND_SWORD,Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE,Items.ENDER_PEARL,Items.COMPASS,
-                Items.ARMOR_STAND,Items.GRAY_DYE,Items.APPLE,Items.PLAYER_HEAD,Items.GOLD_INGOT,Items.WRITTEN_BOOK,Items.ENDER_EYE,Items.NETHER_STAR,Items.CHEST)){
+                Items.ARMOR_STAND,Items.GRAY_DYE,Items.APPLE,Items.PLAYER_HEAD,Items.GOLD_INGOT,Items.WRITTEN_BOOK,Items.ENDER_EYE,Items.NETHER_STAR,Items.CHEST,Items.CAMPFIRE)){
             var holder=item.builtInRegistryHolder();
             if(!holder.areComponentsBound())holder.bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
         }
