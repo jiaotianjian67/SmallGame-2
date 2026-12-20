@@ -27,11 +27,12 @@ final class RoleRound {
     private final Set<UUID> flying=new HashSet<>();
     private final Set<UUID> projectiles=new HashSet<>();
     final RolePlan.Clock clock;
+    private final RolePlan.Pursuit pursuit;
     final RolePlan.Counts counts;
     Outcome outcome=Outcome.OPEN;
     long tick;
     RoleRound(RolePlan plan,String mode,List<UUID> ids,RandomGenerator random,Map<UUID,Weight> history){
-        clock=plan.clock();
+        clock=plan.clock();pursuit=plan.pursuit();
         counts=plan.modes().get(mode);
         check(counts!=null&&ids.size()>=counts.minimum()&&ids.size()<=24&&Set.copyOf(ids).size()==ids.size(),"身份席位不符");
         var pool=new ArrayList<>(ids);
@@ -63,6 +64,23 @@ final class RoleRound {
     long combatStart(){return clock.reveal()+clock.protect();}
     long end(){return combatStart()+clock.play();}
     boolean active(){return outcome==Outcome.OPEN&&tick>=combatStart()&&tick<=end();}
+    boolean sword(UUID id){
+        return outcome==Outcome.OPEN&&alive(id)&&role(id)==Role.ATTACKER&&tick>=pursuit.swordDelay();
+    }
+    boolean tracking(UUID id){
+        return active()&&sword(id)&&tick<end()&&end()-tick<=pursuit.compassTicks();
+    }
+    UUID nearest(UUID id,java.util.function.ToDoubleFunction<UUID> distanceSquared){
+        if(!tracking(id))return null;
+        UUID best=null;
+        double min=Double.POSITIVE_INFINITY;
+        for(var other:roster.keySet()){
+            if(!alive(other)||role(other)==Role.ATTACKER)continue;
+            double d=distanceSquared.applyAsDouble(other);
+            if(d<min){min=d;best=other;}
+        }
+        return best;
+    }
     boolean guide(){return active()&&end()-tick<=600&&tick<end()&&(end()-tick)%100==0;}
     int gold(UUID id){return roster.get(id).gold;}
     boolean bow(UUID id){return alive(id)&&(role(id)==Role.INVESTIGATOR||roster.get(id).bow);}
@@ -113,14 +131,15 @@ final class RoleRound {
     boolean charge(UUID id){
         if(!active()||!alive(id)||role(id)!=Role.ATTACKER||flying.contains(id))return false;
         var s=roster.get(id);
-        if(tick<s.throwAt||s.charge>=0)return false;
+        if(tick<s.throwAt||s.charge>=0||s.gold<pursuit.bladeCost())return false;
         s.charge=tick;return true;
     }
     boolean launch(UUID id){
         if(!active()||!alive(id)||projectiles.contains(id))return false;
         var s=roster.get(id);
         if(s.role==Role.ATTACKER){
-            if(s.charge<0||tick-s.charge<20||!flying.add(id))return false;
+            if(s.charge<0||tick-s.charge<20||s.gold<pursuit.bladeCost()||!flying.add(id))return false;
+            s.gold-=pursuit.bladeCost();
             s.charge=-1;s.throwAt=tick+160;projectiles.add(id);return true;
         }
         if(!bow(id)||tick<s.shoot)return false;

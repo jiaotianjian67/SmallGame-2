@@ -8,6 +8,9 @@ import static io.github.jiaotianjian67.smallgame.RoleRound.Role.*;
 public final class RoleRoundCheck {
     static void pack(Path file,int cap)throws Exception{pack(file,cap,"",false);}
     static void pack(Path file,int cap,String env,boolean declare)throws Exception{
+        pack(file,cap,env,declare,null,false);
+    }
+    static void pack(Path file,int cap,String env,boolean declare,String pursuit,boolean enabled)throws Exception{
         String[] bodies={
             """
             {"format":1,"id":"private_test","alias":"private_test","version":"1.0.0","name":"测试","mode":"单组",
@@ -27,6 +30,9 @@ public final class RoleRoundCheck {
             """
             {"title":"测试","goal":"生存","fields":[{"id":"target","label":"目标"},{"id":"time","label":"时间"},{"id":"alive","label":"存活"}],"buttons":[]}
             """};
+        if(enabled)bodies[0]=bodies[0].replace("\"core:1\"","\"core:1\",\"rules:role_pursuit\"");
+        if(pursuit!=null)bodies[2]=bodies[2].replace("\"groundDrops\"","\"pursuit\":"+pursuit+",\"groundDrops\"")
+            .replace("\"protect\":200,\"play\":4800","\"protect\":100,\"play\":8200");
         if(declare)bodies[0]=bodies[0].replace("\"core:1\"","\"core:1\",\"rules:role_environment\"");
         if(!env.isEmpty())bodies[2]=bodies[2].replace("\"groundDrops\"","\"environment\":"+env+",\"groundDrops\"");
         try(var out=new ZipOutputStream(Files.newOutputStream(file))){
@@ -58,6 +64,41 @@ public final class RoleRoundCheck {
             pack(file,20,invalid,true);var check=new Packs(root);check.reload();assert check.all().isEmpty();
         }
         pack(file,20,env,false);updated.reload();assert !RolePlan.read(updated.all().get(p.id())).blockUse();
+        String chase="{\"swordDelay\":200,\"compassTicks\":1200,\"bladeCost\":10,\"sourceTitles\":{\"lane\":\"原投影\"}}";
+        pack(file,20,env,true,chase,true);updated.reload();
+        var current=updated.all().get(p.id());
+        var configured=RolePlan.read(current);
+        var card=new MapVote.Card("lane","分区","测试","说明");
+        assert configured.pursuit().title(card).equals("原投影")&&plan.pursuit().title(card).equals("分区");
+        for(var mode:configured.modes().keySet()){
+            var ids=java.util.stream.IntStream.range(0,8).mapToObj(i->new UUID(0,i)).toList();
+            var r=new RoleRound(configured,mode,ids,new Random(31),Map.of());
+            var killer=ids.stream().filter(r::sword).findFirst();
+            assert killer.isEmpty();
+            var a=ids.stream().filter(i->r.role(i)==ATTACKER).findFirst().orElseThrow();
+            var targets=ids.stream().filter(i->r.role(i)!=ATTACKER).toList();
+            var first=targets.getFirst();var second=targets.get(1);
+            r.begin(199);assert !r.sword(a)&&!r.charge(a);
+            r.begin(200);assert r.sword(a)&&!r.sword(first)&&r.end()==8400;
+            assert !r.charge(a);
+            for(int i=0;i<10;i++)assert r.collect(a);
+            assert r.charge(a)&&!r.launch(a)&&r.gold(a)==10;
+            r.begin(220);assert r.launch(a)&&r.gold(a)==0&&!r.launch(a);
+            r.impact(a,null);r.begin(380);assert !r.charge(a);
+            r.begin(7199);assert !r.tracking(a);
+            r.begin(7200);assert r.tracking(a)&&!r.tracking(first);
+            assert r.nearest(a,i->r.role(i)==ATTACKER?0:i.equals(first)?1:4).equals(first);
+            assert r.nearest(a,i->i.equals(second)?1:2).equals(second);
+            r.leave(second);assert r.nearest(a,i->i.equals(first)?1:2).equals(first);
+            assert r.nearest(a,i->Double.POSITIVE_INFINITY)==null;
+            r.begin(8399);assert r.tracking(a);
+            r.begin(8400);assert !r.tracking(a);
+        }
+        for(var bad:List.of(chase.replace("200,","201,"),chase.replace("1200","8201"),"{}",chase.replace("lane","!"),chase.replace("10,","0,"))){
+            pack(file,20,env,true,bad,true);updated.reload();assert updated.all().get(p.id()).hash().equals(current.hash());
+            var refused=new Packs(root);refused.reload();assert refused.all().isEmpty();
+        }
+        pack(file,20,env,true,chase,false);updated.reload();assert updated.all().get(p.id()).hash().equals(current.hash());
         pack(file,1);packs.reload();assert packs.all().get(p.id()).hash().equals(p.hash());
         var cold=new Packs(root);cold.reload();assert cold.all().isEmpty();
         Files.delete(file);Files.delete(file.getParent());Files.delete(root);

@@ -158,6 +158,12 @@ pitch=0
 
 ## 投影比赛副本与地图池
 
+### 身份赛追踪
+
+#207 #209。身份模式在清单声明 `rules:role_pursuit`，并在 rules.json 顶层添加 `"pursuit":{"swordDelay":200,"compassTicks":1200,"bladeCost":10,"sourceTitles":{"lane":"原投影名"}}`。未配置时沿用旧版。必填整数 swordDelay 从本人身份揭晓计时，范围 0 至 reveal + protect。必填整数 compassTicks 范围 0 至 play，最后指定刻数内杀手第八槽指向同房最近在线存活守方，每 5 刻复查，目标为空时清除，保留第九槽。可选 bladeCost 为 1–99，成功发射才扣金，未配置不扣。可选 sourceTitles 为最多 64 个地图 ID 对应的名称，每项 1–32 字符。投票沿用地图标题，命中映射后大标题显示原名，分区移至副标题。7 分钟可配 reveal=100、protect=100、play=8200。
+
+### 身份赛环境
+
 #232 #210。身份模式可选 rules:role_environment，rules.json 顶层 environment.waterDeath 为私发提示（1–48 字符），blockUse=false 禁止方块和设施交互。默认不启用水淘汰且允许原设施。地图可配 maps/<地图ID>.water，UTF-8 每行局部 x y z level（原版水等级 0–15），192 KiB、8192 格、合计最多 65536 格，不能重叠建筑、出生、观战、拾取和设施点及其上方两格。仅在声明遇水淘汰的房间加入静态水格。
 
 水域文件与点表同名，例如 `sm_pine.water`。水格采用投影局部坐标，跟随旋转、偏移和房间避让。只放置明确标记的原版水格，不向相邻区域扩散，不改变普通投影过滤规则。请只提取有来源且能接触的水面。没有水域文件的旧地图保持原状。

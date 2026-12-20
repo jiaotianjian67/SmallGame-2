@@ -1,5 +1,7 @@
 # 当前接口和能力清单
 
+0.3.0-dev.5 #207 #209。开发核新增 [rules:role_pursuit](docs/server/world.md#身份赛追踪)，支持延迟发剑、末段追踪、飞刀扣金和原投影标题。候选统计仍为 rc.13。
+
 0.3.0-dev.4 #232 #210。身份模式可选 rules:role_environment，rules.json 顶层 environment.waterDeath 为私发提示（1–48 字符），blockUse=false 禁止方块和设施交互。默认不启用水淘汰且允许原设施。地图可配 maps/<地图ID>.water，UTF-8 每行局部 x y z level（原版水等级 0–15），192 KiB、8192 格、合计最多 65536 格，不能重叠建筑、出生、观战、拾取和设施点及其上方两格。仅在声明遇水淘汰的房间加入静态水格。
 
 先查下表，再查[需求池](API_REQUESTS.md)和对应 Issue。实际可用范围由加载器和运行时代码决定。下方历史分段保留原始契约。

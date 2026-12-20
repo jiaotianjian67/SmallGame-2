@@ -22,6 +22,7 @@ import net.minecraft.world.item.*;
 public final class Hotbar {
     private final ItemStack[] overlay=new ItemStack[9];
     private boolean locked, playing, spectating, preparing, ready;
+    private net.minecraft.core.BlockPos pursuitTarget;
     private String target="";
     private ServerPlayer owner;
     private CaptureTools.Item shownReward;
@@ -186,16 +187,20 @@ public final class Hotbar {
         var bag=active&&match&&room.game.retained!=null&&MatchItems.present(room,p.getUUID())?room.game.retained.bags.get(p.getUUID()):null;
         boolean sameBelt=spent==spentTools&&bag==shownBag&&(bag==null||bag.revision==bagRevision)&&maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
+        net.minecraft.core.BlockPos destination=null;
         if(match&&room.game.roles!=null&&!watching){
             var roles=room.game.roles;
-            kind=roles.role(p.getUUID())==RoleRound.Role.ATTACKER?"blade":roles.bow(p.getUUID())?"bow":"civilian";
+            kind=roles.sword(p.getUUID())?"blade":roles.bow(p.getUUID())?"bow":"civilian";
+            if(room.roleRuntime!=null&&roles.tracking(p.getUUID()))destination=room.roleRuntime.pursuitTarget(p);
         }
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
         boolean ending=active&&watching&&room.returnAt!=0;
         boolean marked=waiting&&room.ready.contains(p.getUUID());
         boolean rematch=ending?!room.queuedReady.contains(p.getUUID()):waiting&&room.replay.contains(p.getUUID());
-        if(!refreshStorage&&!fresh && settlement==ending && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item))return;
+        if(!refreshStorage&&!fresh && settlement==ending && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item)
+            && Objects.equals(destination,pursuitTarget))return;
+        pursuitTarget=destination;
         boolean changeVisibility=(hidden||ending)!=(shownRole==SearchRound.Role.HIDE||settlement)||fresh&&(hidden||ending);
         spentTools=spent;
         shownBag=bag;bagRevision=bag==null?0:bag.revision;
@@ -299,6 +304,13 @@ public final class Hotbar {
             }
             if(match&&room.game.roles!=null&&!watching&&slot<8){
                 after=ItemStack.EMPTY;
+                if(slot==7&&destination!=null){
+                    after=new ItemStack(Items.COMPASS);
+                    after.set(DataComponents.CUSTOM_NAME,Component.literal("§c追踪指南针 · 最近目标"));
+                    after.set(DataComponents.LODESTONE_TRACKER,new net.minecraft.world.item.component.LodestoneTracker(
+                        Optional.of(net.minecraft.core.GlobalPos.of(p.level().dimension(),destination)),false));
+                    after.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE,false);
+                }
                 if(slot==0&&kind.equals("blade"))after=new ItemStack(Items.IRON_SWORD);
                 if(kind.equals("bow")&&slot<2)after=new ItemStack(slot==0?Items.BOW:Items.ARROW);
             }

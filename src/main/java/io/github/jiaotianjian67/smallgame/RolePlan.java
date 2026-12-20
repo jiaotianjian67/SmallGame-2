@@ -5,7 +5,24 @@ import com.google.gson.*;
 import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** Bounded contract for hidden factions on administrator-provided maps. */
-record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops drops,String waterDeath,boolean blockUse) {
+record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops drops,String waterDeath,boolean blockUse,Pursuit pursuit) {
+    record Pursuit(int swordDelay,int compassTicks,int bladeCost,Map<String,String> sourceTitles){
+        static Pursuit read(JsonObject o,Clock clock){
+            keys(o,"swordDelay compassTicks bladeCost sourceTitles");
+            var titles=new HashMap<String,String>();
+            if(o.has("sourceTitles")){
+                var map=o.getAsJsonObject("sourceTitles");
+                check(map.size()<=64,"原投影名超过 64 项");
+                for(var entry:map.entrySet()){
+                    check(entry.getKey().matches("[a-z0-9_-]{1,40}"),"分区 ID 无效");
+                    titles.put(entry.getKey(),text(entry.getValue(),32,"sourceTitles"));
+                }
+            }
+            return new Pursuit(exact(o,"swordDelay",0,clock.reveal()+clock.protect()),
+                exact(o,"compassTicks",0,clock.play()),o.has("bladeCost")?exact(o,"bladeCost",1,99):0,Map.copyOf(titles));
+        }
+        String title(MapVote.Card card){return sourceTitles.getOrDefault(card.id(),card.title());}
+    }
     record Counts(int attackers,int investigators){
         int minimum(){return 2*(attackers+investigators);}
     }
@@ -23,7 +40,7 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops d
         keys(arena,"mapPool");
         var policy=MapVote.Policy.parse(arena.getAsJsonObject("mapPool"));
         var rules=data.getAsJsonObject("rules");
-        keys(rules,"modes roundTicks groundDrops environment");
+        keys(rules,"modes roundTicks groundDrops environment pursuit");
         String waterDeath="";
         boolean blockUse=true;
         if(rules.has("environment")){
@@ -69,6 +86,7 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops d
         }
         check(!bands.isEmpty(),"缺少掉落档位");
         return new RolePlan(policy,Map.copyOf(modes),clock,new Drops(exact(g,"interval",20,1200),
-            exact(g,"pointCooldown",0,1200),exact(g,"lifetime",20,6000),exact(g,"spacing",1,32),List.copyOf(bands)),waterDeath,blockUse);
+            exact(g,"pointCooldown",0,1200),exact(g,"lifetime",20,6000),exact(g,"spacing",1,32),List.copyOf(bands)),waterDeath,blockUse,
+            rules.has("pursuit")?Pursuit.read(rules.getAsJsonObject("pursuit"),clock):new Pursuit(0,0,0,Map.of()));
     }
 }

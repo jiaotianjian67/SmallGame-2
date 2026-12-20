@@ -1576,7 +1576,10 @@ final class Platform {
                     close(p);
                     if(r.copy!=null){
                         p.sendOverlayMessage(Component.empty());
-                        RoleRuntime.title(p,r.copy.entry().card().title(),"本局地图 · "+r.modeLabel());
+                        var card=r.copy.entry().card();
+                        var pursuit=r.rolePlan.pursuit();
+                        RoleRuntime.title(p,pursuit.title(card),pursuit.sourceTitles().containsKey(card.id())
+                            ?card.title()+" · "+r.modeLabel():"本局地图 · "+r.modeLabel());
                     }
                 }
                 SmallGame.LOG.info("Construction {} tick={} columns={} countdownEnd={}",r.key,now,r.game.board().cells().size(),r.countdown);

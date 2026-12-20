@@ -105,6 +105,13 @@ final class RoleRuntime {
         for(var s:shots)s.display.detach(p.getUUID());
         drawing.remove(p.getUUID());
     }
+    BlockPos pursuitTarget(ServerPlayer p){
+        var target=round.nearest(p.getUUID(),id->{
+            var other=player(id);
+            return other==null||other.isSpectator()?Double.POSITIVE_INFINITY:p.distanceToSqr(other);
+        });
+        return target==null?null:player(target).blockPosition();
+    }
     private AABB box(UUID id){
         var p=player(id);
         if(p!=null)return p.getBoundingBox();
@@ -145,7 +152,10 @@ final class RoleRuntime {
     }
     private void launch(ServerPlayer p,boolean blade,double speed){
         var id=p.getUUID();
-        if(shots.size()>=48||!round.launch(id))return;
+        if(shots.size()>=48||!round.launch(id)){
+            if(blade)round.cancelCharge(id);
+            return;
+        }
         var at=p.getEyePosition();
         shots.add(new Shot(id,at,p.getLookAngle().scale(speed),blade,0,new FlightDisplay(room,at,blade?Items.IRON_SWORD:Items.ARROW)));
         SmallGame.live.display(p);
@@ -268,7 +278,7 @@ final class RoleRuntime {
                 if(!held(p)){drawing.remove(id);round.cancelCharge(id);}
                 else if(round.role(id)==ATTACKER&&tick-drawing.get(id)>=20){drawing.remove(id);launch(p,true,1.25);}
             }
-            if(round.guide()&&round.role(id)==ATTACKER){
+            if(round.guide()&&!round.tracking(id)&&round.role(id)==ATTACKER){
                 positions.keySet().stream().filter(other->round.alive(other)&&round.role(other)!=ATTACKER)
                     .min(Comparator.comparingDouble(other->positions.get(other).distanceToSqr(p.position()))).ifPresent(other->{
                         var v=positions.get(other).subtract(p.position());
@@ -294,7 +304,13 @@ final class RoleRuntime {
         }
         for(var id:room.viewers()){
             var p=player(id);
-            if(p!=null)for(var f:figures.values())f.show(p);
+            if(p==null)continue;
+            if(round.alive(id)&&round.role(id)==ATTACKER){
+                var plan=room.rolePlan.pursuit();
+                if(round.tick==plan.swordDelay()||round.tracking(id)&&(round.tick%5==0||round.end()-round.tick==plan.compassTicks()))
+                    SmallGame.live.display(p);
+            }
+            for(var f:figures.values())f.show(p);
         }
     }
     void close(){
