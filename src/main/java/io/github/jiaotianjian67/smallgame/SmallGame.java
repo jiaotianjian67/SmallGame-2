@@ -252,6 +252,9 @@ public final class SmallGame implements ModInitializer {
         Room r=live==null?null:live.seats.get(p.getUUID());
         if(r!=null&&r.roleRuntime!=null)r.roleRuntime.release(p);
     }
+    public static boolean gate(ServerPlayer p,int entity,BlockPos pos){
+        return live!=null&&live.gate(p,entity,pos);
+    }
     public static boolean facility(ServerPlayer p,BlockPos pos){
         Room r=live==null?null:live.seats.get(p.getUUID());
         return r!=null&&r.roleRuntime!=null&&r.roleRuntime.facility(p,pos);
@@ -286,6 +289,7 @@ final class Platform {
     final Map<UUID,Session> sessions=new HashMap<>();
     final Career career;
     final Social social;
+    final HubGates gates;
     final RoleHistory roleHistory;
     private final MatchReport.Inbox reports=new MatchReport.Inbox();
     // Location index includes guests for inventory locking, commands and recovery.
@@ -326,6 +330,7 @@ final class Platform {
     }
     Platform(MinecraftServer s){
         server=s;root=s.getWorldPath(LevelResource.ROOT).resolve("smallgame");
+        gates=new HubGates(root);
         social=new Social(root);
         career=new Career(root);roleHistory=new RoleHistory(root);
         packs=new Packs(root);arenas=new Arenas(s,root);
@@ -569,6 +574,7 @@ final class Platform {
     }
     void start(){SmallGame.LOG.info("SmallGame {} | {}",root,packs.reload());publish();}
     private void publish(){
+        gates.clear();
         catalog=packs.all();
         String info=arenas.bind(catalog.keySet());
         directoryStatus=info;
@@ -624,6 +630,7 @@ final class Platform {
         }
         if(Routes.admin(src)){
             switch(a[0]){
+                case "gate"->{answer(src,gates.configure(this,src.getPlayer(),a));return;}
                 case "scene"->{
                     answer(src,arenas.scenes.command(src.getPlayer(),input,rooms.isEmpty()&&seats.isEmpty()&&terrain.isEmpty()&&!packs.editing()));return;
                 }
@@ -668,6 +675,12 @@ final class Platform {
             default->input;
         };
         act(p,action);
+    }
+    boolean gate(ServerPlayer p,int entity,BlockPos pos){
+        if(!arenas.hub.contains(p.level())||arenas.hub.editing(p)||seats.containsKey(p.getUUID()))return false;
+        String game=gates.click(p,entity,pos);
+        if(game==null||!catalog.containsKey(game))return false;
+        session(p).detail=game;open(p,"detail");return true;
     }
     private void hostCommand(ServerPlayer p,String[] a){
         var id=p.getUUID();var r=seats.get(id);
@@ -1090,6 +1103,12 @@ final class Platform {
         Session s=session(p);s.invalidate();s.pending=action;s.expires=now+200;
         open(p,"confirm");
     }
+    String reason(Pack pack,int slot,UUID visitor){
+        var r=rooms.get(pack.id()+":"+slot);
+        if(r!=null&&!r.members.containsKey(visitor)&&!r.guests.contains(visitor)&&!r.permits(visitor,now,r.liveMatch()))
+            return r.liveMatch()&&(!r.audience||!r.late)?"不开放观战":"限受邀玩家";
+        return reason(pack,slot);
+    }
     String reason(Pack pack,int slot){
         if(pack.mapped()&&!arenas.scenes.maps.available(pack.mapPool()))return "尚无通过预检的地图副本";
         String key=pack.id()+":"+slot;
@@ -1313,6 +1332,7 @@ final class Platform {
         }
     }
     void disconnect(ServerPlayer p){
+        gates.detach(p.getUUID());
         social.disconnect(p.getUUID());
         arenas.scenes.drop(p.getUUID());
         arrivals.remove(p);
@@ -1365,6 +1385,7 @@ final class Platform {
         terrainStep();
         for(var p:server.getPlayerList().getPlayers()){
             arenas.hub.tick(p,now);
+            gates.tick(this,p,now);
             display(p);
             Session s=sessions.get(p.getUUID());
             if(s==null)continue;
@@ -1767,6 +1788,7 @@ final class Platform {
             Wire.disconnect(p);
         }
         arenas.scenes.stop();
+        gates.clear();
         arenas.hub.stop();
     }
 }

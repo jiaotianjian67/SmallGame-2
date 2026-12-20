@@ -104,7 +104,7 @@ abstract class InventoryMixin {
         if(!SmallGame.locked(player))return;
         SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
-        if(SmallGame.facility(player,packet.getHitResult().getBlockPos())){ci.cancel();return;}
+        if(SmallGame.gate(player,-1,packet.getHitResult().getBlockPos())||SmallGame.facility(player,packet.getHitResult().getBlockPos())){ci.cancel();return;}
         if(!SmallGame.floorTool(player,packet)&&!SmallGame.build(player,packet))SmallGame.use(player,packet.getHand(),packet.getSequence());
         ci.cancel();
     }
@@ -113,6 +113,7 @@ abstract class InventoryMixin {
     private void smallgame$interact(ServerboundInteractPacket packet,CallbackInfo ci){
         if(!SmallGame.locked(player))return;
         SmallGame.suppressSwing(player);
+        if(SmallGame.gate(player,packet.entityId(),null)){ci.cancel();return;}
         if(!SmallGame.capture(player,packet.entityId(),false,packet.hand()==net.minecraft.world.InteractionHand.MAIN_HAND))
             SmallGame.use(player,packet.hand(),-1);
         ci.cancel();

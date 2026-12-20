@@ -129,7 +129,7 @@ final class Pages {
                         Room existing=platform.rooms.get(pack.id()+":"+i);
                         capacity+=existing==null?pack.max():existing.maximum();
                         if(existing!=null)used+=existing.members.size();
-                        if(platform.reason(pack,i).isEmpty()){
+                        if(platform.reason(pack,i,p.getUUID()).isEmpty()){
                             if(existing!=null&&existing.liveMatch())watchable++;else available++;
                         }
                     }
@@ -196,7 +196,7 @@ final class Pages {
                 if(rooms.isEmpty())fields.add(f("empty","暂无在线房间","有人进入后自动更新"));
                 for(Room other:rooms.subList(start,Math.min(start+(list?Lobby.WINDOW:4),rooms.size()))){
                     Pack current=platform.catalog.get(other.pack.id());
-                    String reason=current==null?"已停用":platform.reason(current,other.slot);
+                    String reason=current==null?"已停用":platform.reason(current,other.slot,p.getUUID());
                     if(list)Lobby.roomRow(fields,buttons,other.pack,other.slot,other,r,reason,true);
                     else Lobby.room(fields,buttons,other,r,reason);
                 }
@@ -225,7 +225,7 @@ final class Pages {
                 for(int i=1;i<=4;i++){
                     String key=pack.id()+":"+i;
                     Room other=platform.rooms.get(key);
-                    String reason=platform.reason(pack,i);
+                    String reason=platform.reason(pack,i,p.getUUID());
                     if(vanilla){
                         roomTile(fields,buttons,pack,i,r,other,reason);
                         continue;

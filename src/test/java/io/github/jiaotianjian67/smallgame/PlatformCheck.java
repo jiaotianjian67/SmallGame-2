@@ -41,6 +41,13 @@ public final class PlatformCheck {
         var packs=new Packs(Path.of("build"));
         System.out.println(packs.reload());
         var pack=Objects.requireNonNull(packs.all().get("tntrun"));
+        for(var kind:List.of("npc","villager","snow","item","block","rank")){
+            var gate=new HubGates.Gate("example",kind,-20,-45,120,270f);
+            assert HubGates.Gate.parse(gate.line()).equals(gate);
+        }
+        for(var bad:List.of("a npc 1 1 1 NaN","a npc 1 999 1 0","a bad 1 1 1 0","a npc")){
+            try{HubGates.Gate.parse(bad);throw new AssertionError();}catch(IllegalStateException expected){}
+        }
         var privateRoom=new Room(pack,1);
         var chief=UUID.randomUUID();var guest=UUID.randomUUID();var visitor=UUID.randomUUID();
         privateRoom.add(chief,"房主",pack);

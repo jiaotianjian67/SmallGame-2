@@ -46,6 +46,8 @@ final class Routes {
         new Route("report <ticket> <choice>","使用聊天战报的专属链接，again 重玩、detail 详情、lobby 大厅",false),
         new Route("again","结算后申请再玩原房间",false),
         new Route("exit","离开平台并返回，局内需确认",false),
+        new Route("gate","查看雪城入口",true),
+        new Route("gate <entry...>","游戏ID npc|villager|snow|item|block|remove，积分榜用 top rank",true),
         new Route("setspawn","将当前雪城位置和朝向设为全服主城出生点",true),
         new Route("spawninfo","查看全服主城出生点及生效状态",true),
         new Route("resetspawn","恢复全服默认冰面出生点",true),

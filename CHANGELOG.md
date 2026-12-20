@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.3.0-dev.3 · 2026-12-20
+
+- 管理员可用 /sg gate 游戏ID npc、villager、snow、item 或 block 绑定雪城入口。方块模式瞄准现有方块，其他模式使用脚下位置和朝向。/sg gate top rank 设置大厅积分榜，/sg gate 游戏ID remove 移除。
+- 入口只给 32 格内的客户端显示，文字展示实时人数和比赛房间数。配置独立保存在存档 smallgame/hub-entrances.txt，原地图不写入实体。
+
 ## 0.3.0-dev.2 · 2026-12-20
 
 - 房主在准备房间可用 /sg host private 生成本房临时数字口令，或 /sg host invite 玩家名。大厅玩家用 /sg unlock 游戏ID:房号 临时口令 进入。请勿输入账户密码。
