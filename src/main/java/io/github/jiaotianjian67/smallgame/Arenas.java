@@ -249,6 +249,10 @@ public final class Arenas {
     }
     boolean fluid(ServerLevel w,BlockPos origin,BlockPos target,BlockState next,long now){
         for(var f:games.values()){
+            if(f.world==w&&f.board.footprint().equals("template")){
+                var state=f.border.get(origin.subtract(f.center));
+                if(state!=null&&state.is(Blocks.WATER))return true;
+            }
             if(f.world!=w||f.ledger==null||f.ledger.water.isEmpty())continue;
             var a=origin.subtract(f.center);
             var from=new Pos(a.getX(),a.getY(),a.getZ());
@@ -862,10 +866,10 @@ public final class Arenas {
     }
 
     boolean buildStep(String game,int slot,Game match,int budget,int elapsed) {
-        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget,elapsed,match.copy);
+        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget,elapsed,match.copy==null?null:match.waterHazard?match.copy.wet():match.copy.blocks());
     }
 
-    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget,int elapsed,MapLibrary.Copy copy) {
+    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget,int elapsed,SceneBlocks copy) {
         if(budget<2)throw new IllegalArgumentException("建场预算不足");
         Room room=new Room(game,slot);
         if(!available(game))throw new IllegalStateException("场地未就绪");
@@ -880,7 +884,7 @@ public final class Arenas {
                 var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
                 next.area=limit;
                 next.waitingFloor=scenes.rules.waiting(game,slot,key.lobby());
-                next.border=copy==null?scenes.border(game,board):copy.blocks();
+                next.border=copy==null?scenes.border(game,board):copy;
                 if(copy==null&&!next.border.isEmpty())SmallGame.LOG.info("Border {}:{} blocks={} fingerprint={}",
                     game,slot,next.border.size(),ArenaBorder.fingerprint(next.border));
                 return next;

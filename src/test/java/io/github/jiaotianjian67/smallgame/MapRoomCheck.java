@@ -5,10 +5,30 @@ import java.nio.file.*;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 public final class MapRoomCheck {
+    record Cell(BlockState state) implements net.minecraft.world.level.BlockGetter {
+        public int getHeight(){return 384;}
+        public int getMinY(){return -64;}
+        public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos p){return null;}
+        public BlockState getBlockState(BlockPos p){return BlockPos.ZERO.equals(p)?state:Blocks.AIR.defaultBlockState();}
+        public net.minecraft.world.level.material.FluidState getFluidState(BlockPos p){return getBlockState(p).getFluidState();}
+    }
     public static void main(String[] args)throws Exception{
         SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
+        var water=new Cell(Blocks.WATER.defaultBlockState());
+        var shallow=new Cell(water.state.setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,7));
+        assert MapWater.touches(water,new AABB(.2,.8,.2,.8,2,.8));
+        assert !MapWater.touches(water,new AABB(.2,.9,.2,.8,2,.8));
+        assert !MapWater.touches(water,new AABB(1,0,.2,1.6,2,.8));
+        assert MapWater.touches(shallow,new AABB(.2,.05,.2,.8,2,.8));
+        assert !MapWater.touches(shallow,new AABB(.2,.2,.2,.8,2,.8));
+        var slab=new Cell(Blocks.STONE_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.SlabBlock.WATERLOGGED,true));
+        assert !MapWater.touches(slab,new AABB(.1,0,.1,.8,.5,.8));
+        assert MapWater.touches(slab,new AABB(.1,.5,.1,.8,1,.8));
         var builder=new SceneBlocks.Builder(169);
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
             builder.add(x,0,z,builder.id(Blocks.STONE.defaultBlockState()));
@@ -52,6 +72,13 @@ public final class MapRoomCheck {
         library.edit("scene map a spawn.0 here".split(" "),templates,center.offset(-7,0,4),center);
         assert library.listStarts("a").contains("spawn.0 = 4 0 7");
         assert !old.starts().equals(library.scan(templates).copies().get("a").starts());
+        }
+        var overlay=MapLibrary.compile("a",text,model,"4 1 6 0\n5 1 6 7");
+        assert overlay.wet().size()==171&&overlay.blocks().size()==169;
+        assert overlay.wet().get(new net.minecraft.core.BlockPos(-6,1,4)).is(Blocks.WATER);
+        for(var bad:List.of("0 1 0 0","4 0 6 0","4 1 6 16","4 1 6 3\n4 1 6 1","0 1 127 0","10 2 10 0")){
+            try{MapLibrary.compile("a",text,model,bad);throw new AssertionError(bad);}
+            catch(IllegalArgumentException expected){}
         }
         var a=MapLibrary.compile("a",text,model);
         var b=MapLibrary.compile("b",text,model);

@@ -78,7 +78,7 @@ abstract class InventoryMixin {
         player.connection.ackBlockChangesUpTo(packet.getSequence());
         switch(packet.getAction()){
             case START_DESTROY_BLOCK,STOP_DESTROY_BLOCK,ABORT_DESTROY_BLOCK ->
-                {if(packet.getAction()!=ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK||!SmallGame.buildingBag(player))
+                {if(!SmallGame.denyBlock(player,packet.getPos(),packet.getDirection())&&(packet.getAction()!=ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK||!SmallGame.buildingBag(player)))
                     SmallGame.dig(player,packet.getPos(),packet.getSequence(),
                     packet.getAction()==ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK);}
             case RELEASE_USE_ITEM -> SmallGame.releaseRoleItem(player);
@@ -104,6 +104,7 @@ abstract class InventoryMixin {
         if(!SmallGame.locked(player))return;
         SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
+        if(SmallGame.denyBlock(player,packet.getHitResult().getBlockPos(),packet.getHitResult().getDirection())){ci.cancel();return;}
         if(SmallGame.gate(player,-1,packet.getHitResult().getBlockPos())||SmallGame.facility(player,packet.getHitResult().getBlockPos())){ci.cancel();return;}
         if(!SmallGame.floorTool(player,packet)&&!SmallGame.build(player,packet))SmallGame.use(player,packet.getHand(),packet.getSequence());
         ci.cancel();

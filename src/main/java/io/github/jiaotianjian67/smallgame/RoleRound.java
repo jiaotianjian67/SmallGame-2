@@ -138,6 +138,9 @@ final class RoleRound {
         if(!attacker&&role(to)!=Role.ATTACKER)hits.add(from);
     }
     void cancelCharge(UUID id){if(roster.containsKey(id))roster.get(id).charge=-1;}
+    boolean drown(UUID id){
+        return outcome==Outcome.OPEN&&alive(id)&&hits.add(id);
+    }
     void hazard(UUID id){if(active()&&alive(id))hits.add(id);}
     void leave(UUID id){
         var s=roster.get(id);

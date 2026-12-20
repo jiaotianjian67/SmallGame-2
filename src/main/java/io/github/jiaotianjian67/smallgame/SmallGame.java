@@ -255,6 +255,15 @@ public final class SmallGame implements ModInitializer {
     public static boolean gate(ServerPlayer p,int entity,BlockPos pos){
         return live!=null&&live.gate(p,entity,pos);
     }
+    public static boolean denyBlock(ServerPlayer p,BlockPos pos,net.minecraft.core.Direction side){
+        Room r=live==null?null:live.seats.get(p.getUUID());
+        if(r==null||r.rolePlan==null||r.rolePlan.blockUse()||r.game==null)return false;
+        if(p.isWithinBlockInteractionRange(pos,1)){
+            for(var q:List.of(pos,pos.relative(side),pos.above(),pos.below()))
+                if(p.level().hasChunkAt(q))p.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(p.level(),q));
+        }
+        return true;
+    }
     public static boolean facility(ServerPlayer p,BlockPos pos){
         Room r=live==null?null:live.seats.get(p.getUUID());
         return r!=null&&r.roleRuntime!=null&&r.roleRuntime.facility(p,pos);

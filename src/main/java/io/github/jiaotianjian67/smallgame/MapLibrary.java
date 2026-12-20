@@ -13,14 +13,14 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Only the server administrator may edit these files. Publication happens after preflight. */
 final class MapLibrary {
     record Copy(MapVote.Entry entry,SceneBlocks blocks,MapMarkers markers,List<BlockPos> starts,
-                List<BlockPos> pickups,BlockPos spectator,boolean locked,Map<BlockPos,RoomFacilities.Device> devices){}
+                List<BlockPos> pickups,BlockPos spectator,boolean locked,Map<BlockPos,RoomFacilities.Device> devices,SceneBlocks wet){}
     record Catalog(Map<String,Copy> copies,Map<String,String> errors){
         boolean available(String pool){
             return copies.values().stream().anyMatch(c->c.entry.pool().equals(pool));
         }
     }
     private final Path dir;
-    private record Cached(Projection model,String text,Copy copy){}
+    private record Cached(Projection model,String text,String water,Copy copy){}
     private final Map<String,Cached> cache=new HashMap<>();
     MapLibrary(Path root){dir=root.resolve("maps");}
 
@@ -46,9 +46,10 @@ final class MapLibrary {
                     var template=templates.get(props.getProperty("template",""));
                     check(template!=null&&template.model()!=null,"模板未就绪");
                     var model=template.model();
+                    String water=MapWater.read(dir,id);
                     var old=cache.get(id);
-                    if(old==null||model!=old.model||!text.equals(old.text)){
-                        old=new Cached(model,text,compile(id,text,model));cache.put(id,old);
+                    if(old==null||model!=old.model||!text.equals(old.text)||!water.equals(old.water)){
+                        old=new Cached(model,text,water,compile(id,text,model,water));cache.put(id,old);
                     }
                     if(old.copy.entry.enabled())maps.put(id,old.copy);
                     else errors.put(id,"已停用");
@@ -63,6 +64,9 @@ final class MapLibrary {
         return new BlockPos(Integer.parseInt(v[offset]),Integer.parseInt(v[offset+1]),Integer.parseInt(v[offset+2]));
     }
     static Copy compile(String id,String text,Projection model)throws Exception{
+        return compile(id,text,model,"");
+    }
+    static Copy compile(String id,String text,Projection model,String water)throws Exception{
         var p=properties(text);
         var card=new MapVote.Card(id,p.getProperty("title",id),p.getProperty("author","管理员"),p.getProperty("description",id));
         String pool=p.getProperty("pool","");
@@ -151,11 +155,13 @@ final class MapLibrary {
             }
         }
         check(Collections.disjoint(walk,starts)&&Collections.disjoint(walk,drops),"出生和资源点须可步行连通");
+        var wet=MapWater.merge(blocks,water,rotation,origin,markers,drops);
         var digest=MessageDigest.getInstance("SHA-256");
+        if(!water.isEmpty())digest.update(water.getBytes(UTF_8));
         digest.update(text.getBytes(UTF_8));
         for(var e:blocks.entrySet())digest.update((e.getKey().toShortString()+"="+e.getValue()+"\n").getBytes(UTF_8));
         var entry=new MapVote.Entry(pool,card,min,max,HexFormat.of().formatHex(digest.digest()),Boolean.parseBoolean(p.getProperty("enabled","true")));
-        return new Copy(entry,blocks,markers,List.copyOf(starts),List.copyOf(drops),spectator,Boolean.parseBoolean(p.getProperty("locked","false")),Map.copyOf(devices));
+        return new Copy(entry,blocks,markers,List.copyOf(starts),List.copyOf(drops),spectator,Boolean.parseBoolean(p.getProperty("locked","false")),Map.copyOf(devices),wet);
     }
 
     static BlockPos local(BlockPos floor,BlockPos center,Properties p){
@@ -198,7 +204,10 @@ final class MapLibrary {
                 var model=models.isEmpty()&&Objects.equals(p.getProperty("template"),properties(original).getProperty("template"))
                     ?old.model:template==null?null:template.model();
                 if(model==null)throw new IOException("模板未就绪，保留原图");
-                try{compile(id,read(temp),model);}
+                try{
+                    if(!old.water.equals(MapWater.read(dir,id)))throw new IOException("水域已变更，请先扫描");
+                    compile(id,read(temp),model,old.water);
+                }
                 catch(Exception e){throw new IOException("预检未通过，保留原图 · "+e.getMessage(),e);}
             }
             if(!original.equals(Files.exists(file)?read(file):""))throw new IOException("点表已变更，取消写入");

@@ -32,10 +32,12 @@ public final class Game {
     final LandingMatch landing;
     RoleRound roles;
     MapLibrary.Copy copy;
+    boolean waterHazard;
     Game(Room room,long tick){
         var ids=List.copyOf(room.members.keySet());
         roster=Set.copyOf(ids);random=new java.security.SecureRandom();
         copy=Objects.requireNonNull(room.copy);
+        waterHazard=!room.rolePlan.waterDeath().isEmpty();
         if(!copy.entry().accepts(ids.size()))throw new IllegalArgumentException("地图人数已变化");
         roles=new RoleRound(room.rolePlan,room.selectedMode().id(),ids,random,room.weights);
         start=now=tick;limit=tick+roles.end();

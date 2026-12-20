@@ -6,7 +6,8 @@ import java.util.zip.*;
 import static io.github.jiaotianjian67.smallgame.RoleRound.Role.*;
 
 public final class RoleRoundCheck {
-    static void pack(Path file,int cap)throws Exception{
+    static void pack(Path file,int cap)throws Exception{pack(file,cap,"",false);}
+    static void pack(Path file,int cap,String env,boolean declare)throws Exception{
         String[] bodies={
             """
             {"format":1,"id":"private_test","alias":"private_test","version":"1.0.0","name":"测试","mode":"单组",
@@ -26,6 +27,8 @@ public final class RoleRoundCheck {
             """
             {"title":"测试","goal":"生存","fields":[{"id":"target","label":"目标"},{"id":"time","label":"时间"},{"id":"alive","label":"存活"}],"buttons":[]}
             """};
+        if(declare)bodies[0]=bodies[0].replace("\"core:1\"","\"core:1\",\"rules:role_environment\"");
+        if(!env.isEmpty())bodies[2]=bodies[2].replace("\"groundDrops\"","\"environment\":"+env+",\"groundDrops\"");
         try(var out=new ZipOutputStream(Files.newOutputStream(file))){
             int i=0;
             for(var part:List.of("manifest","arena","rules","views")){
@@ -45,6 +48,16 @@ public final class RoleRoundCheck {
         var room=new Room(p,1);
         var plan=room.rolePlan;
         assert plan.drops().forCount(4).cap()==12&&plan.drops().forCount(5).cap()==20;
+        assert plan.blockUse()&&plan.waterDeath().isEmpty();
+        String env="{\"waterDeath\":\"你被神秘黑魔法杀死\",\"blockUse\":false}";
+        pack(file,20,env,true);
+        var updated=new Packs(root);updated.reload();
+        var wet=RolePlan.read(updated.all().get(p.id()));
+        assert !wet.blockUse()&&wet.waterDeath().equals("你被神秘黑魔法杀死");
+        for(var invalid:List.of("","{}","{\"waterDeath\":\"\"}","{\"blockUse\":0}","{\"unknown\":false}")){
+            pack(file,20,invalid,true);var check=new Packs(root);check.reload();assert check.all().isEmpty();
+        }
+        pack(file,20,env,false);updated.reload();assert !RolePlan.read(updated.all().get(p.id())).blockUse();
         pack(file,1);packs.reload();assert packs.all().get(p.id()).hash().equals(p.hash());
         var cold=new Packs(root);cold.reload();assert cold.all().isEmpty();
         Files.delete(file);Files.delete(file.getParent());Files.delete(root);
@@ -55,6 +68,11 @@ public final class RoleRoundCheck {
             var attackers=ids.stream().filter(id->r.role(id)==ATTACKER).toList();
             var investigators=ids.stream().filter(id->r.role(id)==INVESTIGATOR).toList();
             var civ=ids.stream().filter(id->r.role(id)==CIVILIAN).findFirst().orElseThrow();
+            var water=new RoleRound(wet,mode,ids,new Random(15),Map.of());
+            water.begin(1);
+            for(var id:ids){assert water.drown(id)&&!water.drown(id);}
+            assert water.settle().size()==ids.size()&&water.outcome==RoleRound.Outcome.DRAW;
+            assert !water.drown(ids.getFirst());
             var a=attackers.getFirst();var d=investigators.getFirst();
             assert attackers.size()==plan.modes().get(mode).attackers()&&investigators.size()==attackers.size();
             assert !r.visible(civ,d)&&!r.visible(d,a)&&r.visible(a,attackers.getLast());

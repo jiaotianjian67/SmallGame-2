@@ -36,6 +36,7 @@ final class RoleRuntime {
     private record Drop(RoomDrop entity,UUID token,long expires,Set<UUID> glow){}
     private record Shot(UUID owner,Vec3 pos,Vec3 velocity,boolean blade,int age,FlightDisplay display){}
     private final Map<UUID,String> names;
+    private final Set<UUID> drowned=new HashSet<>();
     static void title(ServerPlayer p,String title,String subtitle){
         p.connection.send(new ClientboundSetTitlesAnimationPacket(4,55,10));
         p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
@@ -130,7 +131,7 @@ final class RoleRuntime {
             return;
         }
     }
-    boolean facility(ServerPlayer p,BlockPos pos){return facilities.use(p,pos);}
+    boolean facility(ServerPlayer p,BlockPos pos){return room.rolePlan.blockUse()&&facilities.use(p,pos);}
     void use(ServerPlayer p){
         if(!held(p)||!round.active())return;
         UUID id=p.getUUID();
@@ -219,7 +220,7 @@ final class RoleRuntime {
             for(var id:positions.keySet()){
                 var p=player(id);
                 if(p==null)continue;
-                boolean eligible=round.alive(id)&&MatchItems.present(room,id);
+                boolean eligible=round.alive(id)&&!drowned.contains(id)&&MatchItems.present(room,id);
                 if(d.token==null&&(!eligible||!round.canCollect(id)))continue;
                 double distance=p.position().distanceToSqr(item.position());
                 if(d.token!=null){
@@ -252,6 +253,14 @@ final class RoleRuntime {
             var p=player(id);
             if(p==null)continue;
             positions.put(id,p.position());
+            if(room.game.waterHazard&&!p.isSpectator()&&MapWater.touches(world,p.getBoundingBox())){
+                if(drowned.add(id)){
+                    round.drown(id);
+                    note(p,room.rolePlan.waterDeath());
+                }
+                drawing.remove(id);
+                continue;
+            }
             var floor=p.blockPosition().below().subtract(center);
             if(Math.abs(floor.getX())>126||Math.abs(floor.getZ())>126||floor.getY()<-121
                 ||room.copy.markers().zones().stream().anyMatch(z->z.kind()==MapMarkers.Area.EXCLUDE&&z.contains(floor)))round.hazard(id);
@@ -277,7 +286,7 @@ final class RoleRuntime {
             var at=positions.get(id);
             if(round.role(id)==INVESTIGATOR&&!room.game.done()){
                 announce("侦探已倒下，平民可拾取侦探弓");
-                if(!Arenas.safe(world,BlockPos.containing(at).below()))
+                if(drowned.contains(id)||!Arenas.safe(world,BlockPos.containing(at).below()))
                     at=Vec3.atBottomCenterOf(center.offset(points.getFirst()).above());
                 spawn(at.add(0,.12,0),id);
             }

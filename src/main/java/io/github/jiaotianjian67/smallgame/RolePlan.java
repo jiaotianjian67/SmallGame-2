@@ -5,7 +5,7 @@ import com.google.gson.*;
 import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** Bounded contract for hidden factions on administrator-provided maps. */
-record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops drops) {
+record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops drops,String waterDeath,boolean blockUse) {
     record Counts(int attackers,int investigators){
         int minimum(){return 2*(attackers+investigators);}
     }
@@ -23,7 +23,20 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops d
         keys(arena,"mapPool");
         var policy=MapVote.Policy.parse(arena.getAsJsonObject("mapPool"));
         var rules=data.getAsJsonObject("rules");
-        keys(rules,"modes roundTicks groundDrops");
+        keys(rules,"modes roundTicks groundDrops environment");
+        String waterDeath="";
+        boolean blockUse=true;
+        if(rules.has("environment")){
+            var env=rules.getAsJsonObject("environment");
+            keys(env,"waterDeath blockUse");
+            if(env.has("waterDeath"))waterDeath=text(env.get("waterDeath"),48,"waterDeath");
+            if(env.has("blockUse")){
+                var flag=env.get("blockUse");
+                check(flag.isJsonPrimitive()&&flag.getAsJsonPrimitive().isBoolean(),"blockUse 必须为布尔值");
+                blockUse=flag.getAsBoolean();
+            }
+            check(!waterDeath.isBlank()||!blockUse,"缺少环境限制");
+        }
         var modes=new LinkedHashMap<String,Counts>();
         for(var elem:rules.getAsJsonArray("modes")){
             var m=elem.getAsJsonObject();
@@ -56,6 +69,6 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops d
         }
         check(!bands.isEmpty(),"缺少掉落档位");
         return new RolePlan(policy,Map.copyOf(modes),clock,new Drops(exact(g,"interval",20,1200),
-            exact(g,"pointCooldown",0,1200),exact(g,"lifetime",20,6000),exact(g,"spacing",1,32),List.copyOf(bands)));
+            exact(g,"pointCooldown",0,1200),exact(g,"lifetime",20,6000),exact(g,"spacing",1,32),List.copyOf(bands)),waterDeath,blockUse);
     }
 }
