@@ -134,6 +134,9 @@ final class SpectatorView {
                 &&!other.hasDisconnected()&&other.level()==r.matchLevel&&MatchItems.present(r,following))return false;
             following=null;
             p.setCamera(p);
+            // Vanilla can move an attached spectator with a target returning to the game hall.
+            if(r.liveMatch())move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
+            return false;
         }
         if(p.getCamera()!=p){
             var target=p.getCamera();

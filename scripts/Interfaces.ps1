@@ -4,9 +4,9 @@ param([switch]$Write)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $root=Split-Path $PSScriptRoot
-if((Get-Content "$root/build.gradle" -Raw) -notmatch "(?m)^version\s*=\s*'(0\.[12]\.0-rc\.(\d+))'"){throw '无法确定候选版本'}
+if((Get-Content "$root/build.gradle" -Raw) -notmatch "(?m)^version\s*=\s*'(0\.[123]\.0-rc\.(\d+))'"){throw '无法确定候选版本'}
 $version=$Matches[1]
-$rc=if($version.StartsWith('0.2.0-')){54}else{[int]$Matches[2]}
+$rc=if(!$version.StartsWith('0.1.0-')){54}else{[int]$Matches[2]}
 $dir="$root/dist/$version"
 $schema=Get-Content "$root/src/main/java/io/github/jiaotianjian67/smallgame/Schema.java" -Raw
 if($schema -cnotmatch 'CAPABILITIES = Set\.of\((["a-z0-9_:,\s]+)\);'){throw '请核对 Schema 能力白名单格式'}
@@ -24,8 +24,8 @@ foreach($row in $catalog){
         if($row.First -notin '开发中','待开发' -or !$row.Planned){throw "需求状态或游戏缺失 $k"}
     }else{
         $legacy=$row.First -match '^[1-9]\d*$' -and [int]$row.First -le $rc
-        $current=$version.StartsWith('0.2.0-') -and $row.First -match '^0\.2\.0-rc\.[1-9]\d*$' -and
-            [int]$row.First.Split('.')[-1] -le [int]$version.Split('.')[-1]
+        $current=$row.First -match '^0\.[23]\.0-rc\.[1-9]\d*$' -and
+            [version]$row.First.Replace('-rc.','.') -le [version]$version.Replace('-rc.','.')
         if($k -cnotin $keys -or !($legacy -or $current)){throw "核对能力或首版 $k"}
         $users[$k]=@()
     }
