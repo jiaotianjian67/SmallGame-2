@@ -36,6 +36,22 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
         Result(String label,ChatFormatting color){this.label=label;this.color=color;}
     }
     static MatchReport create(Room r,UUID id,long now){
+        var base=individual(r,id,now);
+        if(r.teams!=null){
+            int side=r.teams.index(id);
+            var board=r.game.standings(r.members).scores;
+            int rank=board.rank(side);
+            var detail=new ArrayList<>(base.breakdown);
+            detail.add("个人 · "+base.personal);
+            base=new MatchReport(base.ticket,base.expires,base.room,base.title,board.summary(),
+                r.teams.name(id)+" · 第 "+rank+" 名",base.survival,
+                "队伍 "+board.totals()[side]+" 分 · 个人 "+r.game.rankingPoints(id)+" 分",
+                rank==1?Result.WIN:Result.LOSS,detail);
+        }
+        return r.practice?new MatchReport(base.ticket,base.expires,base.room,"练习 · "+base.title,
+            "练习不计战绩 · "+base.outcome,base.place,base.survival,base.personal,base.result,base.breakdown):base;
+    }
+    private static MatchReport individual(Room r,UUID id,long now){
         var game=r.game;
         if(game.roles!=null){
             boolean win=game.roles.won(id);
@@ -121,6 +137,10 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
     static void eliminated(ServerPlayer p,Game game,UUID id){
         if(game.roles!=null){
             p.sendSystemMessage(Component.literal("你已倒下 · 阵营胜负将在本局结束后公布"));
+            return;
+        }
+        if(game.teams!=null){
+            p.sendSystemMessage(Component.literal(game.teams.name(id)+" · 个人已淘汰，队伍名次将在结束后结算"));
             return;
         }
         String summary="第 "+game.rank(id)+" 名 · 生存 "+game.score(id)/20.0+" 秒";

@@ -83,6 +83,10 @@ public final class SceneCheck {
                 original.forEach((point,state)->{
                     var p=point.rotate(rotation);
                     assert rotated.get(p)==state.rotate(rotation);
+                    var pointBounds=new SceneBlocks.Bounds(BlockPos.ZERO,BlockPos.ZERO);
+                    assert rotated.bounds.intersects(BlockPos.ZERO,pointBounds,p);
+                    assert !rotated.bounds.intersects(BlockPos.ZERO,pointBounds,p.offset(20000,0,0));
+                    assert !rotated.bounds.intersects(BlockPos.ZERO,pointBounds,p.above(9000));
                     if(p.getX()>=-16&&p.getX()<=17&&p.getY()>=-2&&p.getY()<=3&&p.getZ()>=-13&&p.getZ()<=14)
                         expected.put(p.subtract(min),state.rotate(rotation));
                 });

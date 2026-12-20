@@ -8,6 +8,19 @@ public final class SocialCheck {
         try{r.run();throw new AssertionError("应拒绝");}catch(IllegalStateException expected){}
     }
     public static void main(String[] args)throws Exception{
+        for(int n=2;n<=128;n++){
+            var ids=new ArrayList<UUID>();
+            for(int i=0;i<n;i++)ids.add(new UUID(0,i));
+            for(int sides=2;sides<=Math.min(n,4);sides++){
+                var teams=new TeamRound(ids,sides,id->ids.indexOf(id)<2?ids.subList(0,2):List.of(id),n);
+                var board=teams.score(ids,id->1);
+                for(long total:board.totals())assert total==n/sides||total==Math.ceilDiv(n,sides);
+                if(n>sides)assert teams.allies(ids.getFirst(),ids.get(1));
+                for(int i=0;i<sides;i++)assert teams.score(ids,id->0).rank(i)==1;
+                assert Arrays.stream(board.totals()).sum()==n;
+                assert Arrays.stream(teams.score(ids.subList(1,n),id->2).totals()).sum()==(n-1)*2;
+            }
+        }
         var root=Files.createTempDirectory("sg-social");
         var a=UUID.randomUUID();var b=UUID.randomUUID();var c=UUID.randomUUID();
         var s=new Social(root);

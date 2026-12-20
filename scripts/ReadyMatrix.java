@@ -6,8 +6,9 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 class ReadyMatrix {
  public static void main(String[] args)throws Exception {
   var packs=new Packs(Path.of("fixture"));packs.reload();assert packs.all().size()==Integer.parseInt(args[0]);
-  int cases=0;
+  int cases=0,formats=0;
   for(var pack:packs.all().values()){
+      if(args.length>1&&args[1].equals("formats"))formats+=verifyFormats(pack);
       var arena=pack.data().getAsJsonObject("arena");
       boolean limited=arena.has("enclosure")||arena.has("islands")||arena.has("landing")||arena.has("territory");
       boolean search=pack.data().getAsJsonObject("rules").has("search");
@@ -146,6 +147,58 @@ class ReadyMatrix {
    }
   }
   assert !Routes.markdown(packs.all().values()).isBlank();
-  System.out.println("ready matrix PASS "+cases);
+  System.out.println("ready matrix PASS "+cases+" formats="+formats);
+ }
+ private static int verifyFormats(Pack pack){
+  if(pack.mapped())return 0;
+  var lead=new UUID(5,1);var guest=new UUID(5,99);
+  int checked=0;
+  for(int size:new int[]{Math.max(2,pack.min()),pack.max()}){
+   if(size>pack.max())continue;
+   for(int count:new int[]{0,2,3,4}){
+    if(count>size)continue;
+    Room room=new Room(pack,1);
+    for(int i=1;i<=size;i++)room.add(new UUID(5,i),"T"+i,pack);
+    try{room.format(guest,count,true);throw new AssertionError("visitor");}catch(IllegalStateException expected){}
+    boolean hidden=pack.data().getAsJsonObject("rules").has("search");
+    if(hidden&&count>0){
+     try{room.format(lead,count,true);throw new AssertionError("roles");}catch(IllegalStateException expected){}
+     continue;
+    }
+    room.format(lead,count,true);
+    room.privacy(lead,true);
+    assert !room.permits(guest,1,true);
+    room.invite(lead,guest,10);
+    assert room.permits(guest,1209,true)&&!room.permits(guest,1210,true);
+    room.audience=false;assert !room.permits(guest,100,true);
+    room.audience=true;room.late=false;assert !room.permits(guest,100,true);
+    room.late=true;
+    for(var id:room.members.keySet())room.ready(id,true,2);
+    room.begin(room.countdown);
+    room.admitGuest(guest);
+    assert room.resumeWatch(guest)&&!room.permits(guest,1220,true);
+    room.audience=false;assert !room.resumeWatch(guest);room.audience=true;
+    room.late=false;assert !room.resumeWatch(guest);room.late=true;
+    assert room.members.size()==size&&!MatchItems.present(room,guest)&&room.viewers().size()==size+1;
+    var fields=new ArrayList<Field>();Pages.publicScores(room,fields);
+    assert fields.stream().anyMatch(Standings::header);
+    room.offline.put(lead,room.start+pack.grace()*20L);
+    assert !MatchItems.present(room,lead);
+    room.offline.remove(lead);
+    assert MatchItems.present(room,lead);
+    assert SpectatorView.switchable(room)==!hidden;
+    var ranks=room.game.snapshotRanks();
+    for(var id:room.members.keySet())assert ranks.applyAsInt(id)==room.game.rank(id);
+    if(count>0){
+     var scores=room.game.standings(room.members).scores;
+     assert Arrays.stream(scores.totals()).sum()==room.members.keySet().stream().mapToLong(room.game::rankingPoints).sum();
+     assert fields.stream().filter(Standings::contains).count()==count+1;
+    }
+    var next=room.nextRound(pack);
+    assert next.practice&&next.teamCount==count&&next.restricted()&&!next.permits(guest,50,true);
+    checked++;
+   }
+  }
+  return checked;
  }
 }

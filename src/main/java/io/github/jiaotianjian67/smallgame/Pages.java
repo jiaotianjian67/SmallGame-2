@@ -25,7 +25,7 @@ final class Pages {
         return false;
     }
     static String goal(Room r){return captureMode(r)?"落点中心抢格，满池可互抢":goal(r.pack);}
-    static String victory(Room r){return captureMode(r)?"到时持格最多，并列同胜":victory(r.pack);}
+    static String victory(Room r){return r.teamCount>0?"队伍总分最高，并列同胜":captureMode(r)?"到时持格最多，并列同胜":victory(r.pack);}
     static String victory(Pack pack){
         if(pack.mapped())return "进攻方须清除守方，守方存活到时获胜";
         if(pack.data().getAsJsonObject("rules").has("search"))return "全找到则寻找方胜，否则躲藏方胜";
@@ -310,7 +310,8 @@ final class Pages {
                     break;
                 }
                 title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
-                if(!r.modes.isEmpty())fields.add(f("sg_mode","模式",r.modeLabel()));
+                if(!r.modes.isEmpty()||r.practice||r.teams!=null)fields.add(f("sg_mode","模式",r.modeLabel()));
+                if(r.teams!=null)fields.add(f("myteam","本队",r.teams.name(id)+" · 个人 "+r.game.rankingPoints(id)+" 分"));
                 itemHint(r,id,fields,platform.now,Wire.enhanced(p));
                 HolderDisplay.fields(r,id,platform.now,fields);
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;

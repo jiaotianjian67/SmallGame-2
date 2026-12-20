@@ -8,11 +8,29 @@ import net.minecraft.world.level.block.Rotation;
 
 /** Immutable sparse entries, sorted by chunk and then column. No BlockPos objects retained per voxel. */
 final class SceneBlocks extends AbstractMap<BlockPos,BlockState> {
+    // Inclusive bounds, carried through rotations without walking a multi-million block array.
+    record Bounds(BlockPos low,BlockPos high){
+        Bounds rotate(Rotation turn){
+            var a=low.rotate(turn);var b=high.rotate(turn);
+            return new Bounds(new BlockPos(Math.min(a.getX(),b.getX()),low.getY(),Math.min(a.getZ(),b.getZ())),
+                new BlockPos(Math.max(a.getX(),b.getX()),high.getY(),Math.max(a.getZ(),b.getZ())));
+        }
+        boolean intersects(BlockPos origin,Bounds other,BlockPos offset){
+            return origin.getX()+low.getX()<=offset.getX()+other.high.getX()
+                && origin.getX()+high.getX()>=offset.getX()+other.low.getX()
+                && origin.getY()+low.getY()<=offset.getY()+other.high.getY()
+                && origin.getY()+high.getY()>=offset.getY()+other.low.getY()
+                && origin.getZ()+low.getZ()<=offset.getZ()+other.high.getZ()
+                && origin.getZ()+high.getZ()>=offset.getZ()+other.low.getZ();
+        }
+    }
+    final Bounds bounds;
     private final long[] cells;
     private final BlockState[] palette;
     private final int size;
     private final Rotation turn,inverse;
-    private SceneBlocks(long[] cells,int size,BlockState[] palette,Rotation turn){
+    private SceneBlocks(long[] cells,int size,BlockState[] palette,Rotation turn,Bounds bounds){
+        this.bounds=bounds;
         this.cells=cells;this.size=size;this.palette=palette;this.turn=turn;
         inverse=Rotation.values()[(4-turn.ordinal())%4];
     }
@@ -25,6 +43,8 @@ final class SceneBlocks extends AbstractMap<BlockPos,BlockState> {
     static final class Builder {
         private long[] cells;
         private int used;
+        private int minX=8192,minY=4096,minZ=8192,maxX=-8192,maxY=-4096,maxZ=-8192;
+        private boolean sorted=true;
         private final Map<BlockState,Integer> ids=new LinkedHashMap<>();
         Builder(int capacity){cells=new long[Math.clamp(capacity,16,Projection.MAX)];}
         int id(BlockState state){
@@ -35,24 +55,29 @@ final class SceneBlocks extends AbstractMap<BlockPos,BlockState> {
         void add(int x,int y,int z,int id)throws IOException{
             if(used>=Projection.MAX)throw new IOException("有效格超限");
             if(used==cells.length)cells=Arrays.copyOf(cells,Math.min(Projection.MAX,used*2));
-            cells[used++]=key(x,y,z)|id;
+            long value=key(x,y,z)|id;
+            if(used>0&&cells[used-1]>value)sorted=false;
+            cells[used++]=value;
+            minX=Math.min(minX,x);minY=Math.min(minY,y);minZ=Math.min(minZ,z);
+            maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);maxZ=Math.max(maxZ,z);
         }
         SceneBlocks build()throws IOException{
             if(used==0)throw new IOException("无可用方块");
-            Arrays.sort(cells,0,used);
+            if(!sorted)Arrays.sort(cells,0,used);
             int count=1;
             for(int i=1;i<used;i++){
                 if((cells[i]>>>16)!=(cells[count-1]>>>16))cells[count++]=cells[i];
                 else if(cells[i]!=cells[count-1])throw new IOException("子区域冲突");
             }
-            return new SceneBlocks(cells,count,ids.keySet().toArray(BlockState[]::new),Rotation.NONE);
+            return new SceneBlocks(cells,count,ids.keySet().toArray(BlockState[]::new),Rotation.NONE,
+                new Bounds(new BlockPos(minX,minY,minZ),new BlockPos(maxX,maxY,maxZ)));
         }
     }
     SceneBlocks rotate(Rotation by){
         if(by==Rotation.NONE)return this;
         var states=palette.clone();
         for(int i=0;i<states.length;i++)states[i]=states[i].rotate(by);
-        return new SceneBlocks(cells,size,states,turn.getRotated(by));
+        return new SceneBlocks(cells,size,states,turn.getRotated(by),bounds.rotate(by));
     }
     BlockPos pos(int i){return at(i,BlockPos.ZERO);}
     BlockPos at(int i,BlockPos origin){

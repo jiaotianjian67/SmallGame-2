@@ -52,7 +52,7 @@ export function compatibility({version,args,step,dir}){
         const prefix='set'+index;
         const logs=[
             step(prefix+'-load','java',['-ea','-cp',cp+delimiter+root,'VerifyPreviousPacks',packs],cwd),
-            step(prefix+'-matrix','java',['-ea','-cp',cp+delimiter+root,'io.github.jiaotianjian67.smallgame.ReadyMatrix',String(inputs.length)],cwd)
+            step(prefix+'-matrix','java',['-ea','-cp',cp+delimiter+root,'io.github.jiaotianjian67.smallgame.ReadyMatrix',String(inputs.length),...(version.startsWith("0.3.0-")?["formats"]:[])],cwd)
         ];
         const count=read(logs[1]).match(/ready matrix PASS (\d+)/)?.[1];
         assert.ok(+count>0&&read(logs[0]).split('\n').filter(s=>s.startsWith('PASS ')).length===inputs.length);

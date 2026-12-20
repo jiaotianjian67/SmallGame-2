@@ -259,6 +259,7 @@ public final class Game {
     }
     public long score(UUID id) {return Math.max(0,eliminated.getOrDefault(id,now)-start);}
     private Standings standings;
+    TeamRound teams;
     Standings standings(Map<UUID,String> members){
         if(standings==null)standings=new Standings(this,members);
         return standings;
@@ -282,7 +283,19 @@ public final class Game {
     }
     // Survival ties use raw elapsed ticks, including eliminated players who left the room.
     java.util.function.ToIntFunction<UUID> snapshotRanks(){
-        if(search!=null||territory!=null||landing!=null||targets!=null)return this::rank;
+        if(search!=null){
+            var scores=new HashMap<UUID,Long>();
+            var values=new long[roster.size()];
+            int at=0;
+            for(var id:roster){
+                long value=rankingPoints(id);
+                scores.put(id,value);
+                values[at++]=value;
+            }
+            Arrays.sort(values);
+            return id->1+values.length-upperBound(values,scores.get(id));
+        }
+        if(territory!=null||landing!=null||targets!=null)return this::rank;
         if(eliminated.isEmpty())return id->1;
         var times=new long[eliminated.size()];
         int i=0;
@@ -291,13 +304,16 @@ public final class Game {
         return id->{
             if(alive(id))return 1;
             long time=score(id);
-            int lo=0,hi=times.length;
-            while(lo<hi){
-                int mid=(lo+hi)>>>1;
-                if(times[mid]<=time)lo=mid+1;else hi=mid;
-            }
-            return 1+roster.size()-lo;
+            return 1+roster.size()-upperBound(times,time);
         };
+    }
+    private static int upperBound(long[] sorted,long value){
+        int lo=0,hi=sorted.length;
+        while(lo<hi){
+            int mid=(lo+hi)>>>1;
+            if(sorted[mid]<=value)lo=mid+1;else hi=mid;
+        }
+        return lo;
     }
     int rank(UUID id){
         if(search!=null)return 1+(int)roster.stream().filter(o->rankingPoints(o)>rankingPoints(id)).count();

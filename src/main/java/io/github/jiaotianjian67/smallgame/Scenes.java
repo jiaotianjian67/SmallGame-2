@@ -277,6 +277,7 @@ final class Scenes {
         final ServerLevel level;
         final boolean remove,restore;
         final SceneBlocks cells;
+        final SceneStore[] overlaps;
         CompletableFuture<Void> save;
         int phase,count;
         boolean retry;
@@ -285,6 +286,11 @@ final class Scenes {
             this.s=s;this.remove=remove;this.restore=restore;
             if(restore)phase=1;
             level=world(s.dimension());cells=(SceneBlocks)s.blocks();
+            overlaps=remove||restore?new SceneStore[0]:scenes.values().stream()
+                .filter(other->other.dimension().equals(s.dimension()))
+                .filter(other->!(other.blocks() instanceof SceneBlocks packed)||
+                    cells.bounds.intersects(s.origin(),packed.bounds,other.origin()))
+                .toArray(SceneStore[]::new);
         }
         void persist(){
             save=CompletableFuture.runAsync(()->{
@@ -318,7 +324,7 @@ final class Scenes {
             if(!restore&&!remove&&phase==0){
                 if(!level.dimension().identifier().getNamespace().equals("smallgame")
                         &&!level.hasChunkAt(pos))throw new IllegalStateException("已有维度请先加载目标区块");
-                for(var other:scenes.values())if(other.dimension().equals(s.dimension())&&
+                for(var other:overlaps)if(
                     other.blocks().containsKey(pos.subtract(other.origin())))throw new IllegalStateException("场景重叠");
                 if(!journal.entries.isEmpty()&&journal.entries.containsKey(new ArenaJournal.Cell(s.dimension(),pos.asLong())))
                     throw new IllegalStateException("请先 save-all flush");

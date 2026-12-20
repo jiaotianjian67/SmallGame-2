@@ -85,6 +85,12 @@ winter.gap=1
 
 <世界>/smallgame/dimensions.properties 的 capacity 默认 32，可在停服时设为 1～64。它限制可分配编号，不能创建新维度。旧服升级保留原映射和自定义容量，按需要停服调整后重启。容量低于已有绑定时不会重排编号，超限的游戏不能加入。超过 32 时，服主须在服务器启动前以兼容版本的原版数据包添加相应的 data/smallgame/dimension/arena_N.json，参照 JAR 中的空白维度定义。缺位时相应玩法仍可浏览，不能加入。现有房间不动态迁移。
 
+### 雪城入口与房主赛制
+
+管理员在主城站到预定位置，面朝玩家来向，执行 /sg gate doghunt npc。可将 npc 替换为 villager、snow、item，使用 block 时瞄准 5 格内已有方块。每个游戏 ID 对应一个入口，再次设置会更新位置。/sg gate 查看，/sg gate doghunt remove 移除。/sg gate top rank 设置榜单，/sg gate top remove 删除。入口和展示不会写入原建筑。
+
+准备区房主使用 /sg host teams 2 至 4 或 off，/sg host practice on 或 off。普通队伍按开赛时的社交队伍和容量分配，同房玩家人数差不超过一人，固有阵营不叠加。合计个人榜分数，退出者不计，第一名可并列。练习不录战绩，快配跳过。设置改变后须重新准备。再来一局保留赛制、私密和观战设置，旧口令与邀请失效。/sg host 查看当前房间。
+
 ## 可选雪景主城
 
 原世界内独立维度 `smallgame:winter_hub` 默认不接管玩家。固定测试服使用本地安装的四分区地图，地图和存档均不随仓库发布。启用前必须完整备份并停服，确认维度目录未被占用，将已核验的区块与实体存档放在 `world/dimensions/smallgame/winter_hub` 下，并创建 `world/smallgame/winter-hub.enabled`。缺标记或自定义点与默认冰面均不可用时不接管出生点。

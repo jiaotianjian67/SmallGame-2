@@ -11,10 +11,24 @@ final class Standings {
     private final List<Entry> entries;
     private final Map<UUID,Entry> byPlayer=new HashMap<>();
     private final Field title;
+    final TeamRound.Score scores;
+    private final TeamRound teams;
 
     Standings(Game game,Map<UUID,String> members){
-        title=new Field(TITLE,"实时排名",game.metric(),"");
+        teams=game.teams;
+        scores=teams==null?null:teams.score(members.keySet(),game::rankingPoints);
+        title=new Field(TITLE,teams==null?"实时排名":"队伍排名",game.metric(),"");
         entries=new ArrayList<>();
+        if(teams!=null){
+            var bySide=new Entry[teams.count];
+            for(int i=0;i<teams.count;i++)if(scores.present()[i]){
+                int rank=scores.rank(i);
+                entries.add(bySide[i]=new Entry(null,rank,new Field(ROW+"team"+i,"#"+rank+" 第 "+(i+1)+" 队",scores.totals()[i]+" 分","")));
+            }
+            entries.sort(Comparator.comparingInt(Entry::rank));
+            for(var id:members.keySet())byPlayer.put(id,bySide[teams.index(id)]);
+            return;
+        }
         var ranks=game.snapshotRanks();
         members.forEach((id,name)->{
             int rank=ranks.applyAsInt(id);
@@ -41,6 +55,7 @@ final class Standings {
     }
 
     static UUID player(Field f){
+        if(f.id().startsWith(ROW+"team"))return null;
         try{return UUID.fromString(f.id().substring(f.id().lastIndexOf(':')+1));}
         catch(IllegalArgumentException invalid){return null;}
     }

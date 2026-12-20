@@ -19,7 +19,7 @@ final class Routes {
         new Route("","增强端打开控制面板首页，原版打开当前场景面板",false),
         new Route("help","查看全部可用指令",false),
         new Route("host","房主查看设置及本房临时口令",false),
-        new Route("host <operation...>","private、public、invite 玩家、transfer 玩家、kick 玩家、watch 或 late 加 on/off、countdown 秒、start",false),
+        new Route("host <operation...>","private、public、invite 玩家、transfer 玩家、kick 玩家、watch 或 late 加 on/off、countdown 秒、teams 2–4/off、practice on/off、start",false),
         new Route("unlock <access...>","房间ID:房号 临时口令，仅使用房主生成的数字",false),
         new Route("social","打开好友、邀请与组队面板",false),
         new Route("view","打开观战控制面板",false),

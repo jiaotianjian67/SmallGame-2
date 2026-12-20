@@ -695,10 +695,18 @@ final class Platform {
         r.requireHost(id);
         if(a.length==1){
             tell(p,(r.restricted()?"私人 · 口令 "+r.code(id):"公开")+" · 观战 "+(r.audience?"开":"关")
-                +" · 中途进入 "+(r.late?"开":"关")+" · 准备 "+r.prepareTicks/20+" 秒");return;
+                +" · 中途进入 "+(r.late?"开":"关")+" · 准备 "+r.prepareTicks/20+" 秒 · "+r.modeLabel());return;
         }
         String value=a.length==3?a[2]:"";
         switch(a[1]){
+            case "teams","practice"->{
+                if(a[1].equals("teams"))r.format(id,value.equals("off")?0:Integer.parseInt(value),r.practice);
+                else{
+                    Social.require(value.equals("on")||value.equals("off"),"练习使用 on / off");
+                    r.format(id,r.teamCount,value.equals("on"));
+                }
+                announce(r,"当前规则 · "+r.modeLabel()+(r.practice?" · 不计战绩":""));
+            }
             case "public","private"->r.privacy(id,a[1].equals("private"));
             case "watch","late"->{
                 Social.require(value.equals("on")||value.equals("off"),"使用 on 或 off");
@@ -809,6 +817,7 @@ final class Platform {
             }
             case "friend invite"->{
                 Social.require(r!=null&&social.has(id,other),"请在准备房间邀请好友");
+                if(r.restricted())r.invite(id,other,now);
                 tell(target,onlineName(id)+" 邀请你加入 "+r.pack.name()+" · /sg join "+r.key);
                 tell(p,"已发送");return;
             }
@@ -827,7 +836,7 @@ final class Platform {
             for(int i=1;i<=4;i++){
                 String key=pack.id()+":"+i;
                 var room=rooms.get(key);
-                if(room!=null&&(room.game!=null||room.countdown>0||room.restricted()||group.stream().anyMatch(u->!room.permits(u,now,false)))||!reason(pack,i).isEmpty())continue;
+                if(room!=null&&(room.game!=null||room.countdown>0||room.practice||room.restricted()||group.stream().anyMatch(u->!room.permits(u,now,false)))||!reason(pack,i).isEmpty())continue;
                 options.add(new Social.Choice(key,room==null?0:room.members.size(),room==null?pack.max():room.maximum()));
             }
         }
@@ -1327,7 +1336,7 @@ final class Platform {
                 remove(r,id,null);
                 r=null;
             }
-            if(r==null&&previous!=null&&previous.liveMatch()&&previous.permits(id,now,true)&&rooms.get(previous.key)==previous&&!blocked.contains(previous.key)){
+            if(r==null&&previous!=null&&previous.resumeWatch(id)&&rooms.get(previous.key)==previous&&!blocked.contains(previous.key)){
                 String reason=arenas.enter(p,previous.pack.id(),previous.slot);
                 if(!reason.isEmpty())throw new IllegalStateException(reason);
                 enterAudience(p,previous);
@@ -1352,7 +1361,7 @@ final class Platform {
                 try{arenas.resume(p,r.pack.id(),r.slot,r.suspended.get(id));}
                 catch(IllegalArgumentException invalidPosition){
                     remove(r,id,null);
-                    if(!r.permits(id,now,true)){arenas.restore(p);return;}
+                    if(!r.resumeWatch(id)){arenas.restore(p);return;}
                     enterAudience(p,r);
                     return;
                 }
@@ -1511,7 +1520,7 @@ final class Platform {
                     }
                     announce(r,"本局地图 · "+r.copy.entry().card().title());
                 }
-                r.begin(now,arenas.scenes.rules);
+                r.begin(now,arenas.scenes.rules,social::roster);
                 r.building=true;
                 r.countdown=now+(r.rolePlan==null?r.prepareTicks:r.rolePlan.clock().prepare());
                 for(UUID id:r.members.keySet()){
@@ -1534,7 +1543,7 @@ final class Platform {
                 r.game.rebase(now);r.start=now;r.building=false;
                 if(r.game.roles!=null){
                     r.roleRuntime=new RoleRuntime(r);
-                    roleHistory.start(r.pack.id(),r.match,r.members.keySet(),r.game.roles);
+                    if(!r.practice)roleHistory.start(r.pack.id(),r.match,r.members.keySet(),r.game.roles);
                 }
                 if(r.game.supply!=null){
                     r.supplies=new SupplyRuntime(r,arenas);
@@ -1558,12 +1567,21 @@ final class Platform {
                 r.holders.sync(r,now);
                 if(r.profile()!=null)SmallGame.LOG.info("Target profile {} {}",r.key,r.profile().id());
                 SmallGame.LOG.info("Started {} {} revision {} layers {} tick={}",r.key,r.match,r.pack.hash(),r.game.board().layers(),now);
-                for(var p:players){session(p).pending="";open(p,"hud");}
+                Map<Integer,StringJoiner> names=new HashMap<>();
+                if(r.teams!=null)r.members.forEach((id,name)->names.computeIfAbsent(r.teams.index(id),k->new StringJoiner("、")).add(name));
+                for(var p:players){
+                    if(r.teams!=null){
+                        String team=r.teams.name(p.getUUID());
+                        tell(p,team+" · "+names.get(r.teams.index(p.getUUID())));
+                    }
+                    if(r.practice)tell(p,"练习局 · 不记录战绩与大厅积分");
+                    session(p).pending="";open(p,"hud");
+                }
             }
             return;
         }
         if(r.building)return;
-        Map<UUID,Foot> feet=new HashMap<>();
+        Map<UUID,Foot> feet=HashMap.newHashMap(r.members.size());
         for(UUID id:r.members.keySet()){
             if(!r.game.alive(id)||r.offline.containsKey(id))continue;
             var p=player(id);
@@ -1646,7 +1664,7 @@ final class Platform {
             });
             return;
         }
-        if(r.game.winner()!=null&&r.lockedWinnerName==null){
+        if(r.teams==null&&r.game.winner()!=null&&r.lockedWinnerName==null){
             UUID winner=r.game.winner();
             r.lockedWinnerName=r.members.get(winner);
             SmallGame.LOG.info("Solo challenge {} tick={}",r.key,now);
@@ -1677,6 +1695,7 @@ final class Platform {
         return SpectatorView.overview(r,height);
     }
     private void saveResults(Room r,List<Career.Entry> results){
+        if(r.practice)return;
         career.record(new Career.Batch(r.match,System.currentTimeMillis(),r.pack.id(),r.pack.name(),r.modeLabel(),r.slot,results));
     }
     private void watch(Room r,UUID id,SpectatorView.Shot shot,MatchReport report){

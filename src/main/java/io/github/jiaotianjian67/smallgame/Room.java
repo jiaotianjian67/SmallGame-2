@@ -110,7 +110,7 @@ final class Room {
     boolean pvp(){return pvp;}
     String pvpLabel(){return pvp?"允许":"禁止";}
     boolean canFight(UUID from,UUID target){
-        return pvp&&(game==null||game.search==null)&&opening==null&&!from.equals(target)
+        return pvp&&(teams==null||!teams.allies(from,target))&&(game==null||game.search==null)&&opening==null&&!from.equals(target)
             &&(game==null||game.ownership()==null||!game.ownership().holds(from))
             &&MatchItems.present(this,from)&&MatchItems.present(this,target);
     }
@@ -127,7 +127,32 @@ final class Room {
         var spec=TargetMatch.spec(rules,mode==null?null:mode.id());
         return spec.has("grouping")?spec.get("grouping").getAsString():"individual";
     }
-    int minimum(){if(rolePlan!=null)return Math.max(modeMin(selected),minimum);return switch(grouping(selected)){case "pairs"->Math.max(2,minimum);case "solo"->1;default->minimum;};}
+    private int baseMinimum(){if(rolePlan!=null)return Math.max(modeMin(selected),minimum);return switch(grouping(selected)){case "pairs"->Math.max(2,minimum);case "solo"->1;default->minimum;};}
+    int teamCount;
+    boolean practice;
+    TeamRound teams;
+    private boolean customTeams(Mode mode){
+        if(rolePlan!=null||!grouping(mode).equals("individual")||targetRules==null||targetRules.has("search"))return false;
+        if(mode!=null&&targetRules.has("modes"))for(var raw:targetRules.getAsJsonArray("modes")){
+            var m=raw.getAsJsonObject();
+            if(m.get("id").getAsString().equals(mode.id())&&m.has("territory")&&
+                    m.getAsJsonObject("territory").get("teams").getAsInt()!=0)return false;
+        }
+        return true;
+    }
+    int minimum(){
+        int floor=practice&&pack.soloTicks()>0&&rolePlan==null&&grouping(selected).equals("individual")
+            &&!targetRules.has("search")&&(selected==null||selected.ownership()==null)?1:baseMinimum();
+        return Math.max(teamCount,floor);
+    }
+    void format(UUID id,int count,boolean training){
+        requireHost(id);
+        Social.require(count==0||count>=2&&count<=4&&count<=maximum()&&customTeams(selected),
+            "请选择 2–4 队或 off，须符合人数上限且不可覆盖独立阵营、单人或原生分队");
+        if(count!=teamCount||practice!=training){
+            teamCount=count;practice=training;ready.clear();queuedReady.clear();
+        }
+    }
     int maximum(){return grouping(selected).equals("solo")?1:maximum;}
     boolean fixedSeats(){return grouping(selected).equals("solo");}
     void limits(UUID id,int min,int max,long now){
@@ -139,6 +164,7 @@ final class Room {
         if(game!=null||building||finished||!id.equals(leader()))
             throw new IllegalStateException("仅首位在线成员可在建场前调整人数");
         if(rolePlan!=null&&(min<modeMin(selected)||max>pack.max()))throw new IllegalArgumentException("身份模式人数越界");
+        if(max<teamCount)throw new IllegalArgumentException("上限不能小于队伍数");
         if(min<1||max>128||min>max||max<members.size())
             throw new IllegalArgumentException("人数须在 1–128 内，上限不能低于最低人数或已占席位");
         var arena=pack.data().getAsJsonObject("arena");
@@ -175,6 +201,10 @@ final class Room {
         next.minimum=minimum;
         next.maximum=maximum;
         next.pvp=pvp;
+        next.teamCount=teamCount;next.practice=practice;
+        next.audience=audience;next.late=late;next.prepareTicks=prepareTicks;
+        next.excluded.addAll(excluded);
+        if(restricted())next.door=newCode();
         if(profile!=null)next.profile=next.profiles.choices().get(profile.id());
         if(selected!=null)next.selected=next.modes.get(modes.indexOf(selected));
         return next;
@@ -204,7 +234,7 @@ final class Room {
         }
         return List.copyOf(result);
     }
-    String modeLabel(){return selected==null?pack.mode():selected.label();}
+    String modeLabel(){return (practice?"练习 · ":"")+(selected==null?pack.mode():selected.label())+(teamCount==0?"":" · "+teamCount+" 队");}
     Mode selectedMode(){return selected;}
     private UUID appointed;
     private String door="";
@@ -213,6 +243,8 @@ final class Room {
     boolean audience=true,late=true;
     int prepareTicks=Arenas.PREPARE;
     boolean restricted(){return !door.isEmpty();}
+    // Only the server's reconnect index can prove prior admission to this exact round.
+    boolean resumeWatch(UUID id){return liveMatch()&&audience&&late&&!excluded.contains(id);}
     boolean permits(UUID id,long now,boolean watch){
         return !excluded.contains(id)&&(!watch||audience&&late)
             &&(!restricted()||members.containsKey(id)||invites.getOrDefault(id,-1L)>now);
@@ -225,9 +257,10 @@ final class Room {
         Social.require(members.containsKey(other)&&!offline.containsKey(other),"请选择在线房员");
         appointed=other;
     }
+    private static String newCode(){return Integer.toString(10000000+new java.security.SecureRandom().nextInt(90000000));}
     void privacy(UUID id,boolean closed){
         requireHost(id);
-        door=closed?Integer.toString(10000000+new java.security.SecureRandom().nextInt(90000000)):"";
+        door=closed?newCode():"";
         invites.clear();attempts.clear();
     }
     String code(UUID id){requireHost(id);return door;}
@@ -260,7 +293,7 @@ final class Room {
         return null;
     }
     boolean supports(Mode mode){
-        if(modeMin(mode)>maximum)return false;
+        if(modeMin(mode)>maximum||teamCount>0&&!customTeams(mode))return false;
         return switch(grouping(mode)){
             case "solo"->members.size()<=1;
             case "pairs"->maximum>=2;
@@ -282,6 +315,7 @@ final class Room {
         Mode next=modes.stream().filter(m->m.id().equals(mode)).findFirst()
             .orElseThrow(()->new IllegalArgumentException("当前房间没有这个模式"));
         if(selected==next)return;
+        if(teamCount>0&&!customTeams(next))throw new IllegalArgumentException("请先 /sg host teams off");
         if(modeMin(next)>maximum)throw new IllegalArgumentException("上限低于模式所需人数");
         if(grouping(next).equals("solo")&&members.size()>1)throw new IllegalArgumentException("单人模式仅允许一人");
         if(grouping(next).equals("pairs")&&maximum<2)throw new IllegalArgumentException("两队模式至少需要两人");
@@ -409,12 +443,17 @@ final class Room {
         if(game!=null)game.quit(id,now);else evaluate(now);
     }
     void begin(long now){begin(now,null);}
-    void begin(long now,SceneRules rules){
+    void begin(long now,SceneRules rules){begin(now,rules,List::of);}
+    void begin(long now,SceneRules rules,java.util.function.Function<UUID,List<UUID>> parties){
         evaluate(now);
         if(countdown==0||game!=null)throw new IllegalStateException("开局条件变化");
         if(rolePlan!=null&&copy==null)throw new IllegalStateException("未锁定地图副本");
         start=now;game=rolePlan!=null?new Game(this,now):new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile,
             (i,p)->rules==null?p:rules.spawn(pack.id(),slot,i,p));
+        if(teamCount>0){
+            teams=new TeamRound(members.keySet(),teamCount,parties,match.getMostSignificantBits());
+            game.teams=teams;
+        }
         if(hasLoadout())for(UUID id:members.keySet())belts.put(id,new Loadout.Belt(selected.loadout()));
     }
     boolean finish(){

@@ -15,6 +15,20 @@ public class LargeProjectionCheck {
             assert b.get(b.pos(i))==b.state(i);
             assert rot.get(rot.pos(i))==b.state(i).rotate(Rotation.CLOCKWISE_90);
         }
+        // Real array, synthetic non-overlapping neighbour. Measure only scene overlap probes.
+        var zero=net.minecraft.core.BlockPos.ZERO;
+        var offset=zero.offset(18000,0,0);
+        long pre=System.nanoTime();
+        int hits=0,reads=0;
+        for(int i=0;i<b.size();i++){
+            if(rot.containsKey(b.pos(i).subtract(offset)))hits++;
+            reads++;
+        }
+        long scanned=System.nanoTime();
+        boolean candidate=b.bounds.intersects(zero,rot.bounds,offset);
+        assert !candidate&&hits==0;
+        System.out.println("disjoint checks="+reads+" -> 0, rawScanMs="+(scanned-pre)/1000000);
+        assert b.bounds.intersects(zero,b.bounds,zero);
         var path=Files.createTempDirectory("sg-large").resolve("big.scene");
         try{
             long start=System.nanoTime();
