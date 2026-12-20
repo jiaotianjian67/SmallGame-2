@@ -4,7 +4,7 @@ function Get-MapAssets([string]$Directory) {
     if(!(Test-Path -LiteralPath $list)){return}
     $seen=@{}
     foreach($line in Get-Content -LiteralPath $list){
-        if($line -cnotmatch '^([a-f0-9]{64})  (world/smallgame/(?:maps/[a-z0-9_-]{1,48}\.properties|templates/[a-z0-9_-]{1,48}\.litematic))$'){throw '地图清单格式错误'}
+        if($line -cnotmatch '^([a-f0-9]{64})  (world/smallgame/(?:maps/[a-z0-9_-]{1,48}\.(?:properties|water)|templates/[a-z0-9_-]{1,48}\.litematic))$'){throw '地图清单格式错误'}
         $hash=$Matches[1];$key=$Matches[2]
         $file=Get-Item -LiteralPath (Join-Path $Directory $key) -ErrorAction Stop
         if($seen[$key] -or $file.LinkType -or (Get-FileHash -LiteralPath $file.FullName).Hash -ne $hash){throw "地图摘要或路径异常 $key"}
@@ -22,10 +22,13 @@ function Install-MapAssets($Assets,[string]$Root,[switch]$Apply) {
             if((Get-Item -LiteralPath $dest).LinkType -or (Get-FileHash -LiteralPath $dest).Hash -ne $asset.Hash){throw "地图同名冲突 $dest"}
         }else{$missing+=$asset}
     }
+    foreach($water in $Assets|Where-Object Name -Like '*.water'){
+        if(!($Assets.Name -ccontains ($water.Name -creplace '\.water$','.properties')) -or (Get-Item $water.Path).Length -gt 196608){throw '水域缺少点表或文件超限'}
+    }
     foreach($dir in 'templates','maps'){
         $path=Join-Path $Root "world/smallgame/$dir"
         $count=if(Test-Path -LiteralPath $path){@(Get-ChildItem -LiteralPath $path -File -Filter $(if($dir -eq 'maps'){'*.properties'}else{'*.litematic'})).Count}else{0}
-        if($count+@($missing|Where-Object Name -Like "*/$dir/*").Count -gt 32){throw "地图数量超限 $dir"}
+        if($count+@($missing|Where-Object { $_.Name -Like "*/$dir/*" -and $_.Name -notlike "*.water" }).Count -gt 32){throw "地图数量超限 $dir"}
     }
     if(!$Apply){return}
     foreach($asset in $missing){
