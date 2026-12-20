@@ -41,6 +41,28 @@ public final class PlatformCheck {
         var packs=new Packs(Path.of("build"));
         System.out.println(packs.reload());
         var pack=Objects.requireNonNull(packs.all().get("tntrun"));
+        var privateRoom=new Room(pack,1);
+        var chief=UUID.randomUUID();var guest=UUID.randomUUID();var visitor=UUID.randomUUID();
+        privateRoom.add(chief,"房主",pack);
+        privateRoom.privacy(chief,true);
+        assert privateRoom.restricted()&&!privateRoom.permits(guest,0,false)&&!privateRoom.permits(guest,0,true);
+        try{privateRoom.unlock(guest,"wrong",0);throw new AssertionError();}catch(IllegalStateException expected){}
+        try{privateRoom.unlock(guest,privateRoom.code(chief),59);throw new AssertionError();}catch(IllegalStateException expected){}
+        privateRoom.unlock(guest,privateRoom.code(chief),60);
+        assert privateRoom.permits(guest,61,false)&&!privateRoom.permits(guest,1260,false);
+        privateRoom.invite(chief,guest,1261);
+        privateRoom.add(guest,"队员",pack);
+        privateRoom.host(chief,guest);
+        assert privateRoom.leader().equals(guest);
+        try{privateRoom.invite(chief,visitor,1262);throw new AssertionError();}catch(IllegalStateException expected){}
+        privateRoom.invite(guest,visitor,1263);privateRoom.audience=false;
+        assert !privateRoom.permits(visitor,1264,true)&&privateRoom.permits(visitor,1264,false);
+        privateRoom.exclude(guest,chief);privateRoom.remove(chief,1265);
+        privateRoom.privacy(guest,false);
+        assert !privateRoom.permits(chief,1266,false)&&privateRoom.permits(visitor,1266,false);
+        privateRoom.add(visitor,"新人",pack);privateRoom.prepareTicks=300;
+        privateRoom.force(guest,1270);
+        assert privateRoom.countdown==1570;
         var room=new Room(pack,1);
         for(int i=0;i<pack.max()-1;i++)room.add(new UUID(0,i),"P"+i,pack);
         int accepted=0;

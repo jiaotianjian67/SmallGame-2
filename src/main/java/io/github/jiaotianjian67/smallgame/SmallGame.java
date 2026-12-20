@@ -641,6 +641,9 @@ final class Platform {
         }
         var p=src.getPlayer();
         if(p==null)throw new IllegalArgumentException("需要玩家身份");
+        if(a[0].equals("host")||a[0].equals("unlock")){
+            hostCommand(p,a);return;
+        }
         if(Set.of("friend","party","quick","random").contains(a[0])){
             socialCommand(p,a,input);return;
         }
@@ -665,6 +668,49 @@ final class Platform {
             default->input;
         };
         act(p,action);
+    }
+    private void hostCommand(ServerPlayer p,String[] a){
+        var id=p.getUUID();var r=seats.get(id);
+        if(a[0].equals("unlock")){
+            Social.require(a.length==3&&rooms.containsKey(a[1])&&r==null,"在大厅使用 /sg unlock 房间 口令");
+            rooms.get(a[1]).unlock(id,a[2],now);
+            act(p,"join "+a[1]);return;
+        }
+        Social.require(r!=null,"请先进入准备房间");
+        r.requireHost(id);
+        if(a.length==1){
+            tell(p,(r.restricted()?"私人 · 口令 "+r.code(id):"公开")+" · 观战 "+(r.audience?"开":"关")
+                +" · 中途进入 "+(r.late?"开":"关")+" · 准备 "+r.prepareTicks/20+" 秒");return;
+        }
+        String value=a.length==3?a[2]:"";
+        switch(a[1]){
+            case "public","private"->r.privacy(id,a[1].equals("private"));
+            case "watch","late"->{
+                Social.require(value.equals("on")||value.equals("off"),"使用 on 或 off");
+                if(a[1].equals("watch"))r.audience=value.equals("on");else r.late=value.equals("on");
+            }
+            case "countdown"->{
+                int seconds=Integer.parseInt(value);
+                Social.require(r.rolePlan==null&&seconds>=5&&seconds<=60,"普通准备房间可设置 5 到 60 秒");
+                r.prepareTicks=seconds*20;
+            }
+            case "invite"->{
+                var other=lookup(value);
+                Social.require(!seats.containsKey(other),"对方不在大厅");
+                r.invite(id,other,now);
+                tell(player(other),onlineName(id)+" 邀请你加入 "+r.pack.name()+" · 60 秒内 /sg join "+r.key);
+            }
+            case "transfer"->{r.host(id,lookup(value));announce(r,"房主已转交给 "+onlineName(r.leader()));}
+            case "kick"->{
+                var other=lookup(value);
+                r.exclude(id,other);var target=player(other);
+                remove(r,other,target,true);tell(target,"已被房主移出准备房间");
+            }
+            case "start"->{r.force(id,now);announce(r,"房主已启动准备倒计时");}
+            default->throw new IllegalArgumentException("使用 /sg help 查看房间管理指令");
+        }
+        update(r);
+        tell(p,a[1].equals("private")?"本房口令 "+r.code(id)+" · 仅用于本房，请勿使用账号密码":"房间设置已更新");
     }
     private String onlineName(UUID id){
         var p=player(id);
@@ -766,7 +812,7 @@ final class Platform {
             for(int i=1;i<=4;i++){
                 String key=pack.id()+":"+i;
                 var room=rooms.get(key);
-                if(room!=null&&(room.game!=null||room.countdown>0)||!reason(pack,i).isEmpty())continue;
+                if(room!=null&&(room.game!=null||room.countdown>0||room.restricted()||group.stream().anyMatch(u->!room.permits(u,now,false)))||!reason(pack,i).isEmpty())continue;
                 options.add(new Social.Choice(key,room==null?0:room.members.size(),room==null?pack.max():room.maximum()));
             }
         }
@@ -786,6 +832,7 @@ final class Platform {
         var members=new ArrayList<ServerPlayer>();
         for(var id:group){
             var p=player(id);
+            Social.require(room.permits(id,now,false),"有队员未获入房许可");
             Social.require(p!=null&&!seats.containsKey(id)&&!room.members.containsKey(id)&&!arenas.hub.editing(p),"请全队在线并返回大厅");
             members.add(p);
         }
@@ -1060,6 +1107,7 @@ final class Platform {
         String msg=reason(pack,slot);
         if(!msg.isEmpty())throw new IllegalStateException(msg);
         UUID id=p.getUUID();Room r=rooms.get(target);
+        Social.require(r==null||r.permits(id,now,r.liveMatch()),"房间受限，请检查邀请、口令或观战设置");
         if(from==null&&social.leader(id)&&social.roster(id).size()>1&&(r==null||!r.liveMatch())){
             partyJoin(social.roster(id),target);return;
         }
@@ -1221,7 +1269,7 @@ final class Platform {
                 remove(r,id,null);
                 r=null;
             }
-            if(r==null&&previous!=null&&previous.liveMatch()&&rooms.get(previous.key)==previous&&!blocked.contains(previous.key)){
+            if(r==null&&previous!=null&&previous.liveMatch()&&previous.permits(id,now,true)&&rooms.get(previous.key)==previous&&!blocked.contains(previous.key)){
                 String reason=arenas.enter(p,previous.pack.id(),previous.slot);
                 if(!reason.isEmpty())throw new IllegalStateException(reason);
                 enterAudience(p,previous);
@@ -1246,6 +1294,7 @@ final class Platform {
                 try{arenas.resume(p,r.pack.id(),r.slot,r.suspended.get(id));}
                 catch(IllegalArgumentException invalidPosition){
                     remove(r,id,null);
+                    if(!r.permits(id,now,true)){arenas.restore(p);return;}
                     enterAudience(p,r);
                     return;
                 }
@@ -1404,7 +1453,7 @@ final class Platform {
                 }
                 r.begin(now,arenas.scenes.rules);
                 r.building=true;
-                r.countdown=now+(r.rolePlan==null?Arenas.PREPARE:r.rolePlan.clock().prepare());
+                r.countdown=now+(r.rolePlan==null?r.prepareTicks:r.rolePlan.clock().prepare());
                 for(UUID id:r.members.keySet()){
                     var p=Objects.requireNonNull(player(id));
                     session(p).report=null;

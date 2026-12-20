@@ -206,7 +206,56 @@ final class Room {
     }
     String modeLabel(){return selected==null?pack.mode():selected.label();}
     Mode selectedMode(){return selected;}
+    private UUID appointed;
+    private String door="";
+    private final Map<UUID,Long> invites=new HashMap<>(),attempts=new HashMap<>();
+    private final Set<UUID> excluded=new HashSet<>();
+    boolean audience=true,late=true;
+    int prepareTicks=Arenas.PREPARE;
+    boolean restricted(){return !door.isEmpty();}
+    boolean permits(UUID id,long now,boolean watch){
+        return !excluded.contains(id)&&(!watch||audience&&late)
+            &&(!restricted()||members.containsKey(id)||invites.getOrDefault(id,-1L)>now);
+    }
+    void requireHost(UUID id){
+        Social.require(id.equals(leader())&&game==null&&!building&&!finished&&countdown==0,"仅房主可在准备阶段操作");
+    }
+    void host(UUID id,UUID other){
+        requireHost(id);
+        Social.require(members.containsKey(other)&&!offline.containsKey(other),"请选择在线房员");
+        appointed=other;
+    }
+    void privacy(UUID id,boolean closed){
+        requireHost(id);
+        door=closed?Integer.toString(10000000+new java.security.SecureRandom().nextInt(90000000)):"";
+        invites.clear();attempts.clear();
+    }
+    String code(UUID id){requireHost(id);return door;}
+    void invite(UUID id,UUID other,long now){
+        requireHost(id);
+        invites.values().removeIf(t->t<=now);
+        Social.require(invites.size()<128,"邀请已满");
+        excluded.remove(other);invites.put(other,now+1200);
+    }
+    void exclude(UUID id,UUID other){
+        requireHost(id);
+        Social.require(!id.equals(other)&&members.containsKey(other)&&excluded.size()<128,"请选择其他房员或重新创建房间");
+        excluded.add(other);invites.remove(other);
+    }
+    void unlock(UUID id,String value,long now){
+        attempts.values().removeIf(t->t<=now);invites.values().removeIf(t->t<=now);
+        Social.require(restricted()&&!attempts.containsKey(id)&&attempts.size()<128,"无需口令或请稍后再试");
+        attempts.put(id,now+60);
+        Social.require(door.equals(value)&&!excluded.contains(id)&&invites.size()<128,"口令错误或不可加入");
+        invites.put(id,now+1200);
+    }
+    void force(UUID id,long now){
+        requireHost(id);
+        Social.require(members.size()>=minimum()&&members.size()<=maximum()&&offline.isEmpty(),"人数不足或有人离线");
+        ready.addAll(members.keySet());evaluate(now);
+    }
     UUID leader(){
+        if(appointed!=null&&members.containsKey(appointed)&&!offline.containsKey(appointed))return appointed;
         for(UUID id:members.keySet())if(!offline.containsKey(id))return id;
         return null;
     }
@@ -348,13 +397,14 @@ final class Room {
     }
     void evaluate(long now){
         if(members.size()<minimum()||members.size()>maximum()||ready.size()!=members.size()||!offline.isEmpty())countdown=0;
-        else if(countdown==0)countdown=now+Arenas.PREPARE;
+        else if(countdown==0)countdown=now+prepareTicks;
         if(countdown==0){ballot=null;votingMaps=null;}
     }
     void remove(UUID id,long now){
         if(projection!=null)projection.detach(id);
         if(game!=null&&game.pickups!=null)game.pickups.remove(id);
         belts.remove(id);charges.remove(id);consumed.remove(id);notices.remove(id);
+        if(id.equals(appointed))appointed=null;
         members.remove(id);queuedReady.remove(id);replay.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
     }
