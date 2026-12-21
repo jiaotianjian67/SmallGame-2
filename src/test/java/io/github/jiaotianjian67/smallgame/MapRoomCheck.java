@@ -31,7 +31,7 @@ public final class MapRoomCheck {
         var deck=Prebuilt.withDeck(closed);
         var seatsOnDeck=new HashSet<BlockPos>();
         for(int i=0;i<24;i++){
-            var floor=Prebuilt.seat(i).above(Prebuilt.deckY(closed));
+            var floor=Prebuilt.deck(closed).offset(Prebuilt.seat(i));
             assert seatsOnDeck.add(floor)&&deck.get(floor).is(Blocks.BARRIER);
             assert !deck.containsKey(floor.above())&&!deck.containsKey(floor.above(2));
         }
@@ -39,6 +39,23 @@ public final class MapRoomCheck {
         assert closed.get(BlockPos.ZERO.above()).is(Blocks.BARRIER);
         assert closed.get(BlockPos.ZERO.above(2)).is(Blocks.STONE)&&closed.get(BlockPos.ZERO.above(3))==null;
         assert closed.get(new BlockPos(1,3,0)).is(Blocks.BARRIER)&&closed.get(new BlockPos(2,1,0))==null;
+        var terrain=new SceneBlocks.Builder(5000);
+        int stone=terrain.id(Blocks.STONE.defaultBlockState());
+        for(int x=-31;x<=31;x++)for(int z=-31;z<=31;z++)terrain.add(x,-10,z,stone);
+        terrain.add(0,116,0,stone);
+        var scene=terrain.build();
+        var target=Prebuilt.deck(scene);
+        assert target.getY()==10&&target.distSqr(new BlockPos(0,10,0))==64;
+        var before=Prebuilt.footprint(new BlockPos(0,118,0));
+        var air=Blocks.AIR.defaultBlockState();
+        var barrier=Blocks.BARRIER.defaultBlockState();
+        var changes=Prebuilt.transition(scene,target,true,p->before.contains(p)?barrier:air);
+        for(var change:changes)if(change.install())before.add(change.pos());else before.remove(change.pos());
+        assert before.equals(Prebuilt.footprint(target));
+        assert Prebuilt.transition(scene,target,true,p->before.contains(p)?barrier:air).isEmpty();
+        before.remove(target);
+        try{Prebuilt.transition(scene,target,true,p->before.contains(p)?barrier:air);throw new AssertionError();}
+        catch(IllegalStateException expected){}
         var regions=new HashSet<String>();
         for(int plot=1;plot<=32;plot++)for(int slot=1;slot<=4;slot++){
             var origin=Prebuilt.center(plot,slot);

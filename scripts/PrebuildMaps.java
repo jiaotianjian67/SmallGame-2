@@ -108,7 +108,7 @@ public class PrebuildMaps {
             var copy=MapLibrary.compile(id,text,model,MapWater.read(root.resolve("maps"),id));
             if(!copy.large())throw new IllegalArgumentException("仅支持大型副本");
             write(dir,plot,Prebuilt.withDeck(copy.wet()));
-            Files.writeString(idx.resolve(id+".properties"),"deck=1\ndimension="+dim+"\nplot="+plot+"\ngeometry="+copy.geometry()+"\n",StandardOpenOption.CREATE_NEW);
+            Files.writeString(idx.resolve(id+".properties"),"deck=2\ndimension="+dim+"\nplot="+plot+"\ngeometry="+copy.geometry()+"\n",StandardOpenOption.CREATE_NEW);
             int walls=0;
             for(int j=0;j<copy.wet().size();j++)if(copy.wet().state(j).is(Blocks.BARRIER))walls++;
             System.out.println(id+" plot="+plot+" blocks="+copy.wet().size()+" barriers="+walls);

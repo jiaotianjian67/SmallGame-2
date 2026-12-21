@@ -470,7 +470,24 @@ public final class Arenas {
         private CopyJournal copies;
         private boolean permanent;
         private BlockPos deck;
-        private int deckHeight;
+        private BlockPos deckOffset;
+        private boolean legacyDeck;
+        private List<Prebuilt.Change> deckChanges;
+        private int deckCursor;
+        private boolean prepareDeck(int budget){
+            if(deckChanges==null){
+                deckChanges=Prebuilt.transition((SceneBlocks)border,deckOffset,legacyDeck,pos->before(center.offset(pos)));
+            }
+            while(deckCursor<deckChanges.size()&&budget-->0){
+                var change=deckChanges.get(deckCursor);
+                var pos=center.offset(change.pos());
+                var state=before(pos);
+                if(change.install()?!state.isAir():!state.is(Blocks.BARRIER))throw new IllegalStateException("准备平台被改动");
+                Arenas.put(world,pos,(change.install()?Blocks.BARRIER:Blocks.AIR).defaultBlockState(),COPY_FLAGS);
+                deckCursor++;
+            }
+            return deckCursor==deckChanges.size();
+        }
         private int checkedStarts;
         private int scanned,written;
         private boolean largeStep(int budget){
@@ -522,7 +539,7 @@ public final class Arenas {
                     if(!safeSpawn(p)||before(at(p))!=border.get(new BlockPos(p.x(),p.y(),p.z())))
                         throw new IllegalArgumentException("预建区出生点不匹配，请检查区域文件");
                 }
-                return built=checkedStarts==board.starts().size();
+                return built=checkedStarts==board.starts().size()&&prepareDeck(budget);
             }
             if(copies!=null)return largeStep(budget);
             if (build==null) {
@@ -608,7 +625,21 @@ public final class Arenas {
                 live=false;
                 return drain(RoomSurface.Phase.RELEASE,budget);
             }
-            if(permanent){live=false;return true;}
+            if(permanent){
+                live=false;
+                if(deckChanges!=null&&deckCursor<deckChanges.size()){
+                    while(deckCursor>0&&budget-->0){
+                        var change=deckChanges.get(deckCursor-1);
+                        var pos=center.offset(change.pos());
+                        if(change.install()?!before(pos).is(Blocks.BARRIER):!before(pos).isAir())
+                            throw new IllegalStateException("准备平台恢复冲突");
+                        Arenas.put(world,pos,(change.install()?Blocks.AIR:Blocks.BARRIER).defaultBlockState(),COPY_FLAGS);
+                        deckCursor--;
+                    }
+                    return deckCursor==0;
+                }
+                return true;
+            }
             if(copies!=null)return largeClear(budget);
             budget=Math.min(budget,cleanLimit(board));
             live=false;
@@ -1026,7 +1057,8 @@ public final class Arenas {
         var field=games.compute(room,(key,existing)->{
             if(existing!=null&&!existing.parked)return existing;
             var world=level(game);
-            var plot=large?Prebuilt.find(file.getParent(),game,ids.get(game),slot,match.copy,match.waterHazard):null;
+            var indexed=large?Prebuilt.lookup(file.getParent(),game,ids.get(game),slot,match.copy,match.waterHazard):null;
+            var plot=indexed==null?null:indexed.origin();
             var origin=plot!=null?plot:large?largeCenter(slot):scenes.rules.origin(game,slot,board);
             int x=key.center().getX(),z=key.center().getZ();
             var limit=scenes.rules.area(game,slot,board,origin);
@@ -1036,7 +1068,7 @@ public final class Arenas {
             try{
                 var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
                 if(plot!=null){
-                    next.permanent=true;
+                    next.permanent=true;next.legacyDeck=indexed.legacy();
                     var plots=staticPlots.computeIfAbsent(world,k->new HashSet<>());
                     for(int dx=-1;dx<=0;dx++)for(int dz=-1;dz<=0;dz++)
                         plots.add(plotKey((plot.getX()>>9)+dx,(plot.getZ()>>9)+dz));
@@ -1049,8 +1081,8 @@ public final class Arenas {
                 next.area=limit;
                 next.waitingFloor=waitingFloor(key);
                 next.border=copy==null?scenes.border(game,board):copy;
+                if(copy!=null)next.deckOffset=Prebuilt.deck(copy);
                 if(copy!=null&&plot==null){
-                    next.deckHeight=Prebuilt.deckY(copy);
                     try{next.border=Prebuilt.withDeck(copy);}
                     catch(IOException ex){throw new UncheckedIOException(ex);}
                 }
@@ -1085,7 +1117,7 @@ public final class Arenas {
         var field=games.get(new Room(game,slot));
         if(field==null)return clearing?3:WRITE_LIMIT;
         if(field.parked||field.retiring&&!field.built)return WRITE_LIMIT;
-        if(field.permanent)return 3;
+        if(field.permanent)return field.legacyDeck&&(!clearing||field.deckCursor>0)?Math.min(WRITE_LIMIT,786):3;
         if(field.copies!=null)return Math.max(3,clearing?field.written:field.border.size()-field.written);
         if(clearing){
             var board=field.board;
@@ -1115,14 +1147,17 @@ public final class Arenas {
         Room room=new Room(game,slot);
         var field=games.get(room);
         if(field==null||!(field.border instanceof SceneBlocks)||!field.built||field.deck!=null)throw new IllegalStateException("平台未就绪");
-        var deck=field.center.above(field.permanent?Prebuilt.deckY((SceneBlocks)field.border):field.deckHeight);
+        var deck=field.center.offset(field.deckOffset);
         for(int i=0;i<players.size();i++){
             var floor=deck.offset(Prebuilt.seat(i));
             if(!room.equals(waiting.get(players.get(i).getUUID()))||!field.world.getBlockState(floor).is(Blocks.BARRIER)
                     ||!safe(field.world,floor))throw new IllegalArgumentException("地图上方准备平台不可用");
         }
         field.deck=deck;
-        for(int i=0;i<players.size();i++)move(players.get(i),field.world,deck.offset(Prebuilt.seat(i)));
+        for(int i=0;i<players.size();i++){
+            var floor=deck.offset(Prebuilt.seat(i));
+            teleport(players.get(i),field.world,floor.getX()+.5,floor.getY()+1,floor.getZ()+.5,0,45);
+        }
     }
     boolean stillWaiting(String game,int slot,Set<UUID> members){
         var room=new Room(game,slot);

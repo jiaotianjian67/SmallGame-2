@@ -116,6 +116,19 @@ final class SceneBlocks extends AbstractMap<BlockPos,BlockState> {
     int index(int i){return (int)(cells[i]&65535);}
     BlockState state(int i){return palette[index(i)];}
     @Override public int size(){return size;}
+    // Sorted columns allow deck selection without traversing the whole schematic.
+    int visibleTop(int x,int z){
+        var p=new BlockPos(x,0,z).rotate(inverse);
+        long end=key(p.getX(),4095,p.getZ())|65535L;
+        int i=Arrays.binarySearch(cells,0,size,end);
+        if(i<0)i=-i-2;
+        for(;i>=0&&(cells[i]>>>29)==(end>>>29);i--){
+            var state=state(i);
+            if(!state.isAir()&&!state.is(net.minecraft.world.level.block.Blocks.BARRIER))
+                return (int)((cells[i]>>16)&8191)-4096;
+        }
+        return Integer.MIN_VALUE;
+    }
     @Override public BlockState get(Object k){
         if(!(k instanceof BlockPos pos))return null;
         var p=pos.rotate(inverse);

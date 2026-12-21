@@ -18,7 +18,7 @@ function Export-MapParts($Assets,[string]$Baseline,[string]$Source,[string[]]$Ma
             $index=@(Get-ChildItem "$base/smallgame/prebuilt/*/$id.properties" -File)
             if($index.Count -ne 1 -or $index[0].Length -gt 1024 -or $index[0].Directory.Name -cnotmatch '^[a-z0-9_-]{1,48}$'){throw "索引不唯一或无效 $id"}
             $p=Get-Content -LiteralPath $index[0].FullName -Raw|ConvertFrom-StringData
-            if($p.deck -ne '1' -or $p.geometry -cnotmatch '^[a-f0-9]{64}$' -or $p.dimension -notmatch '^[1-9]\d*$' -or
+            if($p.deck -notin '1','2' -or $p.geometry -cnotmatch '^[a-f0-9]{64}$' -or $p.dimension -notmatch '^[1-9]\d*$' -or
                 $p.plot -notmatch '^[1-9]\d{0,3}$' -or [int]$p.plot -gt 1024){throw "索引不合法 $id"}
             $parts.prebuilt["world/smallgame/prebuilt/$($index[0].Directory.Name)/$id.properties"]=$index[0].FullName
             foreach($slot in 1..4){foreach($dx in -1,0){foreach($dz in -1,0){
