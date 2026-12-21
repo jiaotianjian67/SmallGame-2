@@ -2,7 +2,7 @@
 
 [模块索引](INDEX.md) · [交互示例](examples.md)
 
-服务端在 Schema 中定义格式 1 和 core:1 能力。Packs 只接受白名单声明，由 Game 解释。角色、原版回退和检查流程见 [平台](../server/management.md)。新增能力需要扩展解析、参数和执行预算校验、执行器及回归测试，不允许 ZIP 直接调用世界或网络对象。
+服务端在 Schema 中定义格式 1、core:1 和[按需声明的附加能力](format.md)。Packs 只接受白名单声明，由 Game 解释。角色、原版回退和检查流程见 [平台](../server/management.md)。新增能力需要扩展解析、参数和执行预算校验、执行器及回归测试，不允许 ZIP 直接调用世界或网络对象。
 
 - Packs(root).reload() 读取 root/packs 下的独立 ZIP。all() 返回最近一次发布的只读目录。房间持有本房 Pack，规则实例使用独立数据副本。
 - /sg game 别名 打开详情，/sg join 游戏ID:房号 选择房间。动态别名占用独立参数空间。路由表统一生成 /sg help 和服务器 Markdown，每次发布刷新在线补全。

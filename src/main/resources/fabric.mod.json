@@ -5,6 +5,7 @@
   "name": "SmallGame",
   "authors": ["jiaotianjian67"],
   "environment": "*",
+  "mixins": ["smallgame.mixins.json"],
   "entrypoints": {
     "main": ["io.github.jiaotianjian67.smallgame.SmallGame"],
     "client": ["io.github.jiaotianjian67.smallgame.ClientMod"]

@@ -1,0 +1,10 @@
+colorparty npc -59 -54 15 -90
+hotpotato npc -59 -54 19 -90
+snowfight npc -59 -54 23 -90
+tntrun npc -59 -54 27 -90
+blockrain npc -59 -54 31 -90
+doghunt npc -52 -54 15 90
+luckypillars npc -52 -54 19 90
+dropzone npc -52 -54 23 90
+paintwar npc -52 -54 27 90
+blockhide npc -52 -54 31 90

@@ -2,7 +2,7 @@
   "format": 1,
   "id": "colorparty",
   "name": "色盲派对",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "mode": "淘汰",
   "description": "站上目标色羊毛，其他地板消失后别掉下去，最后存活者获胜。",
   "icon": "minecraft:blue_wool",
@@ -13,7 +13,8 @@
   "grace": 0,
   "level": "L1",
   "requires": [
-    "core:1"
+    "core:1",
+    "views:hotbar"
   ],
   "optional": [],
   "depends": []

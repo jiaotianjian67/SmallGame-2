@@ -34,6 +34,8 @@ public final class Wire {
         Frames.State base;
         int lastRequest, window, count;
         boolean resend,hidden;
+        final boolean roomPvp;
+        Session(byte[] hello){roomPvp=(hello[3]&Frames.ROOM_PVP)!=0;}
     }
 
     private static void count(byte[] bytes) {
@@ -66,14 +68,21 @@ public final class Wire {
         if(!ServerPlayNetworking.canSend(p,Down.TYPE)) return;
         Session session=sessions.get(p.connection);
         if(session==null) {
-            if(data.length!=4 || data[0]!=Frames.HELLO || data[1]!=1 || (data[3]&3)!=3) return;
-            sessions.put(p.connection,new Session());
+            if(!Frames.hello(data))return;
+            sessions.put(p.connection,new Session(data));
             send(p,Frames.ACCEPT);
             SmallGame.refresh(p);
             return;
         }
         if(tick-session.window>=20) {session.window=tick; session.count=0;}
         if(++session.count>20) return;
+        if(Frames.hello(data)){
+            // Re-ack without replacing the connection's sequence or replay protection.
+            send(p,Frames.ACCEPT);
+            session.resend=true;
+            SmallGame.refresh(p);
+            return;
+        }
         if(Arrays.equals(data,Frames.RESET)) {
             session.base=null;
             SmallGame.refresh(p);
@@ -92,7 +101,7 @@ public final class Wire {
             if(q.op()==Frames.CLOSED) {
                 session.hidden=true;
                 SmallGame.closed(p,q.key());
-            } else if(!session.hidden && v.buttons().stream().anyMatch(b->b.action().equals(q.action()))) {
+            } else if(!session.hidden && Frames.permits(v,q.action())) {
                 session.resend=true;
                 SmallGame.intent(p,q.key(),q.action());
             }
@@ -101,13 +110,17 @@ public final class Wire {
         }
     }
 
+    static String negotiation(ServerPlayer p){
+        if(!ServerPlayNetworking.canSend(p,Down.TYPE))return "downstream unavailable";
+        return sessions.containsKey(p.connection)?"accepted":"waiting for hello";
+    }
     public static boolean enhanced(ServerPlayer p) {
         return sessions.containsKey(p.connection) && ServerPlayNetworking.canSend(p,Down.TYPE);
     }
     public static void show(ServerPlayer p,View view) {
         Session session=sessions.get(p.connection);
         if(session==null || !enhanced(p)) return;
-        var fields=view.fields().stream().map(f->view.started()>0 && "time".equals(f.id())
+        var fields=Frames.compatibleFields(view,session.roomPvp).stream().map(f->view.started()>0 && "time".equals(f.id())
             ?new Field(f.id(),f.label(),"",f.icon(),f.region()):f).toList();
         var v=new View(view.key(),view.page(),view.title(),fields,List.copyOf(view.buttons()),
             view.now(),view.deadline(),view.started());

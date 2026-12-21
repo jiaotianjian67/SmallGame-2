@@ -13,3 +13,11 @@ Arenas(MinecraftServer server, Path root)，String init()，String bind(Set<Stri
 ## 增强网络
 
 Wire.register() 在 common 初始化调用，Wire.enhanced(ServerPlayer)，Wire.show(ServerPlayer,View)，Wire.clear(ServerPlayer)，Wire.disconnect(ServerPlayer)，String Wire.stats() 均 static。回调 SmallGame.intent(ServerPlayer,String key,String action)，SmallGame.refresh(ServerPlayer) 用于协商成功或需要重发，SmallGame.closed(ServerPlayer,String key) 表示 Esc。增强客户端入口 ClientMod。客户端不发任意命令。
+
+## rc.4 接入顺序
+
+Board 追加 radius、outerMargin，旧构造器保留。Effects.sound(Pos,String) 为默认方法。建场轮询 Arenas.buildStep(game,slot,board,budget)，成功后传同一个 Board 给 start，再执行 Game.rebase(now) 并设置 Room.start。每 tick 在 Game.tick 后调用 Room.grantItems(now)，用 nextGrant(id)、grantNotice(id,now) 同步显示。清场调用 clearStep(game,slot,budget) 直到成功，预算最少 2。停服使用 clear。
+
+## rc.5 回合接入
+
+Room.begin 将锁定的 Mode 传给 Game，旧四参数 Game 构造器沿用第一个模式。Stage(from,safeCells) 列表只读。Game.choose 以内部成功轮数选模板，按模式决定目标格数量，写入成功后发布。Mode.grants 只判定轮次，实际授予继续由 Room.grantItems 执行。

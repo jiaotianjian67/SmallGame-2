@@ -8,13 +8,39 @@ import io.github.jiaotianjian67.smallgame.Api.*;
 final class Frames {
     static final int FULL=1, DELTA=2, CLEAR=3, ACK=4;
     static final int HELLO=5, ACTION=6, CLOSED=7, RESYNC=8;
-    static final int MAX=60_000, MAX_UP=1024, LIMIT=128;
-    static final byte[] OFFER={HELLO,1,0,3}; // protocol 1.0, templates + delta
+    static final int MAX=60_000, MAX_UP=1024, LIMIT=134;
+    static final int ROOM_PVP=4;
+    static final byte[] OFFER={HELLO,1,0,3|ROOM_PVP}; // optional sixth room setting
     static final byte[] ACCEPT={ACK,1,0,3};
     static final byte[] ERASE={CLEAR};
     static final byte[] RESET={RESYNC};
 
+    static boolean hello(byte[] data){
+        return data.length==4&&data[0]==HELLO&&data[1]==1&&(data[3]&3)==3;
+    }
+    static List<Field> compatibleFields(View v,boolean roomPvp){
+        // Old panels count members by subtracting exactly five fields. Keep the sword
+        // action and sidebar while leaving their room roster and limits intact.
+        if(roomPvp||!v.page().equals("room"))return v.fields();
+        return v.fields().stream().filter(f->!f.id().equals("pvp")).toList();
+    }
+    static int retryDelay(int attempts){return attempts<10?10:100;}
+
     record State(int seq, View view) {}
+    // The leader gets one current pair. Permit one edit at a time against that exact view.
+    static boolean permits(View v,String action){
+        if(v.buttons().stream().anyMatch(b->b.action().equals(action)))return true;
+        if(!v.page().equals("room")||!action.matches("limits [0-9]{1,3} [0-9]{1,3}"))return false;
+        String[] next=action.split(" ");
+        int min=Integer.parseInt(next[1]),max=Integer.parseInt(next[2]);
+        long seats=v.fields().stream().filter(f->f.id().matches("p[0-9]+")).count();
+        if(min<1||max>128||min>max||max<seats)return false;
+        for(var b:v.buttons())if(b.action().matches("limits [0-9]{1,3} [0-9]{1,3}")){
+            var current=b.action().split(" ");
+            return next[1].equals(current[1])||next[2].equals(current[2]);
+        }
+        return false;
+    }
     record Request(int op, int seq, String key, String action) {}
 
     private static String s(String v) {return v==null?"":v;}

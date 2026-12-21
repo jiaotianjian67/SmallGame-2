@@ -2,7 +2,9 @@
   "size": 17,
   "layers": "players * 2",
   "spacing": 5,
+  "underlay": "tnt",
   "palette": {
-    "sandstone": "砂岩"
+    "sand": "沙子",
+    "gravel": "沙砾"
   }
 }

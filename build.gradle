@@ -1,7 +1,7 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.16.3'
 }
-version = '0.1.0-rc.1'
+version = '0.3.0-rc.14'
 group = 'io.github.jiaotianjian67'
 loom {
     splitEnvironmentSourceSets()
@@ -15,6 +15,12 @@ dependencies {
 java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 processResources {
+    (9..32).each { n ->
+        from('src/main/resources/data/smallgame/dimension/arena_1.json') {
+            into 'data/smallgame/dimension'
+            rename { 'arena_' + n + '.json' }
+        }
+    }
     inputs.property 'version',project.version
     filesMatching('fabric.mod.json') { expand(version:project.version) }
 }
@@ -26,12 +32,15 @@ processResources {
     }
     assemble.dependsOn zipTask
 }
-['PacksCheck','WireCheck','PlatformCheck'].each { name ->
+def checks=['SocialCheck','BuildMaterialCheck','ArenaBorderCheck','SceneRecoveryCheck','SceneCheck','MapVoteCheck','RoleRoundCheck','MapRoomCheck','CareerCheck','ArenaLeaseCheck','MaterialsCheck','ZonesCheck','HandsCheck','LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
+            'ArenaGeometryCheck','TimedItemsCheck','GrantDisplayCheck','TimedArenaCheck','RoundOptionsCheck','LobbyCheck','DimensionCheck','StandingsCheck','ReportCheck','FootCheck','OverlayCheck','ShapeCheck','OwnershipCheck','InsetCheck','ContactCheck','RelayCheck','EnclosedLayoutCheck','CaptureCheck','EnclosedPackCheck','MatchFoundationCheck','IslandPackCheck','SupplyCheck','BuildingCheck','LandingCheck','LandingPackCheck','TerritoryCheck','SearchCheck']
+checks.each { name ->
     def runCheck=tasks.register("verify${name}",JavaExec) {
         dependsOn testClasses
         classpath=sourceSets.test.runtimeClasspath
         mainClass="io.github.jiaotianjian67.smallgame.${name}"
         enableAssertions=true
+        if(name in ['HandsCheck','RelayCheck']) workingDir=layout.buildDirectory.get().asFile
     }
     check.dependsOn runCheck
 }
@@ -42,9 +51,9 @@ tasks.register('paths') {
         file('.local/client.cp').text=sourceSets.client.runtimeClasspath.asPath
     }
 }
-tasks.named('verifyPlatformCheck') { dependsOn 'packTNTRun','packColorParty' }
+checks.each { name -> tasks.named("verify${name}") { dependsOn 'packTNTRun','packColorParty' } }
 // The suites are assertion-enabled standalone mains, also run by the standard test entry point.
 test {
-    dependsOn verifyPacksCheck, verifyWireCheck, verifyPlatformCheck
+    dependsOn checks.collect { "verify${it}" }
     failOnNoDiscoveredTests = false
 }

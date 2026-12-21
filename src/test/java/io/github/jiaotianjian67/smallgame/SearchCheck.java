@@ -1,0 +1,119 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import static io.github.jiaotianjian67.smallgame.SearchRound.*;
+
+public final class SearchCheck {
+    static Shape wood=new Shape("spruce_log","x");
+    static void advance(SearchRound r,int end){
+        while(r.tick<end){r.settle();r.begin(r.tick+1);}
+    }
+    static void scored(boolean infection){
+        var r=new SearchRound(6,infection,123,List.of(wood),true,true);
+        List<Integer> seeks=new ArrayList<>(),hides=new ArrayList<>();
+        for(int i=0;i<6;i++)(r.hiding(i)?hides:seeks).add(i);
+        int a=seeks.getFirst(),b=seeks.getLast(),h=hides.getFirst(),other=hides.getLast();
+        advance(r,699);
+        assert !r.activate(a,3,true)&&!r.activate(h,4,true);
+        r.begin(700);
+        assert r.activate(a,3,true)&&!r.activate(a,3,true)&&r.seats[a].boostUntil==760;
+        assert !r.activate(a,4,false)&&r.activate(a,4,true)&&!r.activate(a,4,true);
+        assert r.activate(other,4,false)&&!r.activate(other,4,false)&&r.ring(other);
+        assert r.activate(h,5,false)&&!r.activate(h,5,false)&&r.seats[h].smokeUntil==740;
+        assert r.inspect(a,h,false,3.01,true)==Hit.REJECT&&r.inspect(a,h,false,2,false)==Hit.REJECT;
+        assert r.inspect(a,-1,false,1,true)==Hit.MISS&&r.seats[a].points==-2&&r.seats[a].energy==4;
+        advance(r,759);
+        assert r.inspect(a,h,false,2,true)==Hit.REJECT;
+        r.begin(760);
+        assert r.inspect(a,h,false,3,true)==Hit.FOUND&&r.seats[a].points==3&&r.seats[a].energy==5;
+        assert r.inspect(b,h,false,2,true)==Hit.REJECT&&r.seats[b].points==0;
+        assert r.seats[h].smokeUntil==0&&r.seats[a].nextCheck==780;
+        assert r.decoy(other,new Cell(2,1,2),true);
+        advance(r,780);
+        assert r.inspect(a,other,true,2,true)==Hit.DECOY&&r.seats[a].points==1;
+        assert r.inspect(b,other,true,2,true)==Hit.REJECT&&r.seats[b].misses==0;
+        advance(r,919);
+        assert !r.seeking(h);
+        r.begin(920);
+        assert r.seeking(h)==infection&&r.activate(h,3,true)==infection;
+        advance(r,1900);
+        assert !r.autoBell(other);
+        advance(r,3100);
+        assert r.autoBell(other);
+        advance(r,4300);
+        assert !r.activate(hides.get(1),4,true);
+        advance(r,5500);
+        r.settle();
+        assert r.won(other)&&r.won(h)==infection&&!r.won(a);
+        assert r.stats(a).found()==1&&r.stats(a).misses()==2;
+    }
+    public static void main(String[] args){
+        scored(false);scored(true);
+        var directions=new HashSet<String>();
+        for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)directions.add(bearing(x,z));
+        assert directions.size()==9&&bearing(1,-1).equals("东北");
+        for(int n=2;n<=16;n++)for(boolean infection:List.of(false,true)){
+            var r=new SearchRound(n,infection,n,List.of(wood));
+            var seekers=new ArrayList<Integer>();
+            var hidden=new ArrayList<Integer>();
+            for(int i=0;i<n;i++)(r.hiding(i)?hidden:seekers).add(i);
+            assert seekers.size()==(n<=5?1:n<=10?2:3);
+            int a=seekers.getFirst(),b=hidden.getFirst();
+            assert r.view(a,b)==null&&r.view(-1,b)==null;
+            var p=new Cell(1,1,1);
+            r.pose(b,true,false,p,true);
+            r.pose(b,false,false,p,true);
+            assert r.copyError(b,new Shape("green_wool","")).contains("固定");
+            assert r.view(b,b).fixed().equals(p)&&r.view(b,b).marked();
+            if(hidden.size()>1){
+                int c=hidden.get(1);
+                r.pose(c,true,false,p,true);
+                assert r.view(b,c).fixed()==null;
+            }
+            r.pose(b,true,false,p,true);
+            assert r.free(p);
+            advance(r,699);
+            assert r.inspect(a,b,false,1,true)==Hit.REJECT;
+            advance(r,700);
+            assert !r.view(a,b).marked()&&!r.copy(b,wood)&&!r.seats[b].copied;
+            assert r.copyError(b,wood).contains("相同")&&r.copyError(b,null).contains("场内");
+            assert r.copy(b,new Shape("spruce_log","y"))&&!r.copy(b,wood);
+            assert r.copyError(b,wood).contains("用完");
+            assert r.boost(b)&&!r.boost(b)&&r.ring(b)&&!r.ring(b);
+            assert r.decoy(b,p,true)&&r.inspect(a,b,true,3,true)==Hit.DECOY;
+            assert r.inspect(a,b,false,3,true)==Hit.REJECT;
+            advance(r,710);
+            assert r.inspect(a,b,false,3.001,true)==Hit.REJECT;
+            assert r.inspect(a,b,false,3,false)==Hit.REJECT;
+            assert r.inspect(a,b,false,3,true)==Hit.FOUND;
+            assert r.view(b,b)==null&&r.seats[a].energy==5;
+            for(int who:seekers)assert r.inspect(who,b,false,2,true)==Hit.REJECT;
+            if(hidden.size()>1){
+                advance(r,869);
+                assert !r.seeking(b);
+                advance(r,870);
+                assert r.seeking(b)==infection;
+                int c=hidden.get(1);
+                assert !r.view(b,c).marked();
+                advance(r,1840);
+                assert r.scheduled(c,true);
+                advance(r,1900);
+                assert r.scheduled(c,false);
+                advance(r,4900);
+                assert r.probe(a,true,64)==1&&r.probe(a,true,1)==-1;
+                for(int j=1;j<hidden.size()-1;j++){
+                    advance(r,r.tick+10);
+                    assert r.inspect(a,hidden.get(j),false,1,true)==Hit.FOUND;
+                }
+                advance(r,5500);
+                assert r.inspect(a,hidden.getLast(),false,1,true)==Hit.FOUND;
+            }
+            r.settle();
+            assert r.won(a)&&!r.won(b)&&r.stats(a).found()==hidden.size();
+        }
+        var timeout=new SearchRound(2,true,1,List.of(wood));
+        advance(timeout,5500);
+        timeout.settle();
+        assert timeout.won(timeout.hiding(0)?0:1);
+    }
+}

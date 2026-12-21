@@ -12,7 +12,7 @@ const args=process.argv.slice(2);
 const names=args.map(n=>n.replace(/^\+/,''));
 const enhanced=new Set(args.filter(n=>n.startsWith('+')).map(n=>n.slice(1)));
 if(new Set(names).size!==names.length) throw Error('Duplicate name');
-if (!names.length || names.length>8 || !names.every(n=>/^[A-Za-z0-9_]{1,16}$/.test(n))) throw Error("Expected 1-8 player names");
+if (!names.length || names.length>12 || !names.every(n=>/^[A-Za-z0-9_]{1,16}$/.test(n))) throw Error("Expected 1-12 player names");
 const port=Number(process.env.PROBE_PORT || 25585);
 const cat=(...a)=>Buffer.concat(a);
 function vi(n) {
@@ -81,7 +81,11 @@ const labels={17:'close',18:'content',20:'slot',32:'disconnect',59:'menu',79:'re
 const peers=new Map();
 const pending=new Set();
 function join(name) {
-    const log=(...items)=>console.log(new Date().toISOString(),name,...items);
+    const log=(...items)=>{
+        if(process.env.SG_SCENE){
+            if(['PLAY','ACK','FULL','DELTA'].includes(items[0]))console.log(names.indexOf(name),items[0]);
+        }else console.log(new Date().toISOString(),name,...items);
+    };
     let mode='login', threshold=-1, tail=Buffer.alloc(0),window=0,loaded=false;
     let state=0,view=null,seq=0,last=null,acked=false,reconnect=false;
     let up=0,down=0,tx=0,rx=0;
@@ -99,7 +103,7 @@ function join(name) {
     function hello(){
         enhanced.add(name);
         send(22,utf('minecraft:register'),Buffer.from('smallgame:out_v1'));
-        upload(Buffer.from([5,1,0,3]));
+        upload(Buffer.from([5,1,0,7]));
     }
     function request(op,key,action){
         const h=Buffer.alloc(5);h[0]=op;h.writeInt32BE(++seq,1);
@@ -139,6 +143,11 @@ function join(name) {
         } else if(!peers.size&&!pending.size)process.exit(0);
     });
     s.on('data',chunk=>{
+        if(process.env.SG_SCENE==='Network'&&enhanced.has(name))setTimeout(()=>consume(chunk),250);
+        else consume(chunk);
+    });
+    function consume(chunk){
+        if(s.destroyed)return;
         tail=cat(tail,chunk);
         try {
             while(tail.length){
@@ -155,7 +164,7 @@ function join(name) {
                 packet(id,b.subarray(start));
             }
         } catch(e){log(e.stack);s.destroy()}
-    });
+    }
     function packet(id,b){
         if(mode==='login'){
             if(id===3)threshold=read(b)[0];
@@ -190,7 +199,10 @@ function join(name) {
             if(w===window)state=read(b,off)[0];
         }
         if(id===17)window=0;
+        if(id===9)log('boss',b[16],b.toString('utf8',17).replace(/[\x00-\x1f�]+/g,' ').trim());
+        if(id===108)log('inventory',b[0],b[1]?read(b,2)[0]:'empty',b.toString('utf8',3).includes('控制中心')?'compass':'');
         if(id===47)log('particles');
+        if(id===117)log('sound',read(b)[0],b.toString('hex'));
         if(labels[id]) {
             const text=b.toString('utf8').replace(/[\x00-\x1f�]+/g,' ').trim().slice(0,1024);
             if(id!==18&&id!==20||text.length>3)log(labels[id],text);
@@ -202,6 +214,13 @@ function join(name) {
             'frames received',down,rx,'sent',up,tx,'window',window,state);
         if(mode!=='play')return log('waiting',mode);
         if(cmd==='hello')return hello();
+        if(/^use [1-9](?: [0-9]{1,6})?$/.test(cmd)){
+            const [,slot,sequence='1']=cmd.split(' ');
+            send(53,Buffer.from([0,Number(slot)-1]));
+            return send(67,vi(0),vi(Number(sequence)),Buffer.alloc(8));
+        }
+        if(cmd==='drop')return send(41,vi(4),Buffer.alloc(9),vi(2));
+        if(cmd==='swap')return send(41,vi(6),Buffer.alloc(9),vi(3));
         if(cmd==='resync'&&acked)return upload(Buffer.from([8]));
         if(cmd==='repeat'&&last){
             if(last.b)return upload(last.b);

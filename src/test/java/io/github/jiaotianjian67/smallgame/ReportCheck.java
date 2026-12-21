@@ -1,0 +1,113 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.nio.file.Path;
+import java.util.*;
+import static io.github.jiaotianjian67.smallgame.MatchReport.Result.*;
+
+public final class ReportCheck {
+    public static void main(String[] args)throws Exception{
+        for(int i=0;i<9;i++)assert Pages.settlementShortcut(i).equals(i==0?"open":i==4?"again":i==8?"leave":"");
+        var seen=EnumSet.noneOf(CameraPath.class);
+        for(int i=0;i<CameraPath.values().length;i++)assert seen.add(CameraPath.next());
+        var loader=new Packs(Path.of("build"));loader.reload();
+        UUID a=UUID.randomUUID(),b=UUID.randomUUID();
+        for(var pack:loader.all().values())for(boolean tie:List.of(false,true)){
+            Room r=new Room(pack,1);
+            r.add(a,"A",pack);r.add(b,"B",pack);
+            r.game=new Game(pack,List.of(a,b),1,123);
+            var view=new SpectatorView(10,SpectatorView.overview(r,161));
+            assert view.held(69)&&!view.held(70);
+            var board=r.game.board();
+            assert SpectatorView.SETTLEMENT==300;
+            for(int n:new int[]{1,49,113,361,4782,8173})for(int first:new int[]{0,8,25}){
+                int prev=0;
+                for(int tick=0;tick<=100;tick++){
+                    int goal=Arenas.placementTarget(n,first,tick);
+                    assert goal>=prev&&goal<=n&&(goal==n)==(tick==100);
+                    prev=goal;
+                }
+            }
+            var next=r.nextRound(pack);
+            assert next.match!=r.match&&next.members.isEmpty()&&next.game==null&&next.ready.isEmpty();
+            assert next.minimum()==r.minimum()&&next.maximum()==r.maximum()&&next.modeLabel().equals(r.modeLabel());
+            assert r.nextRound(null)==null;
+            next.add(a,"A",pack);next.replay.add(a);next.ready(a,true,10);
+            assert next.ready.contains(a)&&next.replay.isEmpty();
+            next.add(b,"B",pack);next.ready(b,true,11);
+            assert next.countdown>11;
+            next.begin(11);
+            assert next.game!=null&&next.countdown>11;
+            assert CameraPath.values().length>=20;
+            var paths=new HashSet<List<SpectatorView.Shot>>();
+            for(var path:CameraPath.values()){
+                var samples=new ArrayList<SpectatorView.Shot>();
+                for(int step=0;step<=OpeningCamera.ORBIT;step++){
+                    var shot=path.sample(board,1,step/(double)OpeningCamera.ORBIT);
+                    assert shot.eye().y>166&&shot.eye().y<260;
+                    assert shot.pitch()>0&&shot.pitch()<=90;
+                    double angle=Math.toRadians(shot.yaw());
+                    double dx=shot.eye().x-512.5,dz=shot.eye().z-.5;
+                    assert Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<1e-4;
+                    assert dx*Math.sin(angle)-dz*Math.cos(angle)>=-1e-6;
+                    if(step>0){
+                        var prev=samples.getLast();
+                        assert Math.abs(shot.yaw()-prev.yaw())<2:path;
+                        assert Math.abs(shot.pitch()-prev.pitch())<2.5:path;
+                        assert shot.eye().distanceTo(prev.eye())<Math.max(18,board.size())*.045:path;
+                    }
+                    samples.add(shot);
+                }
+                assert paths.add(samples);
+                assert samples.getFirst().eye().distanceTo(samples.get(1).eye())<.03;
+                assert samples.getLast().eye().distanceTo(samples.get(119).eye())<.03;
+            }
+            assert CameraPath.PULLBACK.sample(board,1,0).pitch()==90;
+            assert OpeningCamera.LIFT>=8&&OpeningCamera.LIFT<=9;
+            assert OpeningCamera.HOLD==60&&OpeningCamera.ORBIT==120;
+            var here=new net.minecraft.world.phys.Vec3(512.5,161,.5);
+            assert SpectatorView.constrain(board,1,here)==here;
+            var fixed=SpectatorView.constrain(board,1,here.add(512,300,512));
+            assert fixed.y==288&&Math.abs(Math.hypot(fixed.x-512.5,fixed.z-.5)-126)<.001;
+            var high=here.add(128,100,0);
+            assert SpectatorView.constrain(board,1,high)==high;
+            assert SpectatorView.constrain(board,1,high.add(.01,0,0)).x==638.5;
+            assert SpectatorView.constrain(board,1,fixed)==fixed;
+            UUID c=UUID.randomUUID();
+            var three=new Game(pack,List.of(a,b,c),1,123);
+            three.quit(a,5);
+            assert three.rank(a)==3;
+            three.quit(b,10);
+            assert three.rank(a)==3&&three.rank(b)==2&&three.rank(c)==1;
+            r.game.quit(a,2);
+            if(tie)r.game.quit(b,2);
+            r.game.tick(2,Map.of(),null);
+            if(!tie){
+                assert !r.game.done()&&b.equals(r.game.winner());
+                r.game.quit(b,3);
+                r.game.tick(3,Map.of(),null);
+            }
+            assert r.game.done()&&r.finish()&&!r.finish();
+            var one=MatchReport.create(r,a,3);
+            var two=MatchReport.create(r,b,3);
+            var inbox=new MatchReport.Inbox();
+            inbox.save(a,one,4);
+            assert inbox.take(b,5)==null;
+            assert inbox.take(a,5)==one&&inbox.take(a,6)==null;
+            inbox.save(a,one,8);
+            inbox.expire(6003);
+            assert inbox.take(a,6003)==null;
+            assert one.result()==(tie?DRAW:LOSS)&&two.result()==(tie?DRAW:WIN);
+            assert one.place().equals(tie?"不排名":"第 2 名");
+            assert two.place().equals(tie?"不排名":"第 1 名");
+            assert !tie||!one.outcome().contains("冠军");
+            assert one.valid(6002,one.ticket())&&!one.valid(6003,one.ticket());
+            assert !one.valid(3,two.ticket())&&!one.valid(3,"bad");
+            for(String key:List.of("again","detail","lobby"))
+                assert one.command(key).equals("/sg report "+one.ticket()+" "+key);
+        }
+        String md=Routes.markdown(loader.all().values());
+        assert md.contains("shape circle")&&md.contains("shape square")&&md.contains("/sg report");
+        assert Routes.list(loader.all().values(),false).stream().noneMatch(r->r.path().contains("shape"));
+        System.out.println("ReportCheck PASS");
+    }
+}

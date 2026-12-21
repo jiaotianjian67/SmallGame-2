@@ -30,3 +30,5 @@ TNTRun.zip 声明多层地板，脚下命中后按位置去重、播放原版粒
 ```
 
 验证旧局延迟仍为 8 tick、视图保持旧版，新房为 12 tick 且标题与按钮变化。回退时先保留需排查的包，再用同名备份覆盖 ZIP 并执行 /sg reload。
+
+示例 1.0.1 使用[格式 1 的附加能力](format.md)。TNT Run 默认按人数乘二分层，沙子和沙砾混铺，每层有 TNT 底，表面间隔 5 格。固定六层和调整间距可依次使用 `/sg edit tntrun set arena.layers 6`、`/sg edit tntrun set arena.spacing 6`、validate、save。色盲派对声明目标投影，双端使用前八格显示本轮安全羊毛。

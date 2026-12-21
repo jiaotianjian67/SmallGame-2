@@ -1,0 +1,197 @@
+package io.github.jiaotianjian67.smallgame;
+
+import java.util.*;
+import java.util.random.RandomGenerator;
+import static io.github.jiaotianjian67.smallgame.Schema.check;
+
+/** One immutable roster. Resolve all hits before choosing a winning faction. */
+final class RoleRound {
+    enum Role { ATTACKER, INVESTIGATOR, CIVILIAN }
+    enum Outcome { OPEN, ATTACKERS, DEFENDERS, DRAW }
+    record Weight(int attack,int investigate){
+        Weight{check(attack>=1&&attack<=10&&investigate>=1&&investigate<=10,"身份权重越界");}
+        Weight next(Role role){return new Weight(role==Role.ATTACKER?1:Math.min(10,attack+1),
+            role==Role.INVESTIGATOR?1:Math.min(10,investigate+1));}
+    }
+    static final Weight DEFAULT=new Weight(1,1);
+    private static final class Seat {
+        Role role;
+        boolean inherited;
+        int gold;
+        boolean bow,dead,left;
+        long melee,throwAt,shoot,charge=-1;
+        Seat(Role role){this.role=role;}
+    }
+    private final Map<UUID,Seat> roster=new LinkedHashMap<>();
+    private final Set<UUID> hits=new LinkedHashSet<>(),tokens=new HashSet<>();
+    private final Set<UUID> flying=new HashSet<>();
+    private final Set<UUID> projectiles=new HashSet<>();
+    final RolePlan.Clock clock;
+    private final RolePlan.Pursuit pursuit;
+    final RolePlan.Counts counts;
+    Outcome outcome=Outcome.OPEN;
+    long tick;
+    RoleRound(RolePlan plan,String mode,List<UUID> ids,RandomGenerator random,Map<UUID,Weight> history){
+        clock=plan.clock();pursuit=plan.pursuit();
+        counts=plan.modes().get(mode);
+        check(counts!=null&&ids.size()>=counts.minimum()&&ids.size()<=24&&Set.copyOf(ids).size()==ids.size(),"身份席位不符");
+        var pool=new ArrayList<>(ids);
+        for(var role:List.of(Role.ATTACKER,Role.INVESTIGATOR)){
+            int count=role==Role.ATTACKER?counts.attackers():counts.investigators();
+            for(int n=0;n<count;n++){
+                int total=0;
+                for(var id:pool)total+=weight(history,id,role);
+                int roll=random.nextInt(total);
+                for(var it=pool.iterator();it.hasNext();){
+                    UUID id=it.next();
+                    roll-=weight(history,id,role);
+                    if(roll<0){roster.put(id,new Seat(role));it.remove();break;}
+                }
+            }
+        }
+        for(var id:pool)roster.put(id,new Seat(Role.CIVILIAN));
+    }
+    private static int weight(Map<UUID,Weight> history,UUID id,Role role){
+        var w=history.getOrDefault(id,DEFAULT);
+        return role==Role.ATTACKER?w.attack:w.investigate;
+    }
+    Role role(UUID id){return roster.get(id).role;}
+    boolean alive(UUID id){return roster.containsKey(id)&&!roster.get(id).dead&&!roster.get(id).left;}
+    boolean visible(UUID viewer,UUID subject){
+        return roster.containsKey(viewer)&&roster.containsKey(subject)&&(outcome!=Outcome.OPEN||viewer.equals(subject)
+            ||role(viewer)==Role.ATTACKER&&role(subject)==Role.ATTACKER);
+    }
+    long combatStart(){return clock.reveal()+clock.protect();}
+    long end(){return combatStart()+clock.play();}
+    boolean active(){return outcome==Outcome.OPEN&&tick>=combatStart()&&tick<=end();}
+    boolean sword(UUID id){
+        return outcome==Outcome.OPEN&&alive(id)&&role(id)==Role.ATTACKER&&tick>=pursuit.swordDelay();
+    }
+    boolean tracking(UUID id){
+        return active()&&sword(id)&&tick<end()&&end()-tick<=pursuit.compassTicks();
+    }
+    UUID nearest(UUID id,java.util.function.ToDoubleFunction<UUID> distanceSquared){
+        if(!tracking(id))return null;
+        UUID best=null;
+        double min=Double.POSITIVE_INFINITY;
+        for(var other:roster.keySet()){
+            if(!alive(other)||role(other)==Role.ATTACKER)continue;
+            double d=distanceSquared.applyAsDouble(other);
+            if(d<min){min=d;best=other;}
+        }
+        return best;
+    }
+    boolean guide(){return active()&&end()-tick<=600&&tick<end()&&(end()-tick)%100==0;}
+    int gold(UUID id){return roster.get(id).gold;}
+    boolean bow(UUID id){return alive(id)&&(role(id)==Role.INVESTIGATOR||roster.get(id).bow);}
+    private void exchange(Seat s){
+        if(s.role==Role.CIVILIAN&&!s.bow&&s.gold>=10){s.gold-=10;s.bow=true;}
+    }
+    boolean canCollect(UUID id){
+        if(!alive(id)||outcome!=Outcome.OPEN||tick<clock.reveal())return false;
+        var s=roster.get(id);
+        return s.gold<(s.bow?989:999);
+    }
+    boolean collect(UUID id){
+        if(!canCollect(id))return false;
+        var s=roster.get(id);
+        s.gold++;exchange(s);return true;
+    }
+    boolean spend(UUID id,int cost,java.util.function.BooleanSupplier activate){
+        if(!alive(id)||outcome!=Outcome.OPEN||tick<clock.reveal()||cost<0||cost>99||gold(id)<cost)return false;
+        if(!activate.getAsBoolean())return false;
+        roster.get(id).gold-=cost;return true;
+    }
+    boolean inherit(UUID id,UUID token){
+        if(outcome!=Outcome.OPEN||!alive(id)||role(id)!=Role.CIVILIAN||!tokens.remove(token))return false;
+        Seat s=roster.get(id);
+        if(s.bow){s.bow=false;s.gold+=10;}
+        s.role=Role.INVESTIGATOR;s.inherited=true;return true;
+    }
+    String reveal(Map<UUID,String> names){
+        if(outcome==Outcome.OPEN)return "";
+        var groups=new StringJoiner(" · ");
+        for(String label:List.of("杀手","侦探","继承者")){
+            var list=new StringJoiner("、");
+            roster.forEach((id,s)->{
+                String kind=s.inherited?"继承者":s.role==Role.ATTACKER?"杀手":s.role==Role.INVESTIGATOR?"侦探":"";
+                if(kind.equals(label))list.add(names.getOrDefault(id,"已离场"));
+            });
+            groups.add(label+" "+(list.length()==0?"无":list));
+        }
+        return groups.toString();
+    }
+    boolean melee(UUID from,UUID to,double distance){return melee(from,to,distance,20);}
+    boolean melee(UUID from,UUID to,double distance,int delay){
+        if(delay<1||delay>200)return false;
+        if(!active()||!alive(from)||!alive(to)||role(from)!=Role.ATTACKER||role(to)==Role.ATTACKER
+            ||flying.contains(from)||!(distance>=0&&distance<=3))return false;
+        var s=roster.get(from);
+        if(s.melee>tick)return false;
+        s.melee=tick+delay;s.charge=-1;hits.add(to);return true;
+    }
+    boolean charge(UUID id){
+        if(!active()||!alive(id)||role(id)!=Role.ATTACKER||flying.contains(id))return false;
+        var s=roster.get(id);
+        if(tick<s.throwAt||s.charge>=0||s.gold<pursuit.bladeCost())return false;
+        s.charge=tick;return true;
+    }
+    boolean launch(UUID id){
+        if(!active()||!alive(id)||projectiles.contains(id))return false;
+        var s=roster.get(id);
+        if(s.role==Role.ATTACKER){
+            if(s.charge<0||tick-s.charge<20||s.gold<pursuit.bladeCost()||!flying.add(id))return false;
+            s.gold-=pursuit.bladeCost();
+            s.charge=-1;s.throwAt=tick+160;projectiles.add(id);return true;
+        }
+        if(!bow(id)||tick<s.shoot)return false;
+        if(s.role==Role.INVESTIGATOR)s.shoot=tick+100;
+        else{s.bow=false;exchange(s);}
+        projectiles.add(id);return true;
+    }
+    void impact(UUID from,UUID to){
+        if(!projectiles.remove(from))return;
+        flying.remove(from);
+        if(!active()||!alive(from)||!alive(to)||from.equals(to))return;
+        boolean attacker=role(from)==Role.ATTACKER;
+        if(attacker&&role(to)==Role.ATTACKER)return;
+        hits.add(to);
+        if(!attacker&&role(to)!=Role.ATTACKER)hits.add(from);
+    }
+    void cancelCharge(UUID id){if(roster.containsKey(id))roster.get(id).charge=-1;}
+    boolean drown(UUID id){
+        return outcome==Outcome.OPEN&&alive(id)&&hits.add(id);
+    }
+    void hazard(UUID id){if(active()&&alive(id))hits.add(id);}
+    void leave(UUID id){
+        var s=roster.get(id);
+        if(s==null||outcome!=Outcome.OPEN)return;
+        if(alive(id))hits.add(id);
+        s.left=true;
+    }
+    void begin(long elapsed){
+        check(elapsed>=tick&&outcome==Outcome.OPEN,"时钟倒退或已结算");
+        tick=Math.min(elapsed,end());
+    }
+    List<UUID> settle(){
+        var down=new ArrayList<UUID>();
+        for(var id:hits){
+            var s=roster.get(id);
+            if(s.dead)continue;
+            s.dead=true;down.add(id);
+            if(s.role==Role.INVESTIGATOR)tokens.add(id);
+        }
+        hits.clear();
+        int attackers=0,defenders=0;
+        for(var id:roster.keySet())if(alive(id)){
+            if(role(id)==Role.ATTACKER)attackers++;else defenders++;
+        }
+        if(defenders==0)outcome=attackers==0?Outcome.DRAW:Outcome.ATTACKERS;
+        else if(attackers==0||tick>=end())outcome=Outcome.DEFENDERS;
+        return down;
+    }
+    boolean won(UUID id){
+        return roster.containsKey(id)&&!roster.get(id).left&&outcome!=Outcome.OPEN&&outcome!=Outcome.DRAW
+            &&(role(id)==Role.ATTACKER)==(outcome==Outcome.ATTACKERS);
+    }
+}
