@@ -1,0 +1,11 @@
+{
+  "title": "疯狂抓捕",
+  "goal": "空手瞄准四格内的目标，左右键捕捉，积分最高者胜",
+  "fields": [
+    {"id":"points","label":"积分"},
+    {"id":"time","label":"已用时间"},
+    {"id":"alive","label":"在场"},
+    {"id":"target","label":"目标"}
+  ],
+  "buttons": [{"action":"leave","label":"离开房间","icon":"minecraft:barrier"}]
+}

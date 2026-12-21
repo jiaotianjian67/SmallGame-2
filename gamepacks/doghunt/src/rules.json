@@ -1,0 +1,221 @@
+{
+  "variables": {},
+  "events": [
+    {
+      "on": "fall",
+      "actions": [
+        {"op": "eliminate"}
+      ]
+    }
+  ],
+  "end": {"type": "survival", "timeout": 1800},
+  "tie": "none",
+  "targets": {
+    "reachTenths": 40,
+    "pickPercent": 200,
+    "wander": true,
+    "entity": "minecraft:wolf",
+    "perSeat": 4,
+    "interval": 20,
+    "cooldown": 6,
+    "templates": [
+      {"name": "NChacker", "weight": 70, "life": 1800, "hits": 1, "points": 1, "baby": false, "speedPercent": 125, "agile": true, "key": "normal", "feedback": "normal"},
+      {"name": "幼年 NChacker", "weight": 18, "life": 1800, "hits": 1, "points": 2, "baby": true, "speedPercent": 135, "agile": true, "armorColor": "FF99BA", "key": "baby", "feedback": "baby"},
+      {"name": "极速 NChacker", "weight": 10, "life": 1800, "hits": 1, "points": 3, "baby": false, "speedPercent": 180, "agile": true, "armorColor": "00C8BE", "key": "fast", "feedback": "fast"},
+      {"name": "黄金 NChacker", "weight": 2, "life": 200, "hits": 1, "points": 10, "baby": false, "speedPercent": 140, "rare": true, "agile": true, "armorColor": "FFD020", "key": "gold", "feedback": "gold"}
+    ],
+    "rushTicks": 300,
+    "rushInterval": 10
+  },
+  "modes": [
+    {"id": "classic", "label": "经典", "description": "普通、幼年、极速、黄金各得 1、2、3、10 分。黄金只停留 10 秒。"},
+    {
+      "id": "party",
+      "label": "派对",
+      "description": "彩虹 +5 分并双倍 6 秒，幸运 +2～5 分并可能送道具。冰冻 −2 分扣 1 心，炸弹 −3 分扣 2 心并击退。两者只影响自己，减速 40% 持续 2 秒，至少留半心。巨型抓 5 次，每击 +2 分。第 8 格右键使用道具。",
+      "targets": {
+        "reachTenths": 40,
+        "pickPercent": 200,
+        "wander": true,
+        "entity": "minecraft:wolf",
+        "perSeat": 4,
+        "interval": 20,
+        "cooldown": 6,
+        "templates": [
+          {"name": "NChacker", "weight": 55, "life": 1800, "hits": 1, "points": 1, "baby": false, "speedPercent": 125, "agile": true, "key": "normal", "feedback": "normal"},
+          {"name": "幼年 NChacker", "weight": 15, "life": 1800, "hits": 1, "points": 2, "baby": true, "speedPercent": 135, "tag": "baby", "agile": true, "armorColor": "FF99BA", "key": "baby", "feedback": "baby"},
+          {"name": "极速 NChacker", "weight": 10, "life": 1800, "hits": 1, "points": 3, "baby": false, "speedPercent": 180, "agile": true, "armorColor": "00C8BE", "key": "fast", "feedback": "fast"},
+          {"name": "黄金 NChacker", "weight": 3, "life": 200, "hits": 1, "points": 10, "baby": false, "speedPercent": 140, "rare": true, "tag": "gold", "agile": true, "armorColor": "FFD020", "key": "gold", "feedback": "gold"},
+          {"name": "彩虹 NChacker", "weight": 1, "life": 1800, "hits": 1, "points": 5, "baby": false, "speedPercent": 130, "effect": "double", "rare": true, "agile": true, "armorColor": "FF28DC", "key": "rainbow", "feedback": "rainbow"},
+          {"name": "幸运 NChacker", "weight": 6, "life": 1800, "hits": 1, "points": 0, "baby": false, "speedPercent": 130, "effect": "lucky", "rare": false, "agile": true, "armorColor": "50DB38", "key": "lucky", "feedback": "lucky", "luckyBoth": true},
+          {
+            "name": "冰冻 NChacker",
+            "weight": 5,
+            "life": 1800,
+            "hits": 1,
+            "points": -2,
+            "baby": false,
+            "speedPercent": 115,
+            "effect": "slow",
+            "rare": false,
+            "agile": true,
+            "armorColor": "99DAFF",
+            "key": "ice",
+            "feedback": "ice",
+            "selfStatus": {"kind": "freeze", "ticks": 40, "damage": 2, "slowPercent": 40}
+          },
+          {
+            "name": "炸弹 NChacker",
+            "weight": 5,
+            "life": 1800,
+            "hits": 1,
+            "points": -3,
+            "baby": false,
+            "speedPercent": 125,
+            "effect": "blast",
+            "rare": false,
+            "agile": true,
+            "armorColor": "E32A22",
+            "key": "bomb",
+            "feedback": "bomb",
+            "selfStatus": {"kind": "fire", "ticks": 40, "damage": 4, "slowPercent": 40}
+          },
+          {"name": "巨型 NChacker", "weight": 1, "life": 1800, "hits": 5, "points": 2, "baby": false, "speedPercent": 110, "rare": true, "perHit": true, "tag": "giant", "scalePercent": 175, "agile": true, "armorColor": "783CC5", "key": "giant", "feedback": "giant"}
+        ],
+        "rushTicks": 300,
+        "rushInterval": 10,
+        "grouping": "individual",
+        "eventInterval": 400,
+        "eventTicks": 120,
+        "events": [
+          "fast",
+          "gold",
+          "baby",
+          "double",
+          "gather",
+          "speed",
+          "giant"
+        ]
+      }
+    },
+    {
+      "id": "team",
+      "label": "团队",
+      "description": "至少 2 人，按入场顺序交替分队。捕捉得分全队共享。",
+      "targets": {
+        "reachTenths": 40,
+        "pickPercent": 200,
+        "wander": true,
+        "entity": "minecraft:wolf",
+        "perSeat": 4,
+        "interval": 20,
+        "cooldown": 6,
+        "templates": [
+          {"name": "NChacker", "weight": 70, "life": 1800, "hits": 1, "points": 1, "baby": false, "speedPercent": 125, "agile": true, "key": "normal", "feedback": "normal"},
+          {"name": "幼年 NChacker", "weight": 18, "life": 1800, "hits": 1, "points": 2, "baby": true, "speedPercent": 135, "agile": true, "armorColor": "FF99BA", "key": "baby", "feedback": "baby"},
+          {"name": "极速 NChacker", "weight": 10, "life": 1800, "hits": 1, "points": 3, "baby": false, "speedPercent": 180, "agile": true, "armorColor": "00C8BE", "key": "fast", "feedback": "fast"},
+          {"name": "黄金 NChacker", "weight": 2, "life": 200, "hits": 1, "points": 10, "baby": false, "speedPercent": 140, "rare": true, "agile": true, "armorColor": "FFD020", "key": "gold", "feedback": "gold"}
+        ],
+        "rushTicks": 300,
+        "rushInterval": 10,
+        "grouping": "pairs"
+      }
+    },
+    {
+      "id": "gold",
+      "label": "黄金追逐",
+      "description": "全场只出现黄金目标，每只 10 分，10 秒后消失。",
+      "targets": {
+        "reachTenths": 40,
+        "pickPercent": 200,
+        "wander": true,
+        "entity": "minecraft:wolf",
+        "perSeat": 4,
+        "interval": 20,
+        "cooldown": 6,
+        "templates": [
+          {"name": "黄金 NChacker", "weight": 1, "life": 200, "hits": 1, "points": 10, "baby": false, "speedPercent": 140, "rare": false, "agile": true, "armorColor": "FFD020", "key": "gold", "feedback": "gold"}
+        ],
+        "rushTicks": 300,
+        "rushInterval": 10,
+        "grouping": "individual"
+      }
+    },
+    {
+      "id": "solo",
+      "label": "单人挑战",
+      "description": "限 1 人，90 秒内挑战个人积分和捕捉数量。",
+      "targets": {
+        "reachTenths": 40,
+        "pickPercent": 200,
+        "wander": true,
+        "entity": "minecraft:wolf",
+        "perSeat": 4,
+        "interval": 20,
+        "cooldown": 6,
+        "templates": [
+          {"name": "NChacker", "weight": 70, "life": 1800, "hits": 1, "points": 1, "baby": false, "speedPercent": 125, "agile": true, "key": "normal", "feedback": "normal"},
+          {"name": "幼年 NChacker", "weight": 18, "life": 1800, "hits": 1, "points": 2, "baby": true, "speedPercent": 135, "agile": true, "armorColor": "FF99BA", "key": "baby", "feedback": "baby"},
+          {"name": "极速 NChacker", "weight": 10, "life": 1800, "hits": 1, "points": 3, "baby": false, "speedPercent": 180, "agile": true, "armorColor": "00C8BE", "key": "fast", "feedback": "fast"},
+          {"name": "黄金 NChacker", "weight": 2, "life": 200, "hits": 1, "points": 10, "baby": false, "speedPercent": 140, "rare": true, "agile": true, "armorColor": "FFD020", "key": "gold", "feedback": "gold"}
+        ],
+        "rushTicks": 300,
+        "rushInterval": 10,
+        "grouping": "solo"
+      }
+    }
+  ],
+  "targetProfiles": {
+    "default": "wolf",
+    "choices": [
+      {
+        "id": "wolf",
+        "label": "NChacker汪",
+        "entity": "minecraft:wolf",
+        "looks": [
+          {"key": "normal", "name": "NChacker"},
+          {"key": "baby", "name": "幼年 NChacker"},
+          {"key": "fast", "name": "极速 NChacker"},
+          {"key": "gold", "name": "黄金 NChacker"},
+          {"key": "rainbow", "name": "彩虹 NChacker"},
+          {"key": "lucky", "name": "幸运 NChacker"},
+          {"key": "ice", "name": "冰冻 NChacker"},
+          {"key": "bomb", "name": "炸弹 NChacker"},
+          {"key": "giant", "name": "巨型 NChacker"}
+        ]
+      },
+      {
+        "id": "cat",
+        "label": "萧沄喵",
+        "entity": "minecraft:cat",
+        "looks": [
+          {"key": "normal", "name": "萧沄", "variant": "tabby"},
+          {"key": "baby", "name": "幼年 萧沄", "variant": "ragdoll"},
+          {"key": "fast", "name": "极速 萧沄", "variant": "siamese"},
+          {"key": "gold", "name": "黄金 萧沄", "variant": "red"},
+          {"key": "rainbow", "name": "彩虹 萧沄", "variant": "calico"},
+          {"key": "lucky", "name": "幸运 萧沄", "variant": "jellie"},
+          {"key": "ice", "name": "冰冻 萧沄", "variant": "white"},
+          {"key": "bomb", "name": "炸弹 萧沄", "variant": "all_black"},
+          {"key": "giant", "name": "巨型 萧沄", "variant": "persian"}
+        ]
+      },
+      {
+        "id": "fox",
+        "label": "茂茂狐",
+        "entity": "minecraft:fox",
+        "looks": [
+          {"key": "normal", "name": "茂茂", "variant": "red"},
+          {"key": "baby", "name": "幼年 茂茂", "variant": "snow", "color": "FF99BA", "particle": true},
+          {"key": "fast", "name": "极速 茂茂", "variant": "red", "color": "00C8BE", "particle": true},
+          {"key": "gold", "name": "黄金 茂茂", "variant": "red", "color": "FFD020", "particle": true},
+          {"key": "rainbow", "name": "彩虹 茂茂", "variant": "snow", "color": "FF28DC", "particle": true},
+          {"key": "lucky", "name": "幸运 茂茂", "variant": "red", "color": "50DB38", "particle": true},
+          {"key": "ice", "name": "冰冻 茂茂", "variant": "snow", "color": "99DAFF", "particle": true},
+          {"key": "bomb", "name": "炸弹 茂茂", "variant": "red", "color": "E32A22", "particle": true},
+          {"key": "giant", "name": "巨型 茂茂", "variant": "snow", "color": "783CC5", "particle": true}
+        ]
+      }
+    ]
+  }
+}
