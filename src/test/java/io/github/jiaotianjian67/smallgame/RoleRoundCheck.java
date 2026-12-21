@@ -43,6 +43,68 @@ public final class RoleRoundCheck {
             }
         }
     }
+    static void loading(){
+        var q=new MarketQueue<>(10,java.util.stream.IntStream.range(0,96).boxed().toList());
+        var pinned=new HashSet<Integer>();
+        var seen=new HashSet<Integer>();
+        for(int t=0;t<200;t++){
+            int now=t;
+            q.tick(t,p->{assert pinned.add(p);},p->now>=35,p->{assert seen.add(p);return p%3!=0;},
+                p->{assert pinned.remove(p);});
+            assert pinned.size()<=10&&pinned.size()-q.count()<=2;
+            if(t<35)assert seen.isEmpty();
+        }
+        assert q.done()&&q.count()==10&&pinned.size()==10;
+        q.close(p->{assert pinned.remove(p);});assert pinned.isEmpty();
+        var missing=new MarketQueue<>(6,List.of(1,2,3));
+        for(int t=0;t<=100;t++)missing.tick(t,pinned::add,p->false,p->{throw new AssertionError();},pinned::remove);
+        assert pinned.equals(Set.of(2,3));
+        missing.close(pinned::remove);assert pinned.isEmpty();
+    }
+    static void market(Api.Pack original){
+        loading();
+        var data=original.data().deepCopy();
+        var mode=data.getAsJsonObject("rules").getAsJsonArray("modes").get(0).getAsJsonObject();
+        mode.getAsJsonObject("roles").add("steps",com.google.gson.JsonParser.parseString("""
+            [{"from":12,"attackers":2,"investigators":2}]
+            """));
+        mode.add("shop",com.google.gson.JsonParser.parseString("""
+            {"min":6,"max":10,"prices":{"speed":2,"invisible":4,"smoke":3,"flash":4,"pearl":5,"radar":6,"charm":8,"box":2}}
+            """));
+        var plan=RolePlan.read(Schema.validate(data,"0".repeat(64)));
+        var rand=new Random(123);
+        for(int n=4;n<=24;n++){
+            var ids=new ArrayList<UUID>();
+            for(int i=0;i<n;i++)ids.add(new UUID(n,i));
+            var r=new RoleRound(plan,"one",ids,rand,Map.of());
+            assert r.counts.attackers()==(n<12?1:2)&&r.counts.investigators()==r.counts.attackers();
+            assert plan.counts("two",n).attackers()==2&&plan.shops().get("two")==null;
+            assert r.shop.prices().size()==8&&new HashSet<>(r.shop.offers(rand)).size()==3;
+            var civ=ids.stream().filter(id->r.role(id)==CIVILIAN).findFirst().orElseThrow();
+            var killer=ids.stream().filter(id->r.role(id)==ATTACKER).findFirst().orElseThrow();
+            r.begin(r.combatStart());
+            for(int i=0;i<9;i++)assert r.collect(civ);
+            assert r.buy(civ,RoleShop.Good.CHARM)&&r.gold(civ)==1;
+            assert !r.buy(civ,RoleShop.Good.BOX)&&r.gold(civ)==1;
+            for(int i=0;i<9;i++)assert r.collect(civ);
+            assert r.bow(civ)&&r.gold(civ)==0;
+            assert r.melee(killer,civ,1,20)&&r.settle().isEmpty()&&r.bag(civ).isEmpty();
+            for(int i=0;i<20;i++)assert r.collect(civ);
+            for(int i=0;i<3;i++)assert r.buy(civ,RoleShop.Good.SPEED);
+            assert !r.buy(civ,RoleShop.Good.BOX)&&r.gold(civ)==14;
+            assert !r.consume(civ,0,g->false)&&r.bag(civ).size()==3;
+            assert r.consume(civ,0,g->true)&&r.buy(civ,RoleShop.Good.BOX);
+            assert r.consume(civ,2,g->false)&&r.bag(civ).get(2)!=RoleShop.Good.BOX;
+            r.drown(civ);r.settle();assert r.bag(civ).isEmpty();
+            for(int i=0;i<64;i++)assert r.collect(killer);
+            for(var good:RoleShop.Good.values()){
+                assert r.buy(killer,good);
+                if(good!=RoleShop.Good.CHARM)assert r.consume(killer,r.bag(killer).size()-1,g->true);
+            }
+        }
+        mode.getAsJsonObject("shop").addProperty("max",11);
+        try{Schema.validate(data,"1".repeat(64));throw new AssertionError();}catch(IllegalArgumentException expected){}
+    }
     public static void main(String[] args)throws Exception{
         Path root=Files.createTempDirectory("roles");
         var file=Files.createDirectory(root.resolve("packs")).resolve("test.zip");
@@ -53,6 +115,7 @@ public final class RoleRoundCheck {
         var p=packs.all().get("private_test");
         var room=new Room(p,1);
         var plan=room.rolePlan;
+        market(p);
         assert plan.drops().forCount(4).cap()==12&&plan.drops().forCount(5).cap()==20;
         assert plan.blockUse()&&plan.waterDeath().isEmpty();
         String env="{\"waterDeath\":\"你被神秘黑魔法杀死\",\"blockUse\":false}";
@@ -122,7 +185,12 @@ public final class RoleRoundCheck {
             assert !r.visible(civ,d)&&!r.visible(d,a)&&r.visible(a,attackers.getLast());
             if(investigators.size()>1)assert !r.visible(d,investigators.getLast());
             r.begin(299);assert !r.melee(a,d,1)&&!r.launch(d);
-            for(int i=0;i<20;i++)assert r.collect(civ);
+            for(int i=1;i<=20;i++){
+                boolean had=r.bow(civ);
+                assert r.collect(civ);
+                assert r.gold(civ)==(i<10?i:i-10);
+                assert r.pickupNotice(civ,false,had).contains("兑换弓箭")== (i==10);
+            }
             assert r.bow(civ)&&r.gold(civ)==10&&!r.spend(civ,1,()->false)&&r.gold(civ)==10;
             r.begin(300);assert !r.melee(a,d,3.01)&&r.melee(a,d,3)&&!r.melee(a,civ,1);
             assert r.launch(civ)&&r.bow(civ)&&r.gold(civ)==0;

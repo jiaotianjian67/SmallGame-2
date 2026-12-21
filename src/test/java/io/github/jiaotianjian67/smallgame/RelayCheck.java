@@ -97,7 +97,14 @@ public final class RelayCheck {
             assert reach.getValue()==3;
             Arenas.lobbySpeed(speed,true);
             Arenas.lobbySpeed(speed,true);
-            assert Math.abs(speed.getValue()-.14)<1e-8;
+            assert Math.abs(speed.getValue()-.56)<1e-8;
+            var jump=new AttributeInstance(Attributes.JUMP_STRENGTH,attr->{});
+            jump.setBaseValue(.42);
+            Arenas.lobbyJump(jump,true);Arenas.lobbyJump(jump,true);
+            double height=0;
+            for(double v=jump.getValue();v>0;v=(v-.08)*.98)height+=v;
+            assert Math.abs(height-3.75661)<.00001&&jump.getPermanentModifiers().isEmpty();
+            Arenas.lobbyJump(jump,false);assert jump.getValue()==.42;
             assert speed.getPermanentModifiers().isEmpty();
             HolderDisplay.speed(speed,10);
             Arenas.lobbySpeed(speed,false);

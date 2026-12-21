@@ -124,6 +124,10 @@ public final class Game {
     }
     Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode,TargetProfiles.Profile profile,
          java.util.function.BiFunction<Integer,Pos,Pos> resolveSpawn) {
+        this(pack,players,start,seed,mode,profile,resolveSpawn,null);
+    }
+    Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode,TargetProfiles.Profile profile,
+         java.util.function.BiFunction<Integer,Pos,Pos> resolveSpawn,String previous) {
         stages=mode==null?List.of():mode.sparseStages();
         distanceOrder=stages.stream().anyMatch(s->s.minDistanceTenths()>0)?List.copyOf(players):List.of();
         distanceRandom=distanceOrder.isEmpty()?null:new Random(~seed);
@@ -159,7 +163,8 @@ public final class Game {
         int margin=arena.has("outerMargin")?arena.get("outerMargin").getAsInt():(circle>0?3:0);
         int size=arena.has("territory")?Territory.side(arena.getAsJsonObject("territory"),players.size()):arena.has("pillars")?61:islands!=null?2*(islands.boundary-11)+1:circle>0?circle*2+1:ArenaGeometry.side(arena,players.size()), spacing=arena.get("spacing").getAsInt();
         int depth=effectiveLayers(arena,terrainPlayers), radius=size/2;
-        String footprint=FloorMask.choose(arena,seed);
+        var plan=CoverPlan.read(arena);
+        String footprint=plan==null?FloorMask.choose(arena,seed):plan.choose(seed,previous);
         mask=!arena.has("shapePool")?null:new FloorMask(footprint,size,seed);
         int area=mask!=null?mask.cells.size():circle>0?ArenaGeometry.count(circle):size*size;
         arena.getAsJsonObject("palette").entrySet().forEach(e -> names.put("minecraft:"+e.getKey(),e.getValue().getAsString()));
@@ -215,20 +220,20 @@ public final class Game {
             Collections.shuffle(layer,random);
             for(int i=0,index=0;i<size*size;i++){
                 int x=i%size-radius,z=i/size-radius;
-                if(mask!=null?FloorMask.inside(footprint,radius,x,z):circle==0 || ArenaGeometry.tile(x,z,circle))
+                if(mask!=null?FloorMask.inside(footprint,radius,x,z):circle==0 || CoverPlan.inside(footprint,circle,x,z))
                     floor.put(new Pos(x,-spacing*l,z),layer.get(index++));
             }
         }
         board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
-                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary,territory!=null,circle>0||islands!=null?"circle":footprint);
+                arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary,territory!=null,plan!=null?footprint:circle>0||islands!=null?"circle":footprint);
         retained=RetainedPool.create(rules,mode,seed);
         pickups=FieldPickups.create(rules,mode,board,players.size(),seed);
         zones=rules.has("zones")?new Zones(Zones.parse(rules.get("zones")),board,seed):null;
         if(zones!=null&&rules.getAsJsonObject("zones").has("terrain"))zones.terrain=str(rules.getAsJsonObject("zones"),"terrain");
         cover=arena.has("cover")?new Cover(board,arena.getAsJsonObject("cover"),seed):null;
-        if(cover!=null&&players.size()>16&&arena.getAsJsonObject("cover").has("terrain"))
-            for(int i=0;i<players.size();i++)cover.reserve(ArenaGeometry.spawn(board,i,players.size()));
+        if(cover!=null&&(players.size()>16||plan!=null)&&arena.getAsJsonObject("cover").has("terrain"))
+            for(int i=0;i<players.size();i++)cover.reserve(resolveSpawn.apply(i,ArenaGeometry.spawn(board,i,players.size())));
         emit("start",null,null,null,Map.of());
     }
 

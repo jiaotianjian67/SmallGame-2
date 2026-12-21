@@ -61,6 +61,7 @@ final class SceneBlocks extends AbstractMap<BlockPos,BlockState> {
             minX=Math.min(minX,x);minY=Math.min(minY,y);minZ=Math.min(minZ,z);
             maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);maxZ=Math.max(maxZ,z);
         }
+        SceneBlocks optional()throws IOException{return used==0?null:build();}
         SceneBlocks build()throws IOException{
             if(used==0)throw new IOException("无可用方块");
             if(!sorted)Arrays.sort(cells,0,used);

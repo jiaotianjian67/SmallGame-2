@@ -189,6 +189,7 @@ final class Scenes {
         if(a[1].equals("cancel")){drop(user);return "已取消预览";}
         if(locked())return status();
         boolean preview=Set.of("preview","move","rotate","clip","align","show").contains(a[1]);
+        if(!preview&&idle)arenas.releaseParked();
         if(!preview && (!idle||!arenas.idle()))return "请先清空房间、场地和草稿 "+status();
         if(!name.matches("[a-z0-9_-]{1,32}"))return "场景名限小写英文、数字、短横线或下划线";
         if(removing.contains(name))return "移除待存盘，请 save-all flush";

@@ -52,13 +52,15 @@ record TargetProfiles(String initial,Map<String,Profile> choices){
             var p=raw.getAsJsonObject();
             keys(p,"id label entity looks");
             String id=key(p,"id"),entity=str(p,"entity");
-            check(Set.of("minecraft:wolf","minecraft:cat","minecraft:fox").contains(entity),"不支持的目标物种");
+            check(Set.of("minecraft:wolf","minecraft:cat","minecraft:fox","minecraft:fish","minecraft:chicken").contains(entity),"不支持的目标物种");
             var looks=new HashMap<String,Look>();
             for(var entry:p.getAsJsonArray("looks")){
                 var o=entry.getAsJsonObject();
                 keys(o,"key name variant color particle");
                 String k=key(o,"key"),variant=o.has("variant")?str(o,"variant"):"";
                 check(switch(entity){
+                    case "minecraft:fish"->Set.of("cod","salmon","tropical_fish","pufferfish").contains(variant);
+                    case "minecraft:chicken"->Set.of("warm","cold","temperate").contains(variant);
                     case "minecraft:cat"->CATS.contains(variant);
                     case "minecraft:fox"->Set.of("red","snow").contains(variant);
                     default->!o.has("variant");

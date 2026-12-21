@@ -14,15 +14,33 @@ import org.joml.Vector3f;
 
 /** Per-flight, packet-only sprite. The display never joins a level or takes part in collisions. */
 final class FlightDisplay implements MatchItems.Projection {
-    private final Display.ItemDisplay model;
+    private final Display model;
+    private final boolean fixed;
     private final Map<UUID,ServerPlayer> viewers=new HashMap<>();
     private final ClientboundRemoveEntitiesPacket remove;
 
-    FlightDisplay(Room room,Vec3 eye){this(room,eye,null);}
+    FlightDisplay(Room room,Vec3 eye){this(room,eye,(Item)null);}
+    FlightDisplay(Room room,Vec3 point,String kind,int height){
+        fixed=true;
+        var beam=Objects.requireNonNull(EntityType.BLOCK_DISPLAY.create(room.matchLevel,EntitySpawnReason.COMMAND));
+        model=beam;
+        var block=switch(kind){
+            case "guard" -> net.minecraft.world.level.block.Blocks.LIME_STAINED_GLASS;
+            case "impact" -> net.minecraft.world.level.block.Blocks.ORANGE_STAINED_GLASS;
+            default -> net.minecraft.world.level.block.Blocks.CYAN_STAINED_GLASS;
+        };
+        beam.setBlockState(block.defaultBlockState());
+        beam.setGlowingTag(true);
+        beam.setTransformation(new Transformation(new Vector3f(-.085f,0,-.085f),null,new Vector3f(.17f,height,.17f),null));
+        remove=new ClientboundRemoveEntitiesPacket(model.getId());
+        update(room,point,null);
+    }
     FlightDisplay(Room room,Vec3 eye,Item token){
-        model=Objects.requireNonNull(EntityType.ITEM_DISPLAY.create(room.matchLevel,EntitySpawnReason.COMMAND));
-        model.setItemStack(new ItemStack(token==null?Items.SNOWBALL:token));
-        model.setItemTransform(ItemDisplayContext.FIXED);
+        fixed=false;
+        var item=Objects.requireNonNull(EntityType.ITEM_DISPLAY.create(room.matchLevel,EntitySpawnReason.COMMAND));
+        model=item;
+        item.setItemStack(new ItemStack(token==null?Items.SNOWBALL:token));
+        item.setItemTransform(ItemDisplayContext.FIXED);
         model.setBillboardConstraints(Display.BillboardConstraints.CENTER);
         model.setTransformation(new Transformation(null,null,new Vector3f(.5f),null));
         model.setPosRotInterpolationDuration(1);
@@ -47,7 +65,7 @@ final class FlightDisplay implements MatchItems.Projection {
                 detach(id);
                 continue;
             }
-            if(viewers.put(id,p)==p)p.connection.send(motion);
+            if(viewers.put(id,p)==p){if(!fixed)p.connection.send(motion);}
             else{
                 if(spawn==null){
                     var packets=new ArrayList<Packet<? super ClientGamePacketListener>>();

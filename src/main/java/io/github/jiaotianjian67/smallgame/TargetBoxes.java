@@ -6,7 +6,7 @@ import net.minecraft.network.protocol.game.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Interaction;
-import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -26,7 +26,7 @@ final class TargetBoxes {
         var pick=targets.get(id);
         return pick!=null&&pick.viewers.contains(p)?id:null;
     }
-    void sync(Animal w,int percent,Collection<ServerPlayer> players,Set<ServerPlayer> tracking){
+    void sync(Mob w,int percent,Collection<ServerPlayer> players,Set<ServerPlayer> tracking){
         var pick=targets.computeIfAbsent(w.getUUID(),id->{
             var box=new Interaction(EntityType.INTERACTION,w.level());
             var size=(InteractionSize)(Object)box;

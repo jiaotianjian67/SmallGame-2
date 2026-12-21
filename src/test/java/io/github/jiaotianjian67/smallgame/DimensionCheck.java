@@ -69,7 +69,7 @@ public final class DimensionCheck {
         margins();
         assert Arenas.DEFAULT_CAPACITY==32;
         int mixedTicks=completion(1,true),fixedTicks=completion(1,false),heavyTicks=completion(32,true);
-        assert mixedTicks==100&&fixedTicks>mixedTicks&&heavyTicks>100&&heavyTicks<818;
+        assert mixedTicks<100&&fixedTicks>mixedTicks&&heavyTicks>100&&heavyTicks<818;
         System.out.println("32 jobs, synthetic ticks: mixed="+mixedTicks+" fixed="+fixedTicks+" heavy="+heavyTicks);
         var limits=new java.util.Properties();
         for(String value:new String[]{"","0","-1","65","3.5","bad"}){

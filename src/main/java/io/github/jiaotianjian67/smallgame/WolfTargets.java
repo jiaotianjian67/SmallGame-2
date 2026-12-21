@@ -16,7 +16,12 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.wolf.Wolf;
-import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.animal.fish.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.fox.Fox;
 import net.minecraft.core.component.DataComponents;
@@ -30,7 +35,7 @@ import static io.github.jiaotianjian67.smallgame.Api.Pos;
 final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureTools.Area {
     private static final class Marks {
         private EntityDataAccessor<Byte> flags;
-        private Animal animal;
+        private Mob animal;
         private int glow,color=-1,lastParticle=-10;
         private final Set<ServerPlayer> tracking=new HashSet<>();
         private final Map<ServerPlayer,Byte> marked=new HashMap<>();
@@ -48,6 +53,40 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         void clearMarks(){
             for(var player:List.copyOf(marked.keySet()))mark(player,false);
         }
+    }
+    private static Mob fish(ServerLevel level,String variant){
+        return switch(variant){
+            case "cod" -> new Cod(EntityType.COD,level){
+                @Override public boolean shouldBeSaved(){return false;}
+                @Override public boolean canUsePortal(boolean passengers){return false;}
+                @Override protected void handleAirSupply(ServerLevel world,int air){setAirSupply(getMaxAirSupply());}
+                @Override public void aiStep(){} // controlled motion only, no autonomous flop or sting
+                @Override public InteractionResult mobInteract(Player p,InteractionHand h){return InteractionResult.FAIL;}
+            };
+            case "salmon" -> new Salmon(EntityType.SALMON,level){
+                @Override public boolean shouldBeSaved(){return false;}
+                @Override public boolean canUsePortal(boolean passengers){return false;}
+                @Override protected void handleAirSupply(ServerLevel world,int air){setAirSupply(getMaxAirSupply());}
+                @Override public void aiStep(){} // controlled motion only, no autonomous flop or sting
+                @Override public InteractionResult mobInteract(Player p,InteractionHand h){return InteractionResult.FAIL;}
+            };
+            case "tropical_fish" -> new TropicalFish(EntityType.TROPICAL_FISH,level){
+                @Override public boolean shouldBeSaved(){return false;}
+                @Override public boolean canUsePortal(boolean passengers){return false;}
+                @Override protected void handleAirSupply(ServerLevel world,int air){setAirSupply(getMaxAirSupply());}
+                @Override public void aiStep(){} // controlled motion only, no autonomous flop or sting
+                @Override public InteractionResult mobInteract(Player p,InteractionHand h){return InteractionResult.FAIL;}
+            };
+            case "pufferfish" -> new Pufferfish(EntityType.PUFFERFISH,level){
+                @Override public boolean shouldBeSaved(){return false;}
+                @Override public boolean canUsePortal(boolean passengers){return false;}
+                @Override protected void handleAirSupply(ServerLevel world,int air){setAirSupply(getMaxAirSupply());}
+                @Override public void aiStep(){} // controlled motion only, no autonomous flop or sting
+                @Override public InteractionResult mobInteract(Player p,InteractionHand h){return InteractionResult.FAIL;}
+                @Override public void playerTouch(Player p){}
+            };
+            default -> throw new IllegalArgumentException("未知鱼种");
+        };
     }
     private static final class TemporaryWolf extends Wolf {
         private final Marks marks;
@@ -235,7 +274,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         var eye=p.getEyePosition();
         for(var entry:owned.entrySet()){
             var o=entry.getValue();
-            if(o.until<=now || !o.entity.isAlive() || o.entity.level()!=level || !layout.roads.contains(local(o.entity)))continue;
+            if(o.until<=now || !o.entity.isAlive() || o.entity.level()!=level || !validRoad(o.entity))continue;
             var center=o.entity.getBoundingBox().getCenter();
             double distance=p.position().distanceTo(o.entity.position());
             if(distance>3 || level.clip(new ClipContext(eye,center,ClipContext.Block.COLLIDER,
@@ -332,6 +371,12 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     void moveTargets(Collection<ServerPlayer> players){
         thread();
         syncSpeed();
+        for(var target:owned.values())if(target.entity instanceof Chicken||target.entity instanceof AbstractFish){
+            var marks=target.marks;
+            marks.tracking.clear();
+            marks.tracking.addAll(net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(target.entity));
+            marks.marked.keySet().retainAll(marks.tracking);
+        }
         highlights();
         particles();
         frozen.entrySet().removeIf(e->e.getValue()<=now || !owned.containsKey(e.getKey()));
@@ -371,16 +416,22 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         boolean airborne;
         int start;
         Vec3 origin,travel;
+        double rise;
         Flight(long seed){pace=new TargetRules.Pace(seed);jumps=new Random(seed);}
     }
-    private record Owned(Animal entity,Marks marks,int until,double speed,TargetRules.Walk path,Flight flight) {}
+    private record Owned(Mob entity,Marks marks,int until,double speed,TargetRules.Walk path,Flight flight) {}
     private boolean jump(Owned o,Vec3 travel){
         var w=o.entity;
         var box=w.getBoundingBox();
         // Check the full swept volume, including clearance for scaled targets.
         if(!level.noCollision(w,box.expandTowards(travel).expandTowards(0,.6,0))
             ||level.noCollision(w,box.move(travel).move(0,-.05,0)))return false;
+        return startJump(o,travel,0);
+    }
+    private boolean startJump(Owned o,Vec3 travel,double rise){
+        var w=o.entity;
         var f=o.flight;
+        f.rise=rise;
         f.airborne=true;
         f.start=now;
         f.origin=w.position();
@@ -393,11 +444,12 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         var w=o.entity;
         var f=o.flight;
         int age=Math.min(6,now-f.start+1);
-        Vec3 next=f.origin.add(f.travel.scale(age/6.0)).add(0,TargetRules.Pace.height(age),0);
+        Vec3 next=f.origin.add(f.travel.scale(TargetRules.Pace.progress(age,f.rise)))
+            .add(0,TargetRules.Pace.elevation(age,f.rise),0);
         Vec3 delta=next.subtract(w.position());
         if(held||delta.horizontalDistanceSqr()>.42*.42+1e-9||!level.noCollision(w,w.getBoundingBox().expandTowards(delta))){
             age=6;
-            delta=new Vec3(0,f.origin.y-w.getY(),0);
+            delta=new Vec3(0,Math.min(f.origin.y,f.origin.y+f.rise)-w.getY(),0);
         }
         w.setDeltaMovement(Vec3.ZERO);
         w.move(net.minecraft.world.entity.MoverType.SELF,delta);
@@ -430,9 +482,15 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
     private void thread() {
         if(!level.getServer().isSameThread()) throw new IllegalStateException("仅服务器线程");
     }
-    private Pos local(Animal w) {
+    private boolean terrain(){return match!=null&&match.settings.terrainWalk();}
+    private boolean validRoad(Mob w){
+        if(!terrain())return layout.roads.contains(local(w));
+        double y=w.getY()-base.getY()-1;
+        return y>=-.01&&y<=1.61&&layout.terrain.contains(local(w));
+    }
+    private Pos local(Mob w) {
         BlockPos p=w.blockPosition().subtract(base);
-        return new Pos(p.getX(),p.getY()-1,p.getZ());
+        return new Pos(p.getX(),terrain()?0:p.getY()-1,p.getZ());
     }
     public void begin(int now) {
         thread();
@@ -440,8 +498,8 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         tick=now;
         spawned=0;
         owned.values().removeIf(o->{
-            Animal w=o.entity;
-            if(o.until>now && w.isAlive() && w.level()==level && layout.roads.contains(local(w))) return false;
+            Mob w=o.entity;
+            if(o.until>now && w.isAlive() && w.level()==level && validRoad(w)) return false;
             o.marks.clearMarks();
             w.discard();
             return true;
@@ -461,7 +519,21 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         if(!level.hasChunkAt(p) || !level.getBlockState(p.below()).isCollisionShapeFullBlock(level,p.below())) return null;
         var marks=new Marks();
         var look=request.look();
-        Animal w=switch(look==null?"minecraft:wolf":look.entity()){
+        Mob w=switch(look==null?"minecraft:wolf":look.entity()){
+            case "minecraft:fish"->fish(level,look.variant());
+            case "minecraft:chicken"->{
+                var chicken=new Chicken(EntityType.CHICKEN,level){
+                    @Override public boolean shouldBeSaved(){return false;}
+                    @Override public boolean canUsePortal(boolean passengers){return false;}
+                    @Override public void aiStep(){eggTime=Integer.MAX_VALUE;super.aiStep();}
+                    @Override public boolean isFood(net.minecraft.world.item.ItemStack item){return false;}
+                    @Override public boolean canMate(net.minecraft.world.entity.animal.Animal other){return false;}
+                    @Override public InteractionResult mobInteract(Player p,InteractionHand h){return InteractionResult.FAIL;}
+                };
+                var key=ResourceKey.create(Registries.CHICKEN_VARIANT,Identifier.parse("minecraft:"+look.variant()));
+                chicken.setVariant(level.registryAccess().lookupOrThrow(Registries.CHICKEN_VARIANT).getOrThrow(key));
+                yield chicken;
+            }
             case "minecraft:cat"->{
                 var cat=new TemporaryCat(level,marks);
                 var key=ResourceKey.create(Registries.CAT_VARIANT,Identifier.parse("minecraft:"+look.variant()));
@@ -481,7 +553,10 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         w.setCanPickUpLoot(false);
         w.setNoAi(true);
         w.setInvulnerable(true);
-        w.setBaby(baby);
+        if(w instanceof Chicken||w instanceof AbstractFish){
+            marks.flags=io.github.jiaotianjian67.smallgame.mixin.EntityFlags.smallgameFlags();
+            marks.glow=64;
+        }else w.setBaby(baby);
         if(request.entityScale()!=1)w.getAttribute(Attributes.SCALE).setBaseValue(request.entityScale());
         var title=Component.literal(name);
         if(look!=null&&look.color()>=0)title.withColor(look.color());
@@ -499,11 +574,27 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         }
         if(!level.addFreshEntity(w)) return null;
         owned.put(w.getUUID(),new Owned(w,marks,expiry,0.16*request.speedPercent()/100.0,new TargetRules.Walk(w.getUUID().getLeastSignificantBits()),
-            request.agile()||match!=null&&match.settings.wander()?new Flight(w.getUUID().getMostSignificantBits()):null));
+            w instanceof AbstractFish||request.agile()||match!=null&&match.settings.wander()?new Flight(w.getUUID().getMostSignificantBits()):null));
         spawned++;
         return w.getUUID();
     }
     // CaptureRound has already accepted this tick's requests. Only survivors move.
+    private boolean climb(Owned o,Vec3 travel){
+        var mob=o.entity;
+        var box=mob.getBoundingBox();
+        var end=box.move(travel);
+        double top=Double.NEGATIVE_INFINITY;
+        var probe=new net.minecraft.world.phys.AABB(end.minX+.001,end.minY-1.01,end.minZ+.001,end.maxX-.001,end.minY+1.01,end.maxZ-.001);
+        for(var shape:level.getBlockCollisions(mob,probe))
+            top=Math.max(top,shape.max(net.minecraft.core.Direction.Axis.Y));
+        double rise=top-end.minY;
+        if(!Double.isFinite(rise)||Math.abs(rise)>1.00001||Math.abs(rise)<.001||top<base.getY()+1||top>base.getY()+2)return false;
+        double high=Math.max(0,rise)+.11;
+        if(!level.noCollision(mob,box.expandTowards(0,high,0))
+            ||!level.noCollision(mob,box.move(0,high,0).expandTowards(travel))
+            ||!level.noCollision(mob,end.move(0,rise,0).expandTowards(0,high-rise,0)))return false;
+        return startJump(o,travel,rise);
+    }
     private void walk(Owned o,Set<Pos> busy,List<Pos> threats){
         var w=o.entity;
         var path=o.path;
@@ -527,13 +618,15 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         boolean evade=false;
         if(lure!=null){path.boost=0;if(here.equals(lure))return;}
         else evade=path.dodge(now,aimed);
+        if(terrain()&&near&&lure==null&&now>=path.until-10&&routes>0)path.goal=null;
         if(evade&&o.flight!=null)path.goal=null;
         if(path.goal==null||now>=path.until||lure!=null){
             if(match.settings.wander()&&routes==0){
                 if(path.goal==null)return;
             }else{
                 routes--;
-                path.choose(w.getBbWidth()>1?layout.wide:layout.roads,here,busy,threats,lure,match.settings.wander());
+                var roads=terrain()?(w.getBbWidth()>1?layout.wideTerrain:layout.terrain):(w.getBbWidth()>1?layout.wide:layout.roads);
+                path.choose(roads,here,busy,threats,lure,match.settings.wander());
             }
             path.until=now+18;
         }
@@ -548,12 +641,15 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         var delta=new Vec3(dx*step/length,0,dz*step/length);
         var box=w.getBoundingBox().move(delta);
         if(!level.noCollision(w,box)||level.noCollision(w,box.move(0,-.05,0))){
+            if(terrain()&&o.flight!=null&&climb(o,delta.scale(Math.min(1.2,length)/step))){
+                busy.add(goal);return;
+            }
             path.blocked=goal;path.goal=null;return;
         }
         float yaw=(float)Math.toDegrees(Math.atan2(-dx,dz));
         w.setYRot(net.minecraft.util.Mth.approachDegrees(w.getYRot(),yaw,40));
         w.setYHeadRot(w.getYRot());w.setYBodyRot(w.getYRot());
-        boolean hop=match.settings.wander()&&o.flight!=null&&lure==null&&o.flight.hop(now);
+        boolean hop=o.flight!=null&&lure==null&&(w instanceof AbstractFish?(now+w.getId())%12==0:match.settings.wander()&&o.flight.hop(now));
         if((evade||hop)&&o.flight!=null&&jump(o,delta.scale(Math.min(6,length/step)))){
             busy.add(goal);
             return;

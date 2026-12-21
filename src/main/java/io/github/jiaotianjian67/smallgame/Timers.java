@@ -171,7 +171,7 @@ final class Timers {
         boolean changed=!r.match.equals(bar.match)||end!=bar.end||preparing!=bar.preparing;
         if(changed){
             bar.match=r.match;bar.end=end;bar.preparing=preparing;
-            bar.span=preparing&&r.opening==null?Arenas.PREPARE:end-now;
+            bar.span=preparing&&r.opening==null&&!r.skyWait?Arenas.PREPARE:end-now;
         }
         long seconds=seconds(now,r.start,end);
         if(changed||seconds!=bar.seconds){

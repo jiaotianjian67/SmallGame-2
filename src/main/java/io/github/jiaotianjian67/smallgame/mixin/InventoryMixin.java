@@ -39,8 +39,8 @@ abstract class InventoryMixin {
     }
 
     @Inject(method="handleMovePlayer",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
-    private void smallgame$scene(CallbackInfo ci){
-        if(SmallGame.watching(player,true))ci.cancel();
+    private void smallgame$scene(ServerboundMovePlayerPacket packet,CallbackInfo ci){
+        if(SmallGame.watching(player,true)||SmallGame.outsideCamera(player,packet))ci.cancel();
     }
 
     @Inject(method="handleTeleportToEntityPacket",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)

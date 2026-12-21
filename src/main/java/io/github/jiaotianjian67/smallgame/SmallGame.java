@@ -136,11 +136,18 @@ public final class SmallGame implements ModInitializer {
         Room room=live==null?null:live.seats.get(player.getUUID());
         return room!=null&&room.opening!=null&&room.opening.hovering();
     }
+    public static boolean outsideCamera(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet){
+        Room r=live==null?null:live.seats.get(p.getUUID());
+        if(r==null||r.search==null||!r.search.flying(p.getUUID()))return false;
+        if(r.search.inside(packet.getX(p.getX()),packet.getY(p.getY()),packet.getZ(p.getZ())))return false;
+        r.search.cameras.get(r.search.match.index(p.getUUID())).flying=false;
+        return true;
+    }
     public static boolean watching(ServerPlayer p,boolean lockedOnly){
         if(live==null)return false;
         Room r=live.seats.get(p.getUUID());
         if(r==null)return false;
-        if(r.search!=null&&r.search.locked(p.getUUID()))return true;
+        if(r.search!=null&&(r.search.locked(p.getUUID())||!lockedOnly&&r.search.flying(p.getUUID())))return true;
         if(r.opening!=null)return true;
         var view=r.spectators.get(p.getUUID());
         return view!=null&&(!lockedOnly||view.locked());
@@ -214,6 +221,8 @@ public final class SmallGame implements ModInitializer {
     public static boolean capture(ServerPlayer player,int entityId,boolean attack,boolean mainHand){
         if(live==null)return false;
         Room r=live.seats.get(player.getUUID());
+        if(!attack&&mainHand&&r!=null&&r.roleRuntime!=null&&r.roleRuntime.market!=null
+            &&r.roleRuntime.market.open(player,entityId))return true;
         if(r==null || r.wolves==null)return false;
         UUID target=r.wolves.resolve(player,entityId);
         if(target==null || !r.wolves.present(target))return false;
@@ -277,6 +286,9 @@ public final class SmallGame implements ModInitializer {
     public static void dig(ServerPlayer p,BlockPos pos,int sequence,boolean start){
         if(live!=null)live.dig(p,pos,sequence,start);
     }
+    public static boolean staticChunk(ServerLevel level,int x,int z){
+        return live!=null&&live.arenas.staticChunk(level,x,z);
+    }
     public static boolean protectedSnow(ServerLevel level,BlockPos pos){
         return live!=null && live.arenas.protectedSnow(level,pos);
     }
@@ -296,6 +308,7 @@ final class Platform {
     long now;
     Map<String,Pack> catalog=Map.of();
     final Map<String,Room> rooms=new HashMap<>();
+    private final Map<String,String> previousFootprints=new HashMap<>();
     private final Map<String,String> previousMaps=new HashMap<>();
     final Set<String> blocked=new HashSet<>();
     final Map<UUID,Session> sessions=new HashMap<>();
@@ -590,6 +603,7 @@ final class Platform {
     private void publish(){
         gates.clear();
         catalog=packs.all();
+        arenas.catalog(catalog.values());
         String info=arenas.bind(catalog.keySet());
         directoryStatus=info;
         SmallGame.LOG.info("SmallGame catalog {} · {}",catalog.keySet(),info);
@@ -1343,6 +1357,7 @@ final class Platform {
         if(r.rolePlan!=null&&r.game==null&&p!=null)p.sendOverlayMessage(Component.empty());
         if(r.roleRuntime!=null&&p!=null)r.roleRuntime.detach(p);
         if(r.search!=null&&p!=null)r.search.detach(p);
+        if(r.game!=null&&r.game.pickups!=null)r.game.pickups.detach(id);
         if(r.guests.contains(id)&&r.projection!=null)r.projection.detach(id);
         if(r.supplies!=null&&!r.guests.contains(id))r.supplies.leave(id);
         if(r.opening!=null)r.opening.detach(p);
@@ -1440,11 +1455,12 @@ final class Platform {
             if(r!=null && r.wolves!=null)r.wolves.reset(p);
             if(r!=null&&r.roleRuntime!=null)r.roleRuntime.disconnect(p);
             if(r!=null&&r.supplies!=null){r.supplies.disconnect(p);}
+            var anchor=r!=null&&r.search!=null?r.search.anchor(id):null;
             if(r!=null&&r.search!=null)r.search.detach(p);
             if(r!=null&&r.projection!=null)r.projection.disconnect(id);
             if(r!=null){r.items.remove(id);r.offlineItems(id);}
             if(r!=null&&r.returnAt==0&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id)||r.roleRuntime!=null)){
-                if(r.game!=null)r.suspended.put(id,arenas.foot(p,r.pack.id(),r.slot));
+                if(r.game!=null)r.suspended.put(id,anchor!=null?anchor:arenas.foot(p,r.pack.id(),r.slot));
                 r.offline.put(id,now+20L*r.pack.grace());r.ready.remove(id);r.countdown=0;r.ballot=null;r.votingMaps=null;
                 if(r.game==null){announce(r,r.members.get(id)+" 已掉线，准备已取消");update(r);}
             }else if(r!=null)remove(r,id,null);
@@ -1551,7 +1567,7 @@ final class Platform {
                 long age=now-r.probabilitySince.computeIfAbsent(id,k->now);
                 if(age<=20||age%20==0)p.sendOverlayMessage(Component.literal(roleHistory.estimate(r,id,(int)Math.min(age,20))));
             }
-            if(r.countdown!=0&&!clearing.contains(r.key)){
+            if(r.countdown!=0&&!clearing.contains(r.key)&&!blocked.contains(r.key)){
                 if(r.rolePlan!=null){
                     var before=r.ballot;
                     try{
@@ -1567,6 +1583,7 @@ final class Platform {
                     }
                     announce(r,"本局地图 · "+r.copy.entry().card().title());
                 }
+                r.previousFootprint=previousFootprints.get(r.key);
                 r.begin(now,arenas.scenes.rules,social::roster);
                 r.building=true;
                 r.countdown=now+(r.rolePlan==null?r.prepareTicks:r.rolePlan.clock().prepare());
@@ -1588,11 +1605,15 @@ final class Platform {
             }else if(now%10==0)update(r);
             return;
         }
-        if(r.opening!=null){
-            if(r.opening.complete(r,now)){
+        if(r.opening!=null||r.skyWait){
+            if(r.skyWait?now>=r.countdown:r.opening.complete(r,now)){
                 var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
                 if(r.copy!=null)previousMaps.put(r.key,r.copy.entry().card().id());
-                r.opening.release();
+                if(r.game.cover()!=null)previousFootprints.put(r.key,r.game.board().footprint());
+                if(r.skyWait){
+                    arenas.start(r.pack.id(),r.slot,r.game.board(),players);
+                    r.skyWait=false;
+                }else r.opening.release();
                 r.opening=null;
                 r.countdown=0;
                 r.game.rebase(now);r.start=now;r.building=false;
@@ -1640,7 +1661,8 @@ final class Platform {
         for(UUID id:r.members.keySet()){
             if(!r.game.alive(id)||r.offline.containsKey(id))continue;
             var p=player(id);
-            if(p!=null)feet.put(id,arenas.foot(p,r.pack.id(),r.slot));
+            var anchor=r.search==null?null:r.search.anchor(id);
+            if(p!=null)feet.put(id,anchor!=null?anchor:arenas.foot(p,r.pack.id(),r.slot));
         }
         for(UUID id:feet.keySet())r.playTicks.merge(id,1L,Long::sum);
         if(r.wolves!=null)advanceTargets(r);
@@ -1678,6 +1700,12 @@ final class Platform {
         }
         if(!r.game.done() && r.game.cover()!=null && r.game.cover().segmented()){
             var surface=r.game.cover();
+            if(surface.collapse!=null){
+                var collapse=surface.collapse;
+                var message=collapse.advance(now-r.start);
+                if(!message.isEmpty())announce(r,message,true);
+                harvestWrites+=collapse.drain(surface,Math.min(224,Arenas.WRITE_LIMIT-harvestWrites),cell->arenas.collapse(r,cell),cell->arenas.restoreCenter(r,cell));
+            }
             if(surface.hasIce()){
                 var onIce=new HashSet<Pos>();
                 for(var entry:feet.entrySet())if(r.game.alive(entry.getKey())){
@@ -1815,7 +1843,7 @@ final class Platform {
     private void advanceTerrain(Room r,int budget){
         try{
             if(r.finished){
-                if(arenas.clearStep(r.pack.id(),r.slot,budget))clearing.remove(r.key);
+                if(r.restoreLayout?arenas.resetStep(r.pack.id(),r.slot,budget):arenas.clearStep(r.pack.id(),r.slot,budget))clearing.remove(r.key);
                 else terrain.addLast(r);
                 return;
             }
@@ -1823,30 +1851,22 @@ final class Platform {
                 r.sceneReady=true;
                 SmallGame.LOG.info("SceneReady {} tick={}",r.key,now);
             }
-            if(!r.sceneReady&&r.copy!=null&&r.copy.large()&&now%40==0){
-                String progress=arenas.copyProgress(r.pack.id(),r.slot);
-                for(var id:r.members.keySet()){
-                    var player=player(id);
-                    if(player!=null)player.sendOverlayMessage(Component.literal(progress));
-                }
-            }
-            if(!r.sceneReady||now<r.countdown){
+            if(!r.sceneReady||r.copy==null&&now<r.countdown){
                 terrain.addLast(r);return;
             }
             var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
-            arenas.start(r.pack.id(),r.slot,r.game.board(),players);
+            if(r.copy!=null)arenas.stage(r.pack.id(),r.slot,players);
             var origin=arenas.origin(r.pack.id(),r.slot);
             r.shiftX=origin.getX()-512*r.slot;
             r.shiftZ=origin.getZ();
             r.matchLevel=players.getFirst().level();
-            r.countdown=now+OpeningCamera.ORBIT+OpeningCamera.HOLD;
-            r.opening=new OpeningCamera(r,players,now);
-            r.opening.attach();
-            if(r.copy!=null&&r.copy.large()){
+            r.skyWait=true;
+            r.countdown=now+(r.copy==null?0:Prebuilt.WAIT_TICKS);
+            if(r.copy!=null){
                 var card=r.copy.entry().card();
-                for(var p:players)RoleRuntime.title(p,r.rolePlan.pursuit().title(card),r.modeLabel());
+                for(var p:players)RoleRuntime.title(p,r.rolePlan.pursuit().title(card),"地图上方准备 · 5 秒后进入出生点");
             }
-            SmallGame.LOG.info("Preview {} {} tick={} startAt={}",r.key,r.match,now,r.countdown);
+            SmallGame.LOG.info("SkyWait {} tick={} startAt={}",r.key,now,r.countdown);
         }catch(Exception e){
             if(r.finished){blocked.add(r.key);SmallGame.LOG.error("Quarantine "+r.key,e);}
             else{
@@ -1854,6 +1874,14 @@ final class Platform {
                     announce(r,"场地预检失败 "+e.getMessage());
                     SmallGame.LOG.warn("Build rejected {} {}",r.key,e.getMessage());
                 }else SmallGame.LOG.error("Build aborted "+r.key,e);
+                if(r.copy!=null&&r.building&&r.opening==null&&r.matchLevel==null
+                        &&arenas.stillWaiting(r.pack.id(),r.slot,r.members.keySet())){
+                    var cleanup=r.cancelMapBuild();
+                    clearing.add(r.key);
+                    terrain.addLast(cleanup);
+                    announce(r,"地图加载失败，已保留席位。清场后可重新准备。",true);
+                    return;
+                }
                 finish(r,false);
             }
         }
@@ -1899,6 +1927,7 @@ final class Platform {
             for(UUID id:next.members.keySet())open(player(id),"hud");
         }
         if(r.game!=null){
+            r.restoreLayout=success&&!stopped&&r.copy==null;
             terrain.remove(r);clearing.add(r.key);terrain.addLast(r);
         }
     }
@@ -1914,6 +1943,7 @@ final class Platform {
             try{arenas.restore(p);display(p);}catch(RuntimeException ex){SmallGame.LOG.error("Hall restore",ex);}
             Wire.disconnect(p);
         }
+        try{arenas.releaseParked();}catch(RuntimeException ex){SmallGame.LOG.error("保留场地恢复记录",ex);}
         arenas.scenes.stop();
         gates.clear();
         arenas.hub.stop();

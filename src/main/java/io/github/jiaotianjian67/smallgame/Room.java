@@ -100,7 +100,7 @@ final class Room {
     OpeningCamera opening;
     long countdown,start,returnAt;
     final Set<UUID> queuedReady=new HashSet<>();
-    boolean sceneReady;
+    boolean sceneReady,skyWait,restoreLayout;
     Game game;
     String lockedWinnerName;
     SearchDisplay search;
@@ -419,7 +419,8 @@ final class Room {
         if(current==null)return "已停用";
         if(!current.hash().equals(pack.hash()))return "旧版房间";
         if(opening!=null)return opening.hovering()?"等待释放":"地图预览中";
-        if(building)return "建场中";
+        if(skyWait)return "地图上方准备中";
+        if(building)return "赛前准备中";
         if(game!=null)return "比赛中";
         if(members.size()>=maximum())return "已满";
         return "";
@@ -449,6 +450,7 @@ final class Room {
         members.remove(id);queuedReady.remove(id);replay.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
     }
+    String previousFootprint;
     void begin(long now){begin(now,null);}
     void begin(long now,SceneRules rules){begin(now,rules,List::of);}
     void begin(long now,SceneRules rules,java.util.function.Function<UUID,List<UUID>> parties){
@@ -456,12 +458,23 @@ final class Room {
         if(countdown==0||game!=null)throw new IllegalStateException("开局条件变化");
         if(rolePlan!=null&&copy==null)throw new IllegalStateException("未锁定地图副本");
         start=now;game=rolePlan!=null?new Game(this,now):new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile,
-            (i,p)->rules==null?p:rules.spawn(pack.id(),slot,i,p));
+            (i,p)->rules==null?p:rules.spawn(pack.id(),slot,i,p),previousFootprint);
         if(teamCount>0){
             teams=new TeamRound(members.keySet(),teamCount,parties,match.getMostSignificantBits());
             game.teams=teams;
         }
         if(hasLoadout())for(UUID id:members.keySet())belts.put(id,new Loadout.Belt(selected.loadout()));
+    }
+    // Only before the first teleport. A separate job drains the partial field.
+    Room cancelMapBuild(){
+        if(copy==null||!building||opening!=null||matchLevel!=null||finished||game==null)
+            throw new IllegalStateException("不在副本建场阶段");
+        Room cleanup=new Room(pack,slot);
+        cleanup.copy=copy;
+        cleanup.finished=true;
+        building=false;sceneReady=false;game=null;start=0;countdown=0;
+        ready.clear();ballot=null;votingMaps=null;copy=null;weights=Map.of();
+        return cleanup;
     }
     boolean finish(){
         if(finished)return false;

@@ -19,6 +19,38 @@ public final class MapRoomCheck {
     }
     public static void main(String[] args)throws Exception{
         SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
+        assert (Arenas.COPY_FLAGS & net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE)!=0;
+        assert (Arenas.COPY_FLAGS & net.minecraft.world.level.block.Block.UPDATE_CLIENTS)!=0;
+        var stripe=new SceneBlocks.Builder(16);
+        stripe.add(0,0,0,stripe.id(Blocks.BLACK_WOOL.defaultBlockState()));
+        stripe.add(1,0,0,stripe.id(Blocks.YELLOW_WOOL.defaultBlockState()));
+        stripe.add(2,0,0,stripe.id(Blocks.YELLOW_WOOL.defaultBlockState()));
+        stripe.add(0,2,0,stripe.id(Blocks.STONE.defaultBlockState()));
+        stripe.add(1,4,0,stripe.id(Blocks.BARRIER.defaultBlockState()));
+        var closed=MapLibrary.closeStripes(stripe.build());
+        var deck=Prebuilt.withDeck(closed);
+        var seatsOnDeck=new HashSet<BlockPos>();
+        for(int i=0;i<24;i++){
+            var floor=Prebuilt.seat(i).above(Prebuilt.deckY(closed));
+            assert seatsOnDeck.add(floor)&&deck.get(floor).is(Blocks.BARRIER);
+            assert !deck.containsKey(floor.above())&&!deck.containsKey(floor.above(2));
+        }
+        assert deck.size()==closed.size()+393;
+        assert closed.get(BlockPos.ZERO.above()).is(Blocks.BARRIER);
+        assert closed.get(BlockPos.ZERO.above(2)).is(Blocks.STONE)&&closed.get(BlockPos.ZERO.above(3))==null;
+        assert closed.get(new BlockPos(1,3,0)).is(Blocks.BARRIER)&&closed.get(new BlockPos(2,1,0))==null;
+        var regions=new HashSet<String>();
+        for(int plot=1;plot<=32;plot++)for(int slot=1;slot<=4;slot++){
+            var origin=Prebuilt.center(plot,slot);
+            for(int x=-1;x<=0;x++)for(int z=-1;z<=0;z++)
+                assert regions.add(Prebuilt.region((origin.getX()>>9)+x,(origin.getZ()>>9)+z));
+        }
+        for(String name:SearchRound.EXTRA){
+            var s=new SearchRound.Shape(name,"");
+            var state=SearchDisplay.block(s);
+            assert !state.isAir();
+            assert !SearchDisplay.usesItem(s)||state.getBlock().asItem()!=net.minecraft.world.item.Items.AIR;
+        }
         var water=new Cell(Blocks.WATER.defaultBlockState());
         var shallow=new Cell(water.state.setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,7));
         assert MapWater.touches(water,new AABB(.2,.8,.2,.8,2,.8));
@@ -146,6 +178,16 @@ public final class MapRoomCheck {
                 assert room.poll(new MapLibrary.Catalog(Map.of(),Map.of()),null,203);
                 assert room.copy==a;
                 room.begin(203);
+                room.building=true;
+                var seats=Map.copyOf(room.members);
+                var cleanup=room.cancelMapBuild();
+                assert cleanup.finished&&cleanup.key.equals(room.key)&&cleanup.copy==a;
+                assert room.members.equals(seats)&&room.ready.isEmpty()&&!room.finished&&!room.building;
+                assert room.game==null&&room.ballot==null&&room.copy==null&&room.countdown==0;
+                for(var id:room.members.keySet())room.ready(id,true,204);
+                assert !room.poll(maps,null,204)&&room.ballot.cast(host,"a",205);
+                assert room.poll(maps,null,404);
+                room.begin(404);
                 room.shiftZ=72;
                 assert room.mapOrigin().equals(Arenas.center(room.slot).offset(0,0,72));
                 var game=room.game;

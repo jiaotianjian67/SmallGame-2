@@ -8,6 +8,7 @@ final class EnclosedLayout {
     record Rect(int x0,int z0,int x1,int z1,int height) {}
     final Set<Pos> roads;
     final Set<Pos> wide;
+    final Set<Pos> terrain,wideTerrain;
     final List<Pos> blocks;
     final List<Pos> spawns;
 
@@ -23,6 +24,7 @@ final class EnclosedLayout {
             throw new IllegalArgumentException("arena.enclosure 半径 3–"+limit+"，墙高 2–6，障碍 1–"+maxRects);
         var occupied=new LinkedHashSet<Pos>();
         var open=new HashSet<Pos>();
+        var low=new HashSet<Pos>();
         edge=radius+1;
         for(int x=-edge;x<=edge;x++) for(int z=-edge;z<=edge;z++) {
             occupied.add(new Pos(x,0,z));
@@ -32,9 +34,10 @@ final class EnclosedLayout {
         }
         for (Rect r:obstacles) {
             if(r.x0 < -radius || r.z0 < -radius || r.x1>radius || r.z1>radius
-                    || r.x0>r.x1 || r.z0>r.z1 || r.height<2 || r.height>6)
+                    || r.x0>r.x1 || r.z0>r.z1 || r.height<1 || r.height>6)
                 throw new IllegalArgumentException("arena.enclosure 障碍越界或高度无效");
             for(int x=r.x0;x<=r.x1;x++) for(int z=r.z0;z<=r.z1;z++) {
+                if(r.height==1)low.add(new Pos(x,0,z));
                 if(!open.remove(new Pos(x,0,z))) throw new IllegalArgumentException("arena.enclosure 障碍重叠");
                 for(int y=1;y<=r.height;y++) occupied.add(new Pos(x,y,z));
             }
@@ -64,6 +67,10 @@ final class EnclosedLayout {
                 || !open.containsAll(starts)) throw new IllegalArgumentException("arena.enclosure 出生点无效");
         roads=Set.copyOf(open);
         wide=Set.copyOf(centers);
+        open.addAll(low);
+        terrain=Set.copyOf(open);
+        wideTerrain=low.isEmpty()?wide:open.stream().filter(p->open.containsAll(square(p)))
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
         blocks=List.copyOf(occupied);
         spawns=List.copyOf(starts);
     }

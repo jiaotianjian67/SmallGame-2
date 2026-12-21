@@ -49,3 +49,17 @@ rc.39 用 Python、tiktoken 0.14.0、Node、rg 运行 `python scripts/Measure.py
 | 全部九次 | 11604 | 6207 | 46.51% |
 
 只计这组工具返回文本，不代表整个会话、账单或未来固定节省率。rc.39 已离线复验，首次新版本落盘、在线换核和新场景驱动仍待实际验证。
+
+## 大型投影的离线预建
+
+使用 Java 25，在项目根目录运行 `gradlew.bat classes paths` 取得当前编译结果和依赖。以下 PowerShell 示例从独立素材目录读取原有 maps、templates，输出目录必须尚不存在。不得直接向运行世界生成。原件、区域和预建包只做本地交付。
+
+```powershell
+$cp = (Get-Content .local/server.cp -Raw).Trim()
+New-Item -ItemType Directory -Force .local/plot-tools | Out-Null
+javac -proc:none -encoding UTF-8 -cp "$cp" -d .local/plot-tools scripts/PrebuildMaps.java scripts/CheckPrebuilt.java
+java -Xmx2G -cp ".local/plot-tools;$cp" io.github.jiaotianjian67.smallgame.PrebuildMaps .local/input/world/smallgame .local/plot-out example 11 1:map_a 2:map_b
+java -Xmx2G -cp ".local/plot-tools;$cp" io.github.jiaotianjian67.smallgame.CheckPrebuilt .local/input/world/smallgame .local/plot-out example 11
+```
+
+把 example、11 换为游戏 ID 和 world/smallgame-arenas.properties 中该游戏已绑定的序号。编号与地图 ID 按 `plot:map_id` 传入，新增只分配空闲编号。每图输出 4 间房共 16 个 mca 与一个索引。检查逐区块重读所有非空气格，需每图出现 verified x4。停服备份并核实 region、entities、poi 均无重名或占用后，才把输出按 world 相对路径新增到原存档，同时保留点表、水面与投影。跨服不得强改原有维度绑定。

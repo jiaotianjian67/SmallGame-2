@@ -48,6 +48,18 @@ public final class SearchCheck {
         assert r.stats(a).found()==1&&r.stats(a).misses()==2;
     }
     public static void main(String[] args){
+        assert EXTRA.size()==24;
+        for(String shape:EXTRA)new Shape(shape,"");
+        for(int i=0;i<16;i++){
+            var c=new SearchCamera(i%2==0);
+            if(!c.armed)for(int t=0;t<110;t++)assert !c.update(true)&&c.flying;
+            assert !c.update(false)&&c.flying;
+            for(int t=1;t<=99;t++)assert !c.update(true)&&!c.flying;
+            assert !c.update(false);
+            for(int t=1;t<=100;t++)assert c.update(true)==(t==100);
+        }
+        assert SearchCamera.inside(-16,1,16,16)&&!SearchCamera.inside(17,1,0,16);
+        assert !SearchCamera.inside(0,13,0,16)&&!SearchCamera.inside(Double.NaN,1,1,16);
         scored(false);scored(true);
         var directions=new HashSet<String>();
         for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)directions.add(bearing(x,z));

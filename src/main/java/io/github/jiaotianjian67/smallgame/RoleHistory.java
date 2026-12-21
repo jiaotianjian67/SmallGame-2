@@ -63,7 +63,7 @@ final class RoleHistory implements AutoCloseable {
         Map<UUID,RoleRound.Weight> weights;
         try{weights=seats(room.pack.id(),room.members.keySet());}
         catch(IllegalStateException damaged){return "身份历史不可用，请管理员检查";}
-        var count=room.rolePlan.modes().get(room.selectedMode().id());
+        var count=room.rolePlan.counts(room.selectedMode().id(),Math.max(room.minimum(),weights.size()));
         return odds(weights,id,count,Math.max(0,room.minimum()-weights.size())).display(last.get(room.pack.id()).get(id),elapsed);
     }
     private static Odds odds(Map<UUID,RoleRound.Weight> weights,UUID id,RolePlan.Counts count,int missing){

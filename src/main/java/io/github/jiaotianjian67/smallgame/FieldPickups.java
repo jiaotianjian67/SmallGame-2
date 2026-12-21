@@ -10,9 +10,12 @@ import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** One bounded, room-local pool. Tokens never enter a player inventory. */
 final class FieldPickups {
-    record Spec(int first,int interval,int min,int max,List<String> items){}
+    record Tier(int from,int cap,int interval){}
+    record Spec(int first,int interval,int min,int max,List<String> items,int beam,List<Tier> tiers){
+        Spec(int first,int interval,int min,int max,List<String> items){this(first,interval,min,max,items,0,List.of());}
+    }
     static Spec parse(JsonObject o){
-        keys(o,"first interval min max items");
+        keys(o,"first interval min max items beam tiers");
         int min=exact(o,"min",1,5);
         var items=new LinkedHashSet<String>();
         check(o.has("items")&&o.get("items").isJsonArray(),"pickups.items 需要道具数组");
@@ -21,8 +24,20 @@ final class FieldPickups {
             check(Set.of("double_jump","impact","guard").contains(name)&&items.add(name),"未知或重复的场地道具");
         }
         check(!items.isEmpty(),"pickups.items 不能为空");
+        var tiers=new ArrayList<Tier>();
+        if(o.has("tiers")){
+            check(o.get("tiers").isJsonArray()&&o.getAsJsonArray("tiers").size()>=1&&o.getAsJsonArray("tiers").size()<=8,"道具人数表须有 1–8 档");
+            int last=0;
+            for(var raw:o.getAsJsonArray("tiers")){
+                check(raw.isJsonObject(),"道具人数档须为对象");
+                var t=raw.getAsJsonObject();
+                keys(t,"from cap interval");
+                last=exact(t,"from",last+1,last==0?1:128);
+                tiers.add(new Tier(last,exact(t,"cap",1,10),exact(t,"interval",100,2400)));
+            }
+        }
         return new Spec(exact(o,"first",20,2400),exact(o,"interval",100,2400),min,
-            exact(o,"max",min,5),List.copyOf(items));
+            exact(o,"max",min,5),List.copyOf(items),o.has("beam")?exact(o,"beam",2,12):0,List.copyOf(tiers));
     }
     static FieldPickups create(JsonObject rules,Room.Mode mode,Board board,int players,long seed){
         if(mode==null||mode.loadout()==null)return null;
@@ -53,22 +68,31 @@ final class FieldPickups {
     private final Map<UUID,Long> shields=new HashMap<>();
     private final Map<Pos,FlightDisplay> visuals=new HashMap<>();
     private final Spec spec;
-    private final int cap,ring;
+    final int cap,interval;
+    private final int ring;
+    private final Map<Pos,FlightDisplay> beams=new HashMap<>();
     private final List<Pos> candidates;
     private final Random random;
     private long next;
     FieldPickups(Spec spec,Board board,int players,long seed){
         this.spec=spec;
-        cap=Math.clamp(1+(players+3)/4,spec.min,spec.max);
+        Tier choice=new Tier(1,Math.clamp(1+(players+3)/4,spec.min,spec.max),spec.interval);
+        for(var tier:spec.tiers)if(players>=tier.from)choice=tier;
+        cap=choice.cap;interval=choice.interval;
         next=spec.first;
         ring=board.size()/3;
         candidates=List.copyOf(board.cells().keySet());
         random=new Random(seed^0x52a0b1);
     }
     String item(UUID id){return held.getOrDefault(id,"");}
-    void remove(UUID id){held.remove(id);shields.remove(id);}
+    void detach(UUID id){
+        beams.values().forEach(b->b.detach(id));
+        visuals.values().forEach(b->b.detach(id));
+    }
+    void remove(UUID id){detach(id);held.remove(id);shields.remove(id);}
     void clear(){
         visuals.values().forEach(FlightDisplay::clear);
+        beams.values().forEach(FlightDisplay::clear);beams.clear();
         visuals.clear();held.clear();shields.clear();drops.clear();
     }
     void use(UUID id,long now){
@@ -76,14 +100,17 @@ final class FieldPickups {
     }
     double scale(UUID id,long now){return shields.getOrDefault(id,0L)>now?.2:1;}
     private double floor(Cover c,Pos p){
+        if(c.collapse!=null&&c.collapse.outside(p))return Double.NaN;
         if(c.layers(p)==0||c.ice(p)>0)return Double.NaN;
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
             var q=new Pos(p.x()+i,0,p.z()+j);
-            if(c.layers(q)==0||c.ice(q)>0||Math.abs(c.layers(q)-c.layers(p))>8)return Double.NaN;
+            if(c.collapse!=null&&c.collapse.outside(q)||c.layers(q)==0||c.ice(q)>0||Math.abs(c.layers(q)-c.layers(p))>8)return Double.NaN;
         }
         return c.targetY(p)+((c.layers(p)-1)%8)/8.0;
     }
     private void hide(Pos p){
+        var beam=beams.remove(p);
+        if(beam!=null)beam.clear();
         var display=visuals.remove(p);
         if(display!=null)display.clear();
     }
@@ -96,9 +123,11 @@ final class FieldPickups {
             else if(y!=e.getValue().floor){hide(p);e.setValue(new Drop(e.getValue().kind,y));}
         }
         if(elapsed<next)return;
-        next=elapsed+spec.interval;
-        for(int i=0;i<96&&drops.size()<cap;i++){
-            Pos p=candidates.get(random.nextInt(candidates.size()));
+        next=elapsed+interval;
+        int bound=c.collapse==null?0:c.collapse.warningRadius;
+        for(int i=0;i<(bound==0?96:256)&&drops.size()<cap;i++){
+            Pos p=bound==0?candidates.get(random.nextInt(candidates.size())):
+                new Pos(random.nextInt(-bound,bound+1),0,random.nextInt(-bound,bound+1));
             if(Math.abs(Math.hypot(p.x(),p.z())-ring)<4)continue;
             if(drops.keySet().stream().anyMatch(q->Math.hypot(q.x()-p.x(),q.z()-p.z())<5))continue;
             double y=floor(c,p);
@@ -122,7 +151,13 @@ final class FieldPickups {
         for(var e:feet.entrySet())if(MatchItems.present(room,e.getKey()))changed|=take(e.getKey(),e.getValue());
         for(var e:drops.entrySet()){
             var p=e.getKey();
-            var at=new Vec3(room.slot*512+p.x()+.5,160+e.getValue().floor+.65,p.z()+.5);
+            var at=new Vec3(room.centerX()+p.x()+.5,160+e.getValue().floor+.65,room.shiftZ+p.z()+.5);
+            if(spec.beam>0){
+                var base=at.add(0,-.65,0);
+                var beam=beams.get(p);
+                if(beam==null)beams.put(p,new FlightDisplay(room,base,e.getValue().kind,spec.beam));
+                else if(now%20==0)beam.move(room,base);
+            }
             var display=visuals.get(p);
             if(display==null)visuals.put(p,new FlightDisplay(room,at,icon(e.getValue().kind)));
             else if(now%20==0)display.move(room,at);

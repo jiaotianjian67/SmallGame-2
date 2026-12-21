@@ -53,10 +53,30 @@ public final class Arenas {
     }
     final WinterHub hub;
     private final Map<String,Integer> ids = new TreeMap<>();
+    private final Map<String,Integer> skyFloors=new HashMap<>();
+    void catalog(Collection<Pack> packs){
+        for(var pack:packs){
+            int height=pack.mapped()?0:pack.data().getAsJsonObject("arena").has("landing")?64:24;
+            if(!Objects.equals(skyFloors.put(pack.id(),height),height))prepared.remove(pack.id());
+        }
+    }
+    private BlockPos lobby(Room room){
+        int rise=skyFloors.getOrDefault(room.game,0);
+        return room.hall||rise==0?room.lobby():room.center().above(rise);
+    }
     private final Set<String> prepared = new HashSet<>();
     private Set<String> requested = Set.of();
     private final ArenaLeases<ResourceKey<net.minecraft.world.level.Level>> leases=new ArenaLeases<>();
     private final Map<Room,FieldState> games = new HashMap<>();
+    private final Map<ServerLevel,Set<Long>> staticPlots=new IdentityHashMap<>();
+    private static long plotKey(int x,int z){return ((long)x<<32)|(z&0xffffffffL);}
+    boolean staticChunk(ServerLevel level,int x,int z){
+        var plots=staticPlots.get(level);
+        if(plots!=null&&plots.contains(plotKey(x>>9,z>>9)))return true;
+        for(var field:games.values())if(field.world==level&&field.copies!=null
+            &&Math.abs(x-field.center.getX())<=384&&Math.abs(z-field.center.getZ())<=384)return true;
+        return false;
+    }
     private final Map<UUID,Snapshot> saved = new HashMap<>();
     private final Map<UUID,Room> waiting = new HashMap<>();
     static final int DEFAULT_CAPACITY=32;
@@ -66,7 +86,8 @@ public final class Arenas {
     HallLayout layout(String game){return halls.get(game);}
     private BlockPos waitingFloor(Room room){
         var layout=room.hall?layout(room.game):null;
-        return layout!=null?layout.spawn():scenes.rules.waiting(room.game,room.slot,room.lobby());
+        if(layout!=null)return layout.spawn();
+        return !room.hall&&skyFloors.getOrDefault(room.game,0)>0?lobby(room):scenes.rules.waiting(room.game,room.slot,room.lobby());
     }
     private boolean overworldRain;
     private String problem;
@@ -196,9 +217,14 @@ public final class Arenas {
             throw new IllegalStateException("越过世界边界 " + b);
     }
 
+    // A copied structure must not run placement logic (e.g. carved pumpkin golem scans).
+    static final int COPY_FLAGS=Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
     static void put(ServerLevel level, BlockPos b, BlockState state) {
+        put(level,b,state,Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+    }
+    private static void put(ServerLevel level, BlockPos b, BlockState state,int flags) {
         if (level.getBlockState(b) == state) return;
-        if (!level.setBlock(b, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)
+        if (!level.setBlock(b, state, flags)
                 || level.getBlockState(b) != state) throw new IllegalStateException("写入失败 " + b);
     }
 
@@ -212,8 +238,13 @@ public final class Arenas {
             check(world,room.center().offset(-12,-96,-12));
             check(world,room.center().offset(12,4,12));
             for (int x=-5;x<=5;x++) for (int z=-5;z<=5;z++) {
-                BlockPos floor = room.lobby().offset(x,0,z);
-                for(int h=0;h<=4;h++){
+                BlockPos floor = lobby(room).offset(x,0,z);
+                boolean sky=!room.hall&&skyFloors.getOrDefault(game,0)>0;
+                for(int h=0;h<=(sky?6:4);h++){
+                    if(sky){
+                        plan.put(floor.above(h),HallDesign.deck(x,z,h).defaultBlockState());
+                        continue;
+                    }
                     plan.put(floor.above(h),HallDesign.tile(ids.get(game),slot,x,z,h).defaultBlockState());
                     legacy.put(floor.above(h),HallDesign.legacy(slot,x,z,h).defaultBlockState());
                 }
@@ -282,17 +313,35 @@ public final class Arenas {
             if(Math.abs(pos.getX()-waitingFloor.getX())<=5&&Math.abs(pos.getZ()-waitingFloor.getZ())<=5
                     &&pos.getY()>=waitingFloor.getY()&&pos.getY()<=waitingFloor.getY()+6)
                 throw new IllegalArgumentException("包边侵入等待区 "+pos.toShortString());
-            if(world.getBlockState(pos)!=Blocks.AIR.defaultBlockState()||
+            if(before(pos)!=Blocks.AIR.defaultBlockState()||
                     !world.players().isEmpty()&&!world.getEntitiesOfClass(ServerPlayer.class,new net.minecraft.world.phys.AABB(pos)).isEmpty())
                 throw new IllegalArgumentException("包边位置被占用 "+pos.toShortString());
         }
         private void within(BlockPos b){
             if(area!=null&&!SceneRules.contains(area,b))throw new IllegalStateException("写入超出比赛区域");
         }
+        private RoomSurface<BlockPos,BlockState> surface;
+        private boolean parked,retiring;
+        private BlockState before(BlockPos b){
+            var state=world.getBlockState(b);
+            return surface==null?state:surface.original(b,state);
+        }
+        private void write(BlockPos b,BlockState state){
+            within(b);
+            journal.before(world,b,state);
+            Arenas.put(world,b,state,COPY_FLAGS);
+        }
         private void put(ServerLevel level,BlockPos b,BlockState state){
+            if(surface!=null){
+                surface.put(b.immutable(),world.getBlockState(b),state,!built,this::write);
+                return;
+            }
             within(b);
             journal.before(level,b,state);
             Arenas.put(level,b,state);
+        }
+        private boolean drain(RoomSurface.Phase phase,int budget){
+            return surface.drain(phase,budget,world::getBlockState,this::write);
         }
         final ServerLevel world;
         final ArenaLeases.Lease<ResourceKey<net.minecraft.world.level.Level>> lease;
@@ -364,13 +413,13 @@ public final class Arenas {
                     var pos=new Pos(x,y,z);
                     var rail=at(pos);
                     within(rail);check(world,rail);
-                    if(!world.getBlockState(rail).isAir())throw new IllegalStateException("护栏位置非空");
+                    if(!before(rail).isAir())throw new IllegalStateException("护栏位置非空");
                     rails.addLast(pos);
                     if(ArenaGeometry.tile(x,z,board.radius()))continue;
                 }
                 BlockPos b=center.offset(x,y,z);
                 check(world,b);
-                if(!world.getBlockState(b).isAir())throw new IllegalStateException("场地外沿非空 "+b);
+                if(!before(b).isAir())throw new IllegalStateException("场地外沿非空 "+b);
             }
             return areaIndex==end;
         }
@@ -379,19 +428,19 @@ public final class Arenas {
             if (!ArenaGeometry.contains(board,p)) throw new IllegalArgumentException("相对坐标越界");
             BlockPos b = at(p);
             within(b);check(world,b);
-            BlockState old = world.getBlockState(b);
+            BlockState old = before(b);
             if (!old.isAir()) throw new IllegalStateException("场地非空 " + b);
             originals.put(p,old);
             if (!board.underlay().isEmpty()) {
                 within(b.below());check(world,b.below());
-                var support = world.getBlockState(b.below());
+                var support = before(b.below());
                 if (!support.isAir() || world.hasNeighborSignal(b.below()))
                     throw new IllegalStateException("底层非空或存在红石信号 " + b.below());
                 supports.put(p,support);
                 if(cover!=null && cover.segmented()){
                     BlockPos base=b.below(2);
                     within(base);check(world,base);
-                    var original=world.getBlockState(base);
+                    var original=before(base);
                     if(!original.isAir() || world.hasNeighborSignal(base))
                         throw new IllegalStateException("托底非空或存在红石信号 "+base);
                     bases.put(p,original);
@@ -416,9 +465,13 @@ public final class Arenas {
                 check(world,b.above(clear));
             }
             for(int i=1;i<=clear;i++)
-                if (!world.getBlockState(b.above(i)).isAir()) throw new IllegalStateException("场地净空不足 " + b);
+                if (!before(b.above(i)).isAir()) throw new IllegalStateException("场地净空不足 " + b);
         }
         private CopyJournal copies;
+        private boolean permanent;
+        private BlockPos deck;
+        private int deckHeight;
+        private int checkedStarts;
         private int scanned,written;
         private boolean largeStep(int budget){
             var map=(SceneBlocks)border;
@@ -436,7 +489,7 @@ public final class Arenas {
                 catch(IOException ex){throw new UncheckedIOException(ex);}
                 while(written<end){
                     int i=written++;budget--;
-                    Arenas.put(world,map.at(i,center),map.state(i));
+                    Arenas.put(world,map.at(i,center),map.state(i),COPY_FLAGS);
                 }
                 if(System.nanoTime()>=until)break;
             }
@@ -458,11 +511,19 @@ public final class Arenas {
             if(written==0&&trimConflict!=null)throw new IllegalStateException("保留副本内外来修改 "+trimConflict.toShortString());
             return written==0;
         }
-        int firstPlacement;
         private Map.Entry<Pos,String> pending;
         boolean advance(int budget,int elapsed) {
             if (!live) throw new IllegalStateException("场地正在清理");
             if (built) return true;
+            if(retiring)return built=drain(RoomSurface.Phase.RETIRE,budget);
+            if(permanent){
+                if(checkedStarts<board.starts().size()){
+                    var p=board.starts().get(checkedStarts++);
+                    if(!safeSpawn(p)||before(at(p))!=border.get(new BlockPos(p.x(),p.y(),p.z())))
+                        throw new IllegalArgumentException("预建区出生点不匹配，请检查区域文件");
+                }
+                return built=checkedStarts==board.starts().size();
+            }
             if(copies!=null)return largeStep(budget);
             if (build==null) {
                 if(!checkMargin(Math.min(65536,budget)*16))return false;
@@ -474,7 +535,7 @@ public final class Arenas {
                     while(remaining-->0&&borderScan.hasNext()){
                         var pos=center.offset(borderScan.next().getKey());
                         if(!shifted&&area==null&&board.footprint().equals("template")&&border instanceof SceneBlocks map
-                                &&canShift(map)&&!world.getBlockState(pos).isAir()){
+                                &&canShift(map)&&!before(pos).isAir()){
                             // No writes have begun. Recheck the entire copy in the same lease, with the same tick budget.
                             center=center.offset(0,0,72);
                             shifted=true;
@@ -487,11 +548,7 @@ public final class Arenas {
                     if(borderScan.hasNext())return false;
                     borderBuild=border.entrySet().iterator();
                 }
-                firstPlacement=Math.min(elapsed,Arenas.PREPARE-1);
-                build=board.cells().entrySet().stream().sorted(Map.Entry.comparingByKey(
-                    java.util.Comparator.comparingInt(Pos::y)
-                        .thenComparingInt(p->Math.max(Math.abs(p.x()),Math.abs(p.z())))
-                        .thenComparingInt(Pos::x).thenComparingInt(Pos::z))).iterator();
+                build=board.cells().entrySet().iterator();
             }
             int cost=columnCost();
             while(borderBuild!=null&&borderBuild.hasNext()&&budget>0){
@@ -499,12 +556,14 @@ public final class Arenas {
                 var block=center.offset(entry.getKey());
                 checkTrim(block);
                 trim.addLast(entry.getKey());
-                put(world,block,entry.getValue());
+                within(block);
+                if(surface!=null)put(world,block,entry.getValue());
+                else write(block,entry.getValue());
                 budget--;
             }
             if(borderBuild!=null&&borderBuild.hasNext())return false;
             // Invisible rails consume spare capacity throughout the build, not after the last column.
-            int target=placementTarget(board.cells().size(),firstPlacement,elapsed);
+            int target=placementTarget(board.cells().size(),0,elapsed);
             while(placed.size()<target&&(pending!=null||build.hasNext())){
                 if(pending==null)pending=build.next();
                 var entry=pending;
@@ -514,12 +573,13 @@ public final class Arenas {
                 budget-=cost+extra;
                 pending=null;
                 BlockPos b=at(p);
-                if(world.getBlockState(b)!=originals.get(p) || supports.containsKey(p)
-                        && (world.getBlockState(b.below())!=supports.get(p) || world.hasNeighborSignal(b.below()))
-                        || bases.containsKey(p) && (world.getBlockState(b.below(2))!=bases.get(p)
+                if(before(b)!=originals.get(p) || supports.containsKey(p)
+                        && (before(b.below())!=supports.get(p) || world.hasNeighborSignal(b.below()))
+                        || bases.containsKey(p) && (before(b.below(2))!=bases.get(p)
                         || world.hasNeighborSignal(b.below(2))))
                     throw new IllegalStateException("建场期间位置遭修改 "+b);
                 placed.addLast(p);
+                if(cover!=null&&cover.layers(p)==0)continue;
                 block(p,entry.getValue());
                 for(int h=1;h<=extra;h++)put(world,b.above(h),column(p,cover.layers(p),-h));
             }
@@ -527,18 +587,28 @@ public final class Arenas {
             while(budget-->0&&!rails.isEmpty()){
                 var pos=rails.removeFirst();
                 var block=at(pos);
-                var old=world.getBlockState(block);
+                var old=before(block);
                 if(!old.isAir())throw new IllegalStateException("护栏位置遭修改");
                 railOriginals.put(pos,old);
                 installedRails.addLast(pos);
                 put(world,block,Blocks.BARRIER.defaultBlockState());
             }
             if(pending!=null||build.hasNext())return false;
-            built=rails.isEmpty();
-            return built;
+            if(!rails.isEmpty())return false;
+            if(surface!=null){
+                retiring=true;
+                if(budget<=0)return false;
+                return built=drain(RoomSurface.Phase.RETIRE,budget);
+            }
+            return built=true;
         }
         int columnCost(){return bases.isEmpty()?(supports.isEmpty()?1:2):3;}
         boolean clean(int budget) {
+            if(surface!=null){
+                live=false;
+                return drain(RoomSurface.Phase.RELEASE,budget);
+            }
+            if(permanent){live=false;return true;}
             if(copies!=null)return largeClear(budget);
             budget=Math.min(budget,cleanLimit(board));
             live=false;
@@ -572,6 +642,18 @@ public final class Arenas {
             if(!trim.isEmpty()||!installedRails.isEmpty()||!placed.isEmpty())return false;
             if(trimConflict!=null)throw new IllegalStateException("已保留外来包边方块并清理其他格 "+trimConflict.toShortString());
             return true;
+        }
+        @Override public void till(UUID seat,Pos pos){
+            require(pos);
+            long tick=world.getGameTime();
+            if(!participants.contains(seat)||heard.getOrDefault(seat,Long.MIN_VALUE)==tick)return;
+            var p=world.getServer().getPlayerList().getPlayer(seat);
+            if(p==null||p.level()!=world||p.isSpectator())return;
+            var b=at(pos);
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                BuiltInRegistries.SOUND_EVENT.wrapAsHolder(net.minecraft.sounds.SoundEvents.HOE_TILL),
+                net.minecraft.sounds.SoundSource.BLOCKS,b.getX()+.5,b.getY()+1,b.getZ()+.5,1f,1f,tick));
+            heard.put(seat,tick);
         }
         @Override public void sound(Pos pos,String sound) {
             require(pos);
@@ -683,7 +765,7 @@ public final class Arenas {
             require(p);
             BlockPos b = at(p);
             BlockState next = Objects.requireNonNull(palette.get(id),"未声明方块 " + id);
-            checkOwned(p,b);
+            if(built||surface==null)checkOwned(p,b);
             if(cover!=null && !next.isAir())next=column(p,cover.layers(p),0);
             // Gravity blocks require support before placement and must disappear first.
             if (!next.isAir() && bases.containsKey(p)) put(world,b.below(2),support);
@@ -777,6 +859,7 @@ public final class Arenas {
         }
         // Keep solid support for a one-layer top. Only expose lower snow when the top is gone.
         BlockState column(Pos p,int remaining,int depth){
+            if(depth<0&&remaining==0)return Blocks.AIR.defaultBlockState();
             if(depth<0){
                 if(cover.frozen(p,-depth))return Blocks.BLUE_ICE.defaultBlockState();
                 return snow(Math.clamp(cover.upper(remaining)+8*depth,0,8));
@@ -796,7 +879,9 @@ public final class Arenas {
         }
         boolean harvest(Pos p) {
             int before=cover.layers(p);
-            return cover.harvest(p,n->{
+            return cover.harvest(p,n->replaceColumn(p,before,n));
+        }
+        void replaceColumn(Pos p,int before,int n){
                 BlockPos b=at(p);
                 int cost=columnCost();
                 int first=-cover.height(p);
@@ -816,7 +901,6 @@ public final class Arenas {
                     } catch(RuntimeException rollback){failure.addSuppressed(rollback);}
                     throw failure;
                 }
-            });
         }
         boolean safeSpawn(Pos p) {
             BlockPos b=at(p);
@@ -871,6 +955,7 @@ public final class Arenas {
         if(pos.getY()<158||pos.getY()>166)return false;
         for(FieldState field:games.values()) {
             if(field.world!=level || field.cover==null)continue;
+            if(field.parked&&field.originals.containsKey(new Pos(pos.getX()-field.center.getX(),0,pos.getZ()-field.center.getZ())))return true;
             Pos p=new Pos(pos.getX()-field.center.getX(),0,pos.getZ()-field.center.getZ());
             int y=pos.getY()-field.center.getY();
             if(field.cover.layers(p)>0&&(y==field.cover.targetY(p)||y>=0&&y<field.cover.height(p)))return true;
@@ -891,6 +976,23 @@ public final class Arenas {
         return true;
     }
 
+    boolean restoreCenter(io.github.jiaotianjian67.smallgame.Room r,Pos cell){
+        var f=games.get(new Room(r.pack.id(),r.slot));
+        if(f==null||!f.live||!f.built||r.game.done()||f.cover!=r.game.cover()||f.cover.layers(cell)!=0
+            ||!f.board.cells().containsKey(cell))throw new IllegalStateException("无效补雪列");
+        var b=f.at(cell);
+        if(!f.world.getEntitiesOfClass(ServerPlayer.class,new net.minecraft.world.phys.AABB(b).expandTowards(0,-2,0)).isEmpty())return false;
+        if(!f.world.getBlockState(b.above()).isAir()||!f.world.getBlockState(b.above(2)).isAir())
+            throw new IllegalStateException("补雪位置遭修改");
+        f.replaceColumn(cell,0,24);
+        return true;
+    }
+    void collapse(io.github.jiaotianjian67.smallgame.Room r,Pos cell){
+        var f=games.get(new Room(r.pack.id(),r.slot));
+        if(f==null||!f.built||!f.live||f.cover==null||f.cover!=r.game.cover()||f.cover.collapse==null
+                ||!f.board.cells().containsKey(cell)||r.game.done())throw new IllegalStateException("无效塌陷列");
+        f.replaceColumn(cell,f.cover.layers(cell),0);
+    }
     boolean harvest(io.github.jiaotianjian67.smallgame.Room r,Pos cell) {
         FieldState field=games.get(new Room(r.pack.id(),r.slot));
         return field!=null && field.built && field.live && field.cover!=null && r.game!=null
@@ -898,7 +1000,7 @@ public final class Arenas {
     }
 
     public boolean buildStep(String game,int slot,Board board,int budget) {
-        return buildStep(game,slot,board,null,Set.of(),budget,Arenas.PREPARE,null,false);
+        return buildStep(game,slot,board,null,Set.of(),budget,Arenas.PREPARE,null,false,null);
     }
 
     private final TargetRules.Budget targetBudget=new TargetRules.Budget();
@@ -909,32 +1011,55 @@ public final class Arenas {
     }
 
     boolean buildStep(String game,int slot,Game match,int budget,int elapsed) {
-        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget,elapsed,match.copy==null?null:match.waterHazard?match.copy.wet():match.copy.blocks(),match.copy!=null&&match.copy.large());
+        return buildStep(game,slot,match.board(),match.cover(),match.variants(),budget,elapsed,match.copy==null?null:match.waterHazard?match.copy.wet():match.copy.blocks(),match.copy!=null&&match.copy.large(),match);
     }
 
-    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget,int elapsed,SceneBlocks copy,boolean large) {
+    private boolean buildStep(String game,int slot,Board board,Cover cover,Set<String> variants,int budget,int elapsed,SceneBlocks copy,boolean large,Game match) {
         if(budget<2)throw new IllegalArgumentException("建场预算不足");
         Room room=new Room(game,slot);
         if(!available(game))throw new IllegalStateException("场地未就绪");
-        var field=games.computeIfAbsent(room,key->{
+        var old=games.get(room);
+        if(old!=null&&old.parked&&copy!=null){
+            clearStep(game,slot,budget);
+            return false;
+        }
+        var field=games.compute(room,(key,existing)->{
+            if(existing!=null&&!existing.parked)return existing;
             var world=level(game);
-            var origin=large?largeCenter(slot):scenes.rules.origin(game,slot,board);
+            var plot=large?Prebuilt.find(file.getParent(),game,ids.get(game),slot,match.copy,match.waterHazard):null;
+            var origin=plot!=null?plot:large?largeCenter(slot):scenes.rules.origin(game,slot,board);
             int x=key.center().getX(),z=key.center().getZ();
             var limit=scenes.rules.area(game,slot,board,origin);
-            var lease=leases.acquire(large?new ArenaLeases.Region<>(world.dimension(),origin.getX()-384,origin.getZ()-384,origin.getX()+384,origin.getZ()+384):limit==null?new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128)
-                    :new ArenaLeases.Region<>(world.dimension(),limit.min().getX(),limit.min().getZ(),limit.max().getX(),limit.max().getZ()));
+            var region=large?new ArenaLeases.Region<>(world.dimension(),origin.getX()-384,origin.getZ()-384,origin.getX()+384,origin.getZ()+384):limit==null?new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128)
+                    :new ArenaLeases.Region<>(world.dimension(),limit.min().getX(),limit.min().getZ(),limit.max().getX(),limit.max().getZ());
+            var lease=existing==null?leases.acquire(region):leases.reuse(existing.lease,region);
             try{
                 var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
-                if(large)next.copies=scenes.copies;
+                if(plot!=null){
+                    next.permanent=true;
+                    var plots=staticPlots.computeIfAbsent(world,k->new HashSet<>());
+                    for(int dx=-1;dx<=0;dx++)for(int dz=-1;dz<=0;dz++)
+                        plots.add(plotKey((plot.getX()>>9)+dx,(plot.getZ()>>9)+dz));
+                    SmallGame.LOG.info("Prebuilt {}:{} map={} origin={}",game,slot,match.copy.entry().card().id(),plot.toShortString());
+                }else if(large)next.copies=scenes.copies;
+                if(copy==null){
+                    next.surface=old==null?new RoomSurface<>():old.surface;
+                    next.surface.next();
+                }
                 next.area=limit;
-                next.waitingFloor=scenes.rules.waiting(game,slot,key.lobby());
+                next.waitingFloor=waitingFloor(key);
                 next.border=copy==null?scenes.border(game,board):copy;
+                if(copy!=null&&plot==null){
+                    next.deckHeight=Prebuilt.deckY(copy);
+                    try{next.border=Prebuilt.withDeck(copy);}
+                    catch(IOException ex){throw new UncheckedIOException(ex);}
+                }
                 if(copy==null&&!next.border.isEmpty())SmallGame.LOG.info("Border {}:{} blocks={} fingerprint={}",
                     game,slot,next.border.size(),ArenaBorder.fingerprint(next.border));
                 return next;
             }catch(RuntimeException failure){
                 // The constructor only validates. Later build failures must keep the lease through cleanup.
-                leases.release(lease);
+                if(existing==null)leases.release(lease);
                 throw failure;
             }
         });
@@ -945,6 +1070,7 @@ public final class Arenas {
     String copyProgress(String game,int slot){
         var field=games.get(new Room(game,slot));
         if(field==null)return "等待建场";
+        if(field.permanent)return Scenes.progress("核对预建地图",field.checkedStarts,field.board.starts().size());
         int size=field.border.size();
         return field.scanned<size?Scenes.progress("检查场地",field.scanned,size):Scenes.progress("搭建地图",field.written,size);
     }
@@ -958,13 +1084,15 @@ public final class Arenas {
     int demand(String game,int slot,int elapsed,boolean clearing){
         var field=games.get(new Room(game,slot));
         if(field==null)return clearing?3:WRITE_LIMIT;
+        if(field.parked||field.retiring&&!field.built)return WRITE_LIMIT;
+        if(field.permanent)return 3;
         if(field.copies!=null)return Math.max(3,clearing?field.written:field.border.size()-field.written);
         if(clearing){
             var board=field.board;
             return Math.clamp((field.cover==null||field.placed.isEmpty()?0:field.cover.height(field.placed.getLast()))+field.trim.size()+field.installedRails.size()+field.placed.size()*field.columnCost(),3,cleanLimit(board));
         }
         if(field.build==null)return WRITE_LIMIT;
-        int target=placementTarget(field.board.cells().size(),field.firstPlacement,elapsed);
+        int target=placementTarget(field.board.cells().size(),0,elapsed);
         return (field.pending==null||field.cover==null?0:field.cover.initial(field.pending.getKey()))+field.border.size()-field.trim.size()+field.rails.size()+Math.max(0,target-field.placed.size())*field.columnCost();
     }
 
@@ -976,11 +1104,32 @@ public final class Arenas {
     static final int WRITE_LIMIT=1024;
     static final int PREPARE=100;
     static int placementTarget(int columns,int first,int elapsed){
-        if(elapsed>=Arenas.PREPARE)return columns;
-        if(elapsed<first||columns<2)return 0;
-        return 1+(int)((long)(columns-1)*(elapsed-first)/(Arenas.PREPARE-first));
+        return columns;
     }
 
+    boolean prebuilt(String game,int slot){
+        var field=games.get(new Room(game,slot));
+        return field!=null&&field.permanent;
+    }
+    void stage(String game,int slot,List<ServerPlayer> players){
+        Room room=new Room(game,slot);
+        var field=games.get(room);
+        if(field==null||!(field.border instanceof SceneBlocks)||!field.built||field.deck!=null)throw new IllegalStateException("平台未就绪");
+        var deck=field.center.above(field.permanent?Prebuilt.deckY((SceneBlocks)field.border):field.deckHeight);
+        for(int i=0;i<players.size();i++){
+            var floor=deck.offset(Prebuilt.seat(i));
+            if(!room.equals(waiting.get(players.get(i).getUUID()))||!field.world.getBlockState(floor).is(Blocks.BARRIER)
+                    ||!safe(field.world,floor))throw new IllegalArgumentException("地图上方准备平台不可用");
+        }
+        field.deck=deck;
+        for(int i=0;i<players.size();i++)move(players.get(i),field.world,deck.offset(Prebuilt.seat(i)));
+    }
+    boolean stillWaiting(String game,int slot,Set<UUID> members){
+        var room=new Room(game,slot);
+        var field=games.get(room);
+        if(field!=null&&field.deck!=null)return false;
+        return !members.isEmpty()&&members.stream().allMatch(id->room.equals(waiting.get(id)));
+    }
     public void start(String game,int slot,Board board,List<ServerPlayer> players) {
         Room room = new Room(game,slot);
         FieldState field = games.get(room);
@@ -1000,6 +1149,7 @@ public final class Arenas {
         }
         i=0;
         for(ServerPlayer p:players) {
+            clearLobbySpeed(p);
             BlockPos floor=field.at(starts.get(i++));
             if(board.perimeter()){
                 var center=field.center;
@@ -1101,6 +1251,23 @@ public final class Arenas {
         while(!clearStep(game,slot,WRITE_LIMIT)){ /* Drain all batches before server shutdown. */ }
     }
 
+    boolean resetStep(String game,int slot,int budget){
+        var f=games.get(new Room(game,slot));
+        if(f==null||f.surface==null||!f.built)return clearStep(game,slot,budget);
+        f.live=false;
+        f.ledger=null;
+        f.participants.clear();
+        f.recentRemovals.clear();f.removedPairs.clear();
+        if(!f.drain(RoomSurface.Phase.RESET,budget))return false;
+        f.parked=true;
+        return true;
+    }
+    void releaseParked(){
+        for(var entry:List.copyOf(games.entrySet()))if(entry.getValue().parked){
+            var room=entry.getKey();
+            clear(room.game,room.slot);
+        }
+    }
     public boolean clearStep(String game,int slot,int budget) {
         if(budget<2)throw new IllegalArgumentException("清场预算不足");
         Room room = new Room(game,slot);
@@ -1287,16 +1454,24 @@ public final class Arenas {
 
     private static final Identifier LOBBY_SPEED=Identifier.parse("smallgame:lobby_speed");
     static void lobbySpeed(net.minecraft.world.entity.ai.attributes.AttributeInstance speed,boolean enable){
-        MatchItems.modifier(speed,LOBBY_SPEED,enable?.4:0);
+        MatchItems.modifier(speed,LOBBY_SPEED,enable?4.6:0);
     }
+    // Vanilla jump arc sums v, then (v - 0.08) * 0.98 until the apex.
+    static void lobbyJump(net.minecraft.world.entity.ai.attributes.AttributeInstance jump,boolean enable){
+        MatchItems.modifier(jump,LOBBY_JUMP,enable?.8477864941857487:0);
+    }
+    private static final Identifier LOBBY_JUMP=Identifier.parse("smallgame:lobby_jump");
     static void clearLobbySpeed(ServerPlayer p){
+        lobbyJump(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH),false);
         lobbySpeed(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED),false);
     }
     void updateLobbySpeed(ServerPlayer p){
         var room=waiting.get(p.getUUID());
-        boolean lobby=hub.contains(p.level())||room!=null&&level(room.game)==p.level();
-        lobbySpeed(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED),
-            lobby&&!p.isSpectator()&&!p.getAbilities().flying);
+        boolean grounded=!p.isSpectator()&&!p.getAbilities().flying;
+        boolean lobby=grounded&&room!=null&&level(room.game)==p.level();
+        MatchItems.modifier(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED),LOBBY_SPEED,
+            lobby?4.6:grounded&&hub.contains(p.level())?.4:0);
+        lobbyJump(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH),lobby);
     }
 
     public void tick() {
@@ -1332,6 +1507,14 @@ public final class Arenas {
             }
             Room room = waiting.get(e.getKey());
             if (room == null) continue;
+            var field=games.get(room);
+            if(field!=null&&field.deck!=null&&match!=null&&match.skyWait){
+                var deck=field.deck;
+                if(p.level()!=field.world||p.getY()<deck.getY()||p.getY()>deck.getY()+6
+                        ||Math.abs(p.getX()-deck.getX()-.5)>6.5||Math.abs(p.getZ()-deck.getZ()-.5)>6.5)
+                    move(p,field.world,deck);
+                continue;
+            }
             BlockPos b = waitingFloor(room);
             if(room.hall&&layout(room.game)!=null){
                 if(p.level()!=level(room.game)||!layout(room.game).contains(p.blockPosition()))
@@ -1463,6 +1646,7 @@ public final class Arenas {
     }
 
     public void restore(ServerPlayer p) {
+        clearLobbySpeed(p);
         Snapshot s = saved.get(p.getUUID());
         if (s == null) {recoverInventory(p);return;}
         var field=games.get(s.room);

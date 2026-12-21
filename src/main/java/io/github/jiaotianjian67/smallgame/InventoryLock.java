@@ -32,6 +32,7 @@ public final class InventoryLock {
     // Never apply client-proposed slot changes. Only the current server overlay can be used.
     public static boolean intercept(ServerPlayer p,ServerboundContainerClickPacket packet){
         var menu=p.containerMenu;
+        if(menu instanceof RoleMarket.Menu shop){shop.buy(p,packet);return true;}
         boolean platform=menu instanceof Vanilla.Menu;
         int base=platform?menu.slots.size()-9:36;
         if(!platform&&!SmallGame.locked(p))return false;

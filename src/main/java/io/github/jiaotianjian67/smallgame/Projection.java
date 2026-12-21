@@ -12,7 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
 /** Immutable template in projection-origin coordinates. Never load entities, ticks or block entity payloads. */
-record Projection(Map<BlockPos,BlockState> blocks,int skipped) {
+record Projection(Map<BlockPos,BlockState> blocks,int skipped,SceneBlocks barriers) {
+    Projection(Map<BlockPos,BlockState> blocks,int skipped){this(blocks,skipped,null);}
     static final int MAX=10000000;
     private static int axis(CompoundTag p,String axis){
         int v=p.getInt(axis).orElseThrow();
@@ -60,6 +61,8 @@ record Projection(Map<BlockPos,BlockState> blocks,int skipped) {
             if(count==0||(total+=count)>260000000||!r.contains("words"))throw new IOException("体积或数组越界");
         }
         var blocks=new SceneBlocks.Builder((int)Math.min(total,65536));
+        var barriers=new SceneBlocks.Builder(128);
+        int barrier=barriers.id(Blocks.BARRIER.defaultBlockState());
         int[] skipped={0};
         input.read((key,in,words)->{
             var r=input.regions.get(key);
@@ -72,7 +75,7 @@ record Projection(Map<BlockPos,BlockState> blocks,int skipped) {
             int[] palette=new int[list.size()];
             for(int i=0;i<palette.length;i++){
                 var b=state(list.getCompoundOrEmpty(i));
-                palette[i]=b==null?-2:b.isAir()?-1:blocks.id(b);
+                palette[i]=b==null?("minecraft:barrier".equals(list.getCompoundOrEmpty(i).getString("Name").orElse(""))?-3:-2):b.isAir()?-1:blocks.id(b);
             }
             int bits=Math.max(2,32-Integer.numberOfLeadingZeros(list.size()-1));
             if(words!=((long)count*bits+63)/64)throw new IOException("索引长度错误");
@@ -88,12 +91,13 @@ record Projection(Map<BlockPos,BlockState> blocks,int skipped) {
                 index&=mask;
                 if(index>=palette.length)throw new IOException("调色板索引错误");
                 int id=palette[index];
-                if(id==-2)skipped[0]++;
+                if(id<=-2)skipped[0]++;
+                if(id==-3)barriers.add(x+i%width,y+i/width/depth,z+i/width%depth,barrier);
                 if(id>=0)blocks.add(x+i%width,y+i/width/depth,z+i/width%depth,id);
             }
         });
         var result=blocks.build();
         SmallGame.LOG.info("Projection volume={} blocks={} skipped={} ms={}",total,result.size(),skipped[0],(System.nanoTime()-start)/1000000);
-        return new Projection(result,skipped[0]);
+        return new Projection(result,skipped[0],barriers.optional());
     }
 }

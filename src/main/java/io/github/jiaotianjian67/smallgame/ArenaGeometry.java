@@ -56,7 +56,7 @@ final class ArenaGeometry {
     // clearance reads. The four upper rail cells still require their own checks.
     static int marginSkip(Board b,int x,int z,int limit,int height,int offset){
         if(!tile(x,z,limit))return height-offset;
-        if(!tile(x,z,b.radius()))return 0;
+        if(!CoverPlan.inside(b.footprint(),b.radius(),x,z))return 0;
         if(offset<4&&b.innerMargin()>0&&rail(x,z,playRadius(b)))return 0;
         int bottom=height-8+(b.underlay().isEmpty()?0:1);
         return Math.max(0,5+bottom-offset);
@@ -169,6 +169,18 @@ final class ArenaGeometry {
                 throw new IllegalArgumentException("封闭场地规模越界");
             return;
         }
+        if(board.radius()>0&&CoverPlan.special(board.footprint())){
+            int r=board.radius();
+            if(r<36||r>51||board.size()!=2*r+1||board.layers()!=1||!board.underlay().equals("minecraft:snow_block")
+                    ||board.innerMargin()!=0||board.outerMargin()<0||board.outerMargin()>6)throw new IllegalArgumentException("覆盖轮廓越界");
+            int cells=0;
+            for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++)if(CoverPlan.inside(board.footprint(),r,x,z)){
+                if(!board.cells().containsKey(new Pos(x,0,z)))throw new IllegalArgumentException("覆盖轮廓缺格");
+                cells++;
+            }
+            if(board.cells().size()!=cells)throw new IllegalArgumentException("覆盖轮廓多格");
+            return;
+        }
         boolean circle=board.radius()!=0;
         if(board.innerMargin()!=0 && (board.innerMargin()<1 || board.innerMargin()>2 || board.radius()<6
                 || board.outerMargin()!=0 || board.layers()!=1))
@@ -186,7 +198,7 @@ final class ArenaGeometry {
     static boolean contains(Board board,Pos p) {
         if(board.pillars())return (p.y()==-25||p.y()>=-19&&p.y()<=0)
             &&Math.hypot(p.x(),p.z())<=30&&board.cells().containsKey(p);
-        if(board.masked())return board.cells().containsKey(p);
+        if(board.masked()||board.radius()>0&&CoverPlan.special(board.footprint()))return board.cells().containsKey(p);
         int half=board.size()/2;
         if(!board.perimeter()&&!board.starts().isEmpty())return p.x()>=-half && p.x()<=half && p.z()>=-half && p.z()<=half
                 && (board.islandBoundary()>0?p.y()>=-19 && p.y()<=0:p.y()>=0 && (p.y()<=6 || p.y()>=30 && p.y()<=50 && board.starts().getFirst().y()==p.y())) && board.cells().containsKey(p);

@@ -23,7 +23,7 @@ final class TargetMatch {
             this(name,weight,life,hits,points,baby,speed,rare,perHit,scale,effect,tag,false,-1);
         }
     }
-    record Settings(int perSeat,int interval,int cooldown,int duration,List<Template> templates,String grouping,int rushTicks,int rushInterval,int eventInterval,int eventTicks,List<String> events,int reachTenths,int pickPercent,boolean wander){}
+    record Settings(int perSeat,int interval,int cooldown,int duration,List<Template> templates,String grouping,int rushTicks,int rushInterval,int eventInterval,int eventTicks,List<String> events,int reachTenths,int pickPercent,boolean wander,boolean terrainWalk){}
     static Settings parse(JsonObject rules){
         return parse(rules,rules.getAsJsonObject("targets"));
     }
@@ -40,7 +40,8 @@ final class TargetMatch {
         return obj.get(key).getAsBoolean();
     }
     static Settings parse(JsonObject rules,JsonObject spec){
-        keys(spec,"entity perSeat interval cooldown templates grouping rushTicks rushInterval eventInterval eventTicks events reachTenths pickPercent wander");
+        keys(spec,"entity perSeat interval cooldown templates grouping rushTicks rushInterval eventInterval eventTicks events reachTenths pickPercent wander terrainWalk");
+        check(!flag(spec,"terrainWalk")||flag(spec,"wander"),"地形移动需启用 wander");
         check(str(spec,"entity").equals("minecraft:wolf"),"仅支持受控狼");
         var end=rules.getAsJsonObject("end");
         check(str(end,"type").equals("survival"),"捕捉需设置比赛时限");
@@ -94,7 +95,7 @@ final class TargetMatch {
                 rush==0?0:exact(spec,"rushInterval",5,200),interval,
                 events.isEmpty()?0:exact(spec,"eventTicks",1,interval),List.copyOf(events),
                 spec.has("reachTenths")?exact(spec,"reachTenths",5,40):20,
-                spec.has("pickPercent")?exact(spec,"pickPercent",100,200):100,flag(spec,"wander"));
+                spec.has("pickPercent")?exact(spec,"pickPercent",100,300):100,flag(spec,"wander"),flag(spec,"terrainWalk"));
     }
     final Settings settings;
     private final Map<Template,TargetProfiles.Look> appearance=new IdentityHashMap<>();

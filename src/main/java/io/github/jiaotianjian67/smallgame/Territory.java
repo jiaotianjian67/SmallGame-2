@@ -19,6 +19,7 @@ final class Territory {
     final Map<Pos,Integer> until=new HashMap<>();
     final NavigableMap<Integer,Set<Pos>> expiry=new TreeMap<>();
     final Map<UUID,Hit> inputs=new LinkedHashMap<>();
+    private final Map<Pos,UUID> feedback=new HashMap<>();
     final Map<Pos,String> pending=new LinkedHashMap<>();
     final AreaTools tools;
     final int[] scores;
@@ -166,6 +167,7 @@ final class Territory {
                 tied.remove(cell);
             }else if(hit.distance==best.distance&&owner(hit.seat)!=owner(best.seat))tied.add(cell);
         }
+        var direct=Map.copyOf(inputs);
         inputs.clear();
         var expired=new HashSet<>(touched);
         touched.addAll(nearest.keySet());
@@ -190,6 +192,8 @@ final class Territory {
                 contributions[seats.indexOf(best.seat)]++;
                 owners.put(p,next);
             }else owners.remove(p);
+            feedback.remove(p);
+            if(best!=null&&direct.containsKey(best.seat)&&direct.get(best.seat).cell.equals(p))feedback.put(p,best.seat);
             pending.put(p,next<0?base:colors.get(next));
             changes.add(new Change(p,old,next));
         }
@@ -197,6 +201,8 @@ final class Territory {
         for(int i=0;i<128&&it.hasNext();i++){
             var e=it.next();
             effects.block(e.getKey(),e.getValue());
+            var seat=feedback.remove(e.getKey());
+            if(seat!=null&&active.contains(seat))effects.till(seat,e.getKey());
             it.remove();
         }
         ended=tick>=duration||full&&owners.size()==cells.size()||active.size()<2;

@@ -241,7 +241,7 @@ final class Pages {
             }
             case "vote"->{
                 if(r==null||r.ballot==null||r.game!=null)return null;
-                title="地图投票 · 可改票";
+                title=r.rolePlan.field()!=null?"请选择地图 · 无人投票则随机":"地图投票 · 可改票";
                 for(var card:r.ballot.cards()){
                     fields.add(f("map_"+card.id(),card.title(),card.author()+" · "+card.description()));
                     buttons.add(b("选择 "+card.title(),"vote "+card.id(),"map"));
@@ -252,7 +252,7 @@ final class Pages {
                 if(r==null)return null;
                 title=r.pack.name()+" · "+r.slot+" 号房";
                 if(r.building){
-                    fields.add(new Field("building","场地生成中","完成后自动开始","minecraft:clock"));
+                    fields.add(new Field("building","赛前准备","即将传送至出生点","minecraft:clock"));
                     fields.add(f("mode","当前模式",r.modeLabel()));
                     buttons.add(b("离开房间","leave","barrier"));
                     break;
@@ -354,7 +354,7 @@ final class Pages {
                     Pack pack=platform.catalog.get(target[0]);
                     fields.add(f("target","前往",pack==null?"玩法已停用":pack.name()+" · "+target[1]+" 号房"));
                 }
-                fields.add(f("warning","离开影响",r!=null&&r.guests.contains(id)?"将结束观战":r!=null&&r.building?"将中止全房建场":r!=null&&r.game!=null?"本局将按弃权处理":"将释放当前席位"));
+                fields.add(f("warning","离开影响",r!=null&&r.guests.contains(id)?"将结束观战":r!=null&&r.building?"将中止全房准备":r!=null&&r.game!=null?"本局将按弃权处理":"将释放当前席位"));
                 fields.add(f("cancelHint","关闭面板","取消并留在当前房间"));
                 buttons.add(b(switching?"确认切换":"确认离开","confirm","lime_dye"));
                 buttons.add(b("取消","cancel","red_dye"));deadline=s.expires;

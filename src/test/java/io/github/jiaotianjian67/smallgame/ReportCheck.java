@@ -23,7 +23,7 @@ public final class ReportCheck {
                 int prev=0;
                 for(int tick=0;tick<=100;tick++){
                     int goal=Arenas.placementTarget(n,first,tick);
-                    assert goal>=prev&&goal<=n&&(goal==n)==(tick==100);
+                    assert goal==n;
                     prev=goal;
                 }
             }

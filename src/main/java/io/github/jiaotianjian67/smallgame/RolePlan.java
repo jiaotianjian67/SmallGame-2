@@ -5,7 +5,7 @@ import com.google.gson.*;
 import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** Bounded contract for hidden factions on administrator-provided maps. */
-record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops drops,String waterDeath,boolean blockUse,Pursuit pursuit,Field field) {
+record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Map<String,List<Step>> steps,Map<String,RoleShop> shops,Clock clock,Drops drops,String waterDeath,boolean blockUse,Pursuit pursuit,Field field) {
     record Field(int interval,int chance,boolean swordSpeed){
         static Field read(JsonObject o){
             keys(o,"interval chance swordSpeed");
@@ -29,6 +29,12 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops d
                 exact(o,"compassTicks",0,clock.play()),o.has("bladeCost")?exact(o,"bladeCost",1,99):0,Map.copyOf(titles));
         }
         String title(MapVote.Card card){return sourceTitles.getOrDefault(card.id(),card.title());}
+    }
+    record Step(int from,Counts counts){}
+    Counts counts(String mode,int players){
+        var count=modes.get(mode);
+        for(var step:steps.getOrDefault(mode,List.of()))if(players>=step.from)count=step.counts;
+        return count;
     }
     record Counts(int attackers,int investigators){
         int minimum(){return 2*(attackers+investigators);}
@@ -62,16 +68,33 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops d
             check(!waterDeath.isBlank()||!blockUse,"缺少环境限制");
         }
         var modes=new LinkedHashMap<String,Counts>();
+        var steps=new HashMap<String,List<Step>>();
+        var shops=new HashMap<String,RoleShop>();
         for(var elem:rules.getAsJsonArray("modes")){
             var m=elem.getAsJsonObject();
-            keys(m,"id label description roles");
+            keys(m,"id label description roles shop");
             String id=str(m,"id");
             check(id.matches("[a-z0-9_-]{1,24}"),"模式标识无效");
             str(m,"label");
             if(m.has("description"))text(m.get("description"),160,"description");
             var r=m.getAsJsonObject("roles");
-            keys(r,"attackers investigators");
+            keys(r,"attackers investigators steps");
             var count=new Counts(exact(r,"attackers",1,4),exact(r,"investigators",1,4));
+            if(r.has("steps")){
+                check(r.get("steps").isJsonArray()&&r.getAsJsonArray("steps").size()>0&&r.getAsJsonArray("steps").size()<=4,"身份档位须有 1–4 项");
+                var bands=new ArrayList<Step>();
+                int last=count.minimum();
+                for(var v:r.getAsJsonArray("steps")){
+                    var band=v.getAsJsonObject();
+                    keys(band,"from attackers investigators");
+                    last=exact(band,"from",last+1,pack.max());
+                    var next=new Counts(exact(band,"attackers",1,4),exact(band,"investigators",1,4));
+                    check(next.minimum()<=last,"身份档人数不足");
+                    bands.add(new Step(last,next));
+                }
+                steps.put(id,List.copyOf(bands));
+            }
+            if(m.has("shop"))shops.put(id,RoleShop.read(m.getAsJsonObject("shop")));
             check(modes.putIfAbsent(id,count)==null&&count.minimum()<=pack.max(),"身份人数越界或模式重复");
         }
         check(!modes.isEmpty()&&modes.size()<=8&&pack.min()>=modes.firstEntry().getValue().minimum()
@@ -92,7 +115,7 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Clock clock,Drops d
             bands.add(b);
         }
         check(!bands.isEmpty(),"缺少掉落档位");
-        return new RolePlan(policy,Map.copyOf(modes),clock,new Drops(exact(g,"interval",20,1200),
+        return new RolePlan(policy,Map.copyOf(modes),Map.copyOf(steps),Map.copyOf(shops),clock,new Drops(exact(g,"interval",20,1200),
             exact(g,"pointCooldown",0,1200),exact(g,"lifetime",20,6000),exact(g,"spacing",1,32),List.copyOf(bands)),waterDeath,blockUse,
             rules.has("pursuit")?Pursuit.read(rules.getAsJsonObject("pursuit"),clock):new Pursuit(0,0,0,Map.of()),
             rules.has("field")?Field.read(rules.getAsJsonObject("field")):null);

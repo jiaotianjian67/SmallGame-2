@@ -98,6 +98,8 @@
 |rules:territory|格争用与并列排名 #85 #86|rc.44|已实现|1|paintwar|—|
 |rules:search|阵营放行与代理查找 #127 #128|rc.44|已实现|1|blockhide|—|
 |views:disguise|观察者伪装与定格 #125 #126 #129|rc.44|已实现|1|blockhide|—|
+|views:extended_shapes|扩展伪装池 #252|本地接口|待实机|0|—|#251|
+|rules:free_look|定格后自由观察 #253|本地接口|待实机|0|—|#251|
 |items:area_tools|区域道具、图标及探测 #97 #130 #178|rc.44|已实现|1|paintwar|—|
 |rules:area_events|互斥事件 #98|rc.44|已实现|1|paintwar|—|
 |rules:zone_terrain|受控临时地形 #66|rc.44|已实现|0|—|—|

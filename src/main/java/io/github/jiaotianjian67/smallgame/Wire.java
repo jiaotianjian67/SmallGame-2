@@ -15,6 +15,12 @@ import io.github.jiaotianjian67.smallgame.Api.*;
 
 /** All session state belongs to the server thread. No reference to client classes. */
 public final class Wire {
+    record Pin() implements CustomPacketPayload {
+        static final Type<Pin> TYPE=new Type<>(Identifier.parse("smallgame:pin_v1"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Pin> CODEC=StreamCodec.unit(new Pin());
+        public Type<Pin> type(){return TYPE;}
+    }
+    static boolean pinKey(ServerPlayer p){return enhanced(p)&&ServerPlayNetworking.canSend(p,Pin.TYPE);}
     record Up(byte[] data) implements CustomPacketPayload {
         static final Type<Up> TYPE=new Type<>(Identifier.parse("smallgame:in_v1"));
         static final StreamCodec<RegistryFriendlyByteBuf,Up> CODEC=StreamCodec.of(
@@ -56,6 +62,13 @@ public final class Wire {
     }
 
     public static void register() {
+        PayloadTypeRegistry.serverboundPlay().register(Pin.TYPE,Pin.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(Pin.TYPE,Pin.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Pin.TYPE,(msg,ctx)->{
+            var p=ctx.player();
+            var r=SmallGame.live==null?null:SmallGame.live.seats.get(p.getUUID());
+            if(r!=null&&r.search!=null&&pinKey(p))r.search.pin(p);
+        });
         PayloadTypeRegistry.serverboundPlay().register(Up.TYPE,Up.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Down.TYPE,Down.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Up.TYPE,(payload,ctx)->{

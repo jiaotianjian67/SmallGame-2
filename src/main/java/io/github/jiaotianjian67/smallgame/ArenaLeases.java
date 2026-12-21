@@ -37,6 +37,10 @@ final class ArenaLeases<D> {
         return lease;
     }
 
+    Lease<D> reuse(Lease<D> lease,Region<D> region){
+        if(!region.equals(active.get(lease)))throw new IllegalStateException("复用场地区域已变化，须重新核验");
+        return lease;
+    }
     void release(Lease<D> lease){
         if(active.remove(lease)==null)throw new IllegalStateException("无效或已释放的场地租约");
     }

@@ -64,6 +64,7 @@ public final class TerritoryCheck {
             int step=0;
             var active=Set.copyOf(pair);
             var gap=new Pos(2,0,0);
+            sink.tills.clear();
             assert area.offer(a0,gap,0);
             assert area.step(++step,active,sink).isEmpty();
             for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)if(x!=0||z!=0){
@@ -72,6 +73,7 @@ public final class TerritoryCheck {
                 assert area.offer(b0,q,0);
                 assert area.step(++step,active,sink).size()==1&&area.owners.get(q)==0;
             }
+            assert sink.tills.equals(Collections.nCopies(8,a0));
             assert area.points(a0)==9&&area.points(b0)==1;
             assert area.offer(b0,new Pos(3,0,0),1);
             area.step(++step,active,sink);
@@ -80,6 +82,7 @@ public final class TerritoryCheck {
             assert area.offer(b0,gap,1)&&area.offer(a0,gap,2);
             assert area.step(++step,active,sink).size()==1&&area.owners.get(gap)==1;
             assert area.offer(a0,gap,0)&&area.step(++step,active,sink).isEmpty();
+            assert sink.tills.size()==10&&sink.tills.get(8).equals(b0)&&sink.tills.get(9).equals(b0);
             assert new Game(pack,pair,0,1).territory.owners.size()==2;
             write(path,shape,45,"expand",2);
             packs.reload();assert packs.all().get(pack.id()).hash().equals(pack.hash());

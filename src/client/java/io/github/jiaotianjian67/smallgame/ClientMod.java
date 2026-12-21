@@ -34,6 +34,7 @@ public final class ClientMod implements ClientModInitializer {
     private static int serial, attempts, delay, pendingTicks;
     private static boolean ready,visible,deferred;
     private static KeyMapping actions;
+    private static boolean pinDown;
     private static boolean inventoryLocked;
 
     public static boolean blockInventory(Screen screen) {
@@ -48,8 +49,11 @@ public final class ClientMod implements ClientModInitializer {
     }
 
     @Override public void onInitializeClient() {
+        var group=KeyMapping.Category.register(Identifier.parse("smallgame:game"));
+        var pin=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.smallgame.pin",org.lwjgl.glfw.GLFW.GLFW_KEY_CAPS_LOCK,group));
+        ClientPlayNetworking.registerGlobalReceiver(Wire.Pin.TYPE,(msg,ctx)->{});
         actions=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.smallgame.actions",71,
-            KeyMapping.Category.register(Identifier.parse("smallgame:game"))));
+            group));
         ClientPlayNetworking.registerGlobalReceiver(Wire.Down.TYPE,(data,ctx)->receive(ctx.client(),data.data()));
         ClientPlayNetworking.registerGlobalReceiver(InventoryLock.State.TYPE,(state,ctx)->{
             inventoryLocked=state.locked();
@@ -83,6 +87,11 @@ public final class ClientMod implements ClientModInitializer {
                 send(Frames.RESET);
             }
             if(visible&&mc.screen instanceof Panel panel)panel.loadWindow();
+            boolean pinEdge=pin.consumeClick();
+            while(pin.consumeClick()){} // discard repeats within this tick
+            if(pinEdge&&!pinDown&&ready&&mc.screen==null&&ClientPlayNetworking.canSend(Wire.Pin.TYPE))
+                ClientPlayNetworking.send(new Wire.Pin());
+            pinDown=pin.isDown();
             while(actions.consumeClick()) {
                 if(ready&&mc.screen==null)mc.getConnection().sendCommand("sg");
             }

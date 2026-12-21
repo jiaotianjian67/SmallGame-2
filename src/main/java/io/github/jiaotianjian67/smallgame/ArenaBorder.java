@@ -16,7 +16,7 @@ final class ArenaBorder {
             this(side,radius,layers,spacing,margin,radius>0?"circle":"square");
         }
         Shape{
-            if(!FloorMask.TYPES.contains(footprint)||radius>0&&!footprint.equals("circle")||side<3||side>129||(side&1)==0||radius<0||radius>0&&side!=radius*2+1
+            if(!FloorMask.TYPES.contains(footprint)&&!CoverPlan.special(footprint)||radius>0&&!footprint.equals("circle")&&!CoverPlan.special(footprint)||side<3||side>129||(side&1)==0||radius<0||radius>0&&side!=radius*2+1
                     ||layers<1||layers>(radius>0?20:16)||spacing<1||spacing>64||margin<0||margin>24)
                 throw new IllegalArgumentException("包边尺寸或层距无效");
         }
@@ -71,7 +71,7 @@ final class ArenaBorder {
     }
     private void add(BlockPos p,BlockState s){
         int x=p.getX(),z=p.getZ(),g=shape.guard();
-        boolean inside=FloorMask.inside(shape.footprint(),g,x,z);
+        boolean inside=shape.round()?CoverPlan.outer(shape.footprint(),g,x,z):FloorMask.inside(shape.footprint(),g,x,z);
         if(inside||Math.abs(x)>128||Math.abs(z)>128||p.getY()>80||p.getY()< -160)
             throw new IllegalArgumentException("包边侵入赛场或越界 "+p.toShortString());
         if(opening>0&&p.getY()<=2){
@@ -137,6 +137,17 @@ final class ArenaBorder {
         for(var rot:Rotation.values())for(var p:quarter)out.add(p.rotate(rot));
         return out;
     }
+    static List<BlockPos> coverPath(int radius,String name){
+        var quarter=new ArrayList<BlockPos>();
+        int z=-radius;
+        for(int x=1;x<=radius;x++){
+            quarter.add(new BlockPos(x-1,0,z));
+            while(z<0&&(x==radius||!CoverPlan.outer(name,radius,x,z)))quarter.add(new BlockPos(x,0,z++));
+        }
+        var result=new ArrayList<BlockPos>();
+        for(var turn:Rotation.values())for(var p:quarter)result.add(p.rotate(turn));
+        return result;
+    }
     static int direction(BlockPos a,BlockPos b){
         return a.getX()<b.getX()?0:a.getZ()<b.getZ()?1:a.getX()>b.getX()?2:3;
     }
@@ -173,7 +184,7 @@ final class ArenaBorder {
         opening=number("opening",sides.isEmpty()?0:3,0,15);
         if(!sides.matches("[NESW]*")||opening>0&&(opening%2==0||sides.isEmpty())||opening==0&&!sides.isEmpty())
             throw new IllegalArgumentException("入口需 NESW 方位与奇数宽度");
-        var path=path(r,shape.footprint());
+        var path=shape.round()&&CoverPlan.special(shape.footprint())?coverPath(r,shape.footprint()):path(r,shape.footprint());
         int n=path.size();
         boolean[] used=new boolean[n];
         int[] dir=new int[n];

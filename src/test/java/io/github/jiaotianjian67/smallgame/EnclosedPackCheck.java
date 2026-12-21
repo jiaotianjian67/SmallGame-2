@@ -46,6 +46,36 @@ public final class EnclosedPackCheck {
             public UUID spawn(CaptureRound.Spawn s,int expiry){seen.add(s);return UUID.randomUUID();}
         });
         assert seen.size()==4&&seen.stream().allMatch(s->s.name().equals("雪")&&s.look().variant().equals("snow")&&s.look().particle());
+        var config=rules.getAsJsonObject("targets");
+        requires.add("targets:pick");requires.add("targets:wander");
+        config.addProperty("pickPercent",300);config.addProperty("reachTenths",40);
+        config.addProperty("wander",true);config.addProperty("terrainWalk",true);
+        for(var entity:List.of("fish","chicken")){
+            var choice=profiles.getAsJsonArray("choices").get(0).getAsJsonObject().deepCopy();
+            choice.addProperty("id",entity);choice.addProperty("entity","minecraft:"+entity);
+            profiles.getAsJsonArray("choices").add(choice);
+            var look=choice.getAsJsonArray("looks").get(0).getAsJsonObject();
+            look.addProperty("variant",entity.equals("fish")?"warm":"cod");
+            try{Schema.validate(data,"cross");throw new AssertionError();}catch(IllegalArgumentException expected){}
+            for(var kind:entity.equals("fish")?List.of("cod","salmon","tropical_fish","pufferfish"):List.of("warm","cold","temperate")){
+                look.addProperty("variant",kind);
+                Schema.validate(data,"valid");
+            }
+        }
+        config.addProperty("pickPercent",301);
+        try{Schema.validate(data,"reject");throw new AssertionError();}catch(IllegalArgumentException expected){}
+        config.addProperty("pickPercent",300);
+        var box=new net.minecraft.world.phys.AABB(-.5,0,-.5,.5,1,.5);
+        var pt=new net.minecraft.world.phys.Vec3(1.4,2.9,0);
+        assert !TargetBoxes.expand(box,200).contains(pt)&&TargetBoxes.expand(box,300).contains(pt);
+        for(double rise:new double[]{-1,-.5,.5,1}){
+            assert TargetRules.Pace.progress(0,rise)==0&&TargetRules.Pace.progress(6,rise)==1;
+            assert TargetRules.Pace.elevation(0,rise)==0&&TargetRules.Pace.elevation(6,rise)==rise;
+            for(int age=1;age<=6;age++){
+                double x=TargetRules.Pace.progress(age,rise),y=TargetRules.Pace.elevation(age,rise);
+                if(x>0&&x<1)assert y>=Math.max(0,rise);
+            }
+        }
         profiles.getAsJsonArray("choices").get(2).getAsJsonObject().getAsJsonArray("looks").get(0).getAsJsonObject().addProperty("variant","tabby");
         try{Schema.validate(data,"variant");throw new AssertionError();}catch(IllegalArgumentException ok){}
     }
@@ -331,6 +361,24 @@ public final class EnclosedPackCheck {
             match.tick(5500,Map.of(),null);
             assert match.done()&&match.champions.size()==13;
         }
+        var ext=searchPack.data().deepCopy();
+        var req=ext.getAsJsonObject("manifest").getAsJsonArray("requires");
+        var spec=ext.getAsJsonObject("rules").getAsJsonObject("search");
+        for(var name:SearchRound.EXTRA){
+            var shape=new com.google.gson.JsonObject();
+            shape.addProperty("block",name);
+            spec.getAsJsonArray("pool").add(shape);
+        }
+        for(int step=0;step<3;step++){
+            try{Schema.validate(ext,"reject");throw new AssertionError(step);}catch(IllegalArgumentException expected){}
+            if(step==0)spec.addProperty("extendedShapes",true);
+            if(step==1){req.add("views:extended_shapes");spec.addProperty("freeLook",true);}
+            if(step==2)req.add("rules:free_look");
+        }
+        var enabled=Schema.validate(ext,"enabled");
+        var session=new Game(enabled,ids,0,7,Room.modes(enabled).getFirst()).search;
+        assert session.freeLook&&session.extendedShapes&&session.pool.size()==25;
+        assert !new Game(searchPack,ids,0,7,Room.modes(searchPack).getFirst()).search.freeLook;
         String large="arena:enclosure\",\"arena:large_enclosure";
         for(int size:new int[]{31,39}){
             write(path,arena.replace("size\":25","size\":"+size),large,false);

@@ -10,6 +10,11 @@ final class HallDesign {
         PURPLE_STAINED_GLASS,RED_STAINED_GLASS,YELLOW_STAINED_GLASS,LIME_STAINED_GLASS,PINK_STAINED_GLASS};
     private static final String[] NUMBERS={"","010110010010111","111001111100111","111001111001111","101101111001001"};
 
+    static Block deck(int x,int z,int h){
+        int edge=Math.max(Math.abs(x),Math.abs(z));
+        if(h>0)return edge==5&&h<=4?BARRIER:AIR;
+        return edge==5?SEA_LANTERN:edge==4?LIGHT_BLUE_STAINED_GLASS:GLASS;
+    }
     static Block legacy(int slot,int x,int z,int h){
         boolean edge=Math.max(Math.abs(x),Math.abs(z))==5;
         if(h>0)return edge&&h<=2?GLASS:AIR;

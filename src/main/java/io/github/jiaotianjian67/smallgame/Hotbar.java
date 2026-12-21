@@ -91,6 +91,7 @@ public final class Hotbar {
 
     private ItemStack selected(){
         int slot=owner.getInventory().getSelectedSlot();
+        if(slot==4&&shownGold>0)return ItemStack.EMPTY; // observers must not see a private balance
         return slot>=0 && slot<overlay.length?overlay[slot]:null;
     }
     private ClientboundSetEquipmentPacket equipment(int mask){
@@ -157,6 +158,9 @@ public final class Hotbar {
     private int bagRevision;
     private int spentTools;
     private SearchRound.Role shownRole;
+    private int shownGold;
+    private List<RoleShop.Good> shownGoods=List.of();
+    boolean currentGoods(List<RoleShop.Good> goods){return shownGoods.equals(goods);}
     private AreaTools.Tool shownArea;
     private static final Identifier AREA_SPEED=Identifier.parse("smallgame:area_speed");
     private void updateOverlay(ServerPlayer p,boolean active,Room room){
@@ -187,9 +191,12 @@ public final class Hotbar {
         var bag=active&&match&&room.game.retained!=null&&MatchItems.present(room,p.getUUID())?room.game.retained.bags.get(p.getUUID()):null;
         boolean sameBelt=spent==spentTools&&bag==shownBag&&(bag==null||bag.revision==bagRevision)&&maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
+        int gold=0;
+        List<RoleShop.Good> goods=List.of();
         net.minecraft.core.BlockPos destination=null;
         if(match&&room.game.roles!=null&&!watching){
             var roles=room.game.roles;
+            if(roles.alive(p.getUUID())){gold=roles.gold(p.getUUID());goods=roles.bag(p.getUUID());}
             kind=roles.sword(p.getUUID())?"blade":roles.bow(p.getUUID())?"bow":"civilian";
             if(room.roleRuntime!=null&&roles.tracking(p.getUUID()))destination=room.roleRuntime.pursuitTarget(p);
         }
@@ -199,7 +206,8 @@ public final class Hotbar {
         boolean marked=waiting&&room.ready.contains(p.getUUID());
         boolean rematch=ending?!room.queuedReady.contains(p.getUUID()):waiting&&room.replay.contains(p.getUUID());
         if(!refreshStorage&&!fresh && settlement==ending && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item)
-            && Objects.equals(destination,pursuitTarget))return;
+            && currentGoods(goods) && gold==shownGold && Objects.equals(destination,pursuitTarget))return;
+        shownGold=gold;shownGoods=goods;
         pursuitTarget=destination;
         boolean changeVisibility=(hidden||ending)!=(shownRole==SearchRound.Role.HIDE||settlement)||fresh&&(hidden||ending);
         spentTools=spent;
@@ -304,6 +312,15 @@ public final class Hotbar {
             }
             if(match&&room.game.roles!=null&&!watching&&slot<8){
                 after=ItemStack.EMPTY;
+                int shopIndex=switch(slot){case 2->0;case 3->1;case 5->2;default->-1;};
+                if(shopIndex>=0&&shopIndex<goods.size()){
+                    var good=goods.get(shopIndex);
+                    after=RoleMarket.icon(good,good==RoleShop.Good.CHARM?"自动生效":"右键使用");
+                }
+                if(slot==4&&gold>0){
+                    after=new ItemStack(Items.GOLD_INGOT,Math.min(64,gold));
+                    after.set(DataComponents.CUSTOM_NAME,Component.literal("§6金锭 · 余额 "+gold));
+                }
                 if(slot==7&&destination!=null){
                     after=new ItemStack(Items.COMPASS);
                     after.set(DataComponents.CUSTOM_NAME,Component.literal("§c追踪指南针 · 最近目标"));
@@ -331,6 +348,24 @@ public final class Hotbar {
 
     // Vanilla resends all slots after menu interaction, teleport and rejected inventory actions.
     public static Packet<?> project(ServerPlayer p,Packet<?> packet){
+        if(packet instanceof ClientboundSetEntityDataPacket data&&data.id()!=p.getId()
+                &&SmallGame.live!=null&&p.level().getServer().isSameThread()){
+            var room=SmallGame.live.seats.get(p.getUUID());
+            if(room!=null&&room.roleRuntime!=null&&room.roleRuntime.market!=null
+                    &&p.level().getEntity(data.id()) instanceof ServerPlayer targetPlayer){
+                int extra=room.roleRuntime.market.flags(p,targetPlayer);
+                if(extra!=0){
+                    var key=EntityFlags.smallgameFlags();
+                    for(int i=0;i<data.packedItems().size();i++){
+                        var entry=data.packedItems().get(i);
+                        if(entry.id()!=key.id()||!(entry.value() instanceof Byte bits))continue;
+                        var copy=new ArrayList<>(data.packedItems());
+                        copy.set(i,DataValue.create(key,(byte)(bits|extra)));
+                        return new ClientboundSetEntityDataPacket(data.id(),copy);
+                    }
+                }
+            }
+        }
         // Project invisibility only to the owner. Preserve crouching, sprinting and
         // all other flags, including changes sent after the initial transition.
         if(packet instanceof ClientboundSetEntityDataPacket data&&data.id()==p.getId()
@@ -411,6 +446,7 @@ public final class Hotbar {
     }
     private static int offset(ServerPlayer p,int container){
         if(container==0)return 36;
+        if(p.containerMenu instanceof RoleMarket.Menu shop&&shop.containerId==container)return shop.slots.size()-9;
         if(p.containerMenu instanceof Vanilla.Menu m && m.containerId==container)return m.slots.size()-9;
         return -1;
     }

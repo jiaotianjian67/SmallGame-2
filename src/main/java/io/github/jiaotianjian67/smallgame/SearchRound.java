@@ -7,12 +7,16 @@ final class SearchRound {
     enum Role { WAIT, SEEK, HIDE, WATCH, LEFT }
     enum Hit { REJECT, MISS, DECOY, FOUND }
     record Cell(int x,int y,int z){}
+    static final Set<String> EXTRA=Set.of(
+        "spruce_slab","spruce_stairs","stone_slab","stone_brick_stairs","spruce_fence","cobblestone_wall","glass_pane","lantern","trapped_chest","ender_chest","shulker_box","hopper","smoker","blast_furnace","crafting_table","anvil","spruce_leaves","oak_leaves","spruce_sapling","short_grass","fern","poppy","dandelion","red_mushroom");
     record Shape(String block,String facing){
         Shape {
-            if(!Set.of("snow_block","spruce_planks","spruce_log","cobblestone","red_wool","green_wool",
+            if(!EXTRA.contains(block)&&!Set.of("snow_block","spruce_planks","spruce_log","cobblestone","red_wool","green_wool",
                     "white_wool","pumpkin","bookshelf","chest","barrel","furnace").contains(block)
                     ||!switch(block){
                         case "spruce_log" -> Set.of("x","y","z").contains(facing);
+                        case "spruce_stairs","stone_brick_stairs","trapped_chest","ender_chest","smoker","blast_furnace","anvil" ->
+                            facing.isEmpty()||Set.of("north","east","south","west").contains(facing);
                         case "chest","barrel","furnace" -> Set.of("north","east","south","west").contains(facing);
                         default -> facing.equals("");
                     })throw new IllegalArgumentException("外观材质或朝向非法");

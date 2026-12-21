@@ -25,6 +25,8 @@ public final class PacksCheck {
     }
 
     static final class Stub implements Effects {
+        final List<UUID> tills=new ArrayList<>();
+        public void till(UUID id,Pos pos){tills.add(id);}
         int particles,flushes;
         public void flushRemovals(){flushes++;}
         final Set<Pos> erased=new HashSet<>();

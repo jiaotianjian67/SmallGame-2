@@ -9,6 +9,7 @@ import static io.github.jiaotianjian67.smallgame.SearchRound.*;
 final class SearchMatch {
     static final Set<String> FIELDS=Set.of("role","status","clock","hidden","found","captureScore");
     final List<UUID> ids;
+    final boolean freeLook,extendedShapes;
     final SearchRound round;
     final Map<Pos,Shape> decor;
     final List<Shape> pool;
@@ -29,7 +30,7 @@ final class SearchMatch {
         return result;
     }
     static void validate(JsonObject base,JsonObject spec,EnclosedLayout layout){
-        keys(spec,"pool decor compact scoredCapture roleTools");
+        keys(spec,"pool decor compact scoredCapture roleTools extendedShapes freeLook");
         parse(spec,layout,false);
         if(spec.has("compact")){
             int cap=exact(spec.getAsJsonObject("compact"),"max",2,15);
@@ -45,6 +46,7 @@ final class SearchMatch {
             var m=item.getAsJsonObject();
             keys(m,"block facing");
             Shape s=new Shape(str(m,"block"),m.has("facing")?str(m,"facing"):"");
+            check(!EXTRA.contains(s.block())||o.has("extendedShapes")&&o.get("extendedShapes").getAsBoolean(),"扩展外观需启用 extendedShapes");
             check(!pool.contains(s)&&pool.size()<64,"重复外观或超过64种");
             pool.add(s);
         }
@@ -69,6 +71,8 @@ final class SearchMatch {
         ids=List.copyOf(players);
         town=layout;
         var spec=rules.getAsJsonObject("search");
+        extendedShapes=spec.has("extendedShapes")&&spec.get("extendedShapes").getAsBoolean();
+        freeLook=spec.has("freeLook")&&spec.get("freeLook").getAsBoolean();
         var plan=parse(spec,layout,small(spec,players.size()));
         decor=plan.blocks;
         pool=plan.pool;

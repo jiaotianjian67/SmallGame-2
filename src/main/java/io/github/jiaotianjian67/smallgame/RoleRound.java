@@ -29,11 +29,38 @@ final class RoleRound {
     final RolePlan.Clock clock;
     private final RolePlan.Pursuit pursuit;
     final RolePlan.Counts counts;
+    final RoleShop shop;
+    private final Map<UUID,List<RoleShop.Good>> bags=new HashMap<>();
+    List<RoleShop.Good> bag(UUID id){return bags.getOrDefault(id,List.of());}
+    boolean buy(UUID id,RoleShop.Good good){
+        if(shop==null||!shop.prices().containsKey(good)||!active()||hits.contains(id)||bag(id).size()>=3)return false;
+        return spend(id,shop.prices().get(good),()->{
+            var items=new ArrayList<>(bag(id));
+            items.add(good);bags.put(id,List.copyOf(items));return true;
+        });
+    }
+    boolean consume(UUID id,int index,java.util.function.Predicate<RoleShop.Good> action){
+        if(!active()||!alive(id)||hits.contains(id)||index<0||index>=bag(id).size())return false;
+        var items=new ArrayList<>(bag(id));
+        var good=items.remove(index);
+        if(good==RoleShop.Good.BOX)items.add(index,shop.draw(java.util.concurrent.ThreadLocalRandom.current()));
+        else if(good==RoleShop.Good.CHARM||!action.test(good))return false;
+        bags.put(id,List.copyOf(items));return true;
+    }
+    private void strike(UUID id){
+        var items=bag(id);
+        if(!hits.contains(id)&&items.contains(RoleShop.Good.CHARM)){
+            var rest=new ArrayList<>(items);rest.remove(RoleShop.Good.CHARM);
+            bags.put(id,List.copyOf(rest));return;
+        }
+        hits.add(id);
+    }
     Outcome outcome=Outcome.OPEN;
     long tick;
     RoleRound(RolePlan plan,String mode,List<UUID> ids,RandomGenerator random,Map<UUID,Weight> history){
         clock=plan.clock();pursuit=plan.pursuit();
-        counts=plan.modes().get(mode);
+        counts=plan.counts(mode,ids.size());
+        shop=plan.shops().get(mode);
         check(counts!=null&&ids.size()>=counts.minimum()&&ids.size()<=24&&Set.copyOf(ids).size()==ids.size(),"身份席位不符");
         var pool=new ArrayList<>(ids);
         for(var role:List.of(Role.ATTACKER,Role.INVESTIGATOR)){
@@ -87,6 +114,10 @@ final class RoleRound {
     private void exchange(Seat s){
         if(s.role==Role.CIVILIAN&&!s.bow&&s.gold>=10){s.gold-=10;s.bow=true;}
     }
+    String pickupNotice(UUID id,boolean inherited,boolean hadBow){
+        var message=inherited?"已继承侦探弓":!hadBow&&bow(id)?"金锭 +1 · 已用 10 金兑换弓箭":"金锭 +1";
+        return message+" · 余额 "+gold(id);
+    }
     boolean canCollect(UUID id){
         if(!alive(id)||outcome!=Outcome.OPEN||tick<clock.reveal())return false;
         var s=roster.get(id);
@@ -128,7 +159,7 @@ final class RoleRound {
             ||flying.contains(from)||!(distance>=0&&distance<=3))return false;
         var s=roster.get(from);
         if(s.melee>tick)return false;
-        s.melee=tick+delay;s.charge=-1;hits.add(to);return true;
+        s.melee=tick+delay;s.charge=-1;strike(to);return true;
     }
     boolean charge(UUID id){
         if(!active()||!alive(id)||role(id)!=Role.ATTACKER||flying.contains(id))return false;
@@ -155,8 +186,8 @@ final class RoleRound {
         if(!active()||!alive(from)||!alive(to)||from.equals(to))return;
         boolean attacker=role(from)==Role.ATTACKER;
         if(attacker&&role(to)==Role.ATTACKER)return;
-        hits.add(to);
-        if(!attacker&&role(to)!=Role.ATTACKER)hits.add(from);
+        if(!attacker&&role(to)!=Role.ATTACKER){hits.add(to);hits.add(from);}
+        else strike(to);
     }
     void cancelCharge(UUID id){if(roster.containsKey(id))roster.get(id).charge=-1;}
     boolean drown(UUID id){
@@ -178,7 +209,7 @@ final class RoleRound {
         for(var id:hits){
             var s=roster.get(id);
             if(s.dead)continue;
-            s.dead=true;down.add(id);
+            s.dead=true;bags.remove(id);down.add(id);
             if(s.role==Role.INVESTIGATOR)tokens.add(id);
         }
         hits.clear();

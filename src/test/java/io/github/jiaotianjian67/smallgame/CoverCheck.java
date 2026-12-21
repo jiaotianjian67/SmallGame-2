@@ -78,6 +78,7 @@ public final class CoverCheck {
     }
 
     public static void main(String[] args){
+        CoverPlanCheck.run();
         terrain();
         var cells=new HashMap<Pos,String>();
         for(int z=-17;z<=17;z++)for(int x=-17;x<=17;x++)

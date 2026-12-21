@@ -494,3 +494,9 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 ## 地图私密阵营组合
 
 L1 需要 core:1、room:modes、room:large、arena:map_pool、rules:private_roles、items:ground_drops。arena.json 仅含 mapPool，字段 pool、voteTicks、choices、avoidRepeat。rules.json 的 modes 每项含 id、label、roles，roles 用 attackers 和 investigators 配席数。roundTicks 含 prepare、reveal、protect、play、result。groundDrops 含 interval、pointCooldown、lifetime、spacing、steps，人数档按 min 递增定义 initial、batch、cap。精确边界和互斥检查见 RolePlan、RoleRoundCheck。地图归管理员维护，字段见[场景](../server/world.md)。按实际席位不放回抽取，未抽中相应身份提升权重至多 10，抽中重置 1，仍有连续抽中可能。身份历史位于 world/smallgame/role-history，按包 ID 和 UUID 隔离。仅本人的等待页显示估算。房内投射由服务端计算首碰，客户端显示物品，不能等同于原版箭实体。
+
+## 伪装扩展与自由观察（#252、#253，rc.15）
+
+rules.search.extendedShapes 为布尔值，出现时要求 views:extended_shapes。开启后 pool 仍最多 64 项。新增 spruce_slab spruce_stairs stone_slab stone_brick_stairs spruce_fence cobblestone_wall glass_pane lantern trapped_chest ender_chest shulker_box hopper smoker blast_furnace crafting_table anvil spruce_leaves oak_leaves spruce_sapling short_grass fern poppy dandelion red_mushroom。楼梯、陷阱箱、末影箱、烟熏炉、高炉、铁砧可传水平 facing，缺省使用原版默认值，其他新增外观省略朝向。紧凑与普通布局共用池，在现有障碍布置同房装饰，各档按原预算最多 192 格。中键或第一格右键以服务端 4.5 格视线、原障碍格和当前布局核验，按整格裁决。只有外观，不放真实容器或植被，不转移 NBT。箱类和潜影盒移动模型采用物品展示实体。所有固定外观使用一格屏障支撑。
+
+rules.search.freeLook 为布尔值，出现时要求 rules:free_look。两字段独立，默认均关闭。单房最多 16 个席位，每席最多一个固定格和一个自由视角。增强端默认 Caps Lock，可改键。smallgame:pin_v1 空载荷仅提示本人的固定请求，每刻最多处理一次，两端均支持才用此键。原版和旧端使用 Shift。固定后允许在场地边界内、相对脚高 1 至 12 格穿墙观察，越界回本体。首次固定按住不计，松开后再按 Shift 立即返回，连续 100 刻解除，松开清零。捕捉、探测、铃声、末段揭晓及重连按固定位置。捕捉、退出与结算释放支撑。

@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:field_pickups","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","rules:transfer_assist","items:holder_speed",
-                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:expanded_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:territory_expansion","rules:search","rules:scored_capture","items:role_tools","views:disguise","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive","arena:map_pool","rules:private_roles","items:ground_drops","rules:role_environment","rules:role_pursuit","rules:role_field");
+                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:expanded_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:territory_expansion","rules:search","rules:scored_capture","items:role_tools","views:disguise","views:extended_shapes","rules:free_look","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive","arena:map_pool","rules:private_roles","items:ground_drops","rules:role_environment","rules:role_pursuit","rules:role_field");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -224,11 +224,19 @@ final class Schema {
                 check(exact(a,"size",9,expanded?63:39)<=25||required.contains("arena:large_enclosure"),"大场地需 arena:large_enclosure");
                 var plan=enclosure(a,max,expanded);
                 var rule=data.getAsJsonObject("rules");
+                if(plan.terrain.size()!=plan.roads.size())
+                    check(rule.has("targets")&&required.contains("targets:wander")
+                        &&flagTerrain(rule.getAsJsonObject("targets")),"一格障碍仅限地形移动目标");
                 if(rule.has("search")){
                     check(min>=2&&required.containsAll(Set.of("rules:search","views:disguise")),"寻找阵营需两人及规则和外观能力");
                     var search=rule.getAsJsonObject("search");
-                    for(String key:List.of("scoredCapture","roleTools"))if(search.has(key)){
-                        String capability=key.equals("scoredCapture")?"rules:scored_capture":"items:role_tools";
+                    for(String key:List.of("scoredCapture","roleTools","extendedShapes","freeLook"))if(search.has(key)){
+                        String capability=switch(key){
+                            case "scoredCapture"->"rules:scored_capture";
+                            case "extendedShapes"->"views:extended_shapes";
+                            case "freeLook"->"rules:free_look";
+                            default->"items:role_tools";
+                        };
                         check(required.contains(capability)&&search.get(key).isJsonPrimitive()
                             &&search.getAsJsonPrimitive(key).isBoolean(),"需布尔选项及能力 "+capability);
                     }
@@ -271,7 +279,19 @@ final class Schema {
             check(required.contains("arena:cover")&&backed,"覆盖层需声明 arena:cover 并设置支撑");
             check(a.get("cover").isJsonObject(),"cover 须为对象");
             var cover=a.getAsJsonObject("cover");
-            keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest relief baseLayers terrain");
+            keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest relief baseLayers terrain plan");
+            if(cover.has("plan")){
+                check(cover.has("terrain")&&cover.get("plan").isJsonObject()&&pack.max()<=16,
+                    "多轮廓需立体地形、plan 对象、最多 16 人");
+                var plan=CoverPlan.read(a);
+                if(plan.schedule()!=null){
+                    var end=pack.data().getAsJsonObject("rules").get("end");
+                    var s=plan.schedule();
+                    check(end.isJsonObject()&&end.getAsJsonObject().has("timeout")
+                        &&s.first()+(s.steps()-1)*s.interval()+100<=end.getAsJsonObject().get("timeout").getAsInt(),
+                        "塌陷结束需在限时前至少 100 刻");
+                }
+            }
             if(cover.has("terrain")){
                 check(required.contains("arena:cover_terrain")&&stepped&&cover.has("baseLayers")&&cover.has("lowerLayers")
                     &&cover.get("terrain").isJsonObject(),"arena.cover.terrain 需分段底雪、半径表与 arena:cover_terrain");
@@ -410,6 +430,9 @@ final class Schema {
         }
     }
 
+    private static boolean flagTerrain(JsonObject targets){
+        return targets.has("terrainWalk")&&targets.get("terrainWalk").getAsBoolean();
+    }
     static EnclosedLayout enclosure(JsonObject arena,int max,boolean expanded){
         var spec=arena.getAsJsonObject("enclosure");
         keys(spec,"wall obstacles starts floor barrier");
@@ -423,7 +446,7 @@ final class Schema {
             var r=value.getAsJsonObject();
             keys(r,"x0 z0 x1 z1 height");
             rects.add(new EnclosedLayout.Rect(exact(r,"x0",-radius,radius),exact(r,"z0",-radius,radius),
-                    exact(r,"x1",-radius,radius),exact(r,"z1",-radius,radius),exact(r,"height",2,6)));
+                    exact(r,"x1",-radius,radius),exact(r,"z1",-radius,radius),exact(r,"height",1,6)));
         }
         for(var value:spec.getAsJsonArray("starts")){
             var p=value.getAsJsonObject();

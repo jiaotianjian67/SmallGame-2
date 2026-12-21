@@ -23,15 +23,33 @@ final class SearchDisplay {
     final BlockPos center;
     final Effects field;
     final Map<UUID,Role> roles=new HashMap<>();
-    final Map<UUID,Map<Integer,Display.BlockDisplay>> models=new HashMap<>();
+    final Map<UUID,Map<Integer,Display>> models=new HashMap<>();
     final Map<Integer,Cell> occupied=new HashMap<>();
+    final Map<Integer,SearchCamera> cameras=new HashMap<>();
+    final Set<Integer> pins=new HashSet<>();
+    boolean flying(UUID id){
+        var camera=cameras.get(match.index(id));
+        return camera!=null&&camera.flying;
+    }
+    Foot anchor(UUID id){
+        var cell=occupied.get(match.index(id));
+        return cell==null?null:new Foot(cell.x()+.5,cell.y(),cell.z()+.5,true);
+    }
+    boolean inside(double x,double y,double z){
+        return SearchCamera.inside(x-center.getX()-.5,y-center.getY(),z-center.getZ()-.5,match.town.edge);
+    }
+    void pin(ServerPlayer p){
+        int i=match.index(p.getUUID());
+        if(match.freeLook&&round.hiding(i)&&player(i)==p&&!cameras.containsKey(i)&&p.level()==world
+            &&!p.isSpectator()&&p.containerMenu==p.inventoryMenu)pins.add(i);
+    }
     final Set<Integer> clicks=new LinkedHashSet<>();
     final Map<Integer,BlockPos> picks=new LinkedHashMap<>();
     final Map<Integer,Integer> uses=new LinkedHashMap<>();
     final ServerLevel world;
     SearchDisplay(Room r,Effects field){
         room=r;match=r.game.search;round=match.round;world=r.matchLevel;
-        center=Arenas.center(r.slot);
+        center=r.mapOrigin();
         this.field=field;
     }
     ServerPlayer player(int i){
@@ -47,6 +65,12 @@ final class SearchDisplay {
         if(i<0||p.level()!=world||p.isSpectator()||p.containerMenu!=p.inventoryMenu||locked(p.getUUID()))return;
         if(attack&&p.getInventory().getSelectedSlot()==0)clicks.add(i);
         else if(!attack)uses.putIfAbsent(i,p.getInventory().getSelectedSlot());
+    }
+    static boolean usesItem(Shape s){
+        return switch(s.block()){
+            case "chest","trapped_chest","ender_chest","shulker_box"->true;
+            default->false;
+        };
     }
     static BlockState block(Shape s){
         var state=BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(s.block())).defaultBlockState();
@@ -101,9 +125,10 @@ final class SearchDisplay {
     }
     void note(ServerPlayer p,String text){p.connection.send(new ClientboundSetActionBarTextPacket(Component.literal(text)));}
     void ring(ServerPlayer p){
+        var at=corner(match.index(p.getUUID()),false).add(.5,0,.5);
         for(int j=0;j<round.seats.length;j++)if(round.seeking(j)&&player(j)!=null)
             player(j).connection.send(new ClientboundSoundPacket(SoundEvents.NOTE_BLOCK_CHIME,SoundSource.PLAYERS,
-                p.getX(),p.getY(),p.getZ(),1,1,round.tick));
+                at.x,at.y,at.z,1,1,round.tick));
     }
     boolean clear(Cell c,ServerPlayer p){
         BlockPos b=pos(c);
@@ -121,6 +146,21 @@ final class SearchDisplay {
         Vec3 eye=p.getEyePosition();
         var ray=world.clip(new ClipContext(eye,eye.add(p.getLookAngle().scale(4.5)),
             ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
+        if(match.extendedShapes){
+            // Decor appears on an existing obstacle. Use the same whole-cell hit domain as the server.
+            var end=eye.add(p.getLookAngle().scale(4.5));
+            double nearest=ray.getType()==HitResult.Type.MISS?4.500001:eye.distanceTo(ray.getLocation())+1.e-6;
+            for(var e:match.decor.entrySet()){
+                var key=e.getKey();
+                var at=center.offset(key.x(),key.y(),key.z());
+                var hit=new AABB(at).clip(eye,end);
+                if(hit.isEmpty()||eye.distanceTo(hit.get())>=nearest)continue;
+                var original=room.game.board().cells().get(key);
+                if(!BuiltInRegistries.BLOCK.getKey(world.getBlockState(at).getBlock()).toString().equals(original))continue;
+                nearest=eye.distanceTo(hit.get());
+                ray=new BlockHitResult(hit.get(),Direction.UP,at,false);
+            }
+        }
         if(ray.getType()!=HitResult.Type.BLOCK){note(p,"请瞄准 4.5 格内的方块");return;}
         var hit=ray.getBlockPos();
         if(requested!=null&&!requested.equals(hit)){note(p,"目标被遮挡或准星已移开");return;}
@@ -175,7 +215,16 @@ final class SearchDisplay {
     }
     void release(int i){
         Cell old=occupied.remove(i);
+        pins.remove(i);
+        var camera=cameras.remove(i);
         if(old==null)return;
+        var owner=player(i);
+        if(camera!=null&&owner!=null&&!owner.hasDisconnected()){
+            if(owner.getCamera()!=owner)owner.setCamera(owner);
+            var feet=Vec3.atBottomCenterOf(pos(old).above());
+            Arenas.teleport(owner,world,feet.x,feet.y,feet.z,owner.getYRot(),owner.getXRot());
+            owner.setGameMode(GameType.ADVENTURE);
+        }
         field.support(new Pos(old.x(),1,old.z()),false);
         round.seats[i].fixed=null;
         var box=new AABB(pos(old).above());
@@ -184,7 +233,47 @@ final class SearchDisplay {
             if(p!=null&&p.getBoundingBox().intersects(box))p.resetFallDistance();
         }
     }
+    void cameraPose(int i,ServerPlayer p){
+        var seat=round.seats[i];
+        boolean down=p.getLastClientInput().shift();
+        boolean press=Wire.pinKey(p)?pins.remove(i):down&&!seat.sneaking;
+        seat.sneaking=down;
+        var camera=cameras.get(i);
+        if(camera==null){
+            if(!press||p.level()!=world||!p.onGround()||p.isSpectator()||p.containerMenu!=p.inventoryMenu)return;
+            var b=p.blockPosition().subtract(center);
+            var c=new Cell(b.getX(),1,b.getZ());
+            var top=Vec3.atBottomCenterOf(pos(c).above());
+            if(b.getY()!=1||!round.free(c)||!clear(c,p)||
+                !world.noCollision(p,p.getBoundingBox().expandTowards(top.subtract(p.position())))||
+                !field.support(new Pos(c.x(),1,c.z()),true)){
+                note(p,"固定位置需要空位和完整支撑");return;
+            }
+            occupied.put(i,c);seat.fixed=c;
+            cameras.put(i,new SearchCamera(down));
+            p.setGameMode(GameType.SPECTATOR);
+            if(!p.isSpectator()){release(i);return;}
+            Arenas.teleport(p,world,top.x,top.y,top.z,p.getYRot(),p.getXRot());
+            note(p,"自由观察 · 再按 Shift 返回 · 持续 5 秒解除固定");
+            return;
+        }
+        if(p.getCamera()!=p)p.setCamera(p);
+        if(camera.update(down)){release(i);return;}
+        var feet=Vec3.atBottomCenterOf(pos(seat.fixed).above());
+        if(p.level()!=world||!inside(p.getX(),p.getY(),p.getZ()))camera.flying=false;
+        if(!camera.flying){
+            if(p.level()!=world||p.isSpectator()||p.position().distanceToSqr(feet)>.001)
+                Arenas.teleport(p,world,feet.x,feet.y,feet.z,p.getYRot(),p.getXRot());
+            if(p.isSpectator())p.setGameMode(GameType.ADVENTURE);
+        }
+    }
     void pose(int i,ServerPlayer p){
+        if(match.freeLook){
+            cameraPose(i,p);
+            if(!round.seats[i].muted&&round.scheduled(i,true))note(p,"3 秒后自动响铃");
+            if(round.autoBell(i))ring(p);
+            return;
+        }
         Seat s=round.seats[i];
         Cell old=s.fixed;
         BlockPos b=p.blockPosition().subtract(center);
@@ -217,7 +306,7 @@ final class SearchDisplay {
                 var viewer=player(j);
                 if(viewer!=null&&viewer!=p)viewer.connection.send(new ClientboundRemoveEntitiesPacket(p.getId()));
             }
-            if(role==Role.HIDE)note(p,"中键或第一格右键复制 · 蹲下固定");
+            if(role==Role.HIDE)note(p,"中键或第一格右键复制 · "+(match.freeLook&&Wire.pinKey(p)?"Caps Lock":"Shift")+" 固定");
             if(role==Role.WAIT){
                 Arenas.teleport(p,world,center.getX()+.5,center.getY()+7,center.getZ()-39.5,180,0);
                 note(p,"等待放行");
@@ -245,18 +334,36 @@ final class SearchDisplay {
                 Shape shape=pass==0?v.shape():echo.shape();
                 Vec3 at=corner(j,pass==1);
                 var e=slots.get(key);
+                boolean item=usesItem(shape);
+                if(item)at=at.add(.5,.5,.5);
+                if(e!=null&&item!=(e instanceof Display.ItemDisplay)){
+                    viewer.connection.send(new ClientboundRemoveEntitiesPacket(e.getId()));
+                    e=null;
+                }
                 if(e==null){
-                    e=Objects.requireNonNull(EntityType.BLOCK_DISPLAY.create(world,EntitySpawnReason.COMMAND));
+                    e=item?Objects.requireNonNull(EntityType.ITEM_DISPLAY.create(world,EntitySpawnReason.COMMAND)):
+                        Objects.requireNonNull(EntityType.BLOCK_DISPLAY.create(world,EntitySpawnReason.COMMAND));
                     e.snapTo(at.x,at.y,at.z,0,0);
                     e.setPosRotInterpolationDuration(2);
                     slots.put(key,e);
                     viewer.connection.send(new ClientboundAddEntityPacket(e.getId(),e.getUUID(),at.x,at.y,at.z,0,0,e.getType(),0,Vec3.ZERO,0));
                 }
                 if(!e.position().equals(at)){
-                    e.snapTo(at.x,at.y,at.z,0,0);
+                    e.snapTo(at.x,at.y,at.z,e.getYRot(),0);
                     viewer.connection.send(ClientboundEntityPositionSyncPacket.of(e));
                 }
-                e.setBlockState(block(shape));
+                if(e instanceof Display.ItemDisplay model){
+                    var type=block(shape).getBlock().asItem();
+                    if(!model.getItemStack().is(type)){
+                        model.setItemStack(new net.minecraft.world.item.ItemStack(type));
+                        model.setItemTransform(net.minecraft.world.item.ItemDisplayContext.NONE);
+                    }
+                    float yaw=switch(shape.facing()){case "west"->90;case "north"->180;case "east"->-90;default->0;};
+                    if(e.getYRot()!=yaw){
+                        e.setYRot(yaw);
+                        viewer.connection.send(ClientboundEntityPositionSyncPacket.of(e));
+                    }
+                }else ((Display.BlockDisplay)e).setBlockState(block(shape));
                 e.setGlowingTag(i!=j&&v.marked()&&pass==0);
                 var data=e.getEntityData().packDirty();
                 if(data!=null)viewer.connection.send(new ClientboundSetEntityDataPacket(e.getId(),data));
@@ -293,6 +400,7 @@ final class SearchDisplay {
             transition(i,p);
             if(round.hiding(i))pose(i,p);
         }
+        pins.clear();
         for(var entry:picks.entrySet()){
             int i=entry.getKey();
             var p=player(i);
@@ -320,7 +428,7 @@ final class SearchDisplay {
         if(round.tick==5500){
             var positions=new StringJoiner("、");
             for(int j=0;j<round.seats.length;j++)if(round.hiding(j)&&player(j)!=null){
-                var pos=player(j).blockPosition().subtract(center);
+                var pos=BlockPos.containing(corner(j,false).add(.5,0,.5)).subtract(center);
                 positions.add(room.members.get(match.ids.get(j))+" ("+pos.getX()+", "+pos.getZ()+")");
             }
             match.reveal=positions.toString();

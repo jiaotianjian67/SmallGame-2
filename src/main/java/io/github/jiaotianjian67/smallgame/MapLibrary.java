@@ -6,6 +6,7 @@ import java.security.MessageDigest;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Blocks;
 import static io.github.jiaotianjian67.smallgame.MapMarkers.*;
 import static io.github.jiaotianjian67.smallgame.Schema.check;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -13,7 +14,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Only the server administrator may edit these files. Publication happens after preflight. */
 final class MapLibrary {
     record Copy(MapVote.Entry entry,SceneBlocks blocks,MapMarkers markers,List<BlockPos> starts,
-                List<BlockPos> pickups,BlockPos spectator,boolean locked,Map<BlockPos,RoomFacilities.Device> devices,SceneBlocks wet,boolean large){
+                List<BlockPos> pickups,BlockPos spectator,boolean locked,Map<BlockPos,RoomFacilities.Device> devices,SceneBlocks wet,boolean large,String geometry){
         boolean within(double x,double z){
             var b=wet.bounds;
             return x>=b.low().getX()-1&&x<b.high().getX()+2&&z>=b.low().getZ()-1&&z<b.high().getZ()+2;
@@ -65,6 +66,33 @@ final class MapLibrary {
         return new Catalog(Collections.unmodifiableMap(maps),Map.copyOf(errors));
     }
 
+    static SceneBlocks closeStripes(SceneBlocks source)throws IOException{
+        var extra=new ArrayList<BlockPos>();
+        for(int i=0;i<source.size();i++){
+            var s=source.state(i);
+            if(!s.is(Blocks.BLACK_WOOL)&&!s.is(Blocks.YELLOW_WOOL))continue;
+            var other=s.is(Blocks.BLACK_WOOL)?Blocks.YELLOW_WOOL:Blocks.BLACK_WOOL;
+            var q=source.pos(i);
+            if(List.of(q.north(),q.south(),q.east(),q.west()).stream().noneMatch(p->{
+                var neighbor=source.get(p);return neighbor!=null&&neighbor.is(other);
+            }))continue;
+            for(var p=q.above();p.getY()<=source.bounds.high().getY();p=p.above()){
+                var old=source.get(p);
+                if(old!=null){if(old.is(Blocks.BARRIER))continue;break;}
+                check(source.size()+extra.size()<1800000,"屏障格数超限");
+                extra.add(p);
+            }
+        }
+        if(extra.isEmpty())return source;
+        var out=new SceneBlocks.Builder(source.size()+extra.size());
+        for(int i=0;i<source.size();i++){
+            var p=source.pos(i);
+            out.add(p.getX(),p.getY(),p.getZ(),out.id(source.state(i)));
+        }
+        int id=out.id(Blocks.BARRIER.defaultBlockState());
+        for(var p:extra)out.add(p.getX(),p.getY(),p.getZ(),id);
+        return out.build();
+    }
     static BlockPos pos(String[] v,int offset){
         return new BlockPos(Integer.parseInt(v[offset]),Integer.parseInt(v[offset+1]),Integer.parseInt(v[offset+2]));
     }
@@ -114,7 +142,17 @@ final class MapLibrary {
             check(bounds.contains(q),"投影超出房间，请调整偏移");
             builder.add(q.getX(),q.getY(),q.getZ(),builder.id(e.getValue().rotate(rotation)));
         }
+        if(large){
+            int barrier=builder.id(Blocks.BARRIER.defaultBlockState());
+            if(model.barriers()!=null)for(var pos:model.barriers().keySet()){
+                var q=pos.rotate(rotation).offset(origin);
+                check(bounds.contains(q),"屏障超出房间");
+                builder.add(q.getX(),q.getY(),q.getZ(),barrier);
+            }
+        }
         var blocks=builder.build();
+        if(large)blocks=closeStripes(blocks);
+        check(!large||blocks.size()<=1800000,"含屏障的副本格数超限");
         var starts=new ArrayList<BlockPos>();
         var drops=new LinkedHashSet<BlockPos>();
         var walk=new HashSet<BlockPos>();
@@ -159,7 +197,8 @@ final class MapLibrary {
             }
         }
         var wet=MapWater.merge(blocks,water,rotation,origin,markers,drops,large);
-        if(large&&wet!=blocks)walk.removeIf(q->wet.get(q.above())!=blocks.get(q.above())||wet.get(q.above(2))!=blocks.get(q.above(2)));
+        var dry=blocks;
+        if(large&&wet!=blocks)walk.removeIf(q->wet.get(q.above())!=dry.get(q.above())||wet.get(q.above(2))!=dry.get(q.above(2)));
         var queue=new ArrayDeque<BlockPos>();
         queue.add(starts.getFirst());walk.remove(starts.getFirst());
         while(!queue.isEmpty()){
@@ -203,9 +242,15 @@ final class MapLibrary {
         var digest=MessageDigest.getInstance("SHA-256");
         if(!water.isEmpty())digest.update(water.getBytes(UTF_8));
         digest.update(text.getBytes(UTF_8));
-        for(var e:blocks.entrySet())digest.update((e.getKey().toShortString()+"="+e.getValue()+"\n").getBytes(UTF_8));
+        var shape=MessageDigest.getInstance("SHA-256");
+        if(large)shape.update(water.getBytes(UTF_8));
+        for(var e:blocks.entrySet()){
+            var line=(e.getKey().toShortString()+"="+e.getValue()+"\n").getBytes(UTF_8);
+            digest.update(line);
+            if(large)shape.update(line);
+        }
         var entry=new MapVote.Entry(pool,card,min,max,HexFormat.of().formatHex(digest.digest()),Boolean.parseBoolean(p.getProperty("enabled","true")));
-        return new Copy(entry,blocks,markers,List.copyOf(starts),List.copyOf(drops),spectator,Boolean.parseBoolean(p.getProperty("locked","false")),Map.copyOf(devices),wet,large);
+        return new Copy(entry,blocks,markers,List.copyOf(starts),List.copyOf(drops),spectator,Boolean.parseBoolean(p.getProperty("locked","false")),Map.copyOf(devices),wet,large,HexFormat.of().formatHex(shape.digest()));
     }
 
     private static boolean obstructs(SceneBlocks blocks,BlockPos q){

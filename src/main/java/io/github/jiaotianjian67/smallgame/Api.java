@@ -51,6 +51,7 @@ public final class Api {
         default void flushRemovals(){}
         void particle(Pos pos);
         default void sound(Pos pos,String sound){}
+        default void till(UUID seat,Pos pos){}
     }
     /** Position and horizontal collision bounds relative to the same arena origin. */
     public record Foot(double x,double y,double z,boolean grounded,double minX,double maxX,double minZ,double maxZ) {

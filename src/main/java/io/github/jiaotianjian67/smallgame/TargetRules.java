@@ -28,6 +28,15 @@ final class TargetRules {
             double t=Math.clamp((tick-started)/6.0,0,1);
             return from+(target-from)*t*t*(3-2*t);
         }
+        static double progress(int age,double rise){
+            if(rise==0)return age/6.0;
+            return rise>0?Math.max(0,age-2)/4.0:Math.min(1,age/4.0);
+        }
+        static double elevation(int age,double rise){
+            if(rise==0)return height(age);
+            if(rise<0)return elevation(6-age,-rise)+rise;
+            return age<=2?rise*age/2:rise+.025*(age-2)*(6-age);
+        }
         static double height(int age){
             return age<=0||age>=6?0:.6*age*(6-age)/9;
         }

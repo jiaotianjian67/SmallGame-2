@@ -30,6 +30,7 @@ final class RoleRuntime {
     private final Set<UUID> processed=new HashSet<>();
     private final Random random=new Random();
     private final RoomFacilities facilities;
+    final RoleMarket market;
     private final List<BlockPos> points;
     private int cursor;
     private long nextBatch;
@@ -71,6 +72,7 @@ final class RoleRuntime {
             var parts=mission.split(" · ",2);
             title(p,parts[0],parts[1]);
         }
+        market=round.shop==null?null:new RoleMarket(this,points);
     }
     ServerPlayer player(UUID id){
         if((!room.members.containsKey(id)&&!room.guests.contains(id))||room.offline.containsKey(id))return null;
@@ -86,6 +88,7 @@ final class RoleRuntime {
             &&p.getInventory().getSelectedSlot()==0&&p.containerMenu==p.inventoryMenu;
     }
     void disconnect(ServerPlayer p){
+        if(market!=null)market.detach(p);
         var id=p.getUUID();
         drawing.remove(id);round.cancelCharge(id);
         for(var f:figures.values())f.hide(p);
@@ -100,6 +103,7 @@ final class RoleRuntime {
         if(f!=null&&!f.down){figures.remove(id);f.clear();}
     }
     void detach(ServerPlayer p){
+        if(market!=null)market.detach(p);
         for(var drop:drops)drop.glow.remove(p.getUUID());
         for(var f:figures.values())f.hide(p);
         for(var s:shots)s.display.detach(p.getUUID());
@@ -148,6 +152,7 @@ final class RoleRuntime {
     }
     boolean facility(ServerPlayer p,BlockPos pos){return room.rolePlan.blockUse()&&facilities.use(p,pos);}
     void use(ServerPlayer p){
+        if(market!=null)market.use(p);
         if(!held(p)||!round.active())return;
         UUID id=p.getUUID();
         if(round.role(id)==ATTACKER?round.charge(id):round.bow(id))drawing.putIfAbsent(id,round.tick);
@@ -279,11 +284,12 @@ final class RoleRuntime {
                 if(distance<best){best=distance;ties=0;}
                 if(random.nextInt(++ties)==0)winner=id;
             }
+            boolean hadBow=winner!=null&&round.bow(winner);
             if(winner!=null&&(d.token==null?round.collect(winner):round.inherit(winner,d.token))){
                 visibleGold.remove(item.blockPosition().below().subtract(center),item);
                 item.discard();it.remove();
                 var p=player(winner);
-                note(p,(d.token==null?"拾取金锭":"已继承侦探弓")+" · 余额 "+round.gold(winner));
+                note(p,round.pickupNotice(winner,d.token!=null,hadBow));
                 p.connection.send(new ClientboundSoundPacket(net.minecraft.core.Holder.direct(SoundEvents.ITEM_PICKUP),SoundSource.PLAYERS,
                     p.getX(),p.getY(),p.getZ(),.5f,1.2f,random.nextLong()));
                 SmallGame.live.display(p);
@@ -329,6 +335,7 @@ final class RoleRuntime {
         facilities.tick();fly();pickup();replenish();
     }
     void after(){
+        if(market!=null)market.tick();
         for(var id:positions.keySet()){
             if(round.alive(id)||!processed.add(id))continue;
             resume(id);
@@ -344,6 +351,10 @@ final class RoleRuntime {
         for(var id:room.viewers()){
             var p=player(id);
             if(p==null)continue;
+            if(market!=null&&round.alive(id)){
+                var session=SmallGame.live.sessions.get(id);
+                if(session!=null&&!session.bar.currentGoods(round.bag(id)))SmallGame.live.display(p);
+            }
             if(round.alive(id)&&round.role(id)==ATTACKER){
                 var plan=room.rolePlan.pursuit();
                 if(round.tick==plan.swordDelay()||round.tracking(id)&&(round.tick%5==0||round.end()-round.tick==plan.compassTicks()))
@@ -353,6 +364,7 @@ final class RoleRuntime {
         }
     }
     void close(){
+        if(market!=null)market.close();
         for(var d:drops)d.entity.discard();
         for(var f:figures.values())f.clear();
         for(var s:shots)s.display.clear();
