@@ -1,7 +1,7 @@
 #requires -Version 7.2
 # 只读取已验收的版本目录，禁止从运行服或工作树收集远程包内容。
 [CmdletBinding()]
-param([switch]$PackageOnly)
+param([switch]$PackageOnly,[switch]$FullInstall,[string]$MapBaseline,[string]$PrebuiltSource,[string[]]$ChangedMaps)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 Set-Location "$PSScriptRoot/.."
@@ -70,12 +70,14 @@ foreach($f in $binaries | Sort-Object Name){
     $inputs[$path]=$f.FullName
     $hashes[$path]=$manifest[$f.Name]
 }
+$assets=@()
 if($manifest.ContainsKey('map-assets.txt')){
     . "$PSScriptRoot/MapAssets.ps1"
-    foreach($asset in Get-MapAssets $dir){
-        $inputs[$asset.Name]=$asset.Path
-        $hashes[$asset.Name]=$asset.Hash
-    }
+    $assets=@(Get-MapAssets $dir)
+}
+if($assets.Count -or $PrebuiltSource){
+    . "$PSScriptRoot/RemoteParts.ps1"
+    Export-MapParts -Assets $assets -Baseline $MapBaseline -Source $PrebuiltSource -Maps $ChangedMaps -Stem $stem
 }
 if(!$ids.Count){throw '缺少游戏包'}
 & "$PSScriptRoot/Interfaces.ps1" -Write
@@ -86,10 +88,10 @@ if(!$body){throw '缺少更新说明'}
 $description=@(
     "# SmallGame $version 更新说明",'',$body,'',
     '## 远程服升级','',
-    '适用于已安装 Minecraft 26.1.2、Fabric Loader 0.19.3、Fabric API 和 Java 25 的服务器。完整包包含主城地图、默认出生点、永久白日雪天、核心和随附游戏包，不含服务端运行库、玩家数据或 server.properties。沿用远端原有配置。','',
+    '适用于已安装 Minecraft 26.1.2、Fabric Loader 0.19.3、Fabric API 和 Java 25 的服务器。本更新包仅含核心、游戏包和说明。投影资源及预建区按变更另包交付。沿用远端原有配置。','',
     '1. 确认无人、无活动房间和未保存编辑。执行 save-all flush，正常停服并完整备份。',
     '2. 将旧 SmallGame JAR 移出 mods，保留 Fabric API 与其他模组。检查下列同名游戏包，有自定义编辑时先比对，避免覆盖。',
-    '3. 先解压到临时目录，将 world 对应到实际存档。首次安装且目标维度为空时复制完整包内容，启动后由管理员执行 /sg init。已有服升级时复制核心、确认无编辑冲突的游戏包及本版新增的地图文件，保留原地图、出生点、维度绑定和自定义容量，切勿整包覆盖。',
+    '3. 先解压到临时目录，将 world 对应到实际存档。升级时复制核心、确认无编辑冲突的游戏包，保留原地图、出生点、维度绑定和自定义容量，切勿整包覆盖。',
     '4. 确认 mods 中仅有一个 SmallGame，启动后用 /sg status 核对游戏及隔离状态。增强客户端只换同版 JAR，原版无需操作。失败时正常停服，移出新版并恢复升级前备份。','',
     '## 随包文件','',
     "- 核心 $jar  SHA-256 $($manifest[$jar])",
@@ -123,6 +125,8 @@ if(!(Test-Path $notes)){[IO.File]::WriteAllText($notes,$extra['更新说明.md']
 "$version 远程包 $archive  SHA256 $(Digest $archive)"
 "核心 $dir/$jar  游戏包 $($ids.Count) 个  说明 $notes"
 # 仅接受冰面出生点已验证的原始地图。禁止从活动世界复制区块或玩家数据。
+if($FullInstall){
+foreach($asset in $assets){$inputs[$asset.Name]=$asset.Path;$hashes[$asset.Name]=$asset.Hash}
 if($manifest.ContainsKey('plaza.txt') -or (Test-Path -LiteralPath '.local/winter28')){
     $regions=@{
         'entities/r.-1.0.mca'='F43BFBC4C11CFFCF75608B602EE1AAFF184DBED9F0094EF56DD2FABE550FFBAE'
@@ -188,4 +192,5 @@ if($manifest.ContainsKey('plaza.txt') -or (Test-Path -LiteralPath '.local/winter
     Check-Archive $winter $expected
     "含主城地图 $winter  SHA256 $(Digest $winter)"
 }else{throw '缺少经核验的雪城原件，不能完成完整包交付'}
+}
 if(!$PackageOnly){ & "$PSScriptRoot/Update-Local.ps1" -Version $version -Jar "$dir/$jar" -Hashes $manifest -Games $ids }

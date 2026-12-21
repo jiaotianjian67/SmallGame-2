@@ -4,7 +4,7 @@
 param(
  [Parameter(ParameterSetName='Build',Mandatory)][switch]$Prepare,
  [Parameter(ParameterSetName='Live',Mandatory)][switch]$Apply,
- [string]$PackSource,[string]$Evidence,[string]$PlazaSource,
+ [string]$PackSource,[string]$Evidence,[string]$PlazaSource,[string]$MapBaseline,[string]$PrebuiltSource,[string[]]$ChangedMaps,
  [ValidatePattern('^[a-z0-9_-]{1,40}$')][string]$Game,
  [ValidateSet('Lobby','Opening','Match','Recovery','HotReload','Network','MultiRoom','ConstructionLoad','Compatibility')]
  [string[]]$Scene=@('Opening'))
@@ -75,7 +75,7 @@ if(!$existing){
     [IO.Directory]::Move($stage,$dest)
 }elseif((Get-FileHash "build/libs/$jar").Hash -ne (Get-FileHash "$dest/$jar").Hash){throw '同版 JAR 与干净构建不符，禁止替换'}
 Check-Step @('audit')
-& "$PSScriptRoot/Deliver.ps1" -PackageOnly:(!$Apply)
+& "$PSScriptRoot/Deliver.ps1" -PackageOnly:(!$Apply) -MapBaseline $MapBaseline -PrebuiltSource $PrebuiltSource -ChangedMaps $ChangedMaps
 if($Apply){
     foreach($name in $Scene){& "$PSScriptRoot/LiveTest.ps1" -Scene $name -Game $Game -Run}
 }else{'UNTESTED 本次未部署、未实测'}

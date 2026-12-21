@@ -63,3 +63,10 @@ java -Xmx2G -cp ".local/plot-tools;$cp" io.github.jiaotianjian67.smallgame.Check
 ```
 
 把 example、11 换为游戏 ID 和 world/smallgame-arenas.properties 中该游戏已绑定的序号。编号与地图 ID 按 `plot:map_id` 传入，新增只分配空闲编号。每图输出 4 间房共 16 个 mca 与一个索引。检查逐区块重读所有非空气格，需每图出现 verified x4。停服备份并核实 region、entities、poi 均无重名或占用后，才把输出按 world 相对路径新增到原存档，同时保留点表、水面与投影。跨服不得强改原有维度绑定。
+
+### 远程增量交付
+
+1. 默认仅发 `-update.zip`，包含唯一运行 JAR、全部核准游戏 ZIP 和中文说明。地图没变时输入目录只放游戏 ZIP。旧式含主城安装包需显式指定 Deliver.ps1 的 -FullInstall。
+2. 地图变化时，核准目录还需包含完整 map-assets.txt 和列出的原件。ReleaseCandidate.ps1 或 Deliver.ps1 接受 `-MapBaseline 0.3.0-rc.15 -ChangedMaps map_a,map_b`，基线取本地最近一版完整资源清单。仅将摘要新增或变化的资源放入 -resources.zip。人工核对差异与所列 ID、共享投影及点表一致。删除、改名和编号迁移另列人工方案，不自动删除。
+3. 预建区变化时加 `-PrebuiltSource .local/plot-out`，只用上节 verified x4 的离线输出，ChangedMaps 仅列重建的 ID，逐图取索引及对应 16 个区域生成 -prebuilt.zip。仅更新预建区时可不带资源。地图变动与预建范围不一致时分两次运行 Deliver.ps1 -PackageOnly，按各自范围独立核对清单。不得传入运行存档。由主线核实用户提供的新增投影或改动路径。私人地图包仅限本地。
+4. 变更说明写明服务器基线、受影响地图、维度、编号、冲突处理、安装与回退。停服前核实无人且无编辑，保存并完整备份，已有同名文件或区域必须先比对来源和编辑记录。禁止直接覆盖存档、绑定和服内修改。失败后停服恢复同一时点完整备份。
