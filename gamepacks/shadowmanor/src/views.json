@@ -1,0 +1,12 @@
+{
+  "title": "密室杀手", "goal": "按秘密身份完成阵营目标",
+  "fields": [
+    {"id":"target","label":"目标"},
+    {"id":"alive","label":"存活"},
+    {"id":"time","label":"剩余时间"}
+  ],
+  "buttons": [
+    {"label":"房间","action":"room","icon":"minecraft:compass"},
+    {"label":"离开房间","action":"leave","icon":"minecraft:barrier"}
+  ]
+}
