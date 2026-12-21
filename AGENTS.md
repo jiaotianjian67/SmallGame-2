@@ -1,5 +1,9 @@
 # SmallGame 开发约定
 
+## 版本递进约定（2026-12-21）
+
+只有用户明确提出“版本递进”才推进版本、制作交付包并进入候选交付流程。日常修改只积累源码、验证与记录，不因一轮对话结束自动升版、打包、部署或发布。此约定优先于下文的自动交付说明。
+
 默认按 [快速接手](AI_CONTEXT.md) 和 [当前交接](HANDOFF.md) 工作，其他资料只读相关章节。默认用 `node scripts/Context.mjs brief` 和[流程脚本](scripts/README.md)，先检索符号与差异，按任务缓存已读源码片段，避免全量重复读取。
 
 按 [协作指南](CONTRIBUTING.md) 分工，正式任务遵守 [Issue](ISSUE_POLICY.md)、[PR](PR_POLICY.md) 和 [发布](RELEASE_POLICY.md) 规范。示例不代表已分配任务或授权范围。
