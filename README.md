@@ -2,7 +2,7 @@
 
 面向 Minecraft Java **26.1.2** 的 Fabric 小游戏平台。一个服务端核心加载独立游戏 ZIP，原版玩家和安装增强端的玩家可在同一房间比赛。
 
-**当前候选为 `0.3.0-rc.14`**，包含 11 款游戏。查看[历代候选与校验值](RELEASES.md)、[更新日志](CHANGELOG.md)和[已测范围](HANDOFF.md)。[GitHub Releases](https://github.com/jiaotianjian67/SmallGame-2/releases) 中的草稿仅对有相应权限的协作者可见。候选尚未正式发布。
+**当前候选为 `0.3.0-rc.14`**，包含 11 款游戏。查看[历代候选与校验值](RELEASES.md)、[更新日志](CHANGELOG.md)和[已测范围](HANDOFF.md)。[GitHub Releases](https://github.com/jiaotianjian67/SmallGame-2/releases) 中提供各版 JAR 和游戏 ZIP。[下载 rc.14 预发布版](https://github.com/jiaotianjian67/SmallGame-2/releases/tag/v0.3.0-rc.14)。稳定版仍待验收。
 
 ## 玩家快速开始
 
@@ -61,6 +61,6 @@
 ./gradlew clean build paths
 ```
 
-Windows 使用 `.\gradlew.bat clean build paths`。核心 JAR 位于 `build/libs/`，`build/packs/` 生成色盲派对与 TNT Run 两个示例包。其余游戏由各自分支独立维护。候选归档中的游戏 ZIP 以各版校验值为准。
+Windows 使用 `.\gradlew.bat clean build paths`。核心 JAR 位于 `build/libs/`，`build/packs/` 生成色盲派对与 TNT Run 两个示例包。11 款游戏的独立源码和历史候选位于 [gamepacks](gamepacks/)，仍由各游戏分支维护。方块躲猫猫 1.1.0 使用 [src-1.1.0](gamepacks/blockhide/src-1.1.0/)，其 src 保留旧版对照。候选归档中的游戏 ZIP 以各版校验值为准。
 
 [指令树](指令树.md) · [文档索引](docs/INDEX.md) · [开发入口](START_HERE.md) · [游戏包指南](GAMEPACK_GUIDE.md) · [接口登记](API_REGISTRY.md) · [验证脚本](scripts/README.md) · [贡献指南](CONTRIBUTING.md) · [发布规范](RELEASE_POLICY.md)
