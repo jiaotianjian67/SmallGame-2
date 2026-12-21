@@ -1,0 +1,8 @@
+{
+  "format": 1, "level": "L1", "id": "luckypillars", "alias": "luckypillars",
+  "version": "1.0.0", "name": "幸运之柱", "mode": "经典",
+  "description": "用随机物资搭桥，抢中央礼物。虚空上涨时向上搭建，多人活到最后，单人坚持到时限。",
+  "icon": "minecraft:gold_block", "min": 2, "max": 16, "countdown": 5, "grace": 10,
+  "requires": ["core:1", "room:large", "room:modes", "rules:survival_goal", "arena:islands", "items:storage", "items:supply", "items:building", "rules:survival_curve", "items:rewards"],
+  "optional": [], "depends": []
+}
