@@ -15,6 +15,15 @@ public final class ReportCheck {
             Room r=new Room(pack,1);
             r.add(a,"A",pack);r.add(b,"B",pack);
             r.game=new Game(pack,List.of(a,b),1,123);
+            var origin=net.minecraft.world.phys.Vec3.ZERO;
+            var candidates=List.of("out","high","first","equal");
+            assert SpectatorView.nearest(candidates,origin,id->switch(id){
+                case "out"->null;
+                case "high"->origin.add(0,10,0);
+                case "first"->origin.add(3,0,4);
+                default->origin.add(0,0,5);
+            }).equals("first");
+            assert SpectatorView.nearest(candidates,origin,id->null)==null;
             var view=new SpectatorView(10,SpectatorView.overview(r,161));
             assert view.held(69)&&!view.held(70);
             var board=r.game.board();

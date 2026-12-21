@@ -21,6 +21,23 @@ final class SpectatorView {
     private int camera;
     private java.util.UUID following,focus;
     private int angle;
+    private boolean autoFocus;
+    static <T> T nearest(Iterable<T> ids,Vec3 origin,java.util.function.Function<T,Vec3> position){
+        T result=null;
+        double best=Double.POSITIVE_INFINITY;
+        for(T id:ids){
+            var at=position.apply(id);
+            if(at==null)continue;
+            double distance=origin.distanceToSqr(at);
+            if(distance<best){result=id;best=distance;}
+        }
+        return result;
+    }
+    private void reacquire(ServerPlayer p,Room r){
+        focus=nearest(r.members.keySet(),p.position(),id->eligible(r,id)?r.matchLevel.getPlayerByUUID(id).position():null);
+        if(focus!=null)track(p,r);
+        else if(p.getEyePosition().distanceToSqr(shot.eye)>.01)move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
+    }
 
     static <T> T nextFocus(java.util.List<T> targets,T current,boolean free){
         if(targets.isEmpty())return null;
@@ -35,6 +52,7 @@ final class SpectatorView {
     }
     void rotate(ServerPlayer p,Room r){
         Social.require(r.observerBar(p.getUUID())&&p.level()==r.matchLevel,"当前不能切换视角");
+        autoFocus=false;
         detach(p);
         if(p.getCamera()!=p)p.setCamera(p);
         if(r.returnAt!=0){
@@ -75,7 +93,7 @@ final class SpectatorView {
 
     void select(ServerPlayer p,Room r,String direction){
         Social.require(!locked()&&p.isSpectator()&&p.level()==r.matchLevel&&switchable(r),"当前不能切换视角");
-        focus=null;
+        autoFocus=false;focus=null;
         if(direction.equals("free")){
             following=null;p.setCamera(p);return;
         }
@@ -134,7 +152,9 @@ final class SpectatorView {
         }
         p.setGameMode(GameType.SPECTATOR);
         if(!p.isSpectator())throw new IllegalStateException("无法切换旁观模式");
-        move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
+        autoFocus=r.observerBar(p.getUUID())&&r.game.roles!=null;
+        if(autoFocus)reacquire(p,r);
+        else move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
         if(r.observerBar(p.getUUID())){
             // Keep actual spectator permissions. Vanilla hides the entire hotbar in its spectator HUD.
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundGameEventPacket(
@@ -176,6 +196,10 @@ final class SpectatorView {
     }
 
     boolean tick(ServerPlayer p,Room r,long now){
+        if(autoFocus&&r.liveMatch()&&(focus==null?now%20==0:!eligible(r,focus))){
+            reacquire(p,r);
+            return false;
+        }
         if(focus!=null){
             if(!eligible(r,focus)||p.level()!=r.matchLevel){focus=null;}
             else{if(now%3==0)track(p,r);return false;}
