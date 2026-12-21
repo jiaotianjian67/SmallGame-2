@@ -1,3 +1,8 @@
+# 方块躲猫猫 · Block Hide 1.2.0
+
+[候选包说明与操作](releases/1.2.0/candidate-01/NOTES.md) · [验证记录](VERIFY.md)
+
+src-1.2.0 由 node design/build120.mjs --write 生成。以下保留历史版本资料。
 # 方块躲猫猫 · Block Hide 1.1.0
 
 [1.1.0 candidate-01 操作和回退](releases/1.1.0/candidate-01/NOTES.md) · [验证记录](VERIFY.md)

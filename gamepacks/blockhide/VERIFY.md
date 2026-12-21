@@ -67,3 +67,11 @@ Java 25，0.2.0-dev.15 c80fab1，JAR 79CE3857。包目录执行 ./tests/candidat
 
 - 实际离线 Packs/Game，rc.11 原十包同名换入，2–16 人 × 经典/感染 × 全抓/超时共 60 组。核对两档地图与装饰数、金剑规则的服务端检查、捕捉分与独立发现数、冷却边界、转队和个人判负、四种激活状态。非法索引、重复装饰、偶数紧凑尺寸均回退，冷加载与恢复原十包通过。rc.11 拒绝缺少计分能力的新版并保留旧包。
 - node tests/market.mjs、node tests/capture.mjs、node tests/check.mjs 离线模型通过。无实机操作。定向目标选择、音画、实体碰撞、同房可见、断线恢复、跨区块建撤与多人实际时延仍待主对话协调验收。
+
+## 1.2.0 candidate-01（#251）
+
+Java 25，验证分支 a549e87，API JAR 7B399583。命令 ./tests/candidate120.ps1 -Core <主工程绝对路径> -ApiJar <验证核心绝对路径>。首次写入候选才指定 -Build。独立构建摘要一致，见 releases/1.2.0/candidate-01/SHA256SUMS.txt。
+
+实际离线 Packs、Game、SearchRound 和 SearchCamera 验证通过。11 包共存，2–16 人两模式两结局共 60 组。30 组逐项检查 36 种外观及重复复制拒绝，两档边界 24/31、高度 1–12、首次按住不解锁、再次按下回本体、松开清计时及 99/100 刻判定。5 种非法修订回退、冷加载与恢复旧包通过。原 rc.14 缺少 views:extended_shapes，拒载并保留旧包。node tests/disguise.mjs、tests/market.mjs、tests/capture.mjs 模型通过。
+
+未连服。双端实际按键与改键、装饰瞄准和容器渲染、穿墙越界、固定时被捕转队、站人解除、清场与重连待实测。
