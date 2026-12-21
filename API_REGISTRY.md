@@ -15,9 +15,9 @@
 0.2.0-dev.18 #204–207 开发核支持 arena:map_pool、rules:private_roles、items:ground_drops 三项联合声明，复用 core:1、room:modes、room:large。仅加载、人数、身份与结算离线可验，未绑定安全地图的房间禁止进入。未计入交付统计。
 
 <!-- usage:start -->
-## 0.3.0-rc.14 接口复用统计
+## 0.3.0-rc.15 接口复用统计
 
-交付 11 款，已实现 89 项，跨游戏复用 9 项，单游戏使用 76 项，未使用 4 项。
+交付 11 款，已实现 91 项，跨游戏复用 9 项，单游戏使用 78 项，未使用 4 项。
 
 按候选 ZIP 的 `requires` 去重计数，含基础能力，不统计可选项、运行次数或无需声明的框架行为。未写全版本号的首版为 0.1.0 系列。计划含按玩法推定的候选项，在研状态依据[登记数据](scripts/Interfaces.csv)，均不计入使用量。
 
@@ -27,7 +27,7 @@
 
 |游戏 ID|复用接口|仅本游戏声明|
 |---|---|---|
-|blockhide|arena:enclosure、core:1、room:large、room:modes|arena:expanded_enclosure、arena:large_enclosure、items:role_tools、rules:scored_capture、rules:search、views:disguise|
+|blockhide|arena:enclosure、core:1、room:large、room:modes|arena:expanded_enclosure、arena:large_enclosure、items:role_tools、rules:free_look、rules:scored_capture、rules:search、views:disguise、views:extended_shapes|
 |blockrain|arena:circle、arena:radius_steps、core:1、room:large、rules:survival_goal|effects:zone_materials、effects:zone_projection、rules:zones|
 |colorparty|core:1、items:knockback_snowball、room:modes|arena:material_stages、arena:patterns、arena:scatter、arena:shape_pool、arena:size_steps、items:repeat_from、room:sparse_stages、room:target_distance、rules:repeat_chance、views:hotbar|
 |doghunt|arena:enclosure、core:1、room:modes|room:target_profiles、scores:events、targets:agility、targets:armor、targets:capture、targets:effects、targets:events、targets:feedback、targets:pick、targets:self_status、targets:species、targets:wander、targets:wolf|
@@ -98,8 +98,6 @@
 |rules:territory|格争用与并列排名 #85 #86|rc.44|已实现|1|paintwar|—|
 |rules:search|阵营放行与代理查找 #127 #128|rc.44|已实现|1|blockhide|—|
 |views:disguise|观察者伪装与定格 #125 #126 #129|rc.44|已实现|1|blockhide|—|
-|views:extended_shapes|扩展伪装池 #252|本地接口|待实机|0|—|#251|
-|rules:free_look|定格后自由观察 #253|本地接口|待实机|0|—|#251|
 |items:area_tools|区域道具、图标及探测 #97 #130 #178|rc.44|已实现|1|paintwar|—|
 |rules:area_events|互斥事件 #98|rc.44|已实现|1|paintwar|—|
 |rules:zone_terrain|受控临时地形 #66|rc.44|已实现|0|—|—|
@@ -134,6 +132,8 @@
 |rules:role_environment|身份副本静态水域与禁用交互 #232 #210|0.3.0-rc.13|已实现|1|shadowmanor|—|
 |rules:private_roles|私密身份与同刻裁定及替身观战和历史权重 #206 #211 #212 #213|0.2.0-rc.14|已实现|1|shadowmanor|—|
 |items:ground_drops|房间受控掉落继承与角色投射 #205 #207|0.2.0-rc.14|已实现|1|shadowmanor|—|
+|views:extended_shapes|扩展伪装与装饰外观 #252|0.3.0-rc.15|已实现|1|blockhide|—|
+|rules:free_look|定格观察与返回解锁 #253|0.3.0-rc.15|已实现|1|blockhide|—|
 
 ### 潜在重复接口
 

@@ -88,3 +88,5 @@ rules:role_field,0.3.0-rc.14,大型身份副本与金块独立抽签及铁剑冷
 rules:role_environment,0.3.0-rc.13,身份副本静态水域与禁用交互 #232 #210,shadowmanor,
 rules:private_roles,0.2.0-rc.14,私密身份与同刻裁定及替身观战和历史权重 #206 #211 #212 #213,shadowmanor,
 items:ground_drops,0.2.0-rc.14,房间受控掉落继承与角色投射 #205 #207,shadowmanor,
+views:extended_shapes,0.3.0-rc.15,扩展伪装与装饰外观 #252,blockhide,
+rules:free_look,0.3.0-rc.15,定格观察与返回解锁 #253,blockhide,
