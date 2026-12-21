@@ -82,16 +82,25 @@ public final class RoleRoundCheck {
             assert r.shop.prices().size()==8&&new HashSet<>(r.shop.offers(rand)).size()==3;
             var civ=ids.stream().filter(id->r.role(id)==CIVILIAN).findFirst().orElseThrow();
             var killer=ids.stream().filter(id->r.role(id)==ATTACKER).findFirst().orElseThrow();
+            var officer=ids.stream().filter(id->r.role(id)==INVESTIGATOR).findFirst().orElseThrow();
             r.begin(r.combatStart());
+            assert r.arrows(officer)==1&&r.launch(officer);
+            r.impact(officer,null);
+            r.begin(r.combatStart()+100);
+            assert !r.launch(officer)&&r.bow(officer)&&r.arrows(officer)==0;
+            for(int i=1;i<=21;i++){
+                assert r.collect(officer)&&r.gold(officer)==i%10&&r.arrows(officer)==i/10;
+            }
             for(int i=0;i<9;i++)assert r.collect(civ);
             assert r.buy(civ,RoleShop.Good.CHARM)&&r.gold(civ)==1;
             assert !r.buy(civ,RoleShop.Good.BOX)&&r.gold(civ)==1;
             for(int i=0;i<9;i++)assert r.collect(civ);
             assert r.bow(civ)&&r.gold(civ)==0;
             assert r.melee(killer,civ,1,20)&&r.settle().isEmpty()&&r.bag(civ).isEmpty();
-            for(int i=0;i<20;i++)assert r.collect(civ);
+            for(int i=0;i<29;i++)assert r.collect(civ);
+            assert r.arrows(civ)==3&&r.gold(civ)==9;
             for(int i=0;i<3;i++)assert r.buy(civ,RoleShop.Good.SPEED);
-            assert !r.buy(civ,RoleShop.Good.BOX)&&r.gold(civ)==14;
+            assert !r.buy(civ,RoleShop.Good.BOX)&&r.gold(civ)==3;
             assert !r.consume(civ,0,g->false)&&r.bag(civ).size()==3;
             assert r.consume(civ,0,g->true)&&r.buy(civ,RoleShop.Good.BOX);
             assert r.consume(civ,2,g->false)&&r.bag(civ).get(2)!=RoleShop.Good.BOX;
@@ -188,16 +197,25 @@ public final class RoleRoundCheck {
             for(int i=1;i<=20;i++){
                 boolean had=r.bow(civ);
                 assert r.collect(civ);
-                assert r.gold(civ)==(i<10?i:i-10);
+                assert r.gold(civ)==i%10&&r.arrows(civ)==i/10;
+                assert r.pickupNotice(civ,false,had).contains("补箭")== (i==20);
                 assert r.pickupNotice(civ,false,had).contains("兑换弓箭")== (i==10);
             }
-            assert r.bow(civ)&&r.gold(civ)==10&&!r.spend(civ,1,()->false)&&r.gold(civ)==10;
+            assert r.bow(civ)&&r.gold(civ)==0&&r.arrows(civ)==2;
             r.begin(300);assert !r.melee(a,d,3.01)&&r.melee(a,d,3)&&!r.melee(a,civ,1);
-            assert r.launch(civ)&&r.bow(civ)&&r.gold(civ)==0;
+            assert r.launch(civ)&&r.bow(civ)&&r.gold(civ)==0&&r.arrows(civ)==1;
+            assert !r.launch(civ)&&r.arrows(civ)==1;
+            assert r.launch(d)&&r.arrows(d)==0;
+            r.impact(d,null);
             r.impact(civ,null);
-            assert r.settle().equals(List.of(d))&&r.inherit(civ,d)&&r.gold(civ)==10&&!r.inherit(civ,d);
+            assert r.settle().equals(List.of(d))&&r.inherit(civ,d)&&r.gold(civ)==0&&!r.inherit(civ,d);
+            assert r.arrows(civ)==1&&r.launch(civ)&&r.bow(civ)&&r.arrows(civ)==0;
+            r.impact(civ,null);
             assert r.charge(a)&&!r.launch(a);
             r.begin(320);assert r.launch(a)&&!r.melee(a,civ,1);r.impact(a,null);
+            r.begin(420);assert !r.launch(civ)&&r.bow(civ)&&r.arrows(civ)==0;
+            for(int i=0;i<10;i++)assert r.collect(civ);
+            assert r.arrows(civ)==1&&r.gold(civ)==0;
             r.begin(4500);assert r.guide();
             r.begin(5100);
             for(var id:ids)if(r.alive(id))r.hazard(id);

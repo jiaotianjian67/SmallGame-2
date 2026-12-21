@@ -158,7 +158,7 @@ public final class Hotbar {
     private int bagRevision;
     private int spentTools;
     private SearchRound.Role shownRole;
-    private int shownGold;
+    private int shownGold,shownArrows;
     private List<RoleShop.Good> shownGoods=List.of();
     boolean currentGoods(List<RoleShop.Good> goods){return shownGoods.equals(goods);}
     private AreaTools.Tool shownArea;
@@ -191,12 +191,12 @@ public final class Hotbar {
         var bag=active&&match&&room.game.retained!=null&&MatchItems.present(room,p.getUUID())?room.game.retained.bags.get(p.getUUID()):null;
         boolean sameBelt=spent==spentTools&&bag==shownBag&&(bag==null||bag.revision==bagRevision)&&maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
-        int gold=0;
+        int gold=0,arrows=0;
         List<RoleShop.Good> goods=List.of();
         net.minecraft.core.BlockPos destination=null;
         if(match&&room.game.roles!=null&&!watching){
             var roles=room.game.roles;
-            if(roles.alive(p.getUUID())){gold=roles.gold(p.getUUID());goods=roles.bag(p.getUUID());}
+            if(roles.alive(p.getUUID())){gold=roles.gold(p.getUUID());arrows=roles.arrows(p.getUUID());goods=roles.bag(p.getUUID());}
             kind=roles.sword(p.getUUID())?"blade":roles.bow(p.getUUID())?"bow":"civilian";
             if(room.roleRuntime!=null&&roles.tracking(p.getUUID()))destination=room.roleRuntime.pursuitTarget(p);
         }
@@ -205,8 +205,8 @@ public final class Hotbar {
         boolean ending=active&&watching&&room.observerBar(p.getUUID());
         boolean marked=waiting&&room.ready.contains(p.getUUID());
         if(!refreshStorage&&!fresh && settlement==ending && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item)
-            && currentGoods(goods) && gold==shownGold && Objects.equals(destination,pursuitTarget))return;
-        shownGold=gold;shownGoods=goods;
+            && currentGoods(goods) && gold==shownGold && arrows==shownArrows && Objects.equals(destination,pursuitTarget))return;
+        shownGold=gold;shownArrows=arrows;shownGoods=goods;
         pursuitTarget=destination;
         boolean changeVisibility=(hidden||ending)!=(shownRole==SearchRound.Role.HIDE||settlement)||fresh&&(hidden||ending);
         spentTools=spent;
@@ -328,7 +328,11 @@ public final class Hotbar {
                     after.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE,false);
                 }
                 if(slot==0&&kind.equals("blade"))after=new ItemStack(Items.IRON_SWORD);
-                if(kind.equals("bow")&&slot<2)after=new ItemStack(slot==0?Items.BOW:Items.ARROW);
+                if(kind.equals("bow")&&slot==0)after=new ItemStack(Items.BOW);
+                if(kind.equals("bow")&&slot==1){
+                    after=arrows==0?ItemStack.EMPTY:new ItemStack(Items.ARROW,Math.min(64,arrows));
+                    if(arrows>64)after.set(DataComponents.CUSTOM_NAME,Component.literal("箭矢 · 共 "+arrows+" 支"));
+                }
             }
             if(storage!=null&&!ending&&slot<8)after=storage.show(p.getUUID(),slot);
             // GUI-only models on enhanced clients. Vanilla has one model for both

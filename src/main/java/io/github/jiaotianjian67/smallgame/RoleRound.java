@@ -17,10 +17,10 @@ final class RoleRound {
     private static final class Seat {
         Role role;
         boolean inherited;
-        int gold;
+        int gold,arrows;
         boolean bow,dead,left;
-        long melee,throwAt,shoot,charge=-1;
-        Seat(Role role){this.role=role;}
+        long melee,throwAt,charge=-1;
+        Seat(Role role){this.role=role;if(role==Role.INVESTIGATOR)arrows=1;}
     }
     private final Map<UUID,Seat> roster=new LinkedHashMap<>();
     private final Set<UUID> hits=new LinkedHashSet<>(),tokens=new HashSet<>();
@@ -111,17 +111,20 @@ final class RoleRound {
     boolean guide(){return active()&&end()-tick<=600&&tick<end()&&(end()-tick)%100==0;}
     int gold(UUID id){return roster.get(id).gold;}
     boolean bow(UUID id){return alive(id)&&(role(id)==Role.INVESTIGATOR||roster.get(id).bow);}
+    int arrows(UUID id){return roster.get(id).arrows;}
     private void exchange(Seat s){
-        if(s.role==Role.CIVILIAN&&!s.bow&&s.gold>=10){s.gold-=10;s.bow=true;}
+        if(s.role!=Role.ATTACKER&&s.gold>=10){s.gold-=10;s.bow=true;s.arrows++;}
     }
     String pickupNotice(UUID id,boolean inherited,boolean hadBow){
-        var message=inherited?"已继承侦探弓":!hadBow&&bow(id)?"金锭 +1 · 已用 10 金兑换弓箭":"金锭 +1";
+        String message=inherited?"已继承侦探弓":"金锭 +1";
+        if(!inherited&&bow(id)&&gold(id)==0)message+=hadBow?" · 已用 10 金补箭 +1":" · 已用 10 金兑换弓箭";
+        if(bow(id))message+=" · 箭矢 "+arrows(id);
         return message+" · 余额 "+gold(id);
     }
     boolean canCollect(UUID id){
         if(!alive(id)||outcome!=Outcome.OPEN||tick<clock.reveal())return false;
         var s=roster.get(id);
-        return s.gold<(s.bow?989:999);
+        return s.gold<999;
     }
     boolean collect(UUID id){
         if(!canCollect(id))return false;
@@ -136,7 +139,8 @@ final class RoleRound {
     boolean inherit(UUID id,UUID token){
         if(outcome!=Outcome.OPEN||!alive(id)||role(id)!=Role.CIVILIAN||!tokens.remove(token))return false;
         Seat s=roster.get(id);
-        if(s.bow){s.bow=false;s.gold+=10;}
+        var previous=roster.get(token);
+        s.arrows+=previous.arrows;previous.arrows=0;
         s.role=Role.INVESTIGATOR;s.inherited=true;return true;
     }
     String reveal(Map<UUID,String> names){
@@ -175,9 +179,8 @@ final class RoleRound {
             s.gold-=pursuit.bladeCost();
             s.charge=-1;s.throwAt=tick+160;projectiles.add(id);return true;
         }
-        if(!bow(id)||tick<s.shoot)return false;
-        if(s.role==Role.INVESTIGATOR)s.shoot=tick+100;
-        else{s.bow=false;exchange(s);}
+        if(!bow(id)||s.arrows<=0)return false;
+        s.arrows--;
         projectiles.add(id);return true;
     }
     void impact(UUID from,UUID to){

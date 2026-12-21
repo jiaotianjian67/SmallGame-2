@@ -64,8 +64,8 @@ final class RoleRuntime {
             profiles.put(id,p.getGameProfile());positions.put(id,p.position());
             String names=String.join("、",room.members.keySet().stream().filter(other->round.visible(id,other)&&!other.equals(id)).map(room.members::get).toList());
             String mission=switch(round.role(id)){
-                case CIVILIAN->"平民 · 每十金兑换一把弓";
-                case INVESTIGATOR->"侦探 · 保护平民，避免误伤";
+                case CIVILIAN->"平民 · 首十金换弓箭，之后每十金补一箭";
+                case INVESTIGATOR->"侦探 · 每十金补一箭，避免误伤";
                 case ATTACKER->"杀手 · 清除守方"+(names.isEmpty()?"":" · 同伴 "+names);
             };
             note(p,mission);
@@ -155,7 +155,7 @@ final class RoleRuntime {
         if(market!=null)market.use(p);
         if(!held(p)||!round.active())return;
         UUID id=p.getUUID();
-        if(round.role(id)==ATTACKER?round.charge(id):round.bow(id))drawing.putIfAbsent(id,round.tick);
+        if(round.role(id)==ATTACKER?round.charge(id):round.bow(id)&&round.arrows(id)>0)drawing.putIfAbsent(id,round.tick);
     }
     void release(ServerPlayer p){
         if(!held(p)||round.role(p.getUUID())==ATTACKER)return;
