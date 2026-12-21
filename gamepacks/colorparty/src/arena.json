@@ -1,0 +1,65 @@
+{
+  "size": 17,
+  "layers": 1,
+  "spacing": 5,
+  "palette": {
+    "red_wool": "红色羊毛",
+    "blue_wool": "蓝色羊毛",
+    "yellow_wool": "黄色羊毛",
+    "lime_wool": "黄绿色羊毛",
+    "white_wool": "白色羊毛",
+    "black_wool": "黑色羊毛"
+  },
+  "materialStages": [
+    {
+      "from": 1,
+      "materials": [
+        "wool"
+      ]
+    },
+    {
+      "from": 6,
+      "materials": [
+        "concrete"
+      ]
+    },
+    {
+      "from": 11,
+      "materials": [
+        "terracotta"
+      ]
+    },
+    {
+      "from": 16,
+      "materials": [
+        "wool",
+        "concrete",
+        "terracotta"
+      ]
+    }
+  ],
+  "sizeSteps": [
+    {
+      "from": 1,
+      "size": 19
+    },
+    {
+      "from": 3,
+      "size": 21
+    },
+    {
+      "from": 5,
+      "size": 23
+    },
+    {
+      "from": 7,
+      "size": 25
+    }
+  ],
+  "shapePool": [
+    "square",
+    "circle",
+    "diamond",
+    "octagon"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "colorparty",
+  "name": "色盲派对",
+  "version": "1.0.2",
+  "mode": "淘汰",
+  "description": "每局随机方形、圆形、菱形或八边形，整局固定。站到颜色和材质都匹配的方块上。第1–5轮羊毛，6–10轮混凝土，11–15轮陶瓦，16轮起混铺。经典无道具，派对第11轮起补给击退雪球。选第1至8格右键投掷，第9格打开控制中心。",
+  "icon": "minecraft:blue_wool",
+  "alias": "colorparty",
+  "min": 2,
+  "max": 8,
+  "countdown": 5,
+  "grace": 0,
+  "level": "L1",
+  "requires": [
+    "core:1",
+    "views:hotbar",
+    "arena:patterns",
+    "room:modes",
+    "items:knockback_snowball",
+    "arena:scatter",
+    "rules:repeat_chance",
+    "items:repeat_from",
+    "room:sparse_stages",
+    "room:target_distance",
+    "arena:material_stages",
+    "arena:size_steps",
+    "arena:shape_pool"
+  ],
+  "optional": [],
+  "depends": []
+}
