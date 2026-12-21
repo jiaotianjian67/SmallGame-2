@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "blockhide",
+  "name": "方块躲猫猫",
+  "version": "1.0.0",
+  "mode": "经典",
+  "description": "在圣诞小镇化身方块，蹲下固定。寻找者空手左键检查，时间结束前找出全部躲藏者。",
+  "icon": "minecraft:spruce_planks",
+  "alias": "blockhide",
+  "min": 2,
+  "max": 16,
+  "countdown": 5,
+  "grace": 0,
+  "level": "L1",
+  "requires": [
+    "core:1",
+    "room:large",
+    "room:modes",
+    "arena:enclosure",
+    "arena:large_enclosure",
+    "rules:search",
+    "views:disguise"
+  ],
+  "optional": [],
+  "depends": []
+}
