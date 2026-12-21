@@ -29,6 +29,25 @@ final class CoverPlanCheck {
         fill.getAsJsonObject("collapse").addProperty("steps",8);
         fill.getAsJsonObject("collapse").addProperty("first",200);
         var ring=new Game(Schema.validate(next,"0".repeat(64)),List.of(new UUID(0,1),new UUID(0,2)),0,1);
+        for(String name:List.of("ring","clover","octagon","circle")){
+            var spec=next.deepCopy();
+            var planSpec=spec.getAsJsonObject("arena").getAsJsonObject("cover").getAsJsonObject("plan");
+            if(!name.equals("ring")){
+                planSpec.remove("fill");
+                planSpec.remove("hole");
+                var single=new com.google.gson.JsonArray();single.add(name);planSpec.add("shapes",single);
+            }
+            var extended=Schema.validate(spec,"0".repeat(64));
+            for(int n:new int[]{17,64,128}){
+                var ids=java.util.stream.IntStream.range(0,n).mapToObj(i->new UUID(2,i)).toList();
+                var wide=new Game(extended,ids,0,13);
+                var occupied=new HashSet<Pos>();
+                for(int i=0;i<n;i++){
+                    var p=ArenaGeometry.spawn(wide.board(),i,n);
+                    assert occupied.add(p)&&wide.cover().layers(p)>0&&wide.cover().height(p)==0:name+" "+n+" "+p;
+                }
+            }
+        }
         var center=new Pos(0,0,0);
         var c0=ring.cover();
         var w=c0.collapse;

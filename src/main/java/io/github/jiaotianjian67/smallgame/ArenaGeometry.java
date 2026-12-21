@@ -82,6 +82,18 @@ final class ArenaGeometry {
             if(total>board.starts().size())throw new IllegalArgumentException("封闭场地出生点不足");
             return board.starts().get(index*board.starts().size()/total);
         }
+        if(total>16&&board.radius()>0&&CoverPlan.special(board.footprint())){
+            int hole=CoverPlan.refill(board.footprint());
+            // The refill domain contains empty columns reserved for future snow.
+            int count=board.cells().size()-(hole==0?0:count(hole));
+            if(count<total)throw new IllegalArgumentException("轮廓出生点不足");
+            int target=index*count/total;
+            for(var p:board.cells().keySet()){
+                if(hole>0&&CoverPlan.distance(p)<=hole*hole)continue;
+                if(target--==0)return p;
+            }
+            throw new IllegalArgumentException("轮廓出生位置越界");
+        }
         if(board.masked()&&total>16){
             if(total>board.cells().size())throw new IllegalArgumentException("轮廓出生点不足");
             int target=index*board.cells().size()/total;
