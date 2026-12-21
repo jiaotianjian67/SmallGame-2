@@ -1,0 +1,27 @@
+{
+  "shape": "circle",
+  "layers": 1,
+  "spacing": 4,
+  "outerMargin": 3,
+  "radiusSteps": [
+    {"from": 2, "radius": 36},
+    {"from": 9, "radius": 39},
+    {"from": 11, "radius": 42},
+    {"from": 12, "radius": 45},
+    {"from": 14, "radius": 48},
+    {"from": 16, "radius": 51}
+  ],
+  "palette": {"snow": "积雪"},
+  "underlay": "minecraft:snow_block",
+  "cover": {
+    "material": "minecraft:snow",
+    "min": 1,
+    "max": 8,
+    "lowerLayers": 8,
+    "baseLayers": 8,
+    "relief": true,
+    "terrain": {"hills": [2, 4], "spires": [3, 6]},
+    "holdTicks": 1,
+    "layersPerHarvest": 2
+  }
+}

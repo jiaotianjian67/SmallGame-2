@@ -1,0 +1,50 @@
+{
+  "title": "涂色大战",
+  "goal": "领地最多",
+  "fields": [
+    {
+      "id": "target",
+      "label": "目标"
+    },
+    {
+      "id": "time",
+      "label": "已用时间"
+    },
+    {
+      "id": "alive",
+      "label": "在场"
+    },
+    {
+      "id": "color",
+      "label": "颜色"
+    },
+    {
+      "id": "points",
+      "label": "领地"
+    },
+    {
+      "id": "standing",
+      "label": "战况"
+    },
+    {
+      "id": "event",
+      "label": "事件"
+    },
+    {
+      "id": "countdown",
+      "label": "剩余"
+    }
+  ],
+  "buttons": [
+    {
+      "label": "房间",
+      "action": "room",
+      "icon": "minecraft:compass"
+    },
+    {
+      "label": "离开",
+      "action": "leave",
+      "icon": "minecraft:barrier"
+    }
+  ]
+}

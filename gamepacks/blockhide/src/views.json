@@ -1,0 +1,45 @@
+{
+  "title": "方块躲猫猫",
+  "goal": "躲到最后或找出所有人",
+  "fields": [
+    {
+      "id": "role",
+      "label": "身份"
+    },
+    {
+      "id": "status",
+      "label": "状态"
+    },
+    {
+      "id": "clock",
+      "label": "剩余"
+    },
+    {
+      "id": "hidden",
+      "label": "躲藏者"
+    },
+    {
+      "id": "found",
+      "label": "发现"
+    },
+    {
+      "id": "target",
+      "label": "目标"
+    },
+    {
+      "id": "alive",
+      "label": "存活"
+    },
+    {
+      "id": "time",
+      "label": "时间"
+    }
+  ],
+  "buttons": [
+    {
+      "label": "离开房间",
+      "action": "leave",
+      "icon": "minecraft:barrier"
+    }
+  ]
+}

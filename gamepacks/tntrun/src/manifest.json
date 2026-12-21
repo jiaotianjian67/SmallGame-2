@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "tntrun",
+  "name": "TNT Run",
+  "version": "1.1.0",
+  "mode": "生存",
+  "description": "踩过的沙子和沙砾会消失，最后存活者获胜。经典靠跑位，派对可拾取和积攒十种道具。",
+  "icon": "minecraft:tnt",
+  "alias": "tntrun",
+  "min": 2,
+  "max": 8,
+  "countdown": 5,
+  "grace": 0,
+  "level": "L1",
+  "requires": [
+    "core:1",
+    "arena:underlay",
+    "arena:circle",
+    "effects:step_sound",
+    "room:modes",
+    "items:retained_pool",
+    "items:knockback_snowball",
+    "items:double_jump_feather"
+  ],
+  "optional": [],
+  "depends": []
+}

@@ -1,0 +1,92 @@
+{
+  "variables": {},
+  "events": [
+    {
+      "on": "step",
+      "when": "unscheduled",
+      "actions": [
+        {
+          "op": "erase",
+          "delay": 8
+        },
+        {
+          "op": "particle"
+        },
+        {
+          "op": "sound",
+          "sound": "minecraft:entity.tnt.primed"
+        }
+      ]
+    },
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": "lastAlive",
+  "tie": "none",
+  "modes": [
+    {
+      "id": "classic",
+      "label": "经典",
+      "description": "无道具。踩过的地板短暂延迟后消失，跌出最底层即淘汰。"
+    },
+    {
+      "id": "party",
+      "label": "派对",
+      "description": "每20秒获得一件道具，场上每10秒刷新一件。拾取和补给都能积攒到本局结束，使用后消耗。",
+      "itemPool": {
+        "grantTicks": 400,
+        "dropTicks": 200,
+        "expireTicks": 600,
+        "maxDrops": 8,
+        "items": [
+          {
+            "id": "double_jump_feather",
+            "weight": 2
+          },
+          {
+            "id": "knockback_snowball",
+            "weight": 2
+          },
+          {
+            "id": "speed_sugar",
+            "weight": 2
+          },
+          {
+            "id": "slow_fall_membrane",
+            "weight": 2
+          },
+          {
+            "id": "shield",
+            "weight": 2
+          },
+          {
+            "id": "wind_charge",
+            "weight": 2
+          },
+          {
+            "id": "freeze_snowball",
+            "weight": 2
+          },
+          {
+            "id": "ghost_boots",
+            "weight": 2
+          },
+          {
+            "id": "blast_charge",
+            "weight": 1
+          },
+          {
+            "id": "repair_block",
+            "weight": 1
+          }
+        ]
+      }
+    }
+  ]
+}

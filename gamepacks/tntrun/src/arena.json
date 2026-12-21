@@ -1,0 +1,13 @@
+{
+  "shape": "circle",
+  "radius": 16,
+  "outerMargin": 3,
+  "layers": 6,
+  "maxLayers": 20,
+  "spacing": 7,
+  "underlay": "tnt",
+  "palette": {
+    "sand": "沙子",
+    "gravel": "沙砾"
+  }
+}

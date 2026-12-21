@@ -1,0 +1,42 @@
+{
+  "name": "星灯雪镇",
+  "pool": [
+    "snow_block",
+    "spruce_planks",
+    "spruce_log",
+    "cobblestone",
+    "red_wool",
+    "green_wool",
+    "white_wool",
+    "pumpkin",
+    "bookshelf",
+    "chest",
+    "barrel",
+    "furnace"
+  ],
+  "districts": [
+    "雪邮局",
+    "礼物铺",
+    "壁炉坊",
+    "松木摊",
+    "星灯树",
+    "冬日书屋",
+    "南瓜铺",
+    "雪橇站",
+    "木桶工坊"
+  ],
+  "sizes": [
+    {
+      "max": 5,
+      "r": 14,
+      "step": 5,
+      "half": 1
+    },
+    {
+      "max": 16,
+      "r": 18,
+      "step": 6,
+      "half": 2
+    }
+  ]
+}

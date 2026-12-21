@@ -1,0 +1,11 @@
+{
+  "title": "天降方块", "goal": "移出红格或跳起躲避",
+  "fields": [
+    {"id": "target", "label": "目标"},
+    {"id": "phase", "label": "阶段"},
+    {"id": "reason", "label": "原因", "visible": "eliminated"},
+    {"id": "alive", "label": "存活"},
+    {"id": "time", "label": "生存", "region": "left"}
+  ],
+  "buttons": [{"label": "离开房间", "action": "leave", "icon": "minecraft:barrier"}]
+}

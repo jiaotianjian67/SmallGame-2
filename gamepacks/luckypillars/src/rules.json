@@ -1,0 +1,387 @@
+{
+  "modes": [
+    {
+      "id": "classic",
+      "label": "经典",
+      "description": "独立抽取，搭桥对抗，留意随机事件。"
+    },
+    {
+      "id": "speed",
+      "label": "极速",
+      "description": "每 5 秒一件，岩浆和边境加速，两分钟进入加时。",
+      "supply": {
+        "phases": [
+          {
+            "from": 0,
+            "interval": 100,
+            "weights": [
+              60,
+              25,
+              12,
+              3,
+              0
+            ]
+          },
+          {
+            "from": 300,
+            "interval": 100,
+            "weights": [
+              38,
+              30,
+              20,
+              10,
+              2
+            ]
+          },
+          {
+            "from": 1200,
+            "interval": 100,
+            "weights": [
+              35,
+              28,
+              22,
+              12,
+              3
+            ]
+          },
+          {
+            "from": 1800,
+            "interval": 100,
+            "weights": [
+              35,
+              28,
+              22,
+              12,
+              3
+            ]
+          }
+        ],
+        "survival": {
+          "damage": true,
+          "push": false,
+          "protection": 100,
+          "duration": 2400,
+          "overtime": 300,
+          "finalRadius": 2,
+          "curve": [
+            {
+              "tick": 0,
+              "height": -24
+            },
+            {
+              "tick": 1200,
+              "height": -24
+            },
+            {
+              "tick": 1500,
+              "height": -12
+            },
+            {
+              "tick": 1800,
+              "height": -4
+            },
+            {
+              "tick": 2100,
+              "height": 0
+            },
+            {
+              "tick": 2400,
+              "height": 10
+            },
+            {
+              "tick": 2700,
+              "height": 16
+            }
+          ],
+          "risingLava": true
+        },
+        "eventInterval": 300
+      }
+    },
+    {
+      "id": "sync",
+      "label": "同步随机",
+      "description": "每轮同物同量，靠走位和搭建取胜。",
+      "supply": {
+        "shared": true
+      }
+    },
+    {
+      "id": "build",
+      "label": "纯建筑",
+      "description": "免直接伤害，允许击退和拆桥，边境与岩浆仍会扣血。",
+      "supply": {
+        "survival": {
+          "damage": false,
+          "push": true,
+          "protection": 200,
+          "duration": 4800,
+          "overtime": 600,
+          "finalRadius": 2,
+          "curve": [
+            {
+              "tick": 0,
+              "height": -24
+            },
+            {
+              "tick": 2400,
+              "height": -24
+            },
+            {
+              "tick": 3000,
+              "height": -12
+            },
+            {
+              "tick": 3600,
+              "height": -4
+            },
+            {
+              "tick": 4200,
+              "height": 0
+            },
+            {
+              "tick": 4800,
+              "height": 10
+            },
+            {
+              "tick": 5400,
+              "height": 16
+            }
+          ],
+          "risingLava": true
+        }
+      }
+    }
+  ],
+  "variables": {},
+  "events": [
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": {
+    "type": "survivalGoal",
+    "soloTicks": 4800
+  },
+  "tie": "none",
+  "supply": {
+    "shared": false,
+    "building": true,
+    "rewards": true,
+    "survival": {
+      "damage": true,
+      "push": false,
+      "protection": 200,
+      "duration": 4800,
+      "overtime": 600,
+      "finalRadius": 2,
+      "curve": [
+        {
+          "tick": 0,
+          "height": -24
+        },
+        {
+          "tick": 2400,
+          "height": -24
+        },
+        {
+          "tick": 3000,
+          "height": -12
+        },
+        {
+          "tick": 3600,
+          "height": -4
+        },
+        {
+          "tick": 4200,
+          "height": 0
+        },
+        {
+          "tick": 4800,
+          "height": 10
+        },
+        {
+          "tick": 5400,
+          "height": 16
+        }
+      ],
+      "risingLava": true
+    },
+    "initial": [],
+    "phases": [
+      {
+        "from": 0,
+        "interval": 100,
+        "weights": [
+          60,
+          25,
+          12,
+          3,
+          0
+        ]
+      },
+      {
+        "from": 600,
+        "interval": 100,
+        "weights": [
+          50,
+          25,
+          15,
+          8,
+          2
+        ]
+      },
+      {
+        "from": 2400,
+        "interval": 100,
+        "weights": [
+          35,
+          28,
+          22,
+          12,
+          3
+        ]
+      },
+      {
+        "from": 3600,
+        "interval": 100,
+        "weights": [
+          35,
+          28,
+          22,
+          12,
+          3
+        ]
+      }
+    ],
+    "pool": [
+      {"id":"white_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"orange_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"magenta_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"light_blue_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"yellow_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"lime_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"pink_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"gray_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"light_gray_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"cyan_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"purple_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"blue_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"brown_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"green_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"red_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"black_wool","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"white_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"orange_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"magenta_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"light_blue_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"yellow_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"lime_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"pink_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"gray_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"light_gray_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"cyan_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"purple_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"blue_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"brown_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"green_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"red_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"black_concrete","category":"build","tier":0,"min":1,"max":1,"weight":1},
+      {"id":"stone","category":"build","tier":0,"min":1,"max":1,"weight":4},
+      {"id":"cobblestone","category":"build","tier":0,"min":1,"max":1,"weight":4},
+      {"id":"oak_planks","category":"build","tier":0,"min":1,"max":1,"weight":4},
+      {"id":"spruce_planks","category":"build","tier":0,"min":1,"max":1,"weight":4},
+      {"id":"birch_planks","category":"build","tier":0,"min":1,"max":1,"weight":4},
+      {"id":"dirt","category":"build","tier":0,"min":1,"max":1,"weight":4},
+      {"id":"glass","category":"build","tier":0,"min":1,"max":1,"weight":4},
+      {"id":"snow_block","category":"build","tier":0,"min":1,"max":1,"weight":4},
+      {"id":"stone_bricks","category":"build","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"polished_andesite","category":"build","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"quartz_block","category":"build","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"bricks","category":"build","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"calcite","category":"build","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"ladder","category":"utility","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"hay_block","category":"utility","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"oak_leaves","category":"utility","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"cherry_leaves","category":"utility","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"moss_block","category":"utility","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"pumpkin","category":"utility","tier":1,"min":1,"max":1,"weight":4},
+      {"id":"slime_block","category":"utility","tier":2,"min":1,"max":1,"weight":3},
+      {"id":"honey_block","category":"utility","tier":2,"min":1,"max":1,"weight":3},
+      {"id":"packed_ice","category":"utility","tier":2,"min":1,"max":1,"weight":3},
+      {"id":"ice","category":"utility","tier":2,"min":1,"max":1,"weight":3},
+      {"id":"cobweb","category":"utility","tier":2,"min":1,"max":1,"weight":3},
+      {"id":"water_bucket","category":"utility","tier":3,"min":1,"max":1,"weight":2,"after":400,"modes":["classic","sync","build"]},
+      {"id":"ender_pearl","category":"move","tier":2,"min":1,"max":1,"weight":4},
+      {"id":"wind_charge","category":"move","tier":2,"min":1,"max":1,"weight":4,"after":400},
+      {"id":"sprint","category":"move","tier":1,"min":1,"max":1,"weight":3,"label":"疾行"},
+      {"id":"spring","category":"move","tier":1,"min":1,"max":1,"weight":3,"label":"轻跃"},
+      {"id":"drift","category":"move","tier":1,"min":1,"max":1,"weight":3,"label":"缓降"},
+      {"id":"glide","category":"move","tier":2,"min":1,"max":1,"weight":3,"label":"滑翔步"},
+      {"id":"air_step","category":"move","tier":2,"min":1,"max":1,"weight":3,"label":"踏空一步"},
+      {"id":"dash","category":"move","tier":2,"min":1,"max":1,"weight":3,"label":"短冲刺"},
+      {"id":"snowball","category":"combat","tier":0,"min":1,"max":1,"weight":6},
+      {"id":"egg","category":"combat","tier":0,"min":1,"max":1,"weight":6},
+      {"id":"wooden_sword","category":"combat","tier":1,"min":1,"max":1,"weight":3,"modes":["classic","speed","sync"]},
+      {"id":"stone_sword","category":"combat","tier":1,"min":1,"max":1,"weight":3,"modes":["classic","speed","sync"]},
+      {"id":"bow","category":"combat","tier":1,"min":1,"max":1,"weight":3,"modes":["classic","speed","sync"]},
+      {"id":"arrow","category":"combat","tier":0,"min":1,"max":1,"weight":5,"modes":["classic","speed","sync"]},
+      {"id":"iron_sword","category":"combat","tier":2,"min":1,"max":1,"weight":2,"after":400,"modes":["classic","sync"]},
+      {"id":"crossbow","category":"combat","tier":2,"min":1,"max":1,"weight":2,"after":400,"modes":["classic","sync"]},
+      {"id":"shield","category":"combat","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","sync"]},
+      {"id":"slow","category":"combat","tier":2,"min":1,"max":1,"weight":2,"label":"短时减速"},
+      {"id":"repel","category":"combat","tier":2,"min":1,"max":1,"weight":2,"label":"斥力波"},
+      {"id":"apple","category":"heal","tier":0,"min":1,"max":1,"weight":5,"modes":["classic","speed","sync"]},
+      {"id":"bread","category":"heal","tier":0,"min":1,"max":1,"weight":5,"modes":["classic","speed","sync"]},
+      {"id":"carrot","category":"heal","tier":0,"min":1,"max":1,"weight":5,"modes":["classic","speed","sync"]},
+      {"id":"baked_potato","category":"heal","tier":1,"min":1,"max":1,"weight":4,"modes":["classic","speed","sync"]},
+      {"id":"cooked_chicken","category":"heal","tier":1,"min":1,"max":1,"weight":4,"modes":["classic","speed","sync"]},
+      {"id":"golden_apple","category":"heal","tier":3,"min":1,"max":1,"weight":3,"modes":["classic","speed","sync"]},
+      {"id":"leather_helmet","category":"armor","tier":1,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"leather_chestplate","category":"armor","tier":1,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"leather_leggings","category":"armor","tier":1,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"leather_boots","category":"armor","tier":1,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"chainmail_helmet","category":"armor","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"chainmail_chestplate","category":"armor","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"chainmail_leggings","category":"armor","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"chainmail_boots","category":"armor","tier":2,"min":1,"max":1,"weight":2,"modes":["classic","speed","sync"]},
+      {"id":"iron_chestplate","category":"armor","tier":3,"min":1,"max":1,"weight":2,"modes":["classic","sync"]},
+      {"id":"iron_boots","category":"armor","tier":3,"min":1,"max":1,"weight":2,"modes":["classic","sync"]},
+      {"id":"poppy","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"dandelion","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"blue_orchid","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"allium","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"azure_bluet","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"red_tulip","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"white_tulip","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"pink_tulip","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"oxeye_daisy","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"cornflower","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"lily_of_the_valley","category":"fun","tier":0,"min":1,"max":1,"weight":1,"modes":["classic","sync","build"]},
+      {"id":"clock","category":"fun","tier":1,"min":1,"max":1,"weight":1,"modes":["classic","build"]},
+      {"id":"carved_pumpkin","category":"fun","tier":1,"min":1,"max":1,"weight":1,"modes":["classic","build"]},
+      {"id":"cake","category":"fun","tier":1,"min":1,"max":1,"weight":1,"modes":["classic","build"]},
+      {"id":"note_block","category":"fun","tier":1,"min":1,"max":1,"weight":1,"modes":["classic","build"]},
+      {"id":"coin","category":"lucky","tier":1,"min":1,"max":1,"weight":3,"label":"幸运硬币","modes":["classic","speed","build"]},
+      {"id":"kit","category":"lucky","tier":1,"min":1,"max":1,"weight":3,"label":"建筑礼包","modes":["classic","speed","build"]},
+      {"id":"feather","category":"lucky","tier":2,"min":1,"max":1,"weight":3,"label":"弹跳羽毛"},
+      {"id":"cloud","category":"lucky","tier":2,"min":1,"max":1,"weight":3,"label":"云朵踏板"},
+      {"id":"dice","category":"lucky","tier":2,"min":1,"max":1,"weight":3,"label":"幸运骰子","modes":["classic","speed","build"]},
+      {"id":"rewind","category":"lucky","tier":3,"min":1,"max":1,"weight":3,"label":"回溯怀表","after":400},
+      {"id":"magnet","category":"lucky","tier":3,"min":1,"max":1,"weight":3,"label":"幸运磁铁"},
+      {"id":"wand","category":"lucky","tier":3,"min":1,"max":1,"weight":3,"label":"建筑魔杖"},
+      {"id":"guard","category":"lucky","tier":3,"min":1,"max":1,"weight":3,"label":"守护星","modes":["classic","speed","sync"]},
+      {"id":"swap","category":"lucky","tier":4,"min":1,"max":1,"weight":3,"label":"命运交换券","after":400,"modes":["classic","sync"]},
+      {"id":"rescue","category":"lucky","tier":4,"min":1,"max":1,"weight":3,"label":"虚空救援"},
+      {"id":"miracle","category":"lucky","tier":4,"min":1,"max":1,"weight":3,"label":"奇迹平台"},
+      {"id":"box","category":"lucky","tier":4,"min":1,"max":1,"weight":3,"label":"幸运礼物箱","modes":["classic","speed","build"]},
+      {"id":"star","category":"lucky","tier":4,"min":1,"max":1,"weight":3,"label":"幸运星","modes":["classic","speed","build"]}
+    ],
+    "eventInterval": 600
+  }
+}
