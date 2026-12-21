@@ -24,11 +24,20 @@ final class Room {
     MapVote ballot;
     MapLibrary.Catalog votingMaps;
     MapLibrary.Copy copy;
+    private MapLibrary.Copy retryMap;
     private String votingMode;
     private Set<UUID> voters;
     boolean poll(MapLibrary.Catalog maps,String previous,long now){
         if(rolePlan==null)return true;
         String mode=selected.id();
+        if(retryMap!=null){
+            var kept=retryMap;retryMap=null;
+            if(mode.equals(votingMode)&&kept.entry().accepts(members.size())
+                    &&maps.copies().get(kept.entry().card().id())==kept){
+                copy=kept;
+                return true;
+            }
+        }
         if(ballot==null||!members.keySet().equals(voters)||!mode.equals(votingMode)){
             var candidates=maps.copies().values().stream().filter(c->c.entry().pool().equals(rolePlan.maps().pool())&&c.large()==(rolePlan.field()!=null)).toList();
             var locked=candidates.stream().filter(MapLibrary.Copy::locked).toList();
@@ -89,7 +98,7 @@ final class Room {
     final Set<UUID> guests=new LinkedHashSet<>();
     boolean observerBar(UUID id){return members.containsKey(id)&&spectators.containsKey(id);}
     boolean out(UUID id){
-        if(!game.alive(id))return true;
+        if(!game.alive(id)||game.roles!=null&&!game.roles.alive(id))return true;
         if(game.search==null)return false;
         int seat=game.search.index(id);
         return seat>=0&&game.search.round.seats[seat].role==SearchRound.Role.WATCH;
@@ -459,7 +468,10 @@ final class Room {
         if(id.equals(appointed))appointed=null;
         probabilitySince.remove(id);
         members.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
-        if(game!=null)game.quit(id,now);else evaluate(now);
+        if(game==null){
+            evaluate(now);
+            if(ballot!=null&&ballot.withdraw(id))voters=Set.copyOf(members.keySet());
+        }else if(!building)game.quit(id,now);
     }
     String previousFootprint;
     void begin(long now){begin(now,null);}
@@ -476,16 +488,32 @@ final class Room {
         }
         if(hasLoadout())for(UUID id:members.keySet())belts.put(id,new Loadout.Belt(selected.loadout()));
     }
+    Career.Entry departure(UUID id){
+        if(game==null||building||returnAt!=0||!members.containsKey(id))return null;
+        boolean eliminated=out(id);
+        return new Career.Entry(id,members.get(id),eliminated?"已淘汰":"退出",playTicks.getOrDefault(id,0L),
+            eliminated?"淘汰后离房 · "+game.rankingPoints(id)+" 分":"提前离场");
+    }
+    // A locked roster cannot be shortened in place: teams, spawn indices and roles depend on it.
+    Room restartPreparation(long now){
+        if(!building||game==null||finished||members.isEmpty())throw new IllegalStateException("无法重新准备");
+        var cleanup=new Room(pack,slot);
+        cleanup.copy=copy;cleanup.finished=true;
+        building=false;sceneReady=false;skyWait=false;opening=null;matchLevel=null;
+        game=null;teams=null;start=0;countdown=0;shiftX=shiftZ=0;
+        belts.clear();charges.clear();consumed.clear();notices.clear();items.clear();
+        ballot=null;votingMaps=null;weights=Map.of();
+        evaluate(now);
+        retryMap=countdown==0?null:copy;
+        copy=null;
+        return cleanup;
+    }
     // Only before the first teleport. A separate job drains the partial field.
     Room cancelMapBuild(){
         if(copy==null||!building||opening!=null||matchLevel!=null||finished||game==null)
             throw new IllegalStateException("不在副本建场阶段");
-        Room cleanup=new Room(pack,slot);
-        cleanup.copy=copy;
-        cleanup.finished=true;
-        building=false;sceneReady=false;game=null;start=0;countdown=0;
-        ready.clear();ballot=null;votingMaps=null;copy=null;weights=Map.of();
-        return cleanup;
+        ready.clear();
+        return restartPreparation(0);
     }
     boolean finish(){
         if(finished)return false;

@@ -45,7 +45,7 @@ final class MapVote {
             long now,RandomGenerator random){
         opened=now;
         this.random=Objects.requireNonNull(random);
-        seats=Set.copyOf(members);
+        seats=new HashSet<>(members);
         check(!seats.isEmpty()&&seats.size()<=128,"投票人数无效");
         var pool=new ArrayList<Entry>();
         var seen=new HashSet<String>();
@@ -73,7 +73,13 @@ final class MapVote {
         return false;
     }
 
-    // A changed roster requires a new ballot. Never silently substitute a new template.
+    // Preserve other votes and the deadline only if all displayed maps are still eligible.
+    boolean withdraw(UUID seat){
+        if(winner!=null||!seats.contains(seat)||seats.size()<=1
+                ||options.stream().anyMatch(option->!option.accepts(seats.size()-1)))return false;
+        seats.remove(seat);votes.remove(seat);
+        return true;
+    }
     Entry finish(Set<UUID> current,long now){
         check(current.equals(seats),"席位变化，请重新投票");
         check(now>=deadline,"投票尚未结束");

@@ -1311,6 +1311,10 @@ final class Platform {
         for(UUID id:r.viewers()){
             var p=player(id);
             if(p==null||r.offline.containsKey(id))continue;
+            if(r.game==null&&r.ballot==null&&session(p).page.equals("vote")){
+                open(p,"hud");
+                continue;
+            }
             if(!Wire.enhanced(p)){
                 if(r.game==null)session(p).vanilla.preparation(p,r);
                 else if(r.building)session(p).vanilla.clearSide(p);
@@ -1337,8 +1341,8 @@ final class Platform {
     private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){remove(r,id,p,toHall,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall,boolean transferring){
-        if(r.game!=null&&!r.building&&r.returnAt==0&&r.members.containsKey(id))
-            saveResults(r,List.of(new Career.Entry(id,r.members.get(id),"退出",r.playTicks.getOrDefault(id,0L),"提前离场")));
+        var departure=r.departure(id);
+        if(departure!=null)saveResults(r,List.of(departure));
         if(r.rolePlan!=null&&r.game==null&&p!=null)p.sendOverlayMessage(Component.empty());
         if(r.roleRuntime!=null&&p!=null)r.roleRuntime.detach(p);
         if(r.search!=null&&p!=null)r.search.detach(p);
@@ -1357,10 +1361,28 @@ final class Platform {
             blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,failure);
             throw new IllegalStateException("恢复失败，已隔离房间，请重连恢复",failure);
         }finally{
-            if(r.building)finish(r,false);
+            if(r.building&&!r.members.isEmpty()&&!stopped)restartPreparation(r);
+            else if(r.building)finish(r,false);
             else if(r.members.isEmpty()&&r.game==null)rooms.remove(r.key);
             else if(r.game==null)update(r);
         }
+    }
+    private void restartPreparation(Room r){
+        boolean returnToBench=r.skyWait&&r.copy!=null||r.opening!=null;
+        for(var id:r.members.keySet()){
+            var p=player(id);
+            if(p==null||p.hasDisconnected())continue;
+            if(r.opening!=null)r.opening.detach(p);
+            if(returnToBench)arenas.bench(p,r.pack.id(),r.slot);
+        }
+        terrain.remove(r);
+        var cleanup=r.restartPreparation(now);
+        clearing.add(r.key);terrain.addLast(cleanup);
+        for(var id:r.members.keySet()){
+            var p=player(id);
+            if(p!=null&&!p.hasDisconnected()){display(p);open(p,"hud");}
+        }
+        announce(r,r.countdown!=0?"人数变化，保留准备状态并继续开局":"人数不足，已留在准备大厅等待补位",true);
     }
     // JOIN can fire before vanilla registers the player in its initial level.
     // Cross-level placement must wait until that registration is complete.
@@ -1636,6 +1658,9 @@ final class Platform {
                         String team=r.teams.name(p.getUUID());
                         tell(p,team+" · "+names.get(r.teams.index(p.getUUID())));
                     }
+                    if(r.game.roles==null)RoleRuntime.title(p,Pages.headline(r),Pages.victory(r));
+                    tell(p,"§e玩法目标 §f"+r.pack.name()+" · "+r.modeLabel()+" · "+Pages.objective(r));
+                    tell(p,"§a获胜条件 §f"+Pages.victory(r));
                     if(r.practice)tell(p,"练习局 · 不记录战绩与大厅积分");
                     session(p).pending="";open(p,"hud");
                 }

@@ -2,9 +2,9 @@ package io.github.jiaotianjian67.smallgame;
 
 /** Coordinates are logical GUI units. Round once, at the final physical pixel. */
 final class PanelMetrics {
-    // The window already reports scaled GUI units. Shrink only if the menu cannot fit.
+    // Keep the window GUI scale and apply the same factor to drawing and input.
     static float zoom(int width,int height){
-        return Math.min(1f,Math.min(width/320f,height/252f));
+        return .75f*Math.min(1f,Math.min(width/320f,height/252f));
     }
     record Rail(int y,int step,int ranking,float fit){}
     static int slots(int available,int fields,boolean actions){

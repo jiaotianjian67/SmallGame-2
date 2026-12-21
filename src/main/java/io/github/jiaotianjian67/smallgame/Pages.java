@@ -25,9 +25,33 @@ final class Pages {
         return false;
     }
     static String goal(Room r){return captureMode(r)?"落点中心抢格，满池可互抢":goal(r.pack);}
-    static String victory(Room r){return r.teamCount>0?"队伍总分最高，并列同胜":captureMode(r)?"到时持格最多，并列同胜":victory(r.pack);}
+    static String objective(Room r){
+        if(captureMode(r))return goal(r);
+        var mode=r.selectedMode();
+        String goal=fullGoal(r.pack);
+        if(mode==null||mode.description().isBlank())return goal;
+        String detail=wording(mode.description());
+        return detail.contains(goal)?detail:goal+" · "+detail;
+    }
+    static String headline(Room r){
+        if(r.game!=null&&r.game.search!=null)return "躲藏或搜寻";
+        if(r.teamCount>0)return "争夺团队积分";
+        if(captureMode(r))return "落点抢格";
+        if(r.pack.capture())return "捕捉得分";
+        if(r.game!=null&&r.game.territory!=null)return "争夺领地";
+        if(r.game!=null&&r.game.landing!=null)return "落点挑战";
+        String action=fullGoal(r.pack).split("[，。；]",2)[0];
+        return !action.isBlank()&&action.codePointCount(0,action.length())<=9?action:"生存挑战";
+    }
+    static String victory(Room r){
+        if(r.teamCount>0)return "队伍总分最高，并列同胜";
+        if(captureMode(r))return "到时持格最多，并列同胜";
+        if(r.game!=null&&r.game.landing!=null)return "存活者中积分最高者获胜";
+        if(r.game!=null&&r.game.targets!=null&&r.game.targets.teams())return "队伍捕捉积分最高者获胜";
+        return victory(r.pack);
+    }
     static String victory(Pack pack){
-        if(pack.mapped())return "进攻方须清除守方，守方存活到时获胜";
+        if(pack.mapped())return "杀手消灭守方获胜，守方需存活到时或消灭杀手";
         if(pack.data().getAsJsonObject("rules").has("search"))return "全找到则寻找方胜，否则躲藏方胜";
         var arena=pack.data().getAsJsonObject("arena");
         if(arena.has("territory"))return "占领最多，并列同胜";
@@ -42,8 +66,7 @@ final class Pages {
         String text=fullGoal(pack);
         return text.codePointCount(0,text.length())<=16?text:text.substring(0,text.offsetByCodePoints(0,15))+"…";
     }
-    static List<Field> parameters(Room r,boolean sidebar){return parameters(r,sidebar,false);}
-    private static List<Field> parameters(Room r,boolean sidebar,boolean wrap){
+    static List<Field> parameters(Room r,boolean sidebar){
         List<Field> fields=new ArrayList<>();
         fields.add(f("sg_ready","开局条件","全员准备 "+r.ready.size()+"/"+r.members.size()));
         if(sidebar)fields.add(f("online","实时人数",(r.members.size()-r.offline.size())+" 人"));
@@ -51,12 +74,13 @@ final class Pages {
         fields.add(f("mode","模式",r.modeLabel()));
         fields.add(f("pvp","PvP",r.pvpLabel()));
         if(r.profile()!=null)fields.add(f("species","目标",r.profile().label()));
-        fields.add(f("rules","规则",wrap&&!captureMode(r)?fullGoal(r.pack):goal(r)));
+        if(sidebar)return fields;
+        fields.add(f("rules","规则",goal(r)));
         fields.add(f("win","获胜条件",victory(r)));
         return fields;
     }
     static View readySidebar(Room r,long now){
-        var fields=parameters(r,true,true);
+        var fields=parameters(r,true);
         fields.add(f("area","位置",r.slot+" 号房准备区"));
         fields.add(f("hint","说明","准备后等待开局"));
         return new View("","hud",r.pack.name(),fields,List.of(),now,r.countdown,0);
@@ -67,11 +91,9 @@ final class Pages {
     static Button hallButton(Pack pack){
         return b("进入大厅","hall "+pack.id(),"ender_pearl");
     }
-    static View hallSidebar(Pack pack,long now){return hallSidebar(pack,now,true);}
-    private static View hallSidebar(Pack pack,long now,boolean wrap){
+    static View hallSidebar(Pack pack,long now){
         return new View("","hud",pack.name(),List.of(
-            f("sg_hall","位置","游戏大厅"),f("rules","玩法",wrap?fullGoal(pack):goal(pack)),
-            f("win","获胜条件",victory(pack)),f("hint","选房","用指南针选房间"),
+            f("sg_hall","位置","游戏大厅"),f("hint","选房","用指南针选房间"),
             f("hub","返回主城","/hub")),List.of(),now,0,0);
     }
     static Button currentRoom(Room room){
@@ -290,7 +312,7 @@ final class Pages {
             case "hud"->{
                 if(r==null){
                     Pack pack=platform.catalog.get(platform.arenas.hall(id));
-                    return pack==null?null:hallSidebar(pack,platform.now,!Wire.enhanced(p));
+                    return pack==null?null:hallSidebar(pack,platform.now);
                 }
                 if(r.building)return null;
                 if(r.game==null)return Wire.enhanced(p)?readyCard(r,platform.now):readySidebar(r,platform.now);
@@ -304,20 +326,30 @@ final class Pages {
                 }
                 if(r.spectators.containsKey(id)){
                     title=r.pack.name()+" · 观战";
-                    if(r.observerBar(id))fields.add(f("bar","快捷栏","1 面板 · 5 视角 · 9 退出"));
-                    fields.add(f("sg_mode","模式",r.modeLabel()));
-                    publicScores(r,fields);
+                    scoreBoard(r,null,fields);
+                    if(r.observerBar(id))fields.add(new Field("bar","快捷栏","1 面板 · 5 视角 · 9 退出","","left"));
                     deadline=r.game.deadline();
                     break;
                 }
-                title=r.game.title();fields.addAll(r.game.fields(id));buttons.addAll(r.game.buttons());
+                title=r.game.title();
+                scoreBoard(r,id,fields);
+                int details=fields.size();
+                for(var field:r.game.fields(id)){
+                    if(field.id().equals("alive")||field.id().equals("time")||field.id().equals("rank"))continue;
+                    if(field.id().equals("target")&&r.game.roles==null&&field.value().equals(r.pack.goal()))continue;
+                    fields.add(field);
+                }
+                buttons.addAll(r.game.buttons());
                 if(!r.modes.isEmpty()||r.practice||r.teams!=null)fields.add(f("sg_mode","模式",r.modeLabel()));
                 if(r.teams!=null)fields.add(f("myteam","本队",r.teams.name(id)+" · 个人 "+r.game.rankingPoints(id)+" 分"));
                 itemHint(r,id,fields,platform.now,Wire.enhanced(p));
                 HolderDisplay.fields(r,id,platform.now,fields);
                 deadline=r.game.deadline();if(r.game.alive(id))started=r.start;
                 else fields.add(f("out","已淘汰",r.game.ownership()!=null&&r.game.ownership().expired(id)?"持有到期 · /sg leave 退出":"自由旁观 · /sg leave 退出"));
-                if(r.game.roles==null)r.game.standings(r.members).append(fields,id);
+                for(int i=details;i<fields.size();i++){
+                    var field=fields.get(i);
+                    fields.set(i,new Field(field.id(),field.label(),field.value(),field.icon(),"left"));
+                }
             }
             case "result"->{
                 var report=s.report;
@@ -364,6 +396,11 @@ final class Pages {
         if(r!=null&&Wire.enhanced(p)&&!s.page.equals("confirm")&&!r.building&&!r.finished&&deadline==0)
             deadline=r.game==null?r.countdown:r.game.alive(id)?r.game.deadline():0;
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
+    }
+    static void scoreBoard(Room r,UUID viewer,List<Field> fields){
+        long alive=r.members.keySet().stream().filter(id->!r.out(id)).count();
+        fields.add(f("alive","存活人数",alive+" / "+r.members.size()));
+        r.game.standings(r.members).append(fields,viewer);
     }
     static void publicScores(Room r,List<Field> fields){
         long alive=r.members.keySet().stream().filter(r.game::alive).count();

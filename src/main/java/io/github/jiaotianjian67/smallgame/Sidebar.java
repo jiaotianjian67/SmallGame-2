@@ -51,8 +51,10 @@ final class Sidebar {
     static List<String> lines(List<Field> fields,List<String> title){
         boolean ranked=fields.stream().anyMatch(Standings::header);
         var groups=new ArrayList<List<String>>();
-        if(title.size()>1)groups.add(title.subList(1,title.size()));
+        boolean live=ranked&&!fields.isEmpty()&&fields.getFirst().id().equals("alive");
+        if(!live&&title.size()>1)groups.add(title.subList(1,title.size()));
         for(var f:fields){
+            if(live&&!f.id().equals("alive"))continue;
             if(f.id().equals("time")||Standings.contains(f))continue;
             if(groups.size()==(ranked?12:ROWS))break;
             groups.add(wrap("§7"+f.label()+" §f"+f.value()));
@@ -62,6 +64,11 @@ final class Sidebar {
         for(var f:ranks){
             String color=Standings.header(f)?"§6":Standings.self(f)?"§b":"§f";
             groups.add(wrap(color+f.label()+" §7"+f.value()));
+        }
+        if(live)for(var f:fields){
+            if(groups.size()>=ROWS)break;
+            if(f.id().equals("alive")||f.id().equals("time")||Standings.contains(f))continue;
+            groups.add(wrap("§7"+f.label()+" §f"+f.value()));
         }
         // Reserve the first line of each field before sharing spare lines among continuations.
         int[] take=new int[groups.size()];
@@ -80,7 +87,7 @@ final class Sidebar {
             result.addAll(group.subList(0,take[i]));
             if(take[i]==group.size())continue;
             // With no second row keep both rank and score, shortening only the player name.
-            if(i>=parameters&&take[i]==1&&!Standings.header(ranks.get(i-parameters))){
+            if(i>=parameters&&i<parameters+ranks.size()&&take[i]==1&&!Standings.header(ranks.get(i-parameters))){
                 var f=ranks.get(i-parameters);
                 String name=f.label(),score=f.value();
                 int keep=WIDTH-2-score.codePointCount(0,score.length());

@@ -275,7 +275,7 @@ public final class Game {
         if(territory!=null)return "占领格数";
         if(landing!=null)return landing.round.capture?"持有格数":"落点积分";
         if(targets!=null)return targets.teams()?"团队积分":"捕捉积分";
-        if(search!=null)return "发现与鸣铃";
+        if(search!=null)return search.round.scored?"捕捉积分":"发现与鸣铃";
         return "生存 · 2秒+1";
     }
     long rankingPoints(UUID id){

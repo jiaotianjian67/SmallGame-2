@@ -69,8 +69,7 @@ final class RoleRuntime {
                 case ATTACKER->"杀手 · 清除守方"+(names.isEmpty()?"":" · 同伴 "+names);
             };
             note(p,mission);
-            var parts=mission.split(" · ",2);
-            title(p,parts[0],parts[1]);
+            title(p,mission.split(" · ",2)[0],round.role(id)==ATTACKER?"清除所有守方玩家":"活到时间结束或消灭杀手");
         }
         market=round.shop==null?null:new RoleMarket(this,points);
     }

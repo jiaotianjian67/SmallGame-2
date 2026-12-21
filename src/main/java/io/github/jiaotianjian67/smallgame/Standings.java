@@ -13,9 +13,11 @@ final class Standings {
     private final Field title;
     final TeamRound.Score scores;
     private final TeamRound teams;
+    private final boolean anonymous;
 
     Standings(Game game,Map<UUID,String> members){
         teams=game.teams;
+        anonymous=game.roles!=null;
         scores=teams==null?null:teams.score(members.keySet(),game::rankingPoints);
         title=new Field(TITLE,teams==null?"实时排名":"队伍排名",game.metric(),"");
         entries=new ArrayList<>();
@@ -47,7 +49,10 @@ final class Standings {
             var entry=entries.get(i);
             if(i==LIMIT-1&&!shown&&me!=null)entry=me;
             var f=entry.field();
-            if(entry==me){
+            if(anonymous){
+                if(entry==me)shown=true;
+                fields.add(new Field((entry==me?SELF:ROW)+"anon"+i,"#"+entry.rank()+" "+(entry==me?"自己":"玩家"),f.value(),""));
+            }else if(entry==me){
                 shown=true;
                 fields.add(new Field(SELF+viewer,f.label(),f.value(),""));
             }else fields.add(f);

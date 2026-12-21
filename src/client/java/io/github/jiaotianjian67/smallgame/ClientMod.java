@@ -418,21 +418,23 @@ public final class ClientMod implements ClientModInitializer {
         }
         g.pose().pushMatrix();
         try{
-            fitRight(g,rightX+rowW,rail.y(),rail.fit());
-            int rightY=rail.y();
+            boolean live=!ranks.isEmpty()&&!view().fields().isEmpty()&&view().fields().getFirst().id().equals("alive");
+            int rightY=live?top:rail.y();
+            fitRight(g,rightX+rowW,rightY,rail.fit());
             for(var f:view().fields()){
                 if(Standings.contains(f)||"left".equals(f.region()))continue;
                 if(grant>0&&(GrantClock.end(f)>0||f.id().equals("sg:notice")))continue;
                 hudField(g,f,rightX,rightY,rowW,rail.step());
                 rightY+=rail.step();
             }
-            if(hint)label(g,"["+actions.getTranslatedKeyMessage().getString()+"] 操作",rightX+3,rightY+2,rowW-3,MINT);
+            if(hint&&!live)label(g,"["+actions.getTranslatedKeyMessage().getString()+"] 操作",rightX+3,rightY+2,rowW-3,MINT);
             int rankW=PanelMetrics.rankWidth(rowW);
-            int rankY=rail.ranking();
+            int rankY=live?rightY:rail.ranking();
             for(var f:ranks){
                 rankRow(g,f,rightX+rowW-rankW,rankY,rankW);
                 rankY+=15;
             }
+            if(hint&&live)label(g,"["+actions.getTranslatedKeyMessage().getString()+"] 操作",rightX+3,rankY+2,rowW-3,MINT);
         }finally{g.pose().popMatrix();}
     }
     private static void fitRight(GuiGraphicsExtractor g,int edge,int top,float fit){

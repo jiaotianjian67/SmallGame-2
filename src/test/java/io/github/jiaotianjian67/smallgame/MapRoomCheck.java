@@ -197,6 +197,27 @@ public final class MapRoomCheck {
                 room.begin(203);
                 room.building=true;
                 var seats=Map.copyOf(room.members);
+                if(n>room.minimum()){
+                    var retry=new Room(p,1);
+                    for(var member:room.members.keySet())retry.add(member,"seat",p);
+                    retry.selectMode(host,mode);
+                    for(var member:seats.keySet())retry.ready(member,true,1);
+                    assert !retry.poll(maps,null,2);
+                    var ballot=retry.ballot;
+                    assert ballot.cast(host,"a",3);
+                    retry.remove(new UUID(0,n-1),4);
+                    assert retry.ballot==ballot&&!retry.poll(maps,null,5);
+                    assert retry.poll(maps,null,202)&&retry.copy==a;
+                    retry.begin(203);retry.building=retry.skyWait=true;
+                    retry.remove(new UUID(0,n-2),204);
+                    assert retry.restartPreparation(204).copy==a;
+                    if(retry.countdown!=0){
+                        assert retry.poll(maps,null,205)&&retry.copy==a;
+                        retry.begin(205);
+                        var scores=new ArrayList<Api.Field>();Pages.scoreBoard(retry,host,scores);
+                        assert scores.stream().noneMatch(f->f.label().contains("seat")||f.id().contains(host.toString()));
+                    }else assert retry.members.size()<retry.minimum();
+                }
                 var cleanup=room.cancelMapBuild();
                 assert cleanup.finished&&cleanup.key.equals(room.key)&&cleanup.copy==a;
                 assert room.members.equals(seats)&&room.ready.isEmpty()&&!room.finished&&!room.building;
