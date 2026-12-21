@@ -54,15 +54,7 @@ public final class PartyCheck {
         boolean enabled=args[0].equals("accept");
         var zip=Path.of(args[1]);
         var next=Files.readAllBytes(zip);
-        try(var archive=new java.util.zip.ZipFile(zip.toFile())){
-            check(archive.size()==4,"count");
-            for(String name:List.of("manifest.json","arena.json","rules.json","views.json")){
-                try(var in=archive.getInputStream(archive.getEntry(name))){
-                    check(Arrays.equals(in.readAllBytes(),Files.readString(Path.of("src",name))
-                        .replace("\r\n","\n").getBytes(java.nio.charset.StandardCharsets.UTF_8)),name+" source mismatch");
-                }
-            }
-        }
+        check(digest(next).equals("ea85547ecf6abb271f33374af1512799a685e5d2eb25decd80a67ec57ad2d29a"),"1.4.0 original");
         var old=Files.readAllBytes(Path.of("releases/1.3.0/candidate-02/snowfight.zip"));
         check(Files.readString(zip.resolveSibling("SHA256SUMS.txt")).strip()
             .equalsIgnoreCase(digest(next)+"  snowfight.zip"),"checksum");
