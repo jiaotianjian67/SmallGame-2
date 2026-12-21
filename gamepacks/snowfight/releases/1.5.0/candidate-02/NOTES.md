@@ -12,7 +12,7 @@
 
 ## 离线验证
 
-Java 25，开发核心 smallgame-0.3.0-rc.14+api240.jar，SHA-256 为 142A8B214DE9746BA657CE2B69F3C8059995F2F8232862D1D404C8A021B881CA。同名早期开发构建可能不支持 fill，需核对摘要。原 rc.14 未包含这些接口。
+Java 25，最终复测使用核心 0eacc300effc2b914be230729bc7dcf499f58943 的 smallgame-0.3.0-rc.14+api240.jar，SHA-256 为 6B35DC6F91FA80EE4BD8BC8CB71278D82BC7B61EDCF0D8184346F3714A53A00D。同名早期开发构建可能不支持 fill，需核对摘要。原 rc.14 未包含这些接口。
 
 - 使用[上一候选的复验命令](../candidate-01/NOTES.md)，ZIP 路径改为 releases/1.5.0/candidate-02/snowfight.zip。对照候选 01 在新检查的 initial terrain 断言失败，退出 1。改用 hole=12、fill=true 和八轮时序后，两项检查均退出 0。
 - EdgeCheck accept 通过。真实加载器核对四文件与源一致、旧房隔离、同名回退、双人终局、1–16 人首刷和补齐。旧包和新包各 192 局，外圈有雪山的局数从 0 变为 192。原 rc.14 运行 EdgeCheck reject，热替换保持旧包，冷启动拒载。
