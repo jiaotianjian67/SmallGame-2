@@ -1,6 +1,6 @@
 {
   "title": "雪球大战",
-  "goal": "击落对手，避开雪洞",
+  "goal": "击落对手，避开雪洞和塌陷区",
   "fields": [
     {"id": "target", "label": "目标", "icon": "minecraft:snowball"},
     {"id": "alive", "label": "存活", "icon": "minecraft:player_head"},

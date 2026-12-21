@@ -4,7 +4,7 @@
     {
       "id": "classic",
       "label": "经典",
-      "description": "开局 8 枚雪球，每铲最多 2 片，每片补 2 枚。用雪山和冰锥掩护自己，挖穿敌人脚下的雪或把对手击落。",
+      "description": "开局 8 枚雪球，每铲最多 2 片，每片补 2 枚。借雪山和冰锥掩护，挖穿对手脚下的雪或把对手击落。外圈预警后向内撤，环形地图小心中心洞。",
       "loadout": {
         "tool": "wooden_shovel",
         "toolSlot": 1,
@@ -18,7 +18,7 @@
     {
       "id": "party",
       "label": "派对",
-      "description": "争抢地图上的道具，最多持有一件。按交换副手键使用，羽毛在空中二段跳，冲击雪球增强击退，护盾在 3 秒内抵消八成雪球击退。",
+      "description": "沿光柱抢道具，人越多补给越快。最多持有一件，按交换副手键使用。羽毛在空中二段跳，冲击雪球增强击退，护盾在 3 秒内抵消八成雪球击退。外圈塌陷时及时向内撤。",
       "loadout": {
         "tool": "wooden_shovel",
         "toolSlot": 1,
@@ -30,9 +30,16 @@
       },
       "pickups": {
         "first": 100,
-        "interval": 300,
-        "min": 2,
-        "max": 5,
+        "interval": 200,
+        "min": 4,
+        "max": 4,
+        "beam": 10,
+        "tiers": [
+          {"from": 1, "cap": 4, "interval": 200},
+          {"from": 5, "cap": 6, "interval": 160},
+          {"from": 9, "cap": 8, "interval": 140},
+          {"from": 13, "cap": 10, "interval": 120}
+        ],
         "items": ["double_jump", "impact", "guard"]
       }
     }
