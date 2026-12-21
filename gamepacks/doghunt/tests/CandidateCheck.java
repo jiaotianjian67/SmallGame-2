@@ -43,8 +43,8 @@ final class CandidateCheck {
         room.begin(room.countdown);
         var m=room.game.targets;
         var spec=m.settings;
-        assert spec.reachTenths()==40 && spec.pickPercent()==200 && spec.wander();
-        assert m.seats.size()==n && room.game.board().cells().size()==1313;
+        assert spec.reachTenths()==40 && spec.pickPercent()==300 && spec.wander() && spec.terrainWalk();
+        assert m.seats.size()==n && room.game.board().cells().size()==1193;
         assert spec.perSeat()==4 && spec.duration()==1800 && spec.cooldown()==6;
         assert spec.interval()==20 && spec.rushTicks()==300 && spec.rushInterval()==10;
         assert spec.grouping().equals(team?"pairs":solo?"solo":"individual");
@@ -89,11 +89,11 @@ final class CandidateCheck {
         var old=Map.copyOf(loader.all());
         assert old.size()==5 && !old.containsKey("doghunt"):report;
         var dest=Path.of("packs/doghunt.zip");
-        if(args[0].equals("rc8")||args[0].equals("rc43")||args[0].equals("rc47")){
+        if(args[0].equals("rc14")||args[0].equals("rc8")||args[0].equals("rc43")||args[0].equals("rc47")){
             Files.copy(Path.of("legacy.zip"),dest);
             loader.reload();
             var previous=loader.all().get("doghunt");
-            assert previous.version().equals(args[0].equals("rc8")?"1.2.0":args[0].equals("rc47")?"1.1.0":"1.0.1");
+            assert previous.version().equals(args[0].equals("rc14")?"1.3.0":args[0].equals("rc8")?"1.2.0":args[0].equals("rc47")?"1.1.0":"1.0.1");
             Files.copy(Path.of("town.zip"),dest,StandardCopyOption.REPLACE_EXISTING);
             report=loader.reload();
             assert report.contains("失败 1") && loader.all().get("doghunt").hash().equals(previous.hash()):report;

@@ -50,7 +50,7 @@ final class PickingBaseline {
             }
         }
         assert checks==90;
-        var town=Schema.enclosure(pack.data().getAsJsonObject("arena"),pack.max());
+        var town=Schema.enclosure(pack.data().getAsJsonObject("arena"),pack.max(),false);
         int steps=0;
         for(var start:town.roads){
             var path=new TargetRules.Walk(135);

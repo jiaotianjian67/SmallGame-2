@@ -177,7 +177,7 @@ final class EffectsCheck {
         inventory(pack,modes.getFirst());
         net(pack,modes.getFirst());
         protection(pack,modes);
-        for(int i=0;i<(args[0].equals("EffectsCheck")?22:6);i++){
+        for(int i=0;i<(args[0].equals("EffectsCheck")?25:6);i++){
             Files.copy(Path.of("bad"+i+".zip"),path,StandardCopyOption.REPLACE_EXISTING);
             status=loader.reload();
             assert status.contains("失败 1") && loader.all().get("doghunt").hash().equals(pack.hash()):i+" "+status;

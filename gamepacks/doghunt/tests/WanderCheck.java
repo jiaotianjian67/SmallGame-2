@@ -15,6 +15,10 @@ final class WanderCheck {
             assert pick.getZsize()==2*base.getZsize() && pick.getYsize()==2*base.getYsize();
             assert !base.contains(.5*scale,64.1,0) && pick.contains(.5*scale,64.1,0);
             assert !pick.contains(.61*scale,64.1,0);
+            var large=TargetBoxes.expand(base,300);
+            assert large.minY==64 && large.contains(.89*scale,64.1,0) && !large.contains(.91*scale,64.1,0);
+            assert Math.abs(large.getYsize()-1.5*pick.getYsize())<1e-9;
+            assert Math.abs(large.getZsize()-1.5*pick.getZsize())<1e-9;
         }
     }
 
@@ -73,7 +77,10 @@ final class WanderCheck {
             }
         }
         System.out.println("OFFLINE 90 capture checks PASS");
-        var town=Schema.enclosure(pack.data().getAsJsonObject("arena"),pack.max());
+        var town=Schema.enclosure(pack.data().getAsJsonObject("arena"),pack.max(),false);
+        assert town.terrain.size()==town.roads.size()+40;
+        assert town.wideTerrain.containsAll(town.wide);
+        walk(town.terrain);
         walk(town.roads);
         walk(town.wide);
         boxes();

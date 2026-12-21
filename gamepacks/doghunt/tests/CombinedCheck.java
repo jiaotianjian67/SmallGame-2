@@ -4,11 +4,13 @@ import java.nio.file.*;
 import java.util.*;
 
 final class CombinedCheck {
- static final List<String> ids=List.of("wolf","cat","fox");
+ static final List<String> ids=List.of("wolf","cat","fox","fish","chicken");
  static final List<String> keys=List.of("normal","baby","fast","gold","rainbow","lucky","ice","bomb","giant");
- static final String[] names={"NChacker","萧沄","茂茂"}, labels={"NChacker汪","萧沄喵","茂茂狐"};
+ static final String[] names={"NChacker","萧沄","茂茂","老咸鱼","涩口涩口"}, labels={"NChacker汪","萧沄喵","茂茂狐","老咸鱼","涩口涩口"};
  static final String[] prefix={"","幼年 ","极速 ","黄金 ","彩虹 ","幸运 ","冰冻 ","炸弹 ","巨型 "};
  static final String[] cats="tabby ragdoll siamese red calico jellie white all_black persian".split(" ");
+ static final String[] fish="cod salmon salmon tropical_fish tropical_fish pufferfish cod pufferfish salmon".split(" ");
+ static final String[] chicken="warm temperate cold warm temperate warm cold temperate cold".split(" ");
  static final int[] colors={-1,0xff99ba,0x00c8be,0xffd020,0xff28dc,0x50db38,0x99daff,0xe32a22,0x783cc5};
  static final Set<String> seen=new HashSet<>();
  static int spawns,effects,debuffs,kicks;
@@ -47,9 +49,9 @@ final class CombinedCheck {
    int n=Arrays.asList(prefix).indexOf(s.name().substring(0,s.name().length()-names[species].length()));
    assert n>=0 && s.name().equals(prefix[n]+names[species]) && s.name().equals(look.name());
    assert look.entity().equals("minecraft:"+ids.get(species));
-   String v=species==0?"":species==1?cats[n]:Set.of(1,4,6,8).contains(n)?"snow":"red";
-   assert look.variant().equals(v) && look.color()==(species==2?colors[n]:-1);
-   assert look.particle()==(species==2&&n!=0) && s.armorColor()==(species==0?colors[n]:-1);
+   String v=species==3?fish[n]:species==4?chicken[n]:species==0?"":species==1?cats[n]:Set.of(1,4,6,8).contains(n)?"snow":"red";
+   assert look.variant().equals(v) && look.color()==(species==4&&n==0?0xffdd33:species>=2?colors[n]:-1);
+   assert look.particle()==(species==4||species>=2&&n!=0) && s.armorColor()==(species==0?colors[n]:-1);
    assert s.agile() && s.baby()==(n==1) && s.required()==(n==8?5:1);
    seen.add(s.name());
    var id=new UUID(8,++spawns);
@@ -97,7 +99,7 @@ final class CombinedCheck {
    boolean solo=mode.id().equals("solo");
    var players=solo?List.of(a):List.of(a,b);
    var controls=new HashMap<Integer,List<Integer>>();
-   for(int s=0;s<3;s++){
+   for(int s=0;s<ids.size();s++){
     var r=new Room(pack,1);
     r.add(a,"A",pack);
     assert r.profile().id().equals("wolf");
@@ -112,7 +114,7 @@ final class CombinedCheck {
      reject(()->r.selectProfile(b,"fox",3));
     }
     r.ready(a,true,10);
-    r.selectProfile(a,ids.get((s+1)%3),11);
+    r.selectProfile(a,ids.get((s+1)%ids.size()),11);
     assert r.ready.contains(a);
     r.selectProfile(a,key,12);
     if(!solo)r.ready(b,true,13);
@@ -133,15 +135,15 @@ final class CombinedCheck {
   System.out.println("combinations="+combos+" looks="+seen.size()+" spawns="+spawns);
   System.out.println("feedback="+effects+" self="+debuffs+" pushes="+kicks);
   assert debuffs>kicks&&kicks>0;
-  assert combos==15 && seen.size()==27;
+  assert combos==25 && seen.size()==45;
   var path=Path.of("packs/doghunt.zip");
   var party=Room.modes(pack).get(1);
-  var pinned=new Game(pack,List.of(a,b),0,123,party,other.profiles.choices().get("fox")).targets;
+  var pinned=new Game(pack,List.of(a,b),0,123,party,other.profiles.choices().get("fish")).targets;
   Files.copy(Path.of("previous.zip"),path,StandardCopyOption.REPLACE_EXISTING);
   String report=loader.reload();
   var independent=loader.all().get("doghunt");
-  assert independent.version().equals("1.2.0") && new Room(independent,1).profile()==null:report;
-  play(pinned,2,false);
+  assert independent.version().equals("1.3.0") && new Room(independent,1).profiles.choices().size()==3:report;
+  play(pinned,3,false);
   var standalone=new Game(pack,List.of(a,b),0,1,party).targets;
   var templates=standalone.settings.templates();
   var rng=new Random(176);

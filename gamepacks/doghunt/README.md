@@ -1,4 +1,10 @@
-# 疯狂抓捕 1.3.0 candidate-01
+# 疯狂抓捕 1.4.0 candidate-01
+
+[候选 ZIP](releases/1.4.0/candidate-01/doghunt.zip) · [玩法、安装、回退与验收](releases/1.4.0/candidate-01/NOTES.md)。新增老咸鱼和涩口涩口，五种生物独立于五种模式。点击盒从原生尺寸的 200% 增至 300%，距离仍为 4 格。保留四栋建筑，增加四处一格高的平台。
+
+需要 #246 和 #247。已用 0.3.0-rc.14+api246 离线验证，普通 rc.14 会拒载。当前回归命令为 `python -B tests/candidate.py <主工程目录> <API核心工作树>`。以下记录按各自历史提交复现。
+
+## 疯狂抓捕 1.3.0 candidate-01
 
 沿用 doghunt 标识与五种模式。[候选说明与回退](releases/1.3.0/candidate-01/NOTES.md) · [ZIP](releases/1.3.0/candidate-01/doghunt.zip)。已在 0.2.0-dev.13 离线验证，待主对话安排双端验收。
 
