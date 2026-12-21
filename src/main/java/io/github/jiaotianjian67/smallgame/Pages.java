@@ -83,7 +83,7 @@ final class Pages {
         return seated?"room":inHall?"detail":"lobby";
     }
     static String settlementShortcut(int slot){
-        return switch(slot){case 0->"open";case 4->"again";case 8->"leave";default->"";};
+        return switch(slot){case 0->"controls";case 4->"view cycle";case 8->"leave";default->"";};
     }
     static String shortcut(int slot,boolean ready,boolean building){
         return switch(slot){
@@ -298,12 +298,13 @@ final class Pages {
                     title="本局结束 · "+s.report.result().label;
                     fields.add(f("rank","排名",s.report.place()));
                     fields.add(f("score","成绩",s.report.personal()));
-                    fields.add(f("next","回准备区",Math.max(0,(r.returnAt-platform.now+19)/20)+" 秒"));
-                    fields.add(f("bar","快捷栏",r.queuedReady.contains(id)?"已预约 · 9 离开":"1 面板 · 5 再来 · 9 离开"));
+                    fields.add(f("next","回准备区",Math.max(0,(r.returnAt-platform.now+19)/20)+" 秒 · 人数足够自动开局"));
+                    fields.add(f("bar","快捷栏","1 面板 · 5 视角 · 9 退出"));
                     break;
                 }
-                if(r.guests.contains(id)){
+                if(r.spectators.containsKey(id)){
                     title=r.pack.name()+" · 观战";
+                    if(r.observerBar(id))fields.add(f("bar","快捷栏","1 面板 · 5 视角 · 9 退出"));
                     fields.add(f("sg_mode","模式",r.modeLabel()));
                     publicScores(r,fields);
                     deadline=r.game.deadline();
@@ -335,28 +336,23 @@ final class Pages {
                 }
                 if(r!=null&&r.returnAt>platform.now){
                     buttons.add(b("返回游戏面板","directory","arrow"));
-                    buttons.add(b(r.queuedReady.contains(id)?"已预约下一局":"再来一局","again","nether_star"));
                     buttons.add(b("离开房间","leave","barrier"));
                     deadline=r.returnAt;
                 }else{
-                    buttons.add(b("再来一局","again","slime_ball"));
                     buttons.add(b("游戏大厅","detail "+report.room().split(":")[0],"compass"));
                 }
             }
             case "confirm"->{
                 boolean switching=s.pending.startsWith("join ");
-                title=switching?"确认切换房间":"确认离开房间";
-                if(s.pending.startsWith("hall ")){
-                    Pack pack=platform.catalog.get(s.pending.substring(5));
-                    fields.add(f("target","前往",pack==null?"玩法已停用":pack.name()+" · 游戏大厅"));
-                }else if(switching){
+                title="确认切换房间";
+                if(switching){
                     String[] target=s.pending.substring(5).split(":");
                     Pack pack=platform.catalog.get(target[0]);
                     fields.add(f("target","前往",pack==null?"玩法已停用":pack.name()+" · "+target[1]+" 号房"));
                 }
                 fields.add(f("warning","离开影响",r!=null&&r.guests.contains(id)?"将结束观战":r!=null&&r.building?"将中止全房准备":r!=null&&r.game!=null?"本局将按弃权处理":"将释放当前席位"));
                 fields.add(f("cancelHint","关闭面板","取消并留在当前房间"));
-                buttons.add(b(switching?"确认切换":"确认离开","confirm","lime_dye"));
+                buttons.add(b("确认切换","confirm","lime_dye"));
                 buttons.add(b("取消","cancel","red_dye"));deadline=s.expires;
             }
             default->{return null;}

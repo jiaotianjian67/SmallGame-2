@@ -135,7 +135,6 @@ final class Vanilla {
                     case "lobby","cancel"->52;
                     case "directory"->45;
                     case "refresh"->51;
-                    case "again"->50;
                     case "exit","leave"->53;
                     default->28+(i/7)*9+i++%7;
                 };

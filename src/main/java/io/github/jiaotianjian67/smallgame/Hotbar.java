@@ -153,7 +153,7 @@ public final class Hotbar {
     }
 
     private int maskedSlot=-1;
-    private boolean replay,settlement;
+    private boolean settlement;
     private RetainedPool.Bag shownBag;
     private int bagRevision;
     private int spentTools;
@@ -202,10 +202,9 @@ public final class Hotbar {
         }
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
-        boolean ending=active&&watching&&room.returnAt!=0;
+        boolean ending=active&&watching&&room.observerBar(p.getUUID());
         boolean marked=waiting&&room.ready.contains(p.getUUID());
-        boolean rematch=ending?!room.queuedReady.contains(p.getUUID()):waiting&&room.replay.contains(p.getUUID());
-        if(!refreshStorage&&!fresh && settlement==ending && replay==rematch && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item)
+        if(!refreshStorage&&!fresh && settlement==ending && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item)
             && currentGoods(goods) && gold==shownGold && Objects.equals(destination,pursuitTarget))return;
         shownGold=gold;shownGoods=goods;
         pursuitTarget=destination;
@@ -214,7 +213,7 @@ public final class Hotbar {
         shownBag=bag;bagRevision=bag==null?0:bag.revision;
         settlement=ending;
         maskedSlot=maskSlot;
-        shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;replay=rematch;
+        shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;
         spectating=watching;
         if(fresh || locked!=active)InventoryLock.sync(p,active&&storage==null);
         belt=nextBelt;revision=belt==null?0:belt.revision();
@@ -298,8 +297,8 @@ public final class Hotbar {
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+reward.label+" · 右键使用"));
             }
             if((waiting||ending)&&(slot==4||slot==8)){
-                after=new ItemStack(slot==8?Items.BARRIER:rematch?Items.NETHER_STAR:marked?Items.ORANGE_DYE:Items.LIME_DYE);
-                after.set(DataComponents.CUSTOM_NAME,Component.literal(slot==8?"§c离开房间":ending&&!rematch?"§a已预约下一局":rematch?"§a再来一局":marked?"§6取消准备":"§a准备"));
+                after=new ItemStack(slot==8?Items.BARRIER:ending?Items.REPEATER:marked?Items.ORANGE_DYE:Items.LIME_DYE);
+                after.set(DataComponents.CUSTOM_NAME,Component.literal(slot==8?"§c退出游戏":ending?"§e切换旁观视角 §7· 右键":marked?"§6取消准备":"§a准备"));
             }
             if(belt!=null&&slot<8){
                 int count=belt.count(slot);
@@ -331,7 +330,7 @@ public final class Hotbar {
                 if(slot==0&&kind.equals("blade"))after=new ItemStack(Items.IRON_SWORD);
                 if(kind.equals("bow")&&slot<2)after=new ItemStack(slot==0?Items.BOW:Items.ARROW);
             }
-            if(storage!=null&&slot<8)after=storage.show(p.getUUID(),slot);
+            if(storage!=null&&!ending&&slot<8)after=storage.show(p.getUUID(),slot);
             // GUI-only models on enhanced clients. Vanilla has one model for both
             // hand and GUI, so mask only the selected item and keep it usable.
             if(hidden&&after!=null&&!after.isEmpty()){

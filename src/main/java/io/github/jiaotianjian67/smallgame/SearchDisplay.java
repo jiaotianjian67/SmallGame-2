@@ -315,7 +315,7 @@ final class SearchDisplay {
                 Arenas.teleport(p,world,center.getX()+q.x()+.5,center.getY()+1,center.getZ()+q.z()+.5,0,0);
             }else if(role==Role.WATCH)p.setGameMode(GameType.SPECTATOR);
         }
-        if(role==Role.WATCH)for(int j=0;j<round.seats.length;j++)if(round.seeking(j)&&player(j)!=null){
+        if(role==Role.WATCH&&!room.spectators.containsKey(p.getUUID()))for(int j=0;j<round.seats.length;j++)if(round.seeking(j)&&player(j)!=null){
             if(p.getCamera()!=player(j))p.setCamera(player(j));
             break;
         }

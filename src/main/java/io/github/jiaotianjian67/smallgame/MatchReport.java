@@ -148,7 +148,7 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
         }
         String summary="第 "+game.rank(id)+" 名 · 生存 "+game.score(id)/20.0+" 秒";
         showScene(p,Result.LOSS,!game.reason(id).isEmpty()?game.reason(id):game.ownership()!=null&&game.ownership().expired(id)?"持有到期":"已淘汰",summary);
-        p.sendSystemMessage(Component.literal("个人结算 · "+summary+" · 3 秒后可自由旁观").withStyle(ChatFormatting.YELLOW));
+        p.sendSystemMessage(Component.literal("个人结算 · "+summary+" · 第 5 格中继器切换视角").withStyle(ChatFormatting.YELLOW));
     }
     void scene(ServerPlayer p){
         showScene(p,result,result.label,!personal.equals("存活至结束")&&!personal.equals("已淘汰")?personal+" · "+summary():summary());
@@ -178,8 +178,7 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
             .append(Component.literal(result==Result.DRAW?"":"  "+outcome).withStyle(ChatFormatting.WHITE)));
         p.sendSystemMessage(Component.literal("排名 "+place+"  ·  生存 "+survival+"  ·  个人成绩 "+personal));
         for(String line:breakdown)p.sendSystemMessage(Component.literal(line));
-        p.sendSystemMessage(Component.empty().append(link("再来一局","again",ChatFormatting.GREEN)).append("  ")
-            .append(link("详细战报","detail",ChatFormatting.AQUA)).append("  ")
+        p.sendSystemMessage(Component.empty().append(link("详细战报","detail",ChatFormatting.AQUA)).append("  ")
             .append(link("游戏大厅","lobby",ChatFormatting.YELLOW)));
     }
 }

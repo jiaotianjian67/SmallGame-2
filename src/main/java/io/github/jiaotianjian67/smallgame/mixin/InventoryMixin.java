@@ -104,6 +104,10 @@ abstract class InventoryMixin {
         if(!SmallGame.locked(player))return;
         SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
+        if(SmallGame.observerBar(player)){
+            SmallGame.use(player,packet.getHand(),packet.getSequence());
+            ci.cancel();return;
+        }
         if(SmallGame.denyBlock(player,packet.getHitResult().getBlockPos(),packet.getHitResult().getDirection())){ci.cancel();return;}
         if(SmallGame.gate(player,-1,packet.getHitResult().getBlockPos())||SmallGame.facility(player,packet.getHitResult().getBlockPos())){ci.cancel();return;}
         if(!SmallGame.floorTool(player,packet)&&!SmallGame.build(player,packet))SmallGame.use(player,packet.getHand(),packet.getSequence());

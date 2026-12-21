@@ -80,13 +80,20 @@ final class Room {
     int centerX(){return slot*512+shiftX;}
     final String key;
     final Map<UUID,String> members=new LinkedHashMap<>();
-    final Set<UUID> replay=new HashSet<>();
+    private boolean continuation;
     final Set<UUID> ready=new HashSet<>();
     final Map<UUID,Long> offline=new HashMap<>();
     final Map<UUID,Foot> suspended=new HashMap<>();
     final Map<UUID,SpectatorView> spectators=new HashMap<>();
     // Guest observers have a location and a camera, never a seat or a result.
     final Set<UUID> guests=new LinkedHashSet<>();
+    boolean observerBar(UUID id){return members.containsKey(id)&&spectators.containsKey(id);}
+    boolean out(UUID id){
+        if(!game.alive(id))return true;
+        if(game.search==null)return false;
+        int seat=game.search.index(id);
+        return seat>=0&&game.search.round.seats[seat].role==SearchRound.Role.WATCH;
+    }
     boolean liveMatch(){return game!=null&&!building&&opening==null&&!finished&&returnAt==0&&!game.done()&&!members.isEmpty();}
     void admitGuest(UUID id){
         if(!liveMatch()||members.containsKey(id)||!guests.add(id))throw new IllegalStateException("本局当前无法观战");
@@ -99,7 +106,6 @@ final class Room {
     }
     OpeningCamera opening;
     long countdown,start,returnAt;
-    final Set<UUID> queuedReady=new HashSet<>();
     boolean sceneReady,skyWait,restoreLayout;
     Game game;
     String lockedWinnerName;
@@ -156,7 +162,7 @@ final class Room {
         Social.require(count==0||count>=2&&count<=4&&count<=maximum()&&customTeams(selected),
             "请选择 2–4 队或 off，须符合人数上限且不可覆盖独立阵营、单人或原生分队");
         if(count!=teamCount||practice!=training){
-            teamCount=count;practice=training;ready.clear();queuedReady.clear();
+            teamCount=count;practice=training;ready.clear();
         }
     }
     int maximum(){return grouping(selected).equals("solo")?1:maximum;}
@@ -204,6 +210,7 @@ final class Room {
     Room nextRound(Pack current){
         if(current==null||!pack.hash().equals(current.hash()))return null;
         Room next=new Room(current,slot);
+        next.continuation=true;
         next.minimum=minimum;
         next.maximum=maximum;
         next.pvp=pvp;
@@ -430,10 +437,14 @@ final class Room {
         if(!reason.isEmpty())throw new IllegalStateException(reason);
         if(members.putIfAbsent(id,name)!=null)throw new IllegalStateException("已占座");
         countdown=0;ballot=null;votingMaps=null;
+        if(continuation)ready.add(id);
+    }
+    void resumeReady(UUID id,long now){
+        if(continuation&&game==null&&members.containsKey(id))ready(id,true,now);
     }
     void ready(UUID id,boolean yes,long now){
         if(game!=null||!members.containsKey(id))throw new IllegalStateException("当前阶段无法准备");
-        if(yes){replay.remove(id);ready.add(id);}else ready.remove(id);
+        if(yes)ready.add(id);else ready.remove(id);
         evaluate(now);
     }
     void evaluate(long now){
@@ -447,7 +458,7 @@ final class Room {
         belts.remove(id);charges.remove(id);consumed.remove(id);notices.remove(id);
         if(id.equals(appointed))appointed=null;
         probabilitySince.remove(id);
-        members.remove(id);queuedReady.remove(id);replay.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
+        members.remove(id);ready.remove(id);offline.remove(id);suspended.remove(id);
         if(game!=null)game.quit(id,now);else evaluate(now);
     }
     String previousFootprint;

@@ -6,7 +6,7 @@ import static io.github.jiaotianjian67.smallgame.MatchReport.Result.*;
 
 public final class ReportCheck {
     public static void main(String[] args)throws Exception{
-        for(int i=0;i<9;i++)assert Pages.settlementShortcut(i).equals(i==0?"open":i==4?"again":i==8?"leave":"");
+        for(int i=0;i<9;i++)assert Pages.settlementShortcut(i).equals(i==0?"controls":i==4?"view cycle":i==8?"leave":"");
         var seen=EnumSet.noneOf(CameraPath.class);
         for(int i=0;i<CameraPath.values().length;i++)assert seen.add(CameraPath.next());
         var loader=new Packs(Path.of("build"));loader.reload();
@@ -31,9 +31,21 @@ public final class ReportCheck {
             assert next.match!=r.match&&next.members.isEmpty()&&next.game==null&&next.ready.isEmpty();
             assert next.minimum()==r.minimum()&&next.maximum()==r.maximum()&&next.modeLabel().equals(r.modeLabel());
             assert r.nextRound(null)==null;
-            next.add(a,"A",pack);next.replay.add(a);next.ready(a,true,10);
-            assert next.ready.contains(a)&&next.replay.isEmpty();
-            next.add(b,"B",pack);next.ready(b,true,11);
+            assert r.ready.isEmpty();
+            next.add(a,"A",pack);next.evaluate(10);
+            assert next.ready.contains(a);
+            assert (next.countdown!=0)==(next.minimum()==1);
+            next.add(b,"B",pack);next.evaluate(11);
+            assert next.ready.size()==2;
+            next.ready(a,false,11);assert next.countdown==0;
+            next.ready(a,true,11);
+            next.offline.put(b,100L);next.evaluate(11);assert next.countdown==0;
+            next.offline.remove(b);next.resumeReady(b,11);
+            assert SpectatorView.nextFocus(List.of(a,b),null,true)==a;
+            assert SpectatorView.nextFocus(List.of(a,b),a,true)==b;
+            assert SpectatorView.nextFocus(List.of(a,b),b,true)==null;
+            assert SpectatorView.nextFocus(List.of(a,b),b,false)==a;
+            assert SpectatorView.nextFocus(List.of(b),a,true)==b;
             assert next.countdown>11;
             next.begin(11);
             assert next.game!=null&&next.countdown>11;
@@ -102,10 +114,11 @@ public final class ReportCheck {
             assert !tie||!one.outcome().contains("冠军");
             assert one.valid(6002,one.ticket())&&!one.valid(6003,one.ticket());
             assert !one.valid(3,two.ticket())&&!one.valid(3,"bad");
-            for(String key:List.of("again","detail","lobby"))
+            for(String key:List.of("detail","lobby"))
                 assert one.command(key).equals("/sg report "+one.ticket()+" "+key);
         }
         String md=Routes.markdown(loader.all().values());
+        assert !md.contains("/sg again")&&!md.contains("确认弃权");
         assert md.contains("shape circle")&&md.contains("shape square")&&md.contains("/sg report");
         assert Routes.list(loader.all().values(),false).stream().noneMatch(r->r.path().contains("shape"));
         System.out.println("ReportCheck PASS");

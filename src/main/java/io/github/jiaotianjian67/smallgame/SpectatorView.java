@@ -19,7 +19,47 @@ final class SpectatorView {
     private final long release;
     private final Shot shot;
     private int camera;
-    private java.util.UUID following;
+    private java.util.UUID following,focus;
+    private int angle;
+
+    static <T> T nextFocus(java.util.List<T> targets,T current,boolean free){
+        if(targets.isEmpty())return null;
+        int next=current==null?0:targets.indexOf(current)+1;
+        if(next==targets.size()&&free)return null;
+        return targets.get(next%targets.size());
+    }
+    private static boolean eligible(Room r,java.util.UUID id){
+        if(!MatchItems.present(r,id)||!(r.matchLevel.getPlayerByUUID(id) instanceof ServerPlayer q)
+                ||q.hasDisconnected()||q.level()!=r.matchLevel)return false;
+        return r.search==null||r.search.round.seeking(r.search.match.index(id));
+    }
+    void rotate(ServerPlayer p,Room r){
+        Social.require(r.observerBar(p.getUUID())&&p.level()==r.matchLevel,"当前不能切换视角");
+        detach(p);
+        if(p.getCamera()!=p)p.setCamera(p);
+        if(r.returnAt!=0){
+            angle=(angle+1)%4;
+            move(p,r,p.position(),shot.yaw+angle*90,shot.pitch);
+            return;
+        }
+        var targets=r.members.keySet().stream().filter(id->eligible(r,id)).toList();
+        focus=nextFocus(targets,focus,r.search==null);
+        if(focus==null){
+            move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
+        }else track(p,r);
+        p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(focus==null?"自由旁观":"旁观 · "+r.members.get(focus)));
+    }
+    private void track(ServerPlayer p,Room r){
+        var q=(ServerPlayer)r.matchLevel.getPlayerByUUID(focus);
+        var aim=q.getEyePosition();
+        double yaw=Math.toRadians(q.getYRot());
+        var eye=aim.add(Math.sin(yaw)*3.5,1.3,-Math.cos(yaw)*3.5);
+        var hit=r.matchLevel.clip(new net.minecraft.world.level.ClipContext(aim,eye,
+            net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,q));
+        if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)eye=hit.getLocation().lerp(aim,.12);
+        if(p.getEyePosition().distanceToSqr(eye)>.01||Math.abs(p.getYRot()-q.getYRot())>1)
+            move(p,r,eye.subtract(0,p.getEyeHeight(),0),q.getYRot(),20);
+    }
 
     static boolean switchable(Room r){
         return r.liveMatch()&&r.game.roles==null&&r.game.search==null;
@@ -35,6 +75,7 @@ final class SpectatorView {
 
     void select(ServerPlayer p,Room r,String direction){
         Social.require(!locked()&&p.isSpectator()&&p.level()==r.matchLevel&&switchable(r),"当前不能切换视角");
+        focus=null;
         if(direction.equals("free")){
             following=null;p.setCamera(p);return;
         }
@@ -94,7 +135,13 @@ final class SpectatorView {
         p.setGameMode(GameType.SPECTATOR);
         if(!p.isSpectator())throw new IllegalStateException("无法切换旁观模式");
         move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
-        if(!r.guests.contains(p.getUUID()))attach(p);
+        if(r.observerBar(p.getUUID())){
+            // Keep actual spectator permissions. Vanilla hides the entire hotbar in its spectator HUD.
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundGameEventPacket(
+                net.minecraft.network.protocol.game.ClientboundGameEventPacket.CHANGE_GAME_MODE,GameType.ADVENTURE.getId()));
+            p.onUpdateAbilities();
+            if(r.search!=null)rotate(p,r);
+        }
     }
 
     static void flight(ServerPlayer p){
@@ -129,6 +176,10 @@ final class SpectatorView {
     }
 
     boolean tick(ServerPlayer p,Room r,long now){
+        if(focus!=null){
+            if(!eligible(r,focus)||p.level()!=r.matchLevel){focus=null;}
+            else{if(now%3==0)track(p,r);return false;}
+        }
         if(following!=null){
             if(switchable(r)&&p.getCamera() instanceof ServerPlayer other&&following.equals(other.getUUID())
                 &&!other.hasDisconnected()&&other.level()==r.matchLevel&&MatchItems.present(r,following))return false;
