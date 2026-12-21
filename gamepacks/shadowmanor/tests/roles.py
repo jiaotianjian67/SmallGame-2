@@ -85,6 +85,26 @@ with tempfile.TemporaryDirectory(dir=base) as tmp:
     if '--pursuit' in sys.argv:
         subprocess.run([jdk/'javac.exe','-encoding','UTF-8','-cp',cp,'-d','.',base/'tests/ManorRoundCheck.java'],cwd=root,check=True)
         subprocess.run([jdk/'java.exe','-ea','-cp',cp,'io.github.jiaotianjian67.smallgame.ManorRoundCheck',root],cwd=root,check=True)
+    if '--party-baseline' in sys.argv:
+        # Private fixtures only. Old cores can load one fixed role count at a time.
+        mode = json.loads((base/'tests/party.json').read_text(encoding='utf8'))
+        for name in ('low','high','steps','shop'):
+            data = copy.deepcopy(src)
+            draft = copy.deepcopy(mode)
+            if name != 'shop':
+                del draft['shop']
+            if name != 'steps':
+                step, = draft.pop('roleSteps')
+                assert step.pop('min') == 12
+                if name == 'high':
+                    draft['roles'] = step
+            data['rules']['modes'].append(draft)
+            data['manifest']['version'] = '1.2.0'
+            save(root/(name+'.zip'),data)
+        subprocess.run([jdk/'javac.exe','-encoding','UTF-8','-cp',cp,'-d','.',
+                        base/'tests/PartyBaseline.java'],cwd=root,check=True)
+        subprocess.run([jdk/'java.exe','-ea','-cp',cp,'io.github.jiaotianjian67.smallgame.PartyBaseline',
+                        root,base/'tests/party.json'],cwd=root,check=True)
     if '--round' in sys.argv:
         sha = sys.argv[sys.argv.index('--round') + 1]
         if len(sha) != 40 or not all(c in '0123456789abcdef' for c in sha):

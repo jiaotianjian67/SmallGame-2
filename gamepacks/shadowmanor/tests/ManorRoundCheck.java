@@ -36,7 +36,13 @@ public class ManorRoundCheck {
                 assert !r.charge(k)&&r.collect(k)&&r.charge(k);
                 r.cancelCharge(k);assert r.gold(k)==10;
                 r.begin(300);
-                for(int i=0;i<20;i++)assert r.collect(p);
+                for(int i=1;i<=9;i++){
+                    assert r.collect(p)&&r.gold(p)==i&&!r.bow(p);
+                }
+                assert r.collect(p)&&r.gold(p)==0&&r.bow(p);
+                for(int i=1;i<=10;i++){
+                    assert r.collect(p)&&r.gold(p)==i&&r.bow(p);
+                }
                 assert r.bow(p)&&r.gold(p)==10&&r.launch(p);
                 r.impact(p,null);
                 assert r.bow(p)&&r.gold(p)==0;

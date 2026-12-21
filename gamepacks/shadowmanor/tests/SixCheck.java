@@ -21,6 +21,31 @@ public class SixCheck {
         }
     }
 
+    // Feasibility only. Require a level, clear approach from a real gold point.
+    static void checkMerchantSpace(String key, MapLibrary.Copy copy, LocalWorld world) {
+        var sites = new ArrayList<net.minecraft.core.BlockPos>();
+        for (var gold : copy.pickups()) {
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                var site = gold.relative(d,2);
+                if (!copy.within(site.getX()+.5,site.getZ()+.5)
+                        || sites.stream().anyMatch(p->p.distSqr(site)<36)
+                        || copy.starts().stream().anyMatch(p->p.distSqr(site)<9)
+                        || copy.pickups().stream().anyMatch(p->p.distSqr(site)<4)
+                        || copy.spectator().distSqr(site)<4) continue;
+                boolean clear=true;
+                for (var p : List.of(gold.relative(d),site)) {
+                    var floor=world.getBlockState(p);
+                    if (!floor.isCollisionShapeFullBlock(world,p) || !floor.getFluidState().isEmpty()
+                            || !world.getBlockState(p.above()).isAir()
+                            || !world.getBlockState(p.above(2)).isAir()) clear=false;
+                }
+                if (clear) { sites.add(site);break; }
+            }
+        }
+        System.out.println(key+" separated merchant candidates="+sites.size());
+        assert sites.size()>=10 : key;
+    }
+
     static final class Draws extends Random {
         int calls;
         @Override public int nextInt(int bound) {
@@ -114,6 +139,7 @@ public class SixCheck {
             for (var q : reserved)
                 assert !copy.wet().containsKey(q.above()) && !copy.wet().containsKey(q.above(2));
             var model = new LocalWorld(copy.wet());
+            checkMerchantSpace(key,copy,model);
             var body = new net.minecraft.world.phys.AABB(.2,.01,.2,.8,1.81,.8);
             for (var pos : reserved) assert !MapWater.touches(model,body.move(pos.above()));
             int wet = copy.wet().size() - copy.blocks().size();
