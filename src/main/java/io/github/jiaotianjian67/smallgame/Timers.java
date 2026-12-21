@@ -130,6 +130,10 @@ final class Timers {
         }
         if(r!=null&&MatchItems.present(r,id)){
             String notice=r.game.targets!=null?r.game.targets.feedback(id,Math.toIntExact(now-r.start)):r.contact.notice(id,now);
+            if(r.search!=null){
+                String pin=r.search.pinNotice(id);
+                if(!pin.isEmpty())notice=pin;
+            }
             if(!notice.isEmpty()){
                 var overlay=overlays.computeIfAbsent(id,k->new Overlay());
                 if(!notice.equals(overlay.previous)){

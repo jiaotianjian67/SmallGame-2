@@ -54,9 +54,24 @@ public final class SearchCheck {
             var c=new SearchCamera(i%2==0);
             if(!c.armed)for(int t=0;t<110;t++)assert !c.update(true)&&c.flying;
             assert !c.update(false)&&c.flying;
-            for(int t=1;t<=99;t++)assert !c.update(true)&&!c.flying;
-            assert !c.update(false);
+            for(int t=1;t<=99;t++){
+                assert !c.update(true)&&!c.flying;
+                assert c.progress().endsWith(t+"%");
+            }
+            assert !c.update(false)&&c.progress().isEmpty();
             for(int t=1;t<=100;t++)assert c.update(true)==(t==100);
+            assert c.progress().endsWith("100%");
+            var landing=new SearchCamera.Landing();
+            assert !landing.consume(false,false);
+            assert !landing.consume(true,false);
+            assert landing.consume(false,true)&&landing.done();
+            assert !landing.consume(false,true);
+            var held=new SearchCamera.Landing();
+            assert !held.consume(false,true)&&held.done();
+            var late=new SearchCamera.Landing();
+            for(int t=0;t<10;t++)assert !late.consume(t==0,false);
+            assert late.done()&&!late.consume(false,true);
+            assert new SearchCamera.Landing().consume(true,true);
         }
         assert SearchCamera.inside(-16,1,16,16)&&!SearchCamera.inside(17,1,0,16);
         assert !SearchCamera.inside(0,13,0,16)&&!SearchCamera.inside(Double.NaN,1,1,16);
@@ -84,6 +99,18 @@ public final class SearchCheck {
             }
             r.pose(b,true,false,p,true);
             assert r.free(p);
+            for(var location:List.of(p,p,new Cell(2,1,1),p)){
+                var landing=new SearchCamera.Landing();
+                assert !landing.consume(false,false);
+                assert !landing.consume(true,false)&&landing.consume(false,true);
+                assert r.free(location);
+                r.seats[b].fixed=location;
+                assert !r.free(location);
+                var camera=new SearchCamera(false);
+                for(int tick=1;tick<=100;tick++)assert camera.update(true)==(tick==100);
+                r.seats[b].fixed=null;
+                assert r.free(location);
+            }
             advance(r,699);
             assert r.inspect(a,b,false,1,true)==Hit.REJECT;
             advance(r,700);

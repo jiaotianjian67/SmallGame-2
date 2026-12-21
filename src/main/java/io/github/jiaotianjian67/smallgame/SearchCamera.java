@@ -4,12 +4,33 @@ package io.github.jiaotianjian67.smallgame;
 final class SearchCamera {
     boolean flying=true,armed;
     private int held;
+    static final int HOLD=100;
+    int held(){return held;}
+    String progress(){
+        if(held==0)return "";
+        int bars=Math.min(20,held/5);
+        return "§e解除固定 §a"+"▰".repeat(bars)+"§7"+"▱".repeat(20-bars)+" §f"+held+"%";
+    }
+    // Only a fresh request immediately after an unlock may survive a delayed ground packet.
+    static final class Landing {
+        private int remaining=10;
+        private boolean requested;
+        boolean consume(boolean press,boolean grounded){
+            if(remaining<=0)return false;
+            remaining--;
+            requested|=press;
+            if(!grounded)return false;
+            remaining=0;
+            return requested;
+        }
+        boolean done(){return remaining==0;}
+    }
     SearchCamera(boolean down){armed=!down;}
     boolean update(boolean down){
         if(!down){armed=true;held=0;return false;}
         if(!armed)return false;
         flying=false;
-        return ++held>=100;
+        return ++held>=HOLD;
     }
     static boolean inside(double x,double y,double z,int edge){
         return Math.abs(x)<=edge+.49&&Math.abs(z)<=edge+.49&&y>=1&&y<=12;

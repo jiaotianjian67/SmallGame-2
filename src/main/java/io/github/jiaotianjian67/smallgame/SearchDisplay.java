@@ -27,6 +27,17 @@ final class SearchDisplay {
     final Map<Integer,Cell> occupied=new HashMap<>();
     final Map<Integer,SearchCamera> cameras=new HashMap<>();
     final Set<Integer> pins=new HashSet<>();
+    final Map<Integer,SearchCamera.Landing> landings=new HashMap<>();
+    record Feedback(int until,String text){}
+    final Map<Integer,Feedback> feedback=new HashMap<>();
+    String pinNotice(UUID id){
+        int i=match.index(id);
+        if(i<0||!round.hiding(i))return "";
+        var cam=cameras.get(i);
+        if(cam!=null&&cam.held()>0)return cam.progress();
+        var message=feedback.get(i);
+        return message!=null&&round.tick<message.until()?message.text():"";
+    }
     boolean flying(UUID id){
         var camera=cameras.get(match.index(id));
         return camera!=null&&camera.flying;
@@ -214,19 +225,25 @@ final class SearchDisplay {
         }
     }
     void release(int i){
-        Cell old=occupied.remove(i);
-        pins.remove(i);
+        Cell old=occupied.get(i);
+        pins.remove(i);landings.remove(i);feedback.remove(i);
+        if(old==null){cameras.remove(i);return;}
+        if(!field.support(new Pos(old.x(),1,old.z()),false))
+            throw new IllegalStateException("固定支撑未能撤除");
+        occupied.remove(i);
+        round.seats[i].fixed=null;
         var camera=cameras.remove(i);
-        if(old==null)return;
         var owner=player(i);
         if(camera!=null&&owner!=null&&!owner.hasDisconnected()){
             if(owner.getCamera()!=owner)owner.setCamera(owner);
-            var feet=Vec3.atBottomCenterOf(pos(old).above());
+            var base=pos(old);
+            var feet=Vec3.atBottomCenterOf(base);
+            if(!Arenas.safe(world,base.below())||
+                    !world.noCollision(owner,owner.getBoundingBox().move(feet.subtract(owner.position()))))
+                feet=Vec3.atBottomCenterOf(base.above());
             Arenas.teleport(owner,world,feet.x,feet.y,feet.z,owner.getYRot(),owner.getXRot());
             owner.setGameMode(GameType.ADVENTURE);
         }
-        field.support(new Pos(old.x(),1,old.z()),false);
-        round.seats[i].fixed=null;
         var box=new AABB(pos(old).above());
         for(int j=0;j<round.seats.length;j++){
             var p=player(j);
@@ -240,25 +257,42 @@ final class SearchDisplay {
         seat.sneaking=down;
         var camera=cameras.get(i);
         if(camera==null){
-            if(!press||p.level()!=world||!p.onGround()||p.isSpectator()||p.containerMenu!=p.inventoryMenu)return;
+            if(p.level()!=world||p.isSpectator()||p.containerMenu!=p.inventoryMenu){
+                landings.remove(i);return;
+            }
             var b=p.blockPosition().subtract(center);
+            boolean landed=p.onGround()&&b.getY()==1;
+            var landing=landings.get(i);
+            if(landing!=null){
+                press=landing.consume(press,landed);
+                if(landing.done())landings.remove(i);
+            }
+            if(!press||!landed)return;
             var c=new Cell(b.getX(),1,b.getZ());
             var top=Vec3.atBottomCenterOf(pos(c).above());
-            if(b.getY()!=1||!round.free(c)||!clear(c,p)||
+            if(!round.free(c)||!clear(c,p)||
                 !world.noCollision(p,p.getBoundingBox().expandTowards(top.subtract(p.position())))||
                 !field.support(new Pos(c.x(),1,c.z()),true)){
                 note(p,"固定位置需要空位和完整支撑");return;
             }
+            feedback.remove(i);
             occupied.put(i,c);seat.fixed=c;
             cameras.put(i,new SearchCamera(down));
             p.setGameMode(GameType.SPECTATOR);
             if(!p.isSpectator()){release(i);return;}
             Arenas.teleport(p,world,top.x,top.y,top.z,p.getYRot(),p.getXRot());
-            note(p,"自由观察 · 再按 Shift 返回 · 持续 5 秒解除固定");
+            feedback.put(i,new Feedback(round.tick+40,"自由观察 · 再按 Shift 返回 · 持续 5 秒解除固定"));
             return;
         }
         if(p.getCamera()!=p)p.setCamera(p);
-        if(camera.update(down)){release(i);return;}
+        int previous=camera.held();
+        if(camera.update(down)){
+            release(i);
+            landings.put(i,new SearchCamera.Landing());
+            feedback.put(i,new Feedback(round.tick+30,"§a100% · 已解除固定"));
+            return;
+        }
+        if(!down&&previous>0)feedback.put(i,new Feedback(round.tick+20,"§e已取消解除 · 保持固定"));
         var feet=Vec3.atBottomCenterOf(pos(seat.fixed).above());
         if(p.level()!=world||!inside(p.getX(),p.getY(),p.getZ()))camera.flying=false;
         if(!camera.flying){
