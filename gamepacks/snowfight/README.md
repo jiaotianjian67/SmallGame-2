@@ -1,6 +1,6 @@
-# 雪球大战 · SnowFight 1.5.0 候选 01
+# 雪球大战 · SnowFight 1.5.0 候选 02
 
-[玩法 #239](https://github.com/jiaotianjian67/SmallGame-2/issues/239) · [下载](releases/1.5.0/candidate-01/snowfight.zip) · [验证记录](releases/1.5.0/candidate-01/NOTES.md) · [回退 1.4.0](releases/1.4.0/candidate-01/snowfight.zip)
+[玩法 #239](https://github.com/jiaotianjian67/SmallGame-2/issues/239) · [下载](releases/1.5.0/candidate-02/snowfight.zip) · [验证记录](releases/1.5.0/candidate-02/NOTES.md) · [回退 1.4.0](releases/1.4.0/candidate-01/snowfight.zip)
 
 ## 怎么玩
 
@@ -12,7 +12,7 @@
 
 两种模式每局从圆形、环形、八角形、四叶形中随机选择。开局半径按人数从 36 到 51 格。山脊分布在内、中、外圈，出生区留空。雪山高 2–4 格，可一路铲穿。蓝冰锥高 3–6 格，木铲或雪球命中会打碎整根冰锥，不发雪球。连续站在顶面 2 秒，冰锥也会碎裂。
 
-开局第 17 秒首次预警，第 20 秒开始从外向内塌陷，此后每 10 秒一轮，每轮提前 3 秒预警。第 100 秒开始最后一轮，收至外半径 8 格。环形中央半径 3 格始终是洞，沿环带移动。已被挖开的洞不会补回。
+第 7 秒首次预警，第 10 秒开始从外向内塌陷，此后每 10 秒一轮，每轮提前 3 秒预警。第 80 秒开始第八轮，收至半径 8 的圆，最多留 40 秒近战。环形地图开局中央有大洞，收圈时从洞边往里补雪。新雪也能铲穿，玩家挖出的洞不会补回。
 
 ## 派对模式
 
@@ -37,4 +37,4 @@
 
 仅服务端安装 L1 ZIP。ID 和别名均为 snowfight。需要支持 #240、#241、#242 的核心，0.3.0-rc.14 不支持。固定服由主对话协调。升级前核对空闲、备份及服内编辑，将旧包保存在加载目录外。同名替换世界 smallgame/packs 中唯一的 snowfight.zip，执行 /sg reload，核对 /sg status 与新房修订。回退先恢复 1.4.0 候选 01 并重载，留待旧房正常结束。降级核心前撤下依赖新能力的包。
 
-源文件在 src，仅打包四份 JSON。使用 pwsh -File checks/Pack.ps1 -Candidate 1 生成本版，已有候选不可覆盖，后续须换候选号。不要将检查程序、说明和旧 ZIP 打入新包。历史功能及兼容记录在 releases 各版本目录。
+源文件在 src，仅打包四份 JSON。使用 pwsh -File checks/Pack.ps1 -Candidate 2 生成本版，已有候选不可覆盖，后续须换候选号。不要将检查程序、说明和旧 ZIP 打入新包。候选 01 仅作历史对照，不与候选 02 同时加载。

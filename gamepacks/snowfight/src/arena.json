@@ -23,8 +23,9 @@
     "terrain": {"hills": [2, 4], "spires": [3, 6]},
     "plan": {
       "shapes": ["circle", "ring", "octagon", "clover"],
-      "hole": 3,
-      "collapse": {"first": 400, "interval": 200, "steps": 9, "warning": 60, "radius": 8}
+      "hole": 12,
+      "fill": true,
+      "collapse": {"first": 200, "interval": 200, "steps": 8, "warning": 60, "radius": 8}
     },
     "holdTicks": 1,
     "layersPerHarvest": 2
