@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "hotpotato",
+  "name": "烫手山芋",
+  "version": "1.2.0",
+  "mode": "经典",
+  "description": "瞄准 4 格内的玩家点左键传出山芋，轻微偏离时会辅助瞄准，传递不重置时间。到点时仍持有山芋的玩家出局，最后一人获胜。",
+  "icon": "minecraft:baked_potato",
+  "alias": "hotpotato",
+  "min": 2,
+  "max": 16,
+  "countdown": 5,
+  "grace": 0,
+  "level": "L1",
+  "requires": [
+    "core:1",
+    "room:large",
+    "arena:circle",
+    "arena:radius_steps",
+    "room:modes",
+    "arena:inner_margin",
+    "rules:ownership",
+    "items:holder_speed",
+    "rules:holder_reach",
+    "rules:transfer_assist"
+  ],
+  "optional": [],
+  "depends": []
+}
