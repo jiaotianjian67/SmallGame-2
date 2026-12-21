@@ -24,6 +24,8 @@ def vote(eligible, previous, locked, rng, voters, ballots):
 
 def assign(mode, n, rng, weights):
     low, high, count = SPEC[mode]
+    if mode == 'party' and n >= 12:
+        count = 2
     if not low <= n <= high:
         raise ValueError('人数不符')
     roles = ['civil'] * n

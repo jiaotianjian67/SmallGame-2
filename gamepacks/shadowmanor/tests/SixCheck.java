@@ -194,8 +194,8 @@ public class SixCheck {
         System.out.println("Field rolls checked: "+13*gold);
         int runs=0;
         var played = new HashSet<String>();
-        for (var mode : List.of("classic","double")) {
-            for (int n=mode.equals("classic")?4:8;n<=24;n++) {
+        for (var mode : List.of("classic","double","party")) {
+            for (int n=mode.equals("double")?8:4;n<=24;n++) {
                 for (int i=0;i<4;i++) {
                     var room = new Room(pack,i+1);
                     for (int j=0;j<n;j++) room.add(new UUID(0,j),"S"+j,pack);
@@ -217,6 +217,10 @@ public class SixCheck {
                     assert room.poll(maps,null,201) && room.copy == maps.copies().get(key);
                     played.add(key);
                     room.begin(201);
+                    var roles=room.game.roles;
+                    assert (roles.shop!=null)==mode.equals("party");
+                    int countPerRole=mode.equals("double")||mode.equals("party")&&n>=12?2:1;
+                    assert roles.counts.attackers()==countPerRole&&roles.counts.investigators()==countPerRole;
                     assert room.game.waterHazard;
                     room.game.rebase(500);
                     room.game.tick(8899,Map.of(),null);
@@ -227,14 +231,21 @@ public class SixCheck {
                 }
             }
         }
-        assert played.size()==6 && runs==152;
+        assert played.size()==6 && runs==236 : played+" "+runs;
         var pending = new Room(pack,1);
-        for (int i=0;i<4;i++) pending.add(new UUID(2,i),"New"+i,pack);
+        for (int i=0;i<11;i++) pending.add(new UUID(2,i),"New"+i,pack);
+        pending.selectMode(new UUID(2,0),"party");
         assert !pending.poll(maps,null,1);
+        var first=pending.ballot;
+        pending.add(new UUID(2,11),"New11",pack);
+        for(var id:pending.members.keySet())pending.ready(id,true,5);
+        assert !pending.poll(maps,null,5)&&pending.ballot!=first;
         Files.copy(Path.of("old.zip"),dest,StandardCopyOption.REPLACE_EXISTING);
         packs.reload();
         assert packs.all().get("shadowmanor").hash().equals(old.hash());
-        assert pending.poll(maps,null,201) && pending.copy.entry().pool().equals(POOL);
+        assert pending.poll(maps,null,205) && pending.copy.entry().pool().equals(POOL);
+        pending.begin(205);
+        assert pending.game.roles.shop!=null&&pending.game.roles.counts.attackers()==2;
         unchanged.forEach((k,v) -> { assert packs.all().get(k).hash().equals(v); });
         System.out.println("Vote, start, end and rollback OK: "+runs);
     }

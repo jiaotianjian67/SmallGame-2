@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(dir=base) as tmp:
         assert hashlib.sha256(p.read_bytes()).hexdigest() == sums[p.name]
         shutil.copyfile(p, packs/p.name)
     shutil.copyfile(packs/'shadowmanor.zip', root/'old.zip')
-    shutil.copyfile(stage/'shadowmanor.zip', root/'candidate.zip')
+    shutil.copyfile(Path(sys.argv[5]) if len(sys.argv)>5 else stage/'shadowmanor.zip', root/'candidate.zip')
     with zipfile.ZipFile(root/'candidate.zip') as z:
         assert z.testzip() is None and len(z.namelist()) == 4
         for p in (base/'src').glob('*.json'):

@@ -19,10 +19,17 @@ assert T['identity'] + T['protection'] + T['play'] == 8400
 MapVoteCheck.check()
 MapCheck.check()
 count = 0
+assert [m['id'] for m in rules['modes']] == ['classic','double','party']
 for mode in rules['modes']:
     key = mode['id']
     lo, hi, special = SPEC[key]
-    assert mode['roles'] == dict(attackers=special, investigators=special)
+    expected = dict(attackers=special, investigators=special)
+    if key == 'party':
+        expected['steps'] = [{'from':12,'attackers':2,'investigators':2}]
+        assert mode['shop'] == dict(min=6,max=10,prices=dict(speed=2,invisible=4,smoke=3,flash=4,pearl=5,radar=6,charm=8,box=2))
+    else:
+        assert 'shop' not in mode
+    assert mode['roles'] == expected
     for n in range(3, 26):
         if not lo <= n <= hi:
             try:
@@ -30,10 +37,11 @@ for mode in rules['modes']:
             except ValueError:
                 continue
             raise AssertionError(n)
+        count_per_role = 2 if key == 'party' and n >= 12 else special
         for seed in range(64):
             roles = assign(key, n, Random(seed), {(0, 'killer'): 10})
-            assert roles.count('killer') == roles.count('detective') == special
-            assert roles.count('civil') == n - 2 * special
+            assert roles.count('killer') == roles.count('detective') == count_per_role
+            assert roles.count('civil') == n - 2 * count_per_role
             count += 1
 
 # The following Gold model covers the retained legacy groundDrops fields.

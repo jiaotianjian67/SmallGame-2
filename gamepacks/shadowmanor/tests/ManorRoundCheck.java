@@ -12,8 +12,8 @@ public class ManorRoundCheck {
         assert packs.all().size()==11 : log;
         var plan = RolePlan.read(packs.all().get("shadowmanor"));
         int runs=0;
-        for(String mode:List.of("classic","double"))for(int n=3;n<=25;n++){
-            int count=mode.equals("classic")?1:2;
+        for(String mode:List.of("classic","double","party"))for(int n=3;n<=25;n++){
+            int count=mode.equals("double")||mode.equals("party")&&n>=12?2:1;
             var ids=IntStream.range(0,n).mapToObj(i->new UUID(0,i)).toList();
             if(n<count*4||n>24){
                 try{new RoleRound(plan,mode,ids,new Random(1),Map.of());throw new AssertionError(n);}
@@ -25,6 +25,7 @@ public class ManorRoundCheck {
                 var officers=ids.stream().filter(i->r.role(i)==INVESTIGATOR).toList();
                 var people=ids.stream().filter(i->r.role(i)==CIVILIAN).toList();
                 assert killers.size()==count&&officers.size()==count;
+                assert (r.shop!=null)==mode.equals("party");
                 var k=killers.getFirst();var d=officers.getFirst();var p=people.getFirst();
                 for(var i:ids)for(var j:ids)
                     assert r.visible(i,j)==(i.equals(j)||killers.contains(i)&&killers.contains(j));
@@ -40,6 +41,7 @@ public class ManorRoundCheck {
                     assert r.collect(p)&&r.gold(p)==i&&!r.bow(p);
                 }
                 assert r.collect(p)&&r.gold(p)==0&&r.bow(p);
+                assert r.pickupNotice(p,false,false).equals("金锭 +1 · 已用 10 金兑换弓箭 · 余额 0");
                 for(int i=1;i<=10;i++){
                     assert r.collect(p)&&r.gold(p)==i&&r.bow(p);
                 }
@@ -92,6 +94,7 @@ public class ManorRoundCheck {
             other.leave(k);other.settle();
             assert other.won(d)&&other.won(c.getFirst())&&!other.won(k);
         }
+        assert runs==3776;
         System.out.println("ManorRoundCheck PASS "+runs+" rounds, both hit orders");
     }
 }
