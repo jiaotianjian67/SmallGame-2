@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "dropzone",
+  "alias": "dropzone",
+  "name": "极限跳水",
+  "version": "1.1.0",
+  "mode": "经典",
+  "description": "右键第 1–4 格切换北、东、南、西跳台，5 秒内起跳。中心落蓝占格，同格最近者优先。覆盖模式可抢对手的格，等距不变，池满继续。其余模式等距共享，脚边沾蓝免费重跳，池空结算。限时 90 秒，存活者最高分并列获胜。",
+  "icon": "minecraft:water_bucket",
+  "min": 1,
+  "max": 16,
+  "countdown": 5,
+  "grace": 10,
+  "level": "L1",
+  "requires": [
+    "core:1",
+    "room:large",
+    "arena:landing",
+    "rules:landing",
+    "room:modes",
+    "arena:seat_seals",
+    "rules:landing_penalty",
+    "rules:landing_health",
+    "rules:mixed_landing",
+    "rules:landing_capture"
+  ],
+  "optional": [],
+  "depends": []
+}

@@ -1,0 +1,68 @@
+{
+  "variables": {},
+  "events": [
+    {
+      "on": "fall",
+      "actions": [
+        {
+          "op": "eliminate"
+        }
+      ]
+    }
+  ],
+  "end": "lastAlive",
+  "tie": "none",
+  "modes": [
+    {
+      "id": "classic",
+      "label": "经典",
+      "description": "90 秒，纯非水扣 1 分，最低 0 分。池空提前结算，最高分并列获胜。",
+      "landing": {
+        "window": 100,
+        "mixedLanding": true,
+        "lives": 0,
+        "limit": 1800,
+        "penalty": 1
+      }
+    },
+    {
+      "id": "one",
+      "label": "一命",
+      "description": "90 秒，初始 20 血。纯非水扣 2 血和 1 分，血量归零出局。存活者最高分并列获胜。",
+      "landing": {
+        "window": 100,
+        "mixedLanding": true,
+        "lives": 0,
+        "limit": 1800,
+        "health": 20,
+        "damage": 2,
+        "penalty": 1
+      }
+    },
+    {
+      "id": "race",
+      "label": "积分竞速",
+      "description": "90 秒不限血量，失误扣 1 分，最低 0 分。最高分并列获胜。",
+      "landing": {
+        "window": 100,
+        "mixedLanding": true,
+        "lives": 0,
+        "limit": 1800,
+        "penalty": 1
+      }
+    },
+    {
+      "id": "cover",
+      "label": "覆盖",
+      "description": "90 秒，落蓝格占领，落对手格抢占。每占一格得 1 分，池满继续。等距不易主，时间到占格最多者并列获胜。",
+      "landing": {
+        "window": 100,
+        "mixedLanding": true,
+        "lives": 0,
+        "limit": 1800,
+        "penalty": 0,
+        "capture": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "size": 11,
+  "layers": 1,
+  "spacing": 4,
+  "palette": {
+    "blue_wool": "水面",
+    "stone": "跳台",
+    "orange_wool": "席位1",
+    "lime_wool": "席位2",
+    "magenta_wool": "席位3",
+    "yellow_wool": "席位4",
+    "red_wool": "席位5",
+    "white_wool": "席位6",
+    "black_wool": "席位7",
+    "purple_wool": "席位8",
+    "green_wool": "席位9",
+    "pink_wool": "席位10",
+    "brown_wool": "席位11",
+    "cyan_wool": "席位12",
+    "light_gray_wool": "席位13",
+    "gray_wool": "席位14",
+    "light_blue_wool": "席位15",
+    "gold_block": "席位16"
+  },
+  "landing": {
+    "height": 40,
+    "pool": "blue_wool",
+    "platform": "stone",
+    "seal": "orange_wool",
+    "seatSeals": [
+      "orange_wool",
+      "lime_wool",
+      "magenta_wool",
+      "yellow_wool",
+      "red_wool",
+      "white_wool",
+      "black_wool",
+      "purple_wool",
+      "green_wool",
+      "pink_wool",
+      "brown_wool",
+      "cyan_wool",
+      "light_gray_wool",
+      "gray_wool",
+      "light_blue_wool",
+      "gold_block"
+    ]
+  }
+}
