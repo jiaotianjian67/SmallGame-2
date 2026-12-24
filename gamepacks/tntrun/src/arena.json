@@ -9,5 +9,6 @@
   "palette": {
     "sand": "沙子",
     "gravel": "沙砾"
-  }
+  },
+  "startDelay": 100
 }

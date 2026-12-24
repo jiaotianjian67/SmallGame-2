@@ -4,23 +4,69 @@
   "spacing": 4,
   "outerMargin": 3,
   "radiusSteps": [
-    {"from": 2, "radius": 36},
-    {"from": 9, "radius": 39},
-    {"from": 11, "radius": 42},
-    {"from": 12, "radius": 45},
-    {"from": 14, "radius": 48},
-    {"from": 16, "radius": 51}
+    {
+      "from": 2,
+      "radius": 36
+    },
+    {
+      "from": 9,
+      "radius": 39
+    },
+    {
+      "from": 11,
+      "radius": 42
+    },
+    {
+      "from": 12,
+      "radius": 45
+    },
+    {
+      "from": 14,
+      "radius": 48
+    },
+    {
+      "from": 16,
+      "radius": 51
+    }
   ],
-  "palette": {"snow": "积雪"},
+  "palette": {
+    "snow": "积雪"
+  },
   "underlay": "minecraft:snow_block",
   "cover": {
     "material": "minecraft:snow",
     "min": 1,
     "max": 8,
     "lowerLayers": 8,
-    "baseLayers": 8,
+    "baseLayers": 0,
     "relief": true,
-    "terrain": {"hills": [2, 4], "spires": [3, 6]},
+    "terrain": {
+      "hills": [
+        2,
+        4
+      ],
+      "spires": [
+        3,
+        6
+      ]
+    },
+    "plan": {
+      "shapes": [
+        "circle",
+        "ring",
+        "octagon",
+        "clover"
+      ],
+      "hole": 12,
+      "fill": true,
+      "collapse": {
+        "first": 200,
+        "interval": 200,
+        "steps": 8,
+        "warning": 60,
+        "radius": 8
+      }
+    },
     "holdTicks": 1,
     "layersPerHarvest": 2
   }

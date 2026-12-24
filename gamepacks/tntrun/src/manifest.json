@@ -4,7 +4,7 @@
   "name": "TNT Run",
   "version": "1.1.0",
   "mode": "生存",
-  "description": "踩过的沙子和沙砾会消失，最后存活者获胜。经典靠跑位，派对可拾取和积攒十种道具。",
+  "description": "踩过的沙子和沙砾会消失，最后存活者获胜。经典靠跑位，派对可拾取和积攒十种道具。落地后 5 秒可自由移动，GO 后踩格才触发掉落。",
   "icon": "minecraft:tnt",
   "alias": "tntrun",
   "min": 2,

@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "level": "L1",
+  "id": "buildguess",
+  "version": "0.0.0",
+  "alias": "buildguess",
+  "name": "建筑猜猜乐",
+  "mode": "经典",
+  "description": "轮流选题建造，其他玩家直接在聊天框猜答案。越早猜中得分越高，建造者按猜中比例得分，累计分最高者获胜。",
+  "icon": "minecraft:bricks",
+  "min": 3,
+  "max": 32,
+  "countdown": 5,
+  "grace": 15,
+  "requires": [
+    "core:1",
+    "room:large",
+    "arena:plots",
+    "items:creative",
+    "actors:floor",
+    "rules:topics",
+    "views:plot_screen",
+    "rules:rotation",
+    "rules:answers",
+    "chat:room_guess"
+  ],
+  "optional": [],
+  "depends": [
+    "buildmaster"
+  ]
+}

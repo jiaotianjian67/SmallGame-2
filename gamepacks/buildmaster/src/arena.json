@@ -1,6 +1,6 @@
 {
   "plots": {
-    "stride": 64,
-    "template": "generated"
+    "stride": 128,
+    "template": "build_default"
   }
 }

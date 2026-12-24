@@ -1,0 +1,7298 @@
+{
+  "guess": {
+    "revision": "e43780a5d698d99534eb95b8",
+    "sha256": "93e5276903c15c9d675dfb5f082cb5234d399a8eeedc5b71a486dd2320d45b93",
+    "rows": [
+      {
+        "key": "creeper",
+        "ref": "mob_001",
+        "title": "苦力怕",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在夜间出现",
+        "clue": "靠近后嘶嘶作响并爆炸",
+        "aliases": [
+          "creeper",
+          "爬行者",
+          "JJ怪"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "zombie",
+        "ref": "mob_003",
+        "title": "僵尸",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在夜间出现",
+        "clue": "白天怕阳光还会敲门",
+        "aliases": [
+          "zombie",
+          "僵屍",
+          "丧尸"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "skeleton",
+        "ref": "mob_004",
+        "title": "骷髅",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在夜间出现",
+        "clue": "拿弓远射的白色身影",
+        "aliases": [
+          "skeleton",
+          "小白",
+          "骷髅弓箭手",
+          "骷颅"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "spider",
+        "ref": "mob_005",
+        "title": "蜘蛛",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在夜间出现",
+        "clue": "八条腿能爬墙",
+        "aliases": [
+          "spider"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "enderman",
+        "ref": "mob_002",
+        "title": "末影人",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在夜间出现",
+        "clue": "不要直视它的眼睛",
+        "aliases": [
+          "enderman",
+          "小黑",
+          "安德人",
+          "末影使者"
+        ],
+        "near": [
+          "末影仁"
+        ],
+        "deny": [
+          "小黑塔",
+          "末影人塔",
+          "末影人农场"
+        ]
+      },
+      {
+        "key": "villager",
+        "ref": "mob_027",
+        "title": "村民",
+        "category": "生物",
+        "level": 1,
+        "direction": "常出现在村庄周围",
+        "clue": "用绿宝石做买卖",
+        "aliases": [
+          "villager",
+          "村明"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "iron_golem",
+        "ref": "mob_028",
+        "title": "铁傀儡",
+        "category": "生物",
+        "level": 1,
+        "direction": "常出现在村庄周围",
+        "clue": "用铁块和雕刻南瓜也能造出",
+        "aliases": [
+          "iron golem",
+          "铁人",
+          "铁巨人",
+          "铁魁儡"
+        ],
+        "near": [
+          "铁傀雷"
+        ],
+        "deny": [
+          "刷铁机",
+          "铁傀儡农场",
+          "雪傀儡"
+        ]
+      },
+      {
+        "key": "wandering_trader",
+        "ref": "mob_026",
+        "title": "流浪商人",
+        "category": "生物",
+        "level": 1,
+        "direction": "常出现在村庄周围",
+        "clue": "牵着两只羊驼旅行",
+        "aliases": [
+          "wandering trader"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pillager",
+        "ref": "mob_020",
+        "title": "掠夺者",
+        "category": "生物",
+        "level": 1,
+        "direction": "常出现在村庄周围",
+        "clue": "手持弩的巡逻队成员",
+        "aliases": [
+          "pillager"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ravager",
+        "ref": "mob_021",
+        "title": "劫掠兽",
+        "category": "生物",
+        "level": 1,
+        "direction": "常出现在村庄周围",
+        "clue": "袭击时横冲直撞的巨兽",
+        "aliases": [
+          "ravager"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pig",
+        "ref": "mob_052",
+        "title": "猪",
+        "category": "生物",
+        "level": 1,
+        "direction": "可以在农场遇见",
+        "clue": "可以用萝卜钓竿引导",
+        "aliases": [
+          "pig"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cow",
+        "ref": "mob_051",
+        "title": "牛",
+        "category": "生物",
+        "level": 1,
+        "direction": "可以在农场遇见",
+        "clue": "空桶能从它身上获得白色饮品",
+        "aliases": [
+          "cow"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "sheep",
+        "ref": "mob_053",
+        "title": "绵羊",
+        "category": "生物",
+        "level": 1,
+        "direction": "可以在农场遇见",
+        "clue": "剪下外衣后吃草再长",
+        "aliases": [
+          "sheep",
+          "羊"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "chicken",
+        "ref": "mob_050",
+        "title": "鸡",
+        "category": "生物",
+        "level": 1,
+        "direction": "可以在农场遇见",
+        "clue": "会下蛋也会缓慢飘落",
+        "aliases": [
+          "chicken"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "horse",
+        "ref": "mob_054",
+        "title": "马",
+        "category": "生物",
+        "level": 1,
+        "direction": "可以在农场遇见",
+        "clue": "驯服后可以装上铠甲",
+        "aliases": [
+          "horse"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cat",
+        "ref": "mob_038",
+        "title": "猫",
+        "category": "生物",
+        "level": 1,
+        "direction": "有独特的食物偏好",
+        "clue": "能吓跑绿色爆炸怪",
+        "aliases": [
+          "cat"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "wolf",
+        "ref": "mob_039",
+        "title": "狼",
+        "category": "生物",
+        "level": 1,
+        "direction": "有独特的食物偏好",
+        "clue": "用骨头驯服后有项圈",
+        "aliases": [
+          "wolf",
+          "狗"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "panda",
+        "ref": "mob_031",
+        "title": "熊猫",
+        "category": "生物",
+        "level": 1,
+        "direction": "有独特的食物偏好",
+        "clue": "黑白相间喜欢竹子",
+        "aliases": [
+          "panda"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "fox",
+        "ref": "mob_032",
+        "title": "狐狸",
+        "category": "生物",
+        "level": 1,
+        "direction": "有独特的食物偏好",
+        "clue": "能叼走地上的物品",
+        "aliases": [
+          "fox"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bee",
+        "ref": "mob_033",
+        "title": "蜜蜂",
+        "category": "生物",
+        "level": 1,
+        "direction": "有独特的食物偏好",
+        "clue": "在花朵与蜂巢间往返",
+        "aliases": [
+          "bee"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "axolotl",
+        "ref": "mob_030",
+        "title": "美西螈",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在水中遇见",
+        "clue": "有时会装死",
+        "aliases": [
+          "axolotl",
+          "六角恐龙"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "dolphin",
+        "ref": "mob_037",
+        "title": "海豚",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在水中遇见",
+        "clue": "跟着它游能加速",
+        "aliases": [
+          "dolphin"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "squid",
+        "ref": "mob_049",
+        "title": "鱿鱼",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在水中遇见",
+        "clue": "受惊喷出黑色墨汁",
+        "aliases": [
+          "squid"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "turtle",
+        "ref": "mob_034",
+        "title": "海龟",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在水中遇见",
+        "clue": "会回出生海滩下蛋",
+        "aliases": [
+          "turtle"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pufferfish",
+        "ref": "mob_059",
+        "title": "河豚",
+        "category": "生物",
+        "level": 1,
+        "direction": "常在水中遇见",
+        "clue": "受惊会鼓起带刺的身体",
+        "aliases": [
+          "pufferfish"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ghast",
+        "ref": "mob_008",
+        "title": "恶魂",
+        "category": "生物",
+        "level": 2,
+        "direction": "生活在下界",
+        "clue": "白色漂浮并发射火球",
+        "aliases": [
+          "ghast"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "blaze",
+        "ref": "mob_009",
+        "title": "烈焰人",
+        "category": "生物",
+        "level": 2,
+        "direction": "生活在下界",
+        "clue": "周身环绕金色短棒",
+        "aliases": [
+          "blaze",
+          "烈焰神"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "piglin",
+        "ref": "mob_018",
+        "title": "猪灵",
+        "category": "生物",
+        "level": 2,
+        "direction": "生活在下界",
+        "clue": "喜欢用金锭以物易物",
+        "aliases": [
+          "piglin"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "hoglin",
+        "ref": "mob_019",
+        "title": "疣猪兽",
+        "category": "生物",
+        "level": 2,
+        "direction": "生活在下界",
+        "clue": "惧怕诡异菌的大块头",
+        "aliases": [
+          "hoglin"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "strider",
+        "ref": "mob_063",
+        "title": "炽足兽",
+        "category": "生物",
+        "level": 2,
+        "direction": "生活在下界",
+        "clue": "可以驮人过熔岩海",
+        "aliases": [
+          "strider"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ender_dragon",
+        "ref": "mob_015",
+        "title": "末影龙",
+        "category": "生物",
+        "level": 1,
+        "direction": "出现在特殊战斗中",
+        "clue": "盘旋在黑曜石柱之间",
+        "aliases": [
+          "ender dragon",
+          "末地龙"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "wither",
+        "ref": "mob_016",
+        "title": "凋灵",
+        "category": "生物",
+        "level": 2,
+        "direction": "出现在特殊战斗中",
+        "clue": "有三个头并掉落下界之星",
+        "aliases": [
+          "wither"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "warden",
+        "ref": "mob_017",
+        "title": "监守者",
+        "category": "生物",
+        "level": 2,
+        "direction": "出现在特殊战斗中",
+        "clue": "靠振动和气味找人",
+        "aliases": [
+          "warden",
+          "循声守卫"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "shulker",
+        "ref": "mob_014",
+        "title": "潜影贝",
+        "category": "生物",
+        "level": 2,
+        "direction": "出现在特殊战斗中",
+        "clue": "躲在壳里让人漂浮",
+        "aliases": [
+          "shulker"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "guardian",
+        "ref": "mob_013",
+        "title": "守卫者",
+        "category": "生物",
+        "level": 2,
+        "direction": "出现在特殊战斗中",
+        "clue": "眼睛能发射光束",
+        "aliases": [
+          "guardian"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "slime",
+        "ref": "mob_006",
+        "title": "史莱姆",
+        "category": "生物",
+        "level": 2,
+        "direction": "有特殊的行动方式",
+        "clue": "绿色方块越打越小",
+        "aliases": [
+          "slime",
+          "黏液怪"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "phantom",
+        "ref": "mob_011",
+        "title": "幻翼",
+        "category": "生物",
+        "level": 2,
+        "direction": "有特殊的行动方式",
+        "clue": "多日不睡后从天而降",
+        "aliases": [
+          "phantom"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "witch",
+        "ref": "mob_010",
+        "title": "女巫",
+        "category": "生物",
+        "level": 2,
+        "direction": "有特殊的行动方式",
+        "clue": "会投掷伤害药水",
+        "aliases": [
+          "witch"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "snow_golem",
+        "ref": "mob_029",
+        "title": "雪傀儡",
+        "category": "生物",
+        "level": 2,
+        "direction": "有特殊的行动方式",
+        "clue": "一路留雪并扔雪球",
+        "aliases": [
+          "snow golem"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "evoker",
+        "ref": "mob_023",
+        "title": "唤魔者",
+        "category": "生物",
+        "level": 2,
+        "direction": "有特殊的行动方式",
+        "clue": "能召唤尖牙和恼鬼",
+        "aliases": [
+          "evoker"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "mooshroom",
+        "ref": "mob_045",
+        "title": "哞菇",
+        "category": "生物",
+        "level": 2,
+        "direction": "常见于特定群系",
+        "clue": "背上长蘑菇",
+        "aliases": [
+          "mooshroom",
+          "蘑菇牛"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "rabbit",
+        "ref": "mob_041",
+        "title": "兔子",
+        "category": "生物",
+        "level": 2,
+        "direction": "常见于特定群系",
+        "clue": "会偷吃田里的胡萝卜",
+        "aliases": [
+          "rabbit"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "parrot",
+        "ref": "mob_046",
+        "title": "鹦鹉",
+        "category": "生物",
+        "level": 2,
+        "direction": "常见于特定群系",
+        "clue": "能站在玩家肩上",
+        "aliases": [
+          "parrot"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "camel",
+        "ref": "mob_040",
+        "title": "骆驼",
+        "category": "生物",
+        "level": 2,
+        "direction": "常见于特定群系",
+        "clue": "可以同时坐两名玩家",
+        "aliases": [
+          "camel"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "goat",
+        "ref": "mob_036",
+        "title": "山羊",
+        "category": "生物",
+        "level": 2,
+        "direction": "常见于特定群系",
+        "clue": "会冲撞还能掉角",
+        "aliases": [
+          "goat"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "crafting_table",
+        "ref": "item_001",
+        "title": "工作台",
+        "category": "物品",
+        "level": 1,
+        "direction": "用于加工材料",
+        "clue": "打开后是三乘三格",
+        "aliases": [
+          "crafting table",
+          "合成台",
+          "合成桌"
+        ],
+        "near": [
+          "工作抬"
+        ],
+        "deny": [
+          "自动合成机",
+          "隐藏工作台"
+        ]
+      },
+      {
+        "key": "furnace",
+        "ref": "item_002",
+        "title": "熔炉",
+        "category": "物品",
+        "level": 1,
+        "direction": "用于加工材料",
+        "clue": "最基础的燃料烧炼设备",
+        "aliases": [
+          "furnace"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "blast_furnace",
+        "ref": "local",
+        "title": "高炉",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于加工材料",
+        "clue": "更快处理金属矿物",
+        "aliases": [
+          "blast furnace"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "smoker",
+        "ref": "local",
+        "title": "烟熏炉",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于加工材料",
+        "clue": "专门快速烹饪食物",
+        "aliases": [
+          "smoker"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "stonecutter",
+        "ref": "local",
+        "title": "切石机",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于加工材料",
+        "clue": "顶上露出圆锯片",
+        "aliases": [
+          "stonecutter"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "enchanting_table",
+        "ref": "item_003",
+        "title": "附魔台",
+        "category": "物品",
+        "level": 2,
+        "direction": "与强化和辅助有关",
+        "clue": "书架围绕一本漂浮的书",
+        "aliases": [
+          "enchanting table"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "brewing_stand",
+        "ref": "item_004",
+        "title": "酿造台",
+        "category": "物品",
+        "level": 2,
+        "direction": "与强化和辅助有关",
+        "clue": "可以同时摆三瓶药水",
+        "aliases": [
+          "brewing stand"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "anvil",
+        "ref": "item_005",
+        "title": "铁砧",
+        "category": "物品",
+        "level": 2,
+        "direction": "与强化和辅助有关",
+        "clue": "重力影响下能砸人还可改名",
+        "aliases": [
+          "anvil"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "beacon",
+        "ref": "item_006",
+        "title": "信标",
+        "category": "物品",
+        "level": 2,
+        "direction": "与强化和辅助有关",
+        "clue": "金属金字塔顶的光柱",
+        "aliases": [
+          "beacon"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "grindstone",
+        "ref": "local",
+        "title": "砂轮",
+        "category": "物品",
+        "level": 2,
+        "direction": "与强化和辅助有关",
+        "clue": "可以去掉多数附魔",
+        "aliases": [
+          "grindstone"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "shulker_box",
+        "ref": "item_008",
+        "title": "潜影盒",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于收纳和运输",
+        "clue": "打掉也带着里面的东西",
+        "aliases": [
+          "shulker box",
+          "潜影箱"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ender_chest",
+        "ref": "item_007",
+        "title": "末影箱",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于收纳和运输",
+        "clue": "不同地点打开同一份私人存储",
+        "aliases": [
+          "ender chest",
+          "末影盒"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "chest",
+        "ref": "local",
+        "title": "箱子",
+        "category": "物品",
+        "level": 1,
+        "direction": "用于收纳和运输",
+        "clue": "两个并排可合成双倍空间",
+        "aliases": [
+          "chest",
+          "木箱"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "hopper",
+        "ref": "item_016",
+        "title": "漏斗",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于收纳和运输",
+        "clue": "收集上方物品并向出口输送",
+        "aliases": [
+          "hopper"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "minecart",
+        "ref": "local",
+        "title": "矿车",
+        "category": "物品",
+        "level": 1,
+        "direction": "用于收纳和运输",
+        "clue": "需要铁轨才能跑远",
+        "aliases": [
+          "minecart"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "redstone_torch",
+        "ref": "local",
+        "title": "红石火把",
+        "category": "物品",
+        "level": 2,
+        "direction": "能影响红石信号",
+        "clue": "通电的支撑块会让它熄灭",
+        "aliases": [
+          "redstone torch"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "piston",
+        "ref": "item_013",
+        "title": "活塞",
+        "category": "物品",
+        "level": 2,
+        "direction": "能影响红石信号",
+        "clue": "木头顶面能向外伸出一格",
+        "aliases": [
+          "piston"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "observer",
+        "ref": "item_012",
+        "title": "侦测器",
+        "category": "物品",
+        "level": 2,
+        "direction": "能影响红石信号",
+        "clue": "有一张脸会检测更新",
+        "aliases": [
+          "observer",
+          "观察者"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "repeater",
+        "ref": "item_014",
+        "title": "红石中继器",
+        "category": "物品",
+        "level": 2,
+        "direction": "能影响红石信号",
+        "clue": "可调一至四档延迟",
+        "aliases": [
+          "repeater",
+          "中继器"
+        ],
+        "near": [
+          "红石中继气"
+        ],
+        "deny": [
+          "红石比较器",
+          "比较器"
+        ]
+      },
+      {
+        "key": "comparator",
+        "ref": "item_015",
+        "title": "红石比较器",
+        "category": "物品",
+        "level": 2,
+        "direction": "能影响红石信号",
+        "clue": "能读取容器装满程度",
+        "aliases": [
+          "comparator",
+          "比较器"
+        ],
+        "near": [
+          "红石比较气"
+        ],
+        "deny": [
+          "红石中继器",
+          "中继器"
+        ]
+      },
+      {
+        "key": "dragon_egg",
+        "ref": "item_020",
+        "title": "龙蛋",
+        "category": "物品",
+        "level": 2,
+        "direction": "有特殊用途",
+        "clue": "点击后瞬移的战利品",
+        "aliases": [
+          "dragon egg"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "totem_of_undying",
+        "ref": "item_022",
+        "title": "不死图腾",
+        "category": "物品",
+        "level": 2,
+        "direction": "有特殊用途",
+        "clue": "手持时能救命一次",
+        "aliases": [
+          "totem of undying",
+          "图腾"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "golden_apple",
+        "ref": "item_027",
+        "title": "金苹果",
+        "category": "物品",
+        "level": 2,
+        "direction": "有特殊用途",
+        "clue": "吃后获得伤害吸收",
+        "aliases": [
+          "golden apple",
+          "金苹",
+          "金平果"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "elytra",
+        "ref": "item_023",
+        "title": "鞘翅",
+        "category": "物品",
+        "level": 2,
+        "direction": "有特殊用途",
+        "clue": "穿在胸口滑翔",
+        "aliases": [
+          "elytra",
+          "翅鞘"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ender_pearl",
+        "ref": "item_028",
+        "title": "末影珍珠",
+        "category": "物品",
+        "level": 2,
+        "direction": "有特殊用途",
+        "clue": "扔出后传送到落点",
+        "aliases": [
+          "ender pearl",
+          "末影珠",
+          "末影球",
+          "珍珠"
+        ],
+        "near": [
+          "末影真珠"
+        ],
+        "deny": [
+          "末影之眼",
+          "末影人"
+        ]
+      },
+      {
+        "key": "diamond_pickaxe",
+        "ref": "item_024",
+        "title": "钻石镐",
+        "category": "物品",
+        "level": 1,
+        "direction": "可拿在手中使用",
+        "clue": "蓝色工具能挖黑曜石",
+        "aliases": [
+          "diamond pickaxe"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "trident",
+        "ref": "item_025",
+        "title": "三叉戟",
+        "category": "物品",
+        "level": 2,
+        "direction": "可拿在手中使用",
+        "clue": "投出后可靠忠诚回来",
+        "aliases": [
+          "trident"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "shield",
+        "ref": "item_031",
+        "title": "盾牌",
+        "category": "物品",
+        "level": 1,
+        "direction": "可拿在手中使用",
+        "clue": "举起来格挡箭矢",
+        "aliases": [
+          "shield"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "fishing_rod",
+        "ref": "item_034",
+        "title": "钓鱼竿",
+        "category": "物品",
+        "level": 2,
+        "direction": "可拿在手中使用",
+        "clue": "末端有浮漂",
+        "aliases": [
+          "fishing rod",
+          "钓竿",
+          "鱼杆",
+          "钓鱼杆"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bow",
+        "ref": "local",
+        "title": "弓",
+        "category": "物品",
+        "level": 1,
+        "direction": "可拿在手中使用",
+        "clue": "拉满后射箭",
+        "aliases": [
+          "bow"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "tnt",
+        "ref": "item_009",
+        "title": "炸药",
+        "category": "物品",
+        "level": 1,
+        "direction": "可以改变环境",
+        "clue": "点燃后闪烁爆炸",
+        "aliases": [
+          "tnt",
+          "炸弹"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "spawner",
+        "ref": "item_010",
+        "title": "刷怪笼",
+        "category": "物品",
+        "level": 2,
+        "direction": "可以改变环境",
+        "clue": "笼中转动小生物",
+        "aliases": [
+          "spawner",
+          "刷怪箱"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "sponge",
+        "ref": "local",
+        "title": "海绵",
+        "category": "物品",
+        "level": 2,
+        "direction": "可以改变环境",
+        "clue": "吸干附近水源",
+        "aliases": [
+          "sponge"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "campfire",
+        "ref": "local",
+        "title": "营火",
+        "category": "物品",
+        "level": 2,
+        "direction": "可以改变环境",
+        "clue": "架肉烤制并升起烟柱",
+        "aliases": [
+          "campfire",
+          "篝火"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "end_crystal",
+        "ref": "local",
+        "title": "末地水晶",
+        "category": "物品",
+        "level": 2,
+        "direction": "可以改变环境",
+        "clue": "能复活末影龙",
+        "aliases": [
+          "end crystal",
+          "末影水晶"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "lantern",
+        "ref": "local",
+        "title": "灯笼",
+        "category": "物品",
+        "level": 1,
+        "direction": "用于装饰或照明",
+        "clue": "能吊在锁链下",
+        "aliases": [
+          "lantern"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bookshelf",
+        "ref": "local",
+        "title": "书架",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于装饰或照明",
+        "clue": "上下木板中间彩色书脊",
+        "aliases": [
+          "bookshelf"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "item_frame",
+        "ref": "local",
+        "title": "物品展示框",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于装饰或照明",
+        "clue": "右键旋转里面的东西",
+        "aliases": [
+          "item frame",
+          "展示框"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "armor_stand",
+        "ref": "local",
+        "title": "盔甲架",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于装饰或照明",
+        "clue": "木头人展示装备",
+        "aliases": [
+          "armor stand"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "jukebox",
+        "ref": "item_019",
+        "title": "唱片机",
+        "category": "物品",
+        "level": 2,
+        "direction": "用于装饰或照明",
+        "clue": "放入唱片播放音乐",
+        "aliases": [
+          "jukebox"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "compass",
+        "ref": "item_038",
+        "title": "指南针",
+        "category": "物品",
+        "level": 2,
+        "direction": "常用随身工具",
+        "clue": "默认指向世界出生点",
+        "aliases": [
+          "compass"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "spyglass",
+        "ref": "item_033",
+        "title": "望远镜",
+        "category": "物品",
+        "level": 2,
+        "direction": "常用随身工具",
+        "clue": "铜和紫水晶制成",
+        "aliases": [
+          "spyglass"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "flint_and_steel",
+        "ref": "item_042",
+        "title": "打火石",
+        "category": "物品",
+        "level": 2,
+        "direction": "常用随身工具",
+        "clue": "铁锭配燧石",
+        "aliases": [
+          "flint and steel"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "water_bucket",
+        "ref": "local",
+        "title": "水桶",
+        "category": "物品",
+        "level": 1,
+        "direction": "常用随身工具",
+        "clue": "落地前使用可救命",
+        "aliases": [
+          "water bucket",
+          "一桶水"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "shears",
+        "ref": "item_041",
+        "title": "剪刀",
+        "category": "物品",
+        "level": 2,
+        "direction": "常用随身工具",
+        "clue": "收集树叶或羊毛",
+        "aliases": [
+          "shears"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "village",
+        "ref": "world_001",
+        "title": "村庄",
+        "category": "结构",
+        "level": 1,
+        "direction": "在主世界地表寻找",
+        "clue": "由道路串起多栋职业小屋",
+        "aliases": [
+          "village"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "woodland_mansion",
+        "ref": "world_002",
+        "title": "林地府邸",
+        "category": "结构",
+        "level": 2,
+        "direction": "在主世界地表寻找",
+        "clue": "深色橡木的灾厄村民大宅",
+        "aliases": [
+          "woodland mansion",
+          "林地宅邸"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "desert_temple",
+        "ref": "world_003",
+        "title": "沙漠神殿",
+        "category": "结构",
+        "level": 2,
+        "direction": "在主世界地表寻找",
+        "clue": "橙色图案下藏着压力板",
+        "aliases": [
+          "desert temple",
+          "沙漠金字塔"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "jungle_temple",
+        "ref": "world_004",
+        "title": "丛林神庙",
+        "category": "结构",
+        "level": 2,
+        "direction": "在主世界地表寻找",
+        "clue": "藤蔓后藏有绊线机关",
+        "aliases": [
+          "jungle temple",
+          "丛林神殿"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pillager_outpost",
+        "ref": "world_006",
+        "title": "掠夺者前哨站",
+        "category": "结构",
+        "level": 2,
+        "direction": "在主世界地表寻找",
+        "clue": "木质高塔驻有弩手",
+        "aliases": [
+          "pillager outpost",
+          "前哨站"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ocean_monument",
+        "ref": "world_005",
+        "title": "海底神殿",
+        "category": "结构",
+        "level": 2,
+        "direction": "与水或冰雪有关",
+        "clue": "海晶石搭成的大型水下建筑",
+        "aliases": [
+          "ocean monument",
+          "海洋神殿"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "shipwreck",
+        "ref": "world_015",
+        "title": "沉船",
+        "category": "结构",
+        "level": 2,
+        "direction": "与水或冰雪有关",
+        "clue": "残破船舱藏有藏宝图",
+        "aliases": [
+          "shipwreck"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "igloo",
+        "ref": "world_017",
+        "title": "雪屋",
+        "category": "结构",
+        "level": 1,
+        "direction": "与水或冰雪有关",
+        "clue": "有时地毯下藏有地下室",
+        "aliases": [
+          "igloo"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ocean_ruins",
+        "ref": "world_016",
+        "title": "海底废墟",
+        "category": "结构",
+        "level": 2,
+        "direction": "与水或冰雪有关",
+        "clue": "附近经常遇到溺尸",
+        "aliases": [
+          "ocean ruins"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "iceberg",
+        "ref": "local",
+        "title": "冰山",
+        "category": "结构",
+        "level": 2,
+        "direction": "与水或冰雪有关",
+        "clue": "冻洋上漂着的巨大冰体",
+        "aliases": [
+          "iceberg"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ancient_city",
+        "ref": "world_013",
+        "title": "远古城市",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于地下",
+        "clue": "大型深板岩建筑群里遍布幽匿",
+        "aliases": [
+          "ancient city",
+          "古城"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "mineshaft",
+        "ref": "world_007",
+        "title": "废弃矿井",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于地下",
+        "clue": "木支柱和铁轨交错",
+        "aliases": [
+          "mineshaft",
+          "废矿"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "trial_chambers",
+        "ref": "world_014",
+        "title": "试炼密室",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于地下",
+        "clue": "铜与凝灰岩组成挑战房间",
+        "aliases": [
+          "trial chambers"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "amethyst_geode",
+        "ref": "world_020",
+        "title": "紫晶洞",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于地下",
+        "clue": "外黑内紫的晶体空腔",
+        "aliases": [
+          "amethyst geode",
+          "紫水晶洞"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "lush_caves",
+        "ref": "world_021",
+        "title": "繁茂洞穴",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于地下",
+        "clue": "发光浆果垂在苔藓上",
+        "aliases": [
+          "lush caves"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "nether_fortress",
+        "ref": "world_009",
+        "title": "下界要塞",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于其他维度",
+        "clue": "暗红色长桥通向烈焰刷怪笼",
+        "aliases": [
+          "nether fortress",
+          "地狱堡垒"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bastion_remnant",
+        "ref": "world_010",
+        "title": "堡垒遗迹",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于其他维度",
+        "clue": "黑石废墟藏着金块",
+        "aliases": [
+          "bastion remnant",
+          "猪灵堡垒"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "end_city",
+        "ref": "world_011",
+        "title": "末地城",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于其他维度",
+        "clue": "紫珀块高塔间有潜影贝",
+        "aliases": [
+          "end city"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "end_ship",
+        "ref": "world_012",
+        "title": "末地船",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于其他维度",
+        "clue": "漂浮在城外藏有鞘翅",
+        "aliases": [
+          "end ship"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "obsidian_pillar",
+        "ref": "world_039",
+        "title": "黑曜石柱",
+        "category": "结构",
+        "level": 2,
+        "direction": "位于其他维度",
+        "clue": "主岛上顶着水晶的高塔",
+        "aliases": [
+          "obsidian pillar",
+          "末地黑曜石柱"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "end_portal",
+        "ref": "world_018",
+        "title": "末地传送门",
+        "category": "结构",
+        "level": 2,
+        "direction": "与跨区域传送有关",
+        "clue": "十二个框架需要眼睛",
+        "aliases": [
+          "end portal",
+          "末地门",
+          "末界传送门"
+        ],
+        "near": [
+          "末地传送们"
+        ],
+        "deny": [
+          "地狱门",
+          "下界传送门",
+          "末地折跃门",
+          "传送门"
+        ]
+      },
+      {
+        "key": "nether_portal",
+        "ref": "local",
+        "title": "下界传送门",
+        "category": "结构",
+        "level": 1,
+        "direction": "与跨区域传送有关",
+        "clue": "打火石点燃紫色矩形",
+        "aliases": [
+          "nether portal",
+          "地狱门",
+          "下界门"
+        ],
+        "near": [
+          "地狱传送们"
+        ],
+        "deny": [
+          "末地门",
+          "末地传送门",
+          "废弃传送门",
+          "传送门"
+        ]
+      },
+      {
+        "key": "end_gateway",
+        "ref": "life_011",
+        "title": "末地折跃门",
+        "category": "结构",
+        "level": 2,
+        "direction": "与跨区域传送有关",
+        "clue": "基岩夹住一格星空",
+        "aliases": [
+          "end gateway",
+          "末地折跃传送门"
+        ],
+        "near": [
+          "末地折越门"
+        ],
+        "deny": [
+          "末地传送门",
+          "末地门",
+          "下界传送门"
+        ]
+      },
+      {
+        "key": "ruined_portal",
+        "ref": "world_019",
+        "title": "废弃传送门",
+        "category": "结构",
+        "level": 2,
+        "direction": "与跨区域传送有关",
+        "clue": "残缺门框混有哭泣黑曜石",
+        "aliases": [
+          "ruined portal",
+          "残破传送门"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "stronghold",
+        "ref": "world_008",
+        "title": "要塞",
+        "category": "结构",
+        "level": 2,
+        "direction": "与跨区域传送有关",
+        "clue": "用末影之眼寻找地下石砖迷宫",
+        "aliases": [
+          "stronghold",
+          "主世界要塞"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "swamp_hut",
+        "ref": "world_034",
+        "title": "女巫小屋",
+        "category": "结构",
+        "level": 2,
+        "direction": "探索时可发现",
+        "clue": "沼泽里的高脚木屋",
+        "aliases": [
+          "swamp hut",
+          "沼泽小屋"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "dungeon",
+        "ref": "world_038",
+        "title": "地牢",
+        "category": "结构",
+        "level": 2,
+        "direction": "探索时可发现",
+        "clue": "苔石房间中央有刷怪笼",
+        "aliases": [
+          "dungeon"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "desert_well",
+        "ref": "world_035",
+        "title": "沙漠水井",
+        "category": "结构",
+        "level": 2,
+        "direction": "探索时可发现",
+        "clue": "沙地中带顶的孤立水源",
+        "aliases": [
+          "desert well"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "dripstone_caves",
+        "ref": "world_022",
+        "title": "钟乳石洞",
+        "category": "结构",
+        "level": 2,
+        "direction": "探索时可发现",
+        "clue": "上下尖锥相对而生",
+        "aliases": [
+          "dripstone caves",
+          "钟乳石洞穴"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "coral_reef",
+        "ref": "world_031",
+        "title": "珊瑚礁",
+        "category": "结构",
+        "level": 2,
+        "direction": "探索时可发现",
+        "clue": "暖水海域里有五颜六色的水下群落",
+        "aliases": [
+          "coral reef"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "piston_door",
+        "ref": "local",
+        "title": "活塞门",
+        "category": "红石",
+        "level": 2,
+        "direction": "控制建筑出入口",
+        "clue": "靠推拉方块开合",
+        "aliases": [
+          "piston door"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "combination_lock",
+        "ref": "local",
+        "title": "密码门",
+        "category": "红石",
+        "level": 2,
+        "direction": "控制建筑出入口",
+        "clue": "需要按对一串数字",
+        "aliases": [
+          "combination lock"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "hidden_stairs",
+        "ref": "circuit_002",
+        "title": "隐藏楼梯",
+        "category": "红石",
+        "level": 2,
+        "direction": "控制建筑出入口",
+        "clue": "地面打开露出向下的台阶",
+        "aliases": [
+          "hidden stairs"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "drawbridge",
+        "ref": "local",
+        "title": "吊桥",
+        "category": "红石",
+        "level": 2,
+        "direction": "控制建筑出入口",
+        "clue": "升起后切断过河通路",
+        "aliases": [
+          "drawbridge"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "keycard_door",
+        "ref": "local",
+        "title": "刷卡门",
+        "category": "红石",
+        "level": 2,
+        "direction": "控制建筑出入口",
+        "clue": "扔入指定命名物品解锁",
+        "aliases": [
+          "keycard door"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "redstone_elevator",
+        "ref": "circuit_003",
+        "title": "红石电梯",
+        "category": "红石",
+        "level": 2,
+        "direction": "移动玩家或物品",
+        "clue": "用机关逐层升降玩家",
+        "aliases": [
+          "redstone elevator",
+          "活塞电梯"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bubble_elevator",
+        "ref": "local",
+        "title": "水电梯",
+        "category": "红石",
+        "level": 2,
+        "direction": "移动玩家或物品",
+        "clue": "灵魂沙产生上升气泡",
+        "aliases": [
+          "bubble elevator",
+          "气泡柱电梯"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "flying_machine",
+        "ref": "machine_015",
+        "title": "飞行器",
+        "category": "红石",
+        "level": 2,
+        "direction": "移动玩家或物品",
+        "clue": "黏液块和推拉部件一起移动",
+        "aliases": [
+          "flying machine"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "automatic_railway",
+        "ref": "local",
+        "title": "自动铁路",
+        "category": "红石",
+        "level": 2,
+        "direction": "移动玩家或物品",
+        "clue": "按键发车到站停车",
+        "aliases": [
+          "automatic railway"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "minecart_unloader",
+        "ref": "machine_033",
+        "title": "矿车卸货站",
+        "category": "红石",
+        "level": 2,
+        "direction": "移动玩家或物品",
+        "clue": "检测车内物品清空后放行",
+        "aliases": [
+          "minecart unloader"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "redstone_clock",
+        "ref": "circuit_006",
+        "title": "红石时钟",
+        "category": "红石",
+        "level": 2,
+        "direction": "与信号处理有关",
+        "clue": "周期性重复输出脉冲",
+        "aliases": [
+          "redstone clock",
+          "高频时钟"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "calculator",
+        "ref": "circuit_014",
+        "title": "红石计算器",
+        "category": "红石",
+        "level": 2,
+        "direction": "与信号处理有关",
+        "clue": "输入两个数字显示运算结果",
+        "aliases": [
+          "calculator"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "redstone_display",
+        "ref": "machine_020",
+        "title": "红石显示屏",
+        "category": "红石",
+        "level": 2,
+        "direction": "与信号处理有关",
+        "clue": "灯阵排列成可变图案",
+        "aliases": [
+          "redstone display",
+          "红石大屏幕"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pulse_extender",
+        "ref": "circuit_034",
+        "title": "信号延长器",
+        "category": "红石",
+        "level": 2,
+        "direction": "与信号处理有关",
+        "clue": "让短促输入持续更久",
+        "aliases": [
+          "pulse extender",
+          "脉冲延长器"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "randomizer",
+        "ref": "local",
+        "title": "红石随机数发生器",
+        "category": "红石",
+        "level": 2,
+        "direction": "与信号处理有关",
+        "clue": "每次触发结果不可预测",
+        "aliases": [
+          "randomizer",
+          "随机器"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "vending_machine",
+        "ref": "circuit_004",
+        "title": "自动售货机",
+        "category": "红石",
+        "level": 2,
+        "direction": "提供自动服务",
+        "clue": "投入货币后弹出商品",
+        "aliases": [
+          "vending machine"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "trash_can",
+        "ref": "circuit_008",
+        "title": "自动垃圾桶",
+        "category": "红石",
+        "level": 2,
+        "direction": "提供自动服务",
+        "clue": "丢进废物后自动销毁",
+        "aliases": [
+          "trash can"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "automatic_streetlight",
+        "ref": "local",
+        "title": "红石路灯",
+        "category": "红石",
+        "level": 2,
+        "direction": "提供自动服务",
+        "clue": "天黑时道路两边亮起来",
+        "aliases": [
+          "automatic streetlight"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "automatic_furnace",
+        "ref": "local",
+        "title": "自动熔炉",
+        "category": "红石",
+        "level": 2,
+        "direction": "提供自动服务",
+        "clue": "单炉上下侧分别自动进出料",
+        "aliases": [
+          "automatic furnace"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "autocrafter",
+        "ref": "local",
+        "title": "自动合成机",
+        "category": "红石",
+        "level": 2,
+        "direction": "提供自动服务",
+        "clue": "脉冲触发九宫格配方",
+        "aliases": [
+          "autocrafter"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "note_block_song",
+        "ref": "circuit_010",
+        "title": "音符盒音乐机",
+        "category": "红石",
+        "level": 2,
+        "direction": "用于娱乐或警戒",
+        "clue": "一排方块按节奏发声",
+        "aliases": [
+          "note block song"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "tnt_cannon",
+        "ref": "local",
+        "title": "TNT大炮",
+        "category": "红石",
+        "level": 2,
+        "direction": "用于娱乐或警戒",
+        "clue": "用爆炸把另一份炸药射远",
+        "aliases": [
+          "tnt cannon"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "firework_launcher",
+        "ref": "local",
+        "title": "烟花发射器",
+        "category": "红石",
+        "level": 2,
+        "direction": "用于娱乐或警戒",
+        "clue": "朝天空连续放出彩色火箭",
+        "aliases": [
+          "firework launcher"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "slot_machine",
+        "ref": "local",
+        "title": "红石老虎机",
+        "category": "红石",
+        "level": 2,
+        "direction": "用于娱乐或警戒",
+        "clue": "拉杆后等待三个图案相同",
+        "aliases": [
+          "slot machine"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "burglar_alarm",
+        "ref": "local",
+        "title": "防盗警报器",
+        "category": "红石",
+        "level": 2,
+        "direction": "用于娱乐或警戒",
+        "clue": "陌生人进入后灯光闪烁鸣叫",
+        "aliases": [
+          "burglar alarm"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "traffic_light",
+        "ref": "local",
+        "title": "红石交通灯",
+        "category": "红石",
+        "level": 1,
+        "direction": "常见机关装置",
+        "clue": "十字路口轮换三种颜色",
+        "aliases": [
+          "traffic light",
+          "红绿灯"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "afk_fish_farm",
+        "ref": "farm_038",
+        "title": "自动钓鱼机",
+        "category": "红石",
+        "level": 2,
+        "direction": "常见机关装置",
+        "clue": "让鱼竿反复收线",
+        "aliases": [
+          "afk fish farm"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "item_elevator",
+        "ref": "local",
+        "title": "物品电梯",
+        "category": "红石",
+        "level": 2,
+        "direction": "常见机关装置",
+        "clue": "竖直管道将掉落物送上楼",
+        "aliases": [
+          "item elevator"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "hidden_crafting_table",
+        "ref": "local",
+        "title": "隐藏工作台",
+        "category": "红石",
+        "level": 2,
+        "direction": "常见机关装置",
+        "clue": "按按钮从地板升起合成台",
+        "aliases": [
+          "hidden crafting table"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pitfall_trap",
+        "ref": "local",
+        "title": "陷阱门坑",
+        "category": "红石",
+        "level": 2,
+        "direction": "常见机关装置",
+        "clue": "踩中后脚下地板突然消失",
+        "aliases": [
+          "pitfall trap",
+          "落穴陷阱"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "iron_farm",
+        "ref": "farm_001",
+        "title": "刷铁机",
+        "category": "农场",
+        "level": 2,
+        "direction": "通常与村民有关",
+        "clue": "持续生产铁锭",
+        "aliases": [
+          "iron farm",
+          "刷铁塔",
+          "铁农场",
+          "铁傀儡农场",
+          "刷铁装置",
+          "自动刷铁机",
+          "刷鐵機"
+        ],
+        "near": [
+          "刷铁几",
+          "刷铁鸡"
+        ],
+        "deny": [
+          "刷金机",
+          "铁",
+          "刷",
+          "铁块",
+          "铁傀儡",
+          "铁矿",
+          "村民繁殖机"
+        ]
+      },
+      {
+        "key": "gold_farm",
+        "ref": "farm_002",
+        "title": "刷金机",
+        "category": "农场",
+        "level": 2,
+        "direction": "持续收集生物掉落物",
+        "clue": "僵尸猪灵掉落黄色金属粒",
+        "aliases": [
+          "gold farm",
+          "猪人塔",
+          "刷金塔"
+        ],
+        "near": [
+          "刷金几"
+        ],
+        "deny": [
+          "刷铁机",
+          "金",
+          "金块",
+          "猪灵交易机"
+        ]
+      },
+      {
+        "key": "mob_farm",
+        "ref": "farm_003",
+        "title": "刷怪塔",
+        "category": "农场",
+        "level": 2,
+        "direction": "持续收集生物掉落物",
+        "clue": "高空暗室集中冲下多种怪物",
+        "aliases": [
+          "mob farm",
+          "综合刷怪塔"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "creeper_farm",
+        "ref": "farm_004",
+        "title": "苦力怕农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "持续收集生物掉落物",
+        "clue": "用猫驱赶目标专收火药",
+        "aliases": [
+          "creeper farm",
+          "苦力怕塔"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "enderman_farm",
+        "ref": "farm_005",
+        "title": "小黑塔",
+        "category": "农场",
+        "level": 2,
+        "direction": "持续收集生物掉落物",
+        "clue": "虚空平台用末影螨吸引高个子",
+        "aliases": [
+          "enderman farm",
+          "末影人塔",
+          "末影人农场",
+          "末影人经验塔",
+          "末影人刷怪塔"
+        ],
+        "near": [
+          "末影人刷怪台"
+        ],
+        "deny": [
+          "小黑",
+          "末影人",
+          "刷怪塔"
+        ]
+      },
+      {
+        "key": "slime_farm",
+        "ref": "farm_006",
+        "title": "史莱姆农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "目标受生成地点限制",
+        "clue": "绿色弹跳怪在特定区块分层生成",
+        "aliases": [
+          "slime farm",
+          "史莱姆塔"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "witch_farm",
+        "ref": "farm_007",
+        "title": "女巫塔",
+        "category": "农场",
+        "level": 2,
+        "direction": "目标受生成地点限制",
+        "clue": "围绕沼泽小屋收集红石粉",
+        "aliases": [
+          "witch farm",
+          "女巫农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "guardian_farm",
+        "ref": "farm_008",
+        "title": "守卫者农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "目标受生成地点限制",
+        "clue": "从海底神殿收集海晶碎片",
+        "aliases": [
+          "guardian farm",
+          "守卫者塔"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "wither_skeleton_farm",
+        "ref": "farm_009",
+        "title": "凋灵骷髅农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "目标受生成地点限制",
+        "clue": "在要塞里收集黑色头颅",
+        "aliases": [
+          "wither skeleton farm",
+          "凋骷塔"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "blaze_farm",
+        "ref": "farm_010",
+        "title": "烈焰人农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "目标受生成地点限制",
+        "clue": "围绕下界刷怪笼收集金色棒",
+        "aliases": [
+          "blaze farm",
+          "烈焰人塔"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bartering_farm",
+        "ref": "farm_011",
+        "title": "猪灵交易机",
+        "category": "农场",
+        "level": 2,
+        "direction": "用于特殊资源量产",
+        "clue": "自动发金锭换多种物品",
+        "aliases": [
+          "bartering farm",
+          "猪灵以物易物机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "hoglin_farm",
+        "ref": "farm_012",
+        "title": "疣猪兽农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "用于特殊资源量产",
+        "clue": "在下界大量生产熟猪排",
+        "aliases": [
+          "hoglin farm"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "raid_farm",
+        "ref": "farm_013",
+        "title": "袭击塔",
+        "category": "农场",
+        "level": 2,
+        "direction": "用于特殊资源量产",
+        "clue": "反复抵御灾厄队伍收集图腾",
+        "aliases": [
+          "raid farm",
+          "袭击农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "shulker_farm",
+        "ref": "farm_014",
+        "title": "潜影贝农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "用于特殊资源量产",
+        "clue": "利用追踪弹复制带壳生物",
+        "aliases": [
+          "shulker farm",
+          "贝壳机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ghast_farm",
+        "ref": "farm_015",
+        "title": "恶魂塔",
+        "category": "农场",
+        "level": 2,
+        "direction": "用于特殊资源量产",
+        "clue": "大空间收集白色漂浮怪的眼泪",
+        "aliases": [
+          "ghast farm",
+          "恶魂农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "sugar_cane_farm",
+        "ref": "farm_018",
+        "title": "甘蔗机",
+        "category": "农场",
+        "level": 2,
+        "direction": "收割直立生长的植物",
+        "clue": "水边成排种植造纸材料",
+        "aliases": [
+          "sugar cane farm",
+          "甘蔗农场",
+          "自动甘蔗机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bamboo_farm",
+        "ref": "farm_019",
+        "title": "竹子机",
+        "category": "农场",
+        "level": 2,
+        "direction": "收割直立生长的植物",
+        "clue": "直立绿竿可制脚手架",
+        "aliases": [
+          "bamboo farm",
+          "竹子农场",
+          "自动竹子机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cactus_farm",
+        "ref": "farm_020",
+        "title": "仙人掌机",
+        "category": "农场",
+        "level": 2,
+        "direction": "收割直立生长的植物",
+        "clue": "沙上种刺球靠相邻方块折断",
+        "aliases": [
+          "cactus farm",
+          "仙人掌农场",
+          "自动仙人掌农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "kelp_farm",
+        "ref": "farm_023",
+        "title": "海带机",
+        "category": "农场",
+        "level": 2,
+        "direction": "收割直立生长的植物",
+        "clue": "水下长到顶端自动切断",
+        "aliases": [
+          "kelp farm",
+          "海带农场",
+          "自动海带农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "chorus_farm",
+        "ref": "farm_047",
+        "title": "紫颂果农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "收割直立生长的植物",
+        "clue": "在末地石上长出紫色枝杈",
+        "aliases": [
+          "chorus farm"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cobblestone_generator",
+        "ref": "farm_026",
+        "title": "刷石机",
+        "category": "农场",
+        "level": 2,
+        "direction": "量产基础建筑材料",
+        "clue": "水和熔岩接触反复生成圆石",
+        "aliases": [
+          "cobblestone generator",
+          "刷圆石机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "tree_farm",
+        "ref": "farm_030",
+        "title": "树场",
+        "category": "农场",
+        "level": 2,
+        "direction": "量产基础建筑材料",
+        "clue": "催熟树苗集中破坏原木",
+        "aliases": [
+          "tree farm",
+          "树厂",
+          "自动伐木机",
+          "自动树场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ice_farm",
+        "ref": "farm_027",
+        "title": "刷冰机",
+        "category": "农场",
+        "level": 2,
+        "direction": "量产基础建筑材料",
+        "clue": "寒冷地区反复冻结水面",
+        "aliases": [
+          "ice farm",
+          "冰场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "basalt_generator",
+        "ref": "farm_028",
+        "title": "玄武岩机",
+        "category": "农场",
+        "level": 2,
+        "direction": "量产基础建筑材料",
+        "clue": "蓝冰与灵魂土配合熔岩",
+        "aliases": [
+          "basalt generator"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "mud_farm",
+        "ref": "local",
+        "title": "泥巴机",
+        "category": "农场",
+        "level": 2,
+        "direction": "量产基础建筑材料",
+        "clue": "用水瓶把泥土变成深色湿方块",
+        "aliases": [
+          "mud farm"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "honey_farm",
+        "ref": "farm_016",
+        "title": "蜂蜜农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "借助友好生物生产",
+        "clue": "瓶子在满巢时收取甜液",
+        "aliases": [
+          "honey farm",
+          "蜂蜜机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "wool_farm",
+        "ref": "farm_017",
+        "title": "自动剪羊毛机",
+        "category": "农场",
+        "level": 2,
+        "direction": "借助友好生物生产",
+        "clue": "草被吃掉后发射器使用剪刀",
+        "aliases": [
+          "wool farm",
+          "羊毛机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "chicken_cooker",
+        "ref": "farm_033",
+        "title": "自动烤鸡机",
+        "category": "农场",
+        "level": 2,
+        "direction": "借助友好生物生产",
+        "clue": "鸡蛋孵化长大后碰到熔岩",
+        "aliases": [
+          "chicken cooker"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ink_farm",
+        "ref": "local",
+        "title": "墨囊农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "借助友好生物生产",
+        "clue": "水生软体动物提供黑色染料",
+        "aliases": [
+          "ink farm",
+          "鱿鱼塔"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "egg_farm",
+        "ref": "farm_046",
+        "title": "鸡蛋农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "借助友好生物生产",
+        "clue": "漏斗收集白色椭圆投掷物",
+        "aliases": [
+          "egg farm",
+          "收蛋机",
+          "鸡蛋收集站"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pumpkin_farm",
+        "ref": "farm_022",
+        "title": "南瓜农场",
+        "category": "农场",
+        "level": 2,
+        "direction": "自动收集作物",
+        "clue": "藤旁的橙色方块被推碎",
+        "aliases": [
+          "pumpkin farm",
+          "南瓜机",
+          "自动南瓜农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "melon_farm",
+        "ref": "local",
+        "title": "西瓜机",
+        "category": "农场",
+        "level": 2,
+        "direction": "自动收集作物",
+        "clue": "收获后变成红色切片",
+        "aliases": [
+          "melon farm",
+          "西瓜农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "wheat_farm",
+        "ref": "local",
+        "title": "村民麦田",
+        "category": "农场",
+        "level": 2,
+        "direction": "自动收集作物",
+        "clue": "农民在金色田地反复收割",
+        "aliases": [
+          "wheat farm",
+          "自动小麦机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "carrot_farm",
+        "ref": "local",
+        "title": "胡萝卜机",
+        "category": "农场",
+        "level": 2,
+        "direction": "自动收集作物",
+        "clue": "农民互扔橙色根茎",
+        "aliases": [
+          "carrot farm",
+          "胡萝卜农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cocoa_farm",
+        "ref": "farm_043",
+        "title": "可可豆机",
+        "category": "农场",
+        "level": 2,
+        "direction": "自动收集作物",
+        "clue": "丛林原木侧面长出棕色果实",
+        "aliases": [
+          "cocoa farm",
+          "可可豆种植机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bonemeal_farm",
+        "ref": "farm_024",
+        "title": "骨粉机",
+        "category": "农场",
+        "level": 2,
+        "direction": "与骨粉和植物有关",
+        "clue": "大量堆肥桶输出白色催熟材料",
+        "aliases": [
+          "bonemeal farm",
+          "骨粉农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "moss_farm",
+        "ref": "farm_025",
+        "title": "苔藓机",
+        "category": "农场",
+        "level": 2,
+        "direction": "与骨粉和植物有关",
+        "clue": "绿色地毯状植物将石头转化",
+        "aliases": [
+          "moss farm",
+          "苔藓农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "flower_farm",
+        "ref": "farm_031",
+        "title": "刷花机",
+        "category": "农场",
+        "level": 2,
+        "direction": "与骨粉和植物有关",
+        "clue": "草地来回移动收获染料",
+        "aliases": [
+          "flower farm",
+          "花机",
+          "花场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "mushroom_farm",
+        "ref": "farm_032",
+        "title": "蘑菇机",
+        "category": "农场",
+        "level": 2,
+        "direction": "与骨粉和植物有关",
+        "clue": "反复催生红白斑点巨伞",
+        "aliases": [
+          "mushroom farm",
+          "蘑菇农场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "hanging_roots_farm",
+        "ref": "local",
+        "title": "垂根机",
+        "category": "农场",
+        "level": 2,
+        "direction": "与骨粉和植物有关",
+        "clue": "缠根泥土下长出细丝",
+        "aliases": [
+          "hanging roots farm"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "all_item_sorter",
+        "ref": "machine_001",
+        "title": "全物品分类机",
+        "category": "工程",
+        "level": 3,
+        "direction": "面向大型存储",
+        "clue": "几乎每种掉落物都有专属箱列",
+        "aliases": [
+          "all item sorter",
+          "全物品分类",
+          "全物品仓库",
+          "全物品分类仓库",
+          "全自动物品分类系统"
+        ],
+        "near": [
+          "分类机",
+          "自动仓库",
+          "物品分类器"
+        ],
+        "deny": [
+          "水流分类机",
+          "潜影盒打包机"
+        ]
+      },
+      {
+        "key": "shulker_loader",
+        "ref": "machine_002",
+        "title": "潜影盒打包机",
+        "category": "工程",
+        "level": 3,
+        "direction": "面向大型存储",
+        "clue": "装满一盒自动破坏换空盒",
+        "aliases": [
+          "shulker loader",
+          "装盒机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "shulker_unloader",
+        "ref": "machine_003",
+        "title": "潜影盒拆包机",
+        "category": "工程",
+        "level": 3,
+        "direction": "面向大型存储",
+        "clue": "逐盒抽空后回收空盒",
+        "aliases": [
+          "shulker unloader",
+          "卸盒机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "water_sorter",
+        "ref": "local",
+        "title": "水流分类",
+        "category": "工程",
+        "level": 3,
+        "direction": "面向大型存储",
+        "clue": "漂浮物沿水道经过多组过滤漏斗",
+        "aliases": [
+          "water sorter",
+          "水流分类机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "super_smelter",
+        "ref": "machine_004",
+        "title": "高速熔炉组",
+        "category": "工程",
+        "level": 3,
+        "direction": "面向大型存储",
+        "clue": "并排多炉同时分料烧炼",
+        "aliases": [
+          "super smelter",
+          "熔炉阵列"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "perimeter",
+        "ref": "machine_007",
+        "title": "空置域",
+        "category": "工程",
+        "level": 3,
+        "direction": "大范围改造地形",
+        "clue": "大范围挖空直达基岩",
+        "aliases": [
+          "perimeter"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "world_eater",
+        "ref": "machine_006",
+        "title": "世界吞噬者",
+        "category": "工程",
+        "level": 3,
+        "direction": "大范围改造地形",
+        "clue": "成排飞行器往返投下炸药",
+        "aliases": [
+          "world eater",
+          "世吞"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "monument_drain",
+        "ref": "local",
+        "title": "海底神殿排水",
+        "category": "工程",
+        "level": 3,
+        "direction": "大范围改造地形",
+        "clue": "用沙墙分隔海域抽干内部",
+        "aliases": [
+          "monument drain"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "end_island_project",
+        "ref": "machine_008",
+        "title": "末地主岛改造",
+        "category": "工程",
+        "level": 3,
+        "direction": "大范围改造地形",
+        "clue": "围绕龙巢重塑整座岛屿",
+        "aliases": [
+          "end island project"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bedrock_breaker",
+        "ref": "local",
+        "title": "基岩破除机",
+        "category": "工程",
+        "level": 3,
+        "direction": "大范围改造地形",
+        "clue": "以打穿世界底层为目标",
+        "aliases": [
+          "bedrock breaker",
+          "破基岩机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "nether_network",
+        "ref": "machine_009",
+        "title": "下界交通网",
+        "category": "工程",
+        "level": 3,
+        "direction": "用于远距离运输",
+        "clue": "缩短主世界八倍的多向通路",
+        "aliases": [
+          "nether network"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "nether_hub",
+        "ref": "local",
+        "title": "地狱交通大厅",
+        "category": "工程",
+        "level": 3,
+        "direction": "用于远距离运输",
+        "clue": "下界中心多个传送出口汇聚",
+        "aliases": [
+          "nether hub",
+          "下界交通大厅"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ice_transport",
+        "ref": "local",
+        "title": "冰道物流",
+        "category": "工程",
+        "level": 3,
+        "direction": "用于远距离运输",
+        "clue": "物品在光滑地面高速滑动",
+        "aliases": [
+          "ice transport"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "villager_transport",
+        "ref": "circuit_013",
+        "title": "村民运输装置",
+        "category": "工程",
+        "level": 3,
+        "direction": "用于远距离运输",
+        "clue": "用船和轨道移动长鼻子乘客",
+        "aliases": [
+          "villager transport"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pearl_cannon",
+        "ref": "machine_024",
+        "title": "珍珠炮",
+        "category": "工程",
+        "level": 3,
+        "direction": "用于远距离运输",
+        "clue": "用爆炸远距离发射传送投掷物",
+        "aliases": [
+          "pearl cannon"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "trading_hall",
+        "ref": "life_004",
+        "title": "村民交易所",
+        "category": "工程",
+        "level": 3,
+        "direction": "服务于长期生存",
+        "clue": "一排职业隔间用绿宝石购物",
+        "aliases": [
+          "trading hall",
+          "交易大厅"
+        ],
+        "near": [
+          "村民交易锁"
+        ],
+        "deny": [
+          "村民繁殖机",
+          "猪灵交易机"
+        ]
+      },
+      {
+        "key": "villager_breeder",
+        "ref": "farm_034",
+        "title": "村民繁殖机",
+        "category": "工程",
+        "level": 3,
+        "direction": "服务于长期生存",
+        "clue": "多床加食物持续产生小村民",
+        "aliases": [
+          "villager breeder",
+          "村民繁殖场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "mending_station",
+        "ref": "local",
+        "title": "经验修补站",
+        "category": "工程",
+        "level": 3,
+        "direction": "服务于长期生存",
+        "clue": "拿着损坏工具吸收绿色小球",
+        "aliases": [
+          "mending station"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "afk_platform",
+        "ref": "local",
+        "title": "挂机平台",
+        "category": "工程",
+        "level": 3,
+        "direction": "服务于长期生存",
+        "clue": "玩家站在高处分隔刷怪距离",
+        "aliases": [
+          "afk platform"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "chunk_loader",
+        "ref": "machine_013",
+        "title": "区块加载站",
+        "category": "工程",
+        "level": 3,
+        "direction": "服务于长期生存",
+        "clue": "通过传送门保持远处区域运行",
+        "aliases": [
+          "chunk loader",
+          "加载器"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "industrial_district",
+        "ref": "local",
+        "title": "自动化工业区",
+        "category": "工程",
+        "level": 3,
+        "direction": "多组件协作",
+        "clue": "多座生产设施共用物流网络",
+        "aliases": [
+          "industrial district"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "redstone_test_world",
+        "ref": "local",
+        "title": "生电测试场",
+        "category": "工程",
+        "level": 3,
+        "direction": "多组件协作",
+        "clue": "超平坦地面排列多台实验机器",
+        "aliases": [
+          "redstone test world"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "redstone_computer",
+        "ref": "machine_022",
+        "title": "红石计算机",
+        "category": "工程",
+        "level": 3,
+        "direction": "多组件协作",
+        "clue": "方块搭出的处理器和内存",
+        "aliases": [
+          "redstone computer"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "tunnel_bore",
+        "ref": "machine_017",
+        "title": "自动挖掘机",
+        "category": "工程",
+        "level": 3,
+        "direction": "多组件协作",
+        "clue": "不断向前炸开水平隧道",
+        "aliases": [
+          "tunnel bore",
+          "盾构机",
+          "隧道掘进机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "map_art_printer",
+        "ref": "machine_023",
+        "title": "地图画打印机",
+        "category": "工程",
+        "level": 3,
+        "direction": "多组件协作",
+        "clue": "按图案铺设整片彩色方块",
+        "aliases": [
+          "map art printer"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "dig_three_cover_one",
+        "ref": "life_002",
+        "title": "挖三填一",
+        "category": "日常",
+        "level": 2,
+        "direction": "生存开局的住处",
+        "clue": "第一晚躲在脚下封顶的小坑",
+        "aliases": [
+          "dig three cover one"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "box_house",
+        "ref": "local",
+        "title": "火柴盒",
+        "category": "日常",
+        "level": 1,
+        "direction": "生存开局的住处",
+        "clue": "方方正正毫无装饰的简陋住宅",
+        "aliases": [
+          "box house"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "underground_base",
+        "ref": "local",
+        "title": "地下基地",
+        "category": "日常",
+        "level": 2,
+        "direction": "生存开局的住处",
+        "clue": "从地面入口下到人工房间",
+        "aliases": [
+          "underground base"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cave_base",
+        "ref": "life_003",
+        "title": "山洞基地",
+        "category": "日常",
+        "level": 2,
+        "direction": "生存开局的住处",
+        "clue": "在天然岩壁空腔安家",
+        "aliases": [
+          "cave base"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "skyblock",
+        "ref": "life_021",
+        "title": "空岛生存",
+        "category": "日常",
+        "level": 2,
+        "direction": "生存开局的住处",
+        "clue": "虚空里一棵树一个箱子起步",
+        "aliases": [
+          "skyblock"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ice_boat",
+        "ref": "local",
+        "title": "冰船",
+        "category": "日常",
+        "level": 1,
+        "direction": "玩家出门冒险",
+        "clue": "在冰面上划船竞速",
+        "aliases": [
+          "ice boat"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "diamond_mining",
+        "ref": "local",
+        "title": "挖钻石",
+        "category": "日常",
+        "level": 2,
+        "direction": "玩家出门冒险",
+        "clue": "深入地下寻找蓝色矿石",
+        "aliases": [
+          "diamond mining"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "fishing",
+        "ref": "local",
+        "title": "钓鱼",
+        "category": "日常",
+        "level": 1,
+        "direction": "玩家出门冒险",
+        "clue": "水面等浮漂下沉",
+        "aliases": [
+          "fishing"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "dragon_fight",
+        "ref": "life_020",
+        "title": "末地屠龙",
+        "category": "日常",
+        "level": 2,
+        "direction": "玩家出门冒险",
+        "clue": "摧毁水晶再挑战最终首领",
+        "aliases": [
+          "dragon fight",
+          "末地屠龙现场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "getting_lost",
+        "ref": "local",
+        "title": "迷路",
+        "category": "日常",
+        "level": 2,
+        "direction": "玩家出门冒险",
+        "clue": "手拿地图在岔路找不到家",
+        "aliases": [
+          "getting lost"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "enchanting_room",
+        "ref": "life_005",
+        "title": "附魔室",
+        "category": "日常",
+        "level": 2,
+        "direction": "基地常见配套",
+        "clue": "书架围成一圈中间放魔法桌",
+        "aliases": [
+          "enchanting room"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "storage_room",
+        "ref": "local",
+        "title": "仓库",
+        "category": "日常",
+        "level": 1,
+        "direction": "基地常见配套",
+        "clue": "成排箱子和标签",
+        "aliases": [
+          "storage room"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "farmland",
+        "ref": "local",
+        "title": "农田",
+        "category": "日常",
+        "level": 1,
+        "direction": "基地常见配套",
+        "clue": "湿润耕地中间留水",
+        "aliases": [
+          "farmland"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "animal_pen",
+        "ref": "local",
+        "title": "牧场",
+        "category": "日常",
+        "level": 2,
+        "direction": "基地常见配套",
+        "clue": "栅栏围住多种牲畜",
+        "aliases": [
+          "animal pen"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "mine_tunnel",
+        "ref": "local",
+        "title": "矿道",
+        "category": "日常",
+        "level": 2,
+        "direction": "基地常见配套",
+        "clue": "人工挖出的长廊两侧插火把",
+        "aliases": [
+          "mine tunnel"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "blown_up_house",
+        "ref": "life_018",
+        "title": "被炸掉的家",
+        "category": "日常",
+        "level": 2,
+        "direction": "常见翻车现场",
+        "clue": "住宅墙上破洞地上大坑",
+        "aliases": [
+          "blown up house"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "floating_tree",
+        "ref": "local",
+        "title": "浮空树",
+        "category": "日常",
+        "level": 2,
+        "direction": "常见翻车现场",
+        "clue": "只砍了下面几段原木",
+        "aliases": [
+          "floating tree"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "shulker_mess",
+        "ref": "tech_002",
+        "title": "满地潜影盒",
+        "category": "日常",
+        "level": 2,
+        "direction": "常见翻车现场",
+        "clue": "彩色便携箱散落一地",
+        "aliases": [
+          "shulker mess",
+          "满地的潜影盒"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "sorter_overflow",
+        "ref": "tech_001",
+        "title": "爆仓的分类机",
+        "category": "日常",
+        "level": 2,
+        "direction": "常见翻车现场",
+        "clue": "漏斗箱列尽头堆满掉落物",
+        "aliases": [
+          "sorter overflow"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "lava_bath",
+        "ref": "local",
+        "title": "岩浆泡澡",
+        "category": "日常",
+        "level": 2,
+        "direction": "常见翻车现场",
+        "clue": "玩家跳进橙色滚烫液体",
+        "aliases": [
+          "lava bath"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "parkour",
+        "ref": "local",
+        "title": "跑酷",
+        "category": "日常",
+        "level": 1,
+        "direction": "多人服务器里的活动",
+        "clue": "跳过一串间隔平台",
+        "aliases": [
+          "parkour"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "market",
+        "ref": "local",
+        "title": "交易集市",
+        "category": "日常",
+        "level": 2,
+        "direction": "多人服务器里的活动",
+        "clue": "多名玩家摆摊交换物品",
+        "aliases": [
+          "market"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "claim_land",
+        "ref": "local",
+        "title": "插旗占地",
+        "category": "日常",
+        "level": 2,
+        "direction": "多人服务器里的活动",
+        "clue": "在空地边界立起标志",
+        "aliases": [
+          "claim land"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "group_photo",
+        "ref": "local",
+        "title": "合影",
+        "category": "日常",
+        "level": 2,
+        "direction": "多人服务器里的活动",
+        "clue": "一排玩家面向同一个镜头",
+        "aliases": [
+          "group photo"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "snowball_fight",
+        "ref": "local",
+        "title": "打雪仗",
+        "category": "日常",
+        "level": 2,
+        "direction": "多人服务器里的活动",
+        "clue": "两边玩家互扔白球",
+        "aliases": [
+          "snowball fight"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "water_bucket_clutch",
+        "ref": "life_025",
+        "title": "落地水",
+        "category": "日常",
+        "level": 2,
+        "direction": "生存技巧",
+        "clue": "下坠最后一刻倒出液体",
+        "aliases": [
+          "water bucket clutch",
+          "落地水桶",
+          "极限水桶落地"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "towering",
+        "ref": "local",
+        "title": "垫方块",
+        "category": "日常",
+        "level": 2,
+        "direction": "生存技巧",
+        "clue": "边跳边往脚下放块",
+        "aliases": [
+          "towering",
+          "垫高"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bridging",
+        "ref": "local",
+        "title": "搭路",
+        "category": "日常",
+        "level": 2,
+        "direction": "生存技巧",
+        "clue": "蹲在边缘向虚空延伸路面",
+        "aliases": [
+          "bridging",
+          "搭桥"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pitching_tent",
+        "ref": "local",
+        "title": "搭帐篷",
+        "category": "日常",
+        "level": 2,
+        "direction": "生存技巧",
+        "clue": "用羊毛围成三角形的临时营地",
+        "aliases": [
+          "pitching tent"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "treasure_hunt",
+        "ref": "local",
+        "title": "找宝藏",
+        "category": "日常",
+        "level": 2,
+        "direction": "生存技巧",
+        "clue": "跟着地图上的红叉挖沙",
+        "aliases": [
+          "treasure hunt"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "car",
+        "ref": "local",
+        "title": "汽车",
+        "category": "生活",
+        "level": 1,
+        "direction": "交通工具",
+        "clue": "四轮载人上公路",
+        "aliases": [
+          "car",
+          "小汽车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "airplane",
+        "ref": "local",
+        "title": "飞机",
+        "category": "生活",
+        "level": 1,
+        "direction": "交通工具",
+        "clue": "机翼两侧带引擎",
+        "aliases": [
+          "airplane",
+          "plane",
+          "飞鸡"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "train",
+        "ref": "local",
+        "title": "火车",
+        "category": "生活",
+        "level": 1,
+        "direction": "交通工具",
+        "clue": "一长串车厢沿轨道行驶",
+        "aliases": [
+          "train"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bicycle",
+        "ref": "local",
+        "title": "自行车",
+        "category": "生活",
+        "level": 1,
+        "direction": "交通工具",
+        "clue": "两轮靠脚踩",
+        "aliases": [
+          "bicycle",
+          "单车",
+          "脚踏车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bus",
+        "ref": "local",
+        "title": "公交车",
+        "category": "生活",
+        "level": 1,
+        "direction": "交通工具",
+        "clue": "车身很长沿站点停靠",
+        "aliases": [
+          "bus",
+          "公共汽车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "computer",
+        "ref": "local",
+        "title": "电脑",
+        "category": "生活",
+        "level": 1,
+        "direction": "电子设备",
+        "clue": "屏幕前配键盘鼠标",
+        "aliases": [
+          "computer"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "mobile_phone",
+        "ref": "local",
+        "title": "手机",
+        "category": "生活",
+        "level": 1,
+        "direction": "电子设备",
+        "clue": "手掌大的触摸屏",
+        "aliases": [
+          "mobile phone",
+          "phone"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "television",
+        "ref": "local",
+        "title": "电视",
+        "category": "生活",
+        "level": 1,
+        "direction": "电子设备",
+        "clue": "客厅里用遥控器换台",
+        "aliases": [
+          "television",
+          "tv",
+          "电视机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "camera",
+        "ref": "local",
+        "title": "相机",
+        "category": "生活",
+        "level": 1,
+        "direction": "电子设备",
+        "clue": "按下快门记录画面",
+        "aliases": [
+          "camera",
+          "照相机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "headphones",
+        "ref": "local",
+        "title": "耳机",
+        "category": "生活",
+        "level": 1,
+        "direction": "电子设备",
+        "clue": "戴在头上两侧听音乐",
+        "aliases": [
+          "headphones"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "fridge",
+        "ref": "local",
+        "title": "冰箱",
+        "category": "生活",
+        "level": 1,
+        "direction": "家中常见物品",
+        "clue": "打开门保存冷藏食品",
+        "aliases": [
+          "fridge",
+          "refrigerator",
+          "电冰箱"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "washing_machine",
+        "ref": "local",
+        "title": "洗衣机",
+        "category": "生活",
+        "level": 1,
+        "direction": "家中常见物品",
+        "clue": "圆窗里面旋转衣物",
+        "aliases": [
+          "washing machine"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "air_conditioner",
+        "ref": "local",
+        "title": "空调",
+        "category": "生活",
+        "level": 1,
+        "direction": "家中常见物品",
+        "clue": "墙上吹出冷风",
+        "aliases": [
+          "air conditioner"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "sofa",
+        "ref": "local",
+        "title": "沙发",
+        "category": "生活",
+        "level": 1,
+        "direction": "家中常见物品",
+        "clue": "客厅多人软座",
+        "aliases": [
+          "sofa",
+          "沙發"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "chair",
+        "ref": "local",
+        "title": "椅子",
+        "category": "生活",
+        "level": 1,
+        "direction": "家中常见物品",
+        "clue": "通常四条腿带靠背",
+        "aliases": [
+          "chair"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "burger",
+        "ref": "local",
+        "title": "汉堡",
+        "category": "生活",
+        "level": 1,
+        "direction": "可以食用",
+        "clue": "面包之间夹着肉饼",
+        "aliases": [
+          "burger",
+          "hamburger"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pizza",
+        "ref": "local",
+        "title": "披萨",
+        "category": "生活",
+        "level": 1,
+        "direction": "可以食用",
+        "clue": "圆形薄饼切成三角",
+        "aliases": [
+          "pizza",
+          "比萨"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cake",
+        "ref": "item_044",
+        "title": "蛋糕",
+        "category": "生活",
+        "level": 1,
+        "direction": "可以食用",
+        "clue": "生日时上面插蜡烛",
+        "aliases": [
+          "cake"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "melon",
+        "ref": "local",
+        "title": "西瓜",
+        "category": "生活",
+        "level": 1,
+        "direction": "可以食用",
+        "clue": "绿皮红瓤黑籽",
+        "aliases": [
+          "watermelon"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ice_cream",
+        "ref": "local",
+        "title": "冰淇淋",
+        "category": "生活",
+        "level": 1,
+        "direction": "可以食用",
+        "clue": "甜筒上叠着冷冻奶球",
+        "aliases": [
+          "ice cream",
+          "冰激凌"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "umbrella",
+        "ref": "local",
+        "title": "雨伞",
+        "category": "生活",
+        "level": 1,
+        "direction": "休闲与户外",
+        "clue": "下雨撑开的弧形顶",
+        "aliases": [
+          "umbrella"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "clock",
+        "ref": "item_039",
+        "title": "时钟",
+        "category": "生活",
+        "level": 1,
+        "direction": "休闲与户外",
+        "clue": "两根指针沿圆盘转动",
+        "aliases": [
+          "clock",
+          "钟表"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "basketball",
+        "ref": "local",
+        "title": "篮球",
+        "category": "生活",
+        "level": 1,
+        "direction": "休闲与户外",
+        "clue": "橙色球投进高处的筐",
+        "aliases": [
+          "basketball"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "swimming_pool",
+        "ref": "local",
+        "title": "游泳池",
+        "category": "生活",
+        "level": 1,
+        "direction": "休闲与户外",
+        "clue": "蓝色长方形水面分泳道",
+        "aliases": [
+          "swimming pool"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "soccer_ball",
+        "ref": "local",
+        "title": "足球",
+        "category": "生活",
+        "level": 1,
+        "direction": "休闲与户外",
+        "clue": "黑白相间踢进球门",
+        "aliases": [
+          "soccer ball",
+          "football"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "castle",
+        "ref": "local",
+        "title": "城堡",
+        "category": "建筑",
+        "level": 1,
+        "direction": "特色住宅与防御",
+        "clue": "城墙围着带尖顶的塔楼",
+        "aliases": [
+          "castle"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "tree_house",
+        "ref": "art_007",
+        "title": "树屋",
+        "category": "建筑",
+        "level": 1,
+        "direction": "特色住宅与防御",
+        "clue": "房间建在粗大树枝间",
+        "aliases": [
+          "tree house"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "villa",
+        "ref": "local",
+        "title": "别墅",
+        "category": "建筑",
+        "level": 1,
+        "direction": "特色住宅与防御",
+        "clue": "独栋住宅带花园",
+        "aliases": [
+          "villa"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pavilion",
+        "ref": "local",
+        "title": "中式亭子",
+        "category": "建筑",
+        "level": 1,
+        "direction": "特色住宅与防御",
+        "clue": "立柱支撑上翘屋檐",
+        "aliases": [
+          "pavilion",
+          "凉亭"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "pyramid",
+        "ref": "art_028",
+        "title": "金字塔",
+        "category": "建筑",
+        "level": 1,
+        "direction": "特色住宅与防御",
+        "clue": "方底四面收拢到尖顶",
+        "aliases": [
+          "pyramid"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "windmill",
+        "ref": "art_008",
+        "title": "风车",
+        "category": "建筑",
+        "level": 1,
+        "direction": "地标景观",
+        "clue": "高塔前方四片大叶子",
+        "aliases": [
+          "windmill"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "lighthouse",
+        "ref": "art_009",
+        "title": "灯塔",
+        "category": "建筑",
+        "level": 1,
+        "direction": "地标景观",
+        "clue": "海岸高处发光指引船只",
+        "aliases": [
+          "lighthouse"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "church",
+        "ref": "art_011",
+        "title": "教堂",
+        "category": "建筑",
+        "level": 1,
+        "direction": "地标景观",
+        "clue": "尖顶彩窗和钟楼",
+        "aliases": [
+          "church"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "fountain",
+        "ref": "art_019",
+        "title": "喷泉",
+        "category": "建筑",
+        "level": 1,
+        "direction": "地标景观",
+        "clue": "水柱从广场池中涌出",
+        "aliases": [
+          "fountain"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "bridge",
+        "ref": "local",
+        "title": "桥梁",
+        "category": "建筑",
+        "level": 1,
+        "direction": "地标景观",
+        "clue": "横跨河流连接两岸",
+        "aliases": [
+          "bridge",
+          "桥"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "ferris_wheel",
+        "ref": "local",
+        "title": "摩天轮",
+        "category": "建筑",
+        "level": 1,
+        "direction": "游乐与旅行",
+        "clue": "大圆环边缘悬着座舱",
+        "aliases": [
+          "ferris wheel"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "roller_coaster",
+        "ref": "local",
+        "title": "过山车",
+        "category": "建筑",
+        "level": 1,
+        "direction": "游乐与旅行",
+        "clue": "轨道上下起伏急转弯",
+        "aliases": [
+          "roller coaster"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "sailboat",
+        "ref": "art_014",
+        "title": "帆船",
+        "category": "建筑",
+        "level": 1,
+        "direction": "游乐与旅行",
+        "clue": "竖起大片布借风航行",
+        "aliases": [
+          "sailboat"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "harbor",
+        "ref": "art_013",
+        "title": "港口",
+        "category": "建筑",
+        "level": 1,
+        "direction": "游乐与旅行",
+        "clue": "多艘船停泊装卸货物",
+        "aliases": [
+          "harbor",
+          "码头"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "amusement_park",
+        "ref": "art_017",
+        "title": "游乐园",
+        "category": "建筑",
+        "level": 1,
+        "direction": "游乐与旅行",
+        "clue": "围栏里有多种大型游乐设施",
+        "aliases": [
+          "amusement park"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "library",
+        "ref": "art_016",
+        "title": "图书馆",
+        "category": "建筑",
+        "level": 1,
+        "direction": "公共建筑",
+        "clue": "大量书架旁有阅读座位",
+        "aliases": [
+          "library",
+          "图书舘"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "school",
+        "ref": "local",
+        "title": "学校",
+        "category": "建筑",
+        "level": 1,
+        "direction": "公共建筑",
+        "clue": "教室排桌椅外面有操场",
+        "aliases": [
+          "school"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "hospital",
+        "ref": "local",
+        "title": "医院",
+        "category": "建筑",
+        "level": 1,
+        "direction": "公共建筑",
+        "clue": "病床旁有医疗设备",
+        "aliases": [
+          "hospital"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "train_station",
+        "ref": "local",
+        "title": "火车站",
+        "category": "建筑",
+        "level": 1,
+        "direction": "公共建筑",
+        "clue": "站台边等待列车进站",
+        "aliases": [
+          "train station"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cinema",
+        "ref": "local",
+        "title": "电影院",
+        "category": "建筑",
+        "level": 1,
+        "direction": "公共建筑",
+        "clue": "一排排座椅面向巨大银幕",
+        "aliases": [
+          "cinema"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "christmas_tree",
+        "ref": "holiday_001",
+        "title": "圣诞树",
+        "category": "节日",
+        "level": 1,
+        "direction": "冬季庆祝",
+        "clue": "挂满彩球顶上有星星",
+        "aliases": [
+          "christmas tree"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "christmas_present",
+        "ref": "holiday_002",
+        "title": "圣诞礼物",
+        "category": "节日",
+        "level": 1,
+        "direction": "冬季庆祝",
+        "clue": "树下的蝴蝶结包装盒",
+        "aliases": [
+          "christmas present"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "santa_claus",
+        "ref": "local",
+        "title": "圣诞老人",
+        "category": "节日",
+        "level": 1,
+        "direction": "冬季庆祝",
+        "clue": "红帽白胡子背着大袋子",
+        "aliases": [
+          "santa claus",
+          "santa"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "sleigh",
+        "ref": "holiday_003",
+        "title": "圣诞雪橇",
+        "category": "节日",
+        "level": 1,
+        "direction": "冬季庆祝",
+        "clue": "驯鹿拉着滑板车运礼物",
+        "aliases": [
+          "sleigh"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "gingerbread_house",
+        "ref": "holiday_005",
+        "title": "姜饼屋",
+        "category": "节日",
+        "level": 1,
+        "direction": "冬季庆祝",
+        "clue": "糖霜覆盖饼干屋顶",
+        "aliases": [
+          "gingerbread house"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "red_envelope",
+        "ref": "holiday_008",
+        "title": "红包",
+        "category": "节日",
+        "level": 1,
+        "direction": "传统节庆",
+        "clue": "长辈送的红色小信封",
+        "aliases": [
+          "red envelope"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "dragon_dance",
+        "ref": "holiday_009",
+        "title": "舞龙",
+        "category": "节日",
+        "level": 1,
+        "direction": "传统节庆",
+        "clue": "多人举杆托起长长的神兽",
+        "aliases": [
+          "dragon dance"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "mooncake",
+        "ref": "local",
+        "title": "月饼",
+        "category": "节日",
+        "level": 1,
+        "direction": "传统节庆",
+        "clue": "中秋分享圆形带馅糕点",
+        "aliases": [
+          "mooncake"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "fireworks",
+        "ref": "local",
+        "title": "烟花",
+        "category": "节日",
+        "level": 1,
+        "direction": "传统节庆",
+        "clue": "夜空绽开彩色花朵",
+        "aliases": [
+          "fireworks",
+          "烟火"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "jack_o_lantern",
+        "ref": "holiday_011",
+        "title": "万圣节南瓜",
+        "category": "节日",
+        "level": 1,
+        "direction": "传统节庆",
+        "clue": "橙色外壳刻鬼脸里面发光",
+        "aliases": [
+          "jack o lantern",
+          "南瓜灯"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_301",
+        "ref": "local",
+        "title": "双层巴士",
+        "category": "工程",
+        "level": 2,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "双层公交车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "sunflower",
+        "ref": "local",
+        "title": "向日葵",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "太阳花"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_303",
+        "ref": "local",
+        "title": "长颈鹿",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "长脖鹿"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_304",
+        "ref": "local",
+        "title": "牙刷",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "牙刷子"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_305",
+        "ref": "local",
+        "title": "汉堡包",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_306",
+        "ref": "local",
+        "title": "羽毛球",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "羽球"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_307",
+        "ref": "local",
+        "title": "加油站",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "油站"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_308",
+        "ref": "local",
+        "title": "钢琴",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "三角钢琴"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_309",
+        "ref": "local",
+        "title": "厢式货车",
+        "category": "工程",
+        "level": 2,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "厢货"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_310",
+        "ref": "local",
+        "title": "草莓",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "草莓果"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_311",
+        "ref": "local",
+        "title": "大象",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_312",
+        "ref": "local",
+        "title": "牙膏",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "牙膏管"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_313",
+        "ref": "local",
+        "title": "薯条",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "炸薯条"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_314",
+        "ref": "local",
+        "title": "网球拍",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "网拍"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_315",
+        "ref": "local",
+        "title": "收费站",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "公路收费站"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_316",
+        "ref": "local",
+        "title": "小提琴",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "提琴"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_317",
+        "ref": "local",
+        "title": "自卸卡车",
+        "category": "工程",
+        "level": 2,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "翻斗车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_318",
+        "ref": "local",
+        "title": "菠萝",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "凤梨"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_319",
+        "ref": "local",
+        "title": "自动门",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "感应门"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_320",
+        "ref": "local",
+        "title": "海豹",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "斑海豹"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_321",
+        "ref": "local",
+        "title": "毛巾",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "面巾"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_322",
+        "ref": "local",
+        "title": "乒乓球拍",
+        "category": "运动",
+        "level": 2,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "乒乓拍"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_323",
+        "ref": "local",
+        "title": "消防站",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "消防局"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_324",
+        "ref": "local",
+        "title": "大提琴",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "低音提琴"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_325",
+        "ref": "local",
+        "title": "消防车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "消防汽车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_326",
+        "ref": "local",
+        "title": "柠檬",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "柠檬果"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_327",
+        "ref": "local",
+        "title": "海狮",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "海狗"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_328",
+        "ref": "local",
+        "title": "吹风机",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "电吹风"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_329",
+        "ref": "local",
+        "title": "三明治",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "三文治"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_330",
+        "ref": "local",
+        "title": "篮球架",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "篮球框"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_331",
+        "ref": "local",
+        "title": "派出所",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "警察局"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_332",
+        "ref": "local",
+        "title": "吉他",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "吉它"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_333",
+        "ref": "local",
+        "title": "救护车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "救护汽车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_334",
+        "ref": "local",
+        "title": "梨子",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "雪梨"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_335",
+        "ref": "local",
+        "title": "鲸鱼",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_336",
+        "ref": "local",
+        "title": "梳子",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "发梳"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_337",
+        "ref": "local",
+        "title": "热狗",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "热狗肠"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_338",
+        "ref": "local",
+        "title": "足球门",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "球门"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_339",
+        "ref": "local",
+        "title": "电吉他",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "电子吉他"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_340",
+        "ref": "local",
+        "title": "洒水车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "洒水卡车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_341",
+        "ref": "local",
+        "title": "哈密瓜",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "甜瓜"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_342",
+        "ref": "local",
+        "title": "鲨鱼",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "大鲨鱼"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_343",
+        "ref": "local",
+        "title": "剃须刀",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "刮胡刀"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_344",
+        "ref": "local",
+        "title": "甜甜圈",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "多拿滋"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_345",
+        "ref": "local",
+        "title": "排球网",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "排球球网"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_346",
+        "ref": "local",
+        "title": "竖琴",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "手拨琴"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_347",
+        "ref": "local",
+        "title": "油罐车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "运油车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_348",
+        "ref": "local",
+        "title": "西红柿",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "番茄"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_349",
+        "ref": "local",
+        "title": "章鱼",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "八爪鱼"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_350",
+        "ref": "local",
+        "title": "浴缸",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "浴盆"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_351",
+        "ref": "local",
+        "title": "台球桌",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "桌球台"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_352",
+        "ref": "local",
+        "title": "旋转木马",
+        "category": "建筑",
+        "level": 2,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "转马"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_353",
+        "ref": "local",
+        "title": "架子鼓",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "爵士鼓"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_354",
+        "ref": "local",
+        "title": "混凝土搅拌车",
+        "category": "工程",
+        "level": 2,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "水泥搅拌车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_355",
+        "ref": "local",
+        "title": "花椰菜",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "菜花"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_356",
+        "ref": "local",
+        "title": "音乐盒",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "八音盒"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_357",
+        "ref": "local",
+        "title": "海马",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "海马鱼"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_358",
+        "ref": "local",
+        "title": "马桶",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "坐便器"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_359",
+        "ref": "local",
+        "title": "棒棒糖",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "棒糖"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_360",
+        "ref": "local",
+        "title": "保龄球",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "保龄球瓶"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_361",
+        "ref": "local",
+        "title": "手风琴",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "风琴"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_362",
+        "ref": "local",
+        "title": "垃圾车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "垃圾清运车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_363",
+        "ref": "local",
+        "title": "洋葱",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "圆葱"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_364",
+        "ref": "local",
+        "title": "自动路灯",
+        "category": "红石",
+        "level": 2,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "感应路灯"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_365",
+        "ref": "local",
+        "title": "水母",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "海蜇"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_366",
+        "ref": "local",
+        "title": "棉花糖",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "棉花软糖"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_367",
+        "ref": "local",
+        "title": "滑雪板",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "雪板"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_368",
+        "ref": "local",
+        "title": "笛子",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "竹笛"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_369",
+        "ref": "local",
+        "title": "校车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "学校巴士"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_370",
+        "ref": "local",
+        "title": "茄子",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "茄瓜"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_371",
+        "ref": "local",
+        "title": "螃蟹",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_372",
+        "ref": "local",
+        "title": "晾衣架",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "衣架"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_373",
+        "ref": "local",
+        "title": "巧克力",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "朱古力"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_374",
+        "ref": "local",
+        "title": "滑板",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "四轮滑板"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_375",
+        "ref": "local",
+        "title": "博物馆",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "博物院"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_376",
+        "ref": "local",
+        "title": "萨克斯",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "萨克斯管"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_377",
+        "ref": "local",
+        "title": "出租车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "的士"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_378",
+        "ref": "local",
+        "title": "甜椒",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "彩椒"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_379",
+        "ref": "local",
+        "title": "连发炮",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "连射炮"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_380",
+        "ref": "local",
+        "title": "龙虾",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "大龙虾"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_381",
+        "ref": "local",
+        "title": "奶酪",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "芝士"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_382",
+        "ref": "local",
+        "title": "旱冰鞋",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "轮滑鞋"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_383",
+        "ref": "local",
+        "title": "美术馆",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "艺术馆"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_384",
+        "ref": "local",
+        "title": "小号",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "小喇叭"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_385",
+        "ref": "local",
+        "title": "越野车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "越野汽车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_386",
+        "ref": "local",
+        "title": "香菇",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "冬菇"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_387",
+        "ref": "local",
+        "title": "蝴蝶",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "彩蝶"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_388",
+        "ref": "local",
+        "title": "雨靴",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "雨鞋"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_389",
+        "ref": "local",
+        "title": "荷包蛋",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "煎蛋"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_390",
+        "ref": "local",
+        "title": "哑铃",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "健身哑铃"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_391",
+        "ref": "local",
+        "title": "游泳馆",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_392",
+        "ref": "local",
+        "title": "口琴",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "口风琴"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_393",
+        "ref": "local",
+        "title": "皮卡车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "皮卡"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_394",
+        "ref": "local",
+        "title": "金针菇",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "金针蘑"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_395",
+        "ref": "local",
+        "title": "伸缩桥",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_396",
+        "ref": "local",
+        "title": "蜻蜓",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "蜻蜓虫"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_397",
+        "ref": "local",
+        "title": "钥匙",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "钥匙串"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_398",
+        "ref": "local",
+        "title": "饺子",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "水饺"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_399",
+        "ref": "local",
+        "title": "杠铃",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "举重杠铃"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_400",
+        "ref": "art_018",
+        "title": "水族馆",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "海洋馆"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_401",
+        "ref": "local",
+        "title": "二胡",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "胡琴"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_402",
+        "ref": "local",
+        "title": "赛车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "竞速车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_403",
+        "ref": "local",
+        "title": "葡萄",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "葡萄串"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_404",
+        "ref": "circuit_017",
+        "title": "密码锁",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "电子锁"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_405",
+        "ref": "local",
+        "title": "瓢虫",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "七星瓢虫"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_406",
+        "ref": "local",
+        "title": "双肩包",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "书包"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_407",
+        "ref": "local",
+        "title": "汤圆",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "元宵"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_408",
+        "ref": "local",
+        "title": "跑步机",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "跑步器"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_409",
+        "ref": "art_024",
+        "title": "天文台",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "观星台"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_410",
+        "ref": "local",
+        "title": "琵琶",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "弹拨琵琶"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_411",
+        "ref": "local",
+        "title": "叉车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "铲车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_412",
+        "ref": "local",
+        "title": "玉米",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "玉米棒"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_413",
+        "ref": "local",
+        "title": "计分器",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "记分器"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_414",
+        "ref": "local",
+        "title": "毛毛虫",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "毛虫"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_415",
+        "ref": "local",
+        "title": "行李箱",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "拉杆箱"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_416",
+        "ref": "local",
+        "title": "包子",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "肉包"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_417",
+        "ref": "local",
+        "title": "拳击手套",
+        "category": "运动",
+        "level": 2,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "拳套"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_418",
+        "ref": "local",
+        "title": "体育馆",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "体育场"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_419",
+        "ref": "local",
+        "title": "木琴",
+        "category": "乐器",
+        "level": 1,
+        "direction": "用来演奏",
+        "clue": "注意琴弦、按键和发声部位",
+        "aliases": [
+          "敲击木琴"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_420",
+        "ref": "local",
+        "title": "拖拉机",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "农用拖拉机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_421",
+        "ref": "local",
+        "title": "豌豆",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "青豌豆"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_422",
+        "ref": "local",
+        "title": "倒计时器",
+        "category": "红石",
+        "level": 2,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "倒数计时器"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_423",
+        "ref": "local",
+        "title": "蜗牛",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "蜗牛壳"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_424",
+        "ref": "local",
+        "title": "旅行包",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "旅行袋"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_425",
+        "ref": "local",
+        "title": "米饭",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "白饭"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_426",
+        "ref": "local",
+        "title": "跳绳",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "跳绳绳子"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_427",
+        "ref": "local",
+        "title": "音乐厅",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "演奏厅"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_428",
+        "ref": "local",
+        "title": "挖掘机",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "挖土机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_429",
+        "ref": "local",
+        "title": "豆荚",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "豌豆荚"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_430",
+        "ref": "local",
+        "title": "闹钟",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "闹铃"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_431",
+        "ref": "local",
+        "title": "蚂蚁",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "小蚂蚁"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_432",
+        "ref": "local",
+        "title": "手提包",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "手袋"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_433",
+        "ref": "local",
+        "title": "寿司",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "寿司卷"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_434",
+        "ref": "local",
+        "title": "冲浪板",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "浪板"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_435",
+        "ref": "local",
+        "title": "歌剧院",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "剧院"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_436",
+        "ref": "local",
+        "title": "压路机",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "碾路机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_437",
+        "ref": "local",
+        "title": "黄瓜",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "青瓜"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_438",
+        "ref": "local",
+        "title": "袋鼠",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "大袋鼠"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_439",
+        "ref": "local",
+        "title": "帽子",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_440",
+        "ref": "local",
+        "title": "方便面",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "泡面"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_441",
+        "ref": "local",
+        "title": "降落伞",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "跳伞"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_442",
+        "ref": "local",
+        "title": "便利店",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "小卖部"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_443",
+        "ref": "local",
+        "title": "推土机",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "推土车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_444",
+        "ref": "local",
+        "title": "大白菜",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "白菜"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_445",
+        "ref": "local",
+        "title": "松鼠",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "小松鼠"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_446",
+        "ref": "local",
+        "title": "眼镜",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "眼镜架"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_447",
+        "ref": "local",
+        "title": "拉面",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "面条"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_448",
+        "ref": "local",
+        "title": "跳水台",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "跳台"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_449",
+        "ref": "local",
+        "title": "理发店",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "发廊"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_450",
+        "ref": "local",
+        "title": "三轮车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "三轮自行车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_451",
+        "ref": "local",
+        "title": "辣椒",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "红辣椒"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_452",
+        "ref": "local",
+        "title": "自动收割机",
+        "category": "红石",
+        "level": 2,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "收割机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_453",
+        "ref": "local",
+        "title": "仓鼠",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "小仓鼠"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_454",
+        "ref": "local",
+        "title": "太阳镜",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "墨镜"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_455",
+        "ref": "local",
+        "title": "烤串",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "烤肉串"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_456",
+        "ref": "local",
+        "title": "棒球棒",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "棒球棍"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_457",
+        "ref": "local",
+        "title": "面包店",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "面包房"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_458",
+        "ref": "local",
+        "title": "滑板车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "踏板车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cactus",
+        "ref": "local",
+        "title": "仙人掌",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "仙人球"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_460",
+        "ref": "local",
+        "title": "打印机",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "印表机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_461",
+        "ref": "local",
+        "title": "刺猬",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "小刺猬"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_462",
+        "ref": "local",
+        "title": "手套",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "一双手套"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_463",
+        "ref": "local",
+        "title": "火锅",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "涮锅"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_464",
+        "ref": "local",
+        "title": "高尔夫球杆",
+        "category": "运动",
+        "level": 2,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "高尔夫杆"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_465",
+        "ref": "local",
+        "title": "咖啡店",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "咖啡馆"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_466",
+        "ref": "local",
+        "title": "摩托车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "摩托"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_467",
+        "ref": "local",
+        "title": "椰子树",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "椰树"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_468",
+        "ref": "local",
+        "title": "电话机",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "座机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_469",
+        "ref": "local",
+        "title": "浣熊",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "小浣熊"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_470",
+        "ref": "local",
+        "title": "围巾",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "围脖"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "cookie",
+        "ref": "local",
+        "title": "曲奇",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "曲奇饼干"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_472",
+        "ref": "local",
+        "title": "奖杯",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "冠军杯"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_473",
+        "ref": "local",
+        "title": "书店",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "书屋"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_474",
+        "ref": "local",
+        "title": "警车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "警用汽车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_475",
+        "ref": "local",
+        "title": "樱桃",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "车厘子"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_476",
+        "ref": "local",
+        "title": "扫地机器人",
+        "category": "红石",
+        "level": 2,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "扫地机"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_477",
+        "ref": "local",
+        "title": "树懒",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "树獭"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_478",
+        "ref": "local",
+        "title": "拖鞋",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "凉拖"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_479",
+        "ref": "local",
+        "title": "奶茶",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "珍珠奶茶"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_480",
+        "ref": "local",
+        "title": "奖牌",
+        "category": "运动",
+        "level": 1,
+        "direction": "运动场上常见",
+        "clue": "留意球拍、网或场地线条",
+        "aliases": [
+          "金牌"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_481",
+        "ref": "local",
+        "title": "邮局",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "邮政局"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_482",
+        "ref": "local",
+        "title": "婴儿车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "婴儿推车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_483",
+        "ref": "local",
+        "title": "棉花",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "棉花球"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_484",
+        "ref": "local",
+        "title": "遥控器",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "遥控板"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_485",
+        "ref": "local",
+        "title": "狮子",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "雄狮"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_486",
+        "ref": "local",
+        "title": "运动鞋",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "球鞋"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_487",
+        "ref": "local",
+        "title": "咖啡",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "咖啡杯"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_488",
+        "ref": "local",
+        "title": "地铁站",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "地铁车站"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_489",
+        "ref": "local",
+        "title": "购物车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "超市推车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_490",
+        "ref": "local",
+        "title": "火龙果",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "红龙果"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_491",
+        "ref": "local",
+        "title": "计算器",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [
+          "电子计算器"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_492",
+        "ref": "local",
+        "title": "老虎",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "猛虎"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_493",
+        "ref": "local",
+        "title": "领带",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "西装领带"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_494",
+        "ref": "local",
+        "title": "爆米花",
+        "category": "食物",
+        "level": 1,
+        "direction": "端上餐桌",
+        "clue": "看看形状和表面的配料",
+        "aliases": [
+          "玉米花"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_495",
+        "ref": "local",
+        "title": "公交站",
+        "category": "建筑",
+        "level": 1,
+        "direction": "城市里的公共场所",
+        "clue": "看看入口、屋顶和周围设施",
+        "aliases": [
+          "公交车站"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_496",
+        "ref": "local",
+        "title": "独轮车",
+        "category": "工程",
+        "level": 1,
+        "direction": "运输货物或旅客",
+        "clue": "注意车轮和驾驶室",
+        "aliases": [
+          "单轮车"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_497",
+        "ref": "local",
+        "title": "香蕉",
+        "category": "农场",
+        "level": 1,
+        "direction": "可以在田园找到",
+        "clue": "看叶子和果实的轮廓",
+        "aliases": [
+          "芭蕉"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_498",
+        "ref": "local",
+        "title": "交通灯",
+        "category": "红石",
+        "level": 1,
+        "direction": "通过信号自动工作",
+        "clue": "观察输入端和输出端",
+        "aliases": [],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_499",
+        "ref": "local",
+        "title": "斑马",
+        "category": "动物",
+        "level": 1,
+        "direction": "有独特的外形",
+        "clue": "看看尾巴、耳朵或者嘴巴",
+        "aliases": [
+          "条纹马"
+        ],
+        "near": [],
+        "deny": []
+      },
+      {
+        "key": "extra_500",
+        "ref": "local",
+        "title": "领结",
+        "category": "日用品",
+        "level": 1,
+        "direction": "日常生活里常见",
+        "clue": "注意手柄、开口和使用方向",
+        "aliases": [
+          "蝴蝶领结"
+        ],
+        "near": [],
+        "deny": []
+      }
+    ],
+    "modes": [
+      {
+        "name": "经典",
+        "seconds": 120,
+        "level": 3,
+        "categories": [],
+        "remaining": [
+          90,
+          60,
+          40,
+          25,
+          10
+        ]
+      },
+      {
+        "name": "极速",
+        "seconds": 60,
+        "level": 1,
+        "categories": [],
+        "remaining": [
+          45,
+          30,
+          20,
+          12,
+          5
+        ]
+      },
+      {
+        "name": "生电",
+        "seconds": 150,
+        "level": 3,
+        "categories": [
+          "红石",
+          "农场",
+          "工程"
+        ],
+        "remaining": [
+          112,
+          75,
+          50,
+          31,
+          12
+        ]
+      }
+    ]
+  }
+}

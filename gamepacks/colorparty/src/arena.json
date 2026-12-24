@@ -41,19 +41,23 @@
   "sizeSteps": [
     {
       "from": 1,
-      "size": 19
+      "size": 29,
+      "timeBonusTicks": 10
     },
     {
       "from": 3,
-      "size": 21
+      "size": 31,
+      "timeBonusTicks": 15
     },
     {
       "from": 5,
-      "size": 23
+      "size": 35,
+      "timeBonusTicks": 20
     },
     {
       "from": 7,
-      "size": 25
+      "size": 37,
+      "timeBonusTicks": 25
     }
   ],
   "shapePool": [

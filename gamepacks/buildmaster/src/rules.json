@@ -509,7 +509,7 @@
   "contest": {
     "voteTicks": 600,
     "buildTicks": 4800,
-    "reviewTicks": 200,
+    "reviewTicks": 400,
     "statsTicks": 100,
     "revealTicks": 160,
     "minimumBlocks": 5,

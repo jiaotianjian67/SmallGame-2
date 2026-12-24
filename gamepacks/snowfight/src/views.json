@@ -1,13 +1,34 @@
 {
   "title": "雪球大战",
-  "goal": "击落对手，避开雪洞",
+  "goal": "击落对手，避开雪洞和塌陷区",
   "fields": [
-    {"id": "target", "label": "目标", "icon": "minecraft:snowball"},
-    {"id": "alive", "label": "存活", "icon": "minecraft:player_head"},
-    {"id": "time", "label": "生存", "region": "left", "icon": "minecraft:clock"}
+    {
+      "id": "target",
+      "label": "目标",
+      "icon": "minecraft:snowball"
+    },
+    {
+      "id": "alive",
+      "label": "存活",
+      "icon": "minecraft:player_head"
+    },
+    {
+      "id": "time",
+      "label": "生存",
+      "region": "left",
+      "icon": "minecraft:clock"
+    }
   ],
   "buttons": [
-    {"label": "房间信息", "action": "room", "icon": "minecraft:compass"},
-    {"label": "离开房间", "action": "leave", "icon": "minecraft:barrier"}
+    {
+      "label": "房间信息",
+      "action": "room",
+      "icon": "minecraft:compass"
+    },
+    {
+      "label": "离开房间",
+      "action": "leave",
+      "icon": "minecraft:barrier"
+    }
   ]
 }

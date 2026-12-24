@@ -2,11 +2,10 @@
   "format": 1,
   "level": "L1",
   "id": "buildmaster",
-  "version": "1.0.0",
   "alias": "buildmaster",
   "name": "建筑大师",
   "mode": "单人匿名建筑赛",
-  "description": "五选一决定主题，四分钟自由建造。每件作品匿名评审十秒，不能自评。推荐 4～16 人。",
+  "description": "五选一决定主题，四分钟自由建造。不能自评。推荐 4～16 人。观摩与评分共 20 秒，右键第 3–7 格染料评分。",
   "icon": "minecraft:bricks",
   "min": 4,
   "max": 32,
@@ -25,5 +24,6 @@
     "storage:exhibits"
   ],
   "optional": [],
-  "depends": []
+  "depends": [],
+  "version": "1.0.0"
 }

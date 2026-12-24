@@ -1,0 +1,28 @@
+{
+  "title": "建筑猜猜乐",
+  "goal": "轮流建造，聊天抢答，累计得分最高者获胜",
+  "fields": [
+    {
+      "id": "target",
+      "label": "目标",
+      "visible": "always"
+    },
+    {
+      "id": "alive",
+      "label": "人数",
+      "visible": "always"
+    },
+    {
+      "id": "time",
+      "label": "剩余时间",
+      "visible": "always"
+    }
+  ],
+  "buttons": [
+    {
+      "label": "离开房间",
+      "action": "leave",
+      "icon": "minecraft:barrier"
+    }
+  ]
+}
