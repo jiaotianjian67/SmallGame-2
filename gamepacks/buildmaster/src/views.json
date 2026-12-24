@@ -1,0 +1,31 @@
+{
+  "title": "建筑大师",
+  "goal": "按主题自由建造，匿名评分最高者获胜",
+  "fields": [
+    {
+      "id": "target",
+      "label": "目标",
+      "region": "right",
+      "visible": "always"
+    },
+    {
+      "id": "alive",
+      "label": "场内人数",
+      "region": "right",
+      "visible": "always"
+    },
+    {
+      "id": "time",
+      "label": "时间",
+      "region": "right",
+      "visible": "always"
+    }
+  ],
+  "buttons": [
+    {
+      "label": "离开房间",
+      "action": "leave",
+      "icon": "minecraft:barrier"
+    }
+  ]
+}

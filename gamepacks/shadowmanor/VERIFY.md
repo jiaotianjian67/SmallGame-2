@@ -1,4 +1,66 @@
-# 密室杀手 1.1.0 candidate-01
+# 密室杀手后续源码复验
+
+## 一次解锁飞刀、原版箭、身份大字及定位条（#206、#207、#262）
+
+主线 50cb60f 加本地修改，直接读取编译目录。RoleRound.class `3643f083…8f066b6`，RoleRuntime.class `d01a693c…b83139f`。只改源码和验证，未换服。CORE 为 build/classes/java/main，RUNTIME 为有 .local/server.cp 的主线工作树。
+
+- `python -B tests/check.py` 首次缺少 bladeUnlock 退出 1。新增字段后，`python -B tests/interactions.py CORE RUNTIME` 因漏声明能力退出 1。补齐 `rules:blade_unlock` 后两项退出 0。新源码直接经 Schema 解析，归档 1.2.0 原件经 Packs 读取。六组非法开关、缺能力、错误费用和剑延迟均拒绝。
+- 实际 RoleRound 三模式 3776 局，九金不可用，第十金扣款解锁，之后零余额可再次投掷。逐刻复核第 299 刻拒绝、第 300 刻可蓄力。双杀手独立、取消不进冷却、冷却中近战、主动退出和死亡清除、下局重置均通过。旧包仍按每投十金、160 刻冷却。派对额外复验 1344 局、56 种商品组合、41664 次购买。
+- 加 `--archery` 复验三模式 3776 局。检查 MatchArrow 继承原版 Arrow、发射失败退箭一次、十金补箭、继承、误射和 1344 次护身符。本人标题红、蓝、默认色通过。定位收发属性各三组，重复禁用和恢复、保留原值及无关玩家属性通过。加 `--rejoin MAP_ROOT` 复验六图 127 点和 42 个越界、禁区反例通过。
+- RoleRoundCheck、MapRoomCheck、HandsCheck、ReportCheck、StandingsCheck、OverlayCheck 均退出 0。核对物品冷却组件为独立组 300 刻，普通铁剑不受影响。未在原版及增强端实测长按、松手、粒子、遮罩、提示、箭实体音画、断线替身命中与跨房定位清除恢复。
+
+## 断线替身与大图重连（#211）
+
+- `python -B tests/RejoinCheck.py MAPS` 只读本地 maps 目录中的原尺寸点表。六图均未旋转，出生格加地图偏移后取水平中心。旧版 Arenas.resume 的双轴绝对值小于 64 检查会拒绝 127 个点中的 69 个。frost 15、gull 1、homes 14、market 20、surf 7、wave 12。此为静态坐标对照，未实际传送。
+- 独立模型在三种模式下按最低人数、12 人和地图容量模拟 1143 次。断线跨 15 秒、60 秒直至结算前一刻，座位、位置、外观标识、身份、金锭和余箭保留。重复接管、离线主动攻击与被击杀后重新参赛均拒绝。侦探重复命中仍只掉一把弓，结束清理。该脚本和 `python -B tests/check.py` 均退出 0。
+- `python -B tests/interactions.py CORE RUNTIME --rejoin MAP_ROOT`，CORE 指向主集成工作树的 build/classes/java/main，RUNTIME 指向该工作树，MAP_ROOT 包含 maps 和 templates。基线 50cb60f 加主线未提交源码，RolePlan.class SHA256 为 `B4811C0572A28477503018EFC4C3B9D90125B487E1EF319B6A5B1F3DDF9ABE2D`。Packs 读取旧 ZIP，Schema 直接解析新四份 JSON，未制包。旧包和显式 false 使用 grace，新配置仅对正式局存活者取消超时，非布尔值五组拒绝。RoleRound 三模式 3776 局、余箭、淘汰、遗弓单次继承及截止结算通过。MapLibrary 编译六图，allowsFoot 接受 127 个出生格，拒绝 36 个边界外样例和 6 个模拟禁区。
+- 失败与复测。首次 `tests/check.py` 因新字段缺失退出 1，启用后通过。RejoinCoreCheck 首次构造 null 反例时被 Schema.parse 提前拒绝，退出 1，改由 Gson 构造反例并交给 Schema.validate 校验，复跑退出 0。独立运行主线 StandingsCheck 初次缺少 build/packs，退出 1。复制原测试输入到临时目录后，ReportCheck、HandsCheck、StandingsCheck、RoleRoundCheck、MapRoomCheck、MapVoteCheck 均退出 0。
+- 源码核对退出和结算路径清除替身与席位。未实测正式局断线、原版和增强端皮肤显示、碰撞与水域、掉线前后装备、攻击替身、同刻重连接管和结算清理。未修改归档或运行服。
+
+## 飞刀、遗弓与旁观
+
+关联 #205、#207、#212、#256。沿用下方 1.2.0 原件，不重打包。以下记录与历史候选分开。
+
+- `python -B tests/check.py` 退出 0。独立模型覆盖 3776 次分配，十金补箭、空弓、继承不返金、双侦探遗弓按距离切换、捡完清除、继承者再掉弓及死者无指引。仅验证预期规则。
+- 历史反例。原服磁盘 JAR `9d3dae20…0a57b3` 和开发 RoleRound.class `0e448d7e…9f8752` 各跑 3776 局，均在第 160 刻可用，与当时 100 刻预期不符，退出 1。后续需求已改为解锁后 300 刻，原件仍作为旧规则兼容对照。
+- 主线另回传四人经典原版与增强端实测，滚轮、数字键、1/5/9、跑动转弯跟拍和自由视角切换通过。该试玩核不含 #211。墙角和高延迟仍未人工验收。长按与松手输入、切槽中断、粒子和进度、遗弓高亮与第八格导航、房内死亡提示和结算前保密待双端验证。旁路未连接服务器。
+
+# 密室杀手 1.2.0 candidate-01
+
+Refs #244 #206 #207 #243。仅 L1 配置和包侧验证。六图文件、协议、能力声明不变。须先集成人数分档、金锭和村民交易核心，再换包。保留 1.1.0 同名原件供回退，禁止把独立接口核直接替换含预建区的服务器。
+
+- 包 SHA256 `b3133f1e97e8f5f5fcf162e57c8d6c778ef60353a9467e580d2bb122ac514ccd`，两次独立生成一致。
+- 基线 0.3.0-rc.14+api243，提交 `3ce3da943d2e774f98d367e0389b8326b231bad3`，SHA256 `13a01553afe1d02de96a028d9bc74df69cb44250051e7974e0eec9727e51bf9e`。CORE 为具有该提交对象、运行库及 0.3.0-rc.13 交付目录的主工程。STAGE 指向私有 1.1.0 六图目录。ZIP 为本次候选。
+
+~~~text
+python -B tests/build.py NEW_OUTPUT.zip
+python -B tests/check.py
+python -B tests/roles.py CORE JAR SHA --candidate ZIP --party --round 3ce3da943d2e774f98d367e0389b8326b231bad3
+python -B tests/six.py CORE JAR STAGE SHA ZIP
+python -B tests/roles.py CORE OLD_JAR OLD_SHA --candidate ZIP --legacy
+~~~
+
+离线全部退出 0。Python 对照模型 3776 局。实际接口核 11 包共存，49 组非法输入冷拒热保，原包升降级和其他十包摘要不变。原分支 RoleRoundCheck 和实际 ZIP 三模式 3776 局。PartyCheck 1344 局，41664 次购买，56 种商品组合。含三身份同价、买后再换弓、满槽拒付、消耗失败保留、盲盒原槽、护身符挡击、触水和死亡清空。六图 127 出生、331 金点、4303 次抽签、236 组房间及投票中 11→12 人重开投票、旧房跨回退保持分档。原 rc.14 和预建修复版磁盘 JAR 均拒载新版并保留原件。
+
+首次 six.py 退出 1，旧夹具从 8 人开始跑派对，改为 4 人起。追加跨档用例时未准备导致退出 1，补齐准备步骤后通过。首次 roles.py --party 退出 1，每轮用相邻种子重置商品随机源未覆盖 56 组，改用连续抽取后通过。以上未改变游戏配置。
+
+尚未实机。原版和增强端须核对第 5 格金锭及左下角兑换提示、实际村民数量和交互、商品使用与效果、重连、多房及预建区恢复。地图几何测试未模拟区块加载、玩家占位和实体碰撞。
+
+## 接入前历史记录（使用 cb4eec4 的夹具）
+
+Refs #244，依赖 #206、#207、#243。以 main 1da136a 的 1.1.0 原包和固定服磁盘 JAR 离线复验。JAR SHA256 为 469317dfa2f7bfdf33f2fd653e301d8ace04fbf3922b4f3f59561b7b584e365d。下列 CORE、STAGE 取值沿用 1.1.0 的复验入口，JAR 和 SHA 指本次基线。
+
+~~~text
+python tests/roles.py CORE JAR SHA --candidate releases/1.1.0/candidate-01/shadowmanor.zip --pursuit --party-baseline
+python tests/six.py CORE JAR STAGE SHA
+~~~
+
+- 测试草案 tests/party.json 仅供验证。实际 Packs 分别拒绝 roleSteps 和 shop，冷载保留其他十包，热载保留全部十一包。未生成可部署的 1.2.0 ZIP。
+- 旧核用两个独立临时包分别固定身份数量。4–11 人各一名，12–24 人各两名。共 1344 局，三种身份和八种价格共 32256 次购买调用实际 RoleRound.spend。余额不足、发物失败、满三件拒收、消耗后再买、死亡后拒买、九金先消费再收集到十金换弓通过。档位选择和三件背包由夹具提供。原双模式 2432 局、35 组非法输入及回退通过。
+- 六图按金块向水平四方找距离两格的干燥位置，要求中间格及目标格同层、完整支撑、上方两格为空，与出生点和其他候选保持距离。枕浪居 14、鸥海港 20、浪花屿 31、居民区 62、商业街 63、冰临坞归镇 65。仅为离线几何可行性，未放置实体。原六图 4303 次金点抽签和 152 组房间回归通过。
+- 后续须用新核心验证单包分档、概率与实际身份一致、村民和交易菜单、八种道具效果、物品栏金锭及私信、重连、清场和双端实机。未部署。
+
+# 密室杀手 1.1.0 candidate-01（历史命令使用 9d7ab70）
 
 Refs #203 #205 #207 #209 #232 #234。主线先集成支持大型副本和独立抽签的核心，再装六图及游戏包，保留旧池。格式 L1，协议不变。回退时恢复 1.0.1 和兼容核心，不覆盖管理编辑。仅在私有环境提供地图清单。
 

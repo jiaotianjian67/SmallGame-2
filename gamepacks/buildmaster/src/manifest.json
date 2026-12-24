@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "level": "L1",
+  "id": "buildmaster",
+  "version": "1.0.0",
+  "alias": "buildmaster",
+  "name": "建筑大师",
+  "mode": "单人匿名建筑赛",
+  "description": "五选一决定主题，四分钟自由建造。每件作品匿名评审十秒，不能自评。推荐 4～16 人。",
+  "icon": "minecraft:bricks",
+  "min": 4,
+  "max": 32,
+  "countdown": 5,
+  "grace": 30,
+  "requires": [
+    "core:1",
+    "room:large",
+    "arena:plots",
+    "items:creative",
+    "actors:floor",
+    "rules:topics",
+    "rules:jury",
+    "rules:podium",
+    "views:plot_screen",
+    "storage:exhibits"
+  ],
+  "optional": [],
+  "depends": []
+}

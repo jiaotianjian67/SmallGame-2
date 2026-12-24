@@ -24,6 +24,8 @@ def vote(eligible, previous, locked, rng, voters, ballots):
 
 def assign(mode, n, rng, weights):
     low, high, count = SPEC[mode]
+    if mode == 'party' and n >= 12:
+        count = 2
     if not low <= n <= high:
         raise ValueError('人数不符')
     roles = ['civil'] * n
@@ -70,8 +72,9 @@ class Round:
         self.roles = list(roles)
         self.live = set(range(len(roles)))
         self.money = [0] * len(roles)
-        self.single, self.bows, self.quit = set(), set(), set()
-        self.offline, self.ready = {}, {}
+        self.arrows = [SPEC['bow']['initialArrows'] if r == 'detective' else 0 for r in roles]
+        self.bows, self.quit = set(), set()
+        self.offline = {}
         self.result = None
 
     def active(self, i):
@@ -81,41 +84,44 @@ class Round:
         if not self.active(i) or amount < 0:
             return
         self.money[i] += amount
-        if self.roles[i] == 'civil' and i not in self.single and self.money[i] >= G['cost']:
-            self.single.add(i)
-            self.money[i] -= G['cost']
+        if self.roles[i] != 'killer':
+            extra, self.money[i] = divmod(self.money[i], G['cost'])
+            self.arrows[i] += extra
 
-    def shoot(self, i, tick):
-        if not self.active(i) or tick < self.ready.get(i, 0):
+    def shoot(self, i):
+        if not self.active(i) or not self.arrows[i]:
             return False
-        if self.roles[i] == 'detective':
-            self.ready[i] = tick + SPEC['bow']['cooldown']
-        elif i in self.single:
-            self.single.remove(i)
-            self.credit(i, 0)
-        else:
-            return False
+        self.arrows[i] -= 1
         return True
+
+    def compass(self, i, origin, drops):
+        # drops contains only visible entities in this room, keyed by the fallen detective.
+        if not self.active(i) or self.roles[i] != 'civil':
+            return None
+        return min(self.bows.intersection(drops), default=None,
+                   key=lambda token: (dist(origin, drops[token]), token))
 
     def inherit(self, i, token):
         if not self.active(i) or self.roles[i] != 'civil' or token not in self.bows:
             return False
         self.bows.remove(token)
         self.roles[i] = 'detective'
-        if i in self.single:
-            self.single.remove(i)
-            self.credit(i, G['cost'])
+        self.arrows[i] += self.arrows[token]
+        self.arrows[token] = 0
         return True
 
-    def disconnect(self, i, tick):
-        if self.active(i):
-            self.offline[i] = tick + T['disconnect']
+    def disconnect(self, i, tick, position, skin):
+        if self.active(i) and 0 <= tick < T['play']:
+            self.offline[i] = (tick, position, skin)
 
     def reconnect(self, i, tick):
-        if i in self.live and tick < self.offline.get(i, 0) and self.result is None:
+        if i not in self.live or i not in self.offline or self.result is not None:
+            return None
+        since, position, _ = self.offline[i]
+        if since <= tick < T['play']:
             del self.offline[i]
-            return True
-        return False
+            return position
+        return None
 
     def resolve(self, tick, hits=(), traps=(), quits=()):
         # Inputs are prevalidated collisions and seat IDs at a single tick.
@@ -125,7 +131,6 @@ class Round:
             raise ValueError('超出正式比赛')
         self.quit.update(self.live.intersection(quits))
         dead = self.live.intersection(traps) | self.quit
-        dead.update(i for i, due in self.offline.items() if tick >= due)
         for a, b in hits:
             if a == b or not self.active(a) or b not in self.live:
                 continue
@@ -136,7 +141,6 @@ class Round:
                 dead.add(a)
         for i in dead & self.live:
             self.offline.pop(i, None)
-            self.single.discard(i)
             if self.roles[i] == 'detective':
                 self.bows.add(i)
         self.live -= dead
@@ -147,6 +151,8 @@ class Round:
             self.result = 'killer'
         elif not killers or tick == T['play']:
             self.result = 'civil'
+        if self.result is not None:
+            self.offline.clear()
         return self.result
 
     def rewarded(self, i):

@@ -20,6 +20,7 @@ libs = (core/'.local/server.cp').read_text(encoding='utf-8-sig').strip().split(o
 gson = next(p for p in libs if Path(p).name.startswith('gson-') and Path(p).exists())
 src = {p.stem: json.loads(p.read_text(encoding='utf8')) for p in sorted((base/'src').glob('*.json'))}
 cases = [
+    ('rules.retainFigure','true'), ('rules.retainFigure',1), ('rules.retainFigure',None),
     ('rules.groundDrops.steps.0.min',2), ('rules.groundDrops.steps.2.min',5),
     ('rules.groundDrops.steps.3.min',8), ('rules.groundDrops.steps.3.initial',37),
     ('rules.groundDrops.steps.0.batch',9), ('rules.groundDrops.steps',[]),
@@ -30,12 +31,22 @@ cases = [
     ('rules.roundTicks.result',601),
     ('rules.pursuit.swordDelay',201), ('rules.pursuit.compassTicks',8201),
     ('rules.pursuit.bladeCost',0), ('rules.pursuit.bladeCost',100),
+    ('rules.pursuit.bladeUnlock',False), ('rules.pursuit.bladeUnlock','true'),
+    ('rules.pursuit.bladeUnlock',1), ('rules.pursuit.bladeCost',9), ('rules.pursuit.swordDelay',199),
     ('rules.field.interval',99), ('rules.field.interval',2401), ('rules.field.chance',0),
     ('rules.field.interval',0), ('rules.field.chance',101), ('rules.field.swordSpeed','true'),
     ('rules.environment.waterDeath','死'*49), ('rules.environment.blockUse','false'),
     ('rules.environment',{'blockUse':True}),
+    ('rules.modes.2.roles.steps',[]), ('rules.modes.2.roles.steps.0.from',4),
+    ('rules.modes.2.roles.steps.0.from',7), ('rules.modes.2.roles.steps.0.from',25),
+    ('rules.modes.2.roles.steps.0.attackers',0), ('rules.modes.2.roles.steps.0.investigators',5),
+    ('rules.modes.2.roles.steps',src['rules']['modes'][2]['roles']['steps']*2),
+    ('rules.modes.2.shop.min',0), ('rules.modes.2.shop.max',5), ('rules.modes.2.shop.max',11),
+    ('rules.modes.2.shop.prices.speed',0), ('rules.modes.2.shop.prices.box',100),
+    ('rules.modes.2.shop.prices',{'speed':2,'flash':4}),
+    ('rules.modes.2.shop.prices',{'speed':2,'flash':4,'radar':6,'command':1}),
 ]
-for name in ['rules:private_roles','items:ground_drops','arena:map_pool','rules:role_environment','rules:role_pursuit','rules:role_field']:
+for name in ['rules:private_roles','items:ground_drops','arena:map_pool','rules:role_environment','rules:role_pursuit','rules:blade_unlock','rules:role_field']:
     cases.append(('manifest.requires',[s for s in src['manifest']['requires'] if s != name]))
 
 
@@ -64,7 +75,7 @@ with tempfile.TemporaryDirectory(dir=base) as tmp:
     else:
         save(root/'valid.zip', src)
     bad = []
-    for i,(path,value) in enumerate(cases):
+    for i,(path,value) in enumerate([] if '--legacy' in sys.argv else cases):
         data = copy.deepcopy(src)
         obj = data
         *keys,last = path.split('.')
@@ -74,6 +85,14 @@ with tempfile.TemporaryDirectory(dir=base) as tmp:
         bad.append(f'bad{i}.zip')
         save(root/bad[-1], data)
     cp = os.pathsep.join([tmp,str(jar),gson])
+    old = base/'releases/1.1.0/candidate-01/shadowmanor.zip'
+    assert hashlib.sha256(old.read_bytes()).hexdigest() == 'ed5092c58c0d580d0194e013b2bc7dda773da3ce430ba62771b8a55ed3f51ce1'
+    shutil.copyfile(old,root/'previous.zip')
+    if '--legacy' in sys.argv:
+        # Exercise actual same-name hot rejection, not just an unknown option.
+        (root/'valid.zip').rename(root/'party.zip')
+        shutil.copyfile(old,root/'valid.zip')
+        bad = ['party.zip']
     files = [base/'tests/RoleLoaderCheck.java']
     if '--preview' in sys.argv:
         print('LOCAL SOURCE PREVIEW ONLY', flush=True)
@@ -85,6 +104,11 @@ with tempfile.TemporaryDirectory(dir=base) as tmp:
     if '--pursuit' in sys.argv:
         subprocess.run([jdk/'javac.exe','-encoding','UTF-8','-cp',cp,'-d','.',base/'tests/ManorRoundCheck.java'],cwd=root,check=True)
         subprocess.run([jdk/'java.exe','-ea','-cp',cp,'io.github.jiaotianjian67.smallgame.ManorRoundCheck',root],cwd=root,check=True)
+    if '--party' in sys.argv:
+        subprocess.run([jdk/'javac.exe','-encoding','UTF-8','-cp',cp,'-d','.',
+                        base/'tests/PartyCheck.java'],cwd=root,check=True)
+        subprocess.run([jdk/'java.exe','-ea','-cp',cp,'io.github.jiaotianjian67.smallgame.PartyCheck',
+                        root],cwd=root,check=True)
     if '--round' in sys.argv:
         sha = sys.argv[sys.argv.index('--round') + 1]
         if len(sha) != 40 or not all(c in '0123456789abcdef' for c in sha):
