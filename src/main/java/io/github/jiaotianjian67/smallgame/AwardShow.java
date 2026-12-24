@@ -72,7 +72,7 @@ final class AwardShow {
                 p.sendSystemMessage(net.minecraft.network.chat.Component.literal("§6"+honor));
                 var fire=center.add(layout.sparks());
                 p.level().sendParticles(p,ParticleTypes.FIREWORK,false,false,fire.x,fire.y,fire.z,22,1,.45,.25,.1);
-            }else Platform.tell(p,"即将返回准备厅 · 人数足够自动开局 · 第 9 格退出");
+            }else Platform.tell(p,"即将返回准备厅 · 续局请重新准备 · 预留 15 秒调整 · 第 9 格退出");
         }
     }
 }

@@ -15,6 +15,8 @@ public final class Game {
     private final Set<Pos> missing = new HashSet<>();
     private final Random random;
     private Board board;
+    int graceTicks;
+    private int timeBonus;
     private final Cover cover;
     private final int reference;
     Cover cover(){return cover;}
@@ -164,6 +166,11 @@ public final class Game {
         boolean compact=template==null&&rules.has("search")&&SearchMatch.small(rules.getAsJsonObject("search"),players.size());
         var baseArena=data.getAsJsonObject("arena");
         var arena=compact?SearchMatch.smaller(baseArena,rules.getAsJsonObject("search")):baseArena;
+        if(arena.has("startDelay"))graceTicks=arena.get("startDelay").getAsInt();
+        if(arena.has("sizeSteps"))for(var raw:arena.getAsJsonArray("sizeSteps")){
+            var step=raw.getAsJsonObject();
+            if(step.get("from").getAsInt()<=players.size())timeBonus=step.has("timeBonusTicks")?step.get("timeBonusTicks").getAsInt():0;
+        }
         reference=arena.has("sizeSteps")?arena.get("size").getAsInt():0;
         // Outside the pack's initial range keep terrain inside its validated budgets.
         int terrainPlayers=Math.clamp(players.size(),pack.min(),pack.max());
@@ -381,7 +388,7 @@ public final class Game {
 
     private void change(Pos pos,boolean erase,Effects effects) {
         writes+=board.underlay().isEmpty()?1:2;
-        check(effects!=null && writes<=1024,"批量变更超过每 tick 1024 个方块或时机无效");
+        check(effects!=null && writes<=(board.masked()?1369:1024),"批量变更超过本场地每刻预算或时机无效");
         if(erase) missing.add(pos); else missing.remove(pos);
         effects.block(pos,erase ? "minecraft:air" : board.cells().get(pos));
     }
@@ -443,7 +450,7 @@ public final class Game {
             if(materials!=null)cells=materials.decorate(round,next,cells);
             if(effects!=null) {
                 writes+=cells.size();
-                check(writes<=1024,"换图超出写入预算");
+                check(writes<=(board.masked()?1369:1024),"换图超出写入预算");
                 effects.replace(cells);
             }
             if(!distanceOrder.isEmpty()){
@@ -479,6 +486,7 @@ public final class Game {
                 case "timer" -> {
                     JsonPrimitive after=a.getAsJsonPrimitive("after");
                     int ticks=after.isString()?variables.get(after.getAsString()):after.getAsInt();
+                    if(after.isString()&&a.get("show").getAsBoolean())ticks+=timeBonus;
                     check(ticks>0 && ticks<=72000,"定时器时长越界");
                     due=now+ticks;
                     deadline=a.get("show").getAsBoolean()?due:0;

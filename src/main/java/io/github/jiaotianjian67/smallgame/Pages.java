@@ -83,6 +83,7 @@ final class Pages {
     static View readySidebar(Room r,long now){
         var fields=new ArrayList<>(hallSidebar(r.pack,now).fields());
         fields.set(0,f("sg_ready","位置",r.slot+" 号房准备区"));
+        if(r.bufferUntil>now)fields.add(f("buffer","续局等候",(r.bufferUntil-now+19)/20+" 秒 · 请重新准备"));
         fields.set(2,f("win","获胜条件",victory(r)));
         return new View("","hud",r.pack.name(),List.copyOf(fields),List.of(),now,0,0);
     }
@@ -458,7 +459,7 @@ final class Pages {
                     title="本局结束 · "+s.report.result().label;
                     fields.add(f("rank","排名",s.report.place()));
                     fields.add(f("score","成绩",s.report.personal()));
-                    fields.add(f("next","回准备区",Math.max(0,(r.returnAt-platform.now+19)/20)+" 秒 · 人数足够自动开局"));
+                    fields.add(f("next","回准备区",Math.max(0,(r.returnAt-platform.now+19)/20)+" 秒 · 续局需重新准备"));
                     fields.add(f("bar","快捷栏",r.game.roles!=null?"1 面板 · 5 换人 · 7 自由 · 9 退出":"1 面板 · 5 视角 · 9 退出"));
                     break;
                 }

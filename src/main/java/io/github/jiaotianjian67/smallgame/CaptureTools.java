@@ -35,8 +35,8 @@ final class CaptureTools {
     private final BitSet requested=new BitSet();
     boolean active(int seat,Item item,int tick){return tick<until[seat][item.ordinal()];}
     boolean highlight(int seat,int tick,boolean rare,double distanceSquared){
-        return rare && seat>=0 && seat<held.length && active(seat,Item.BELL,tick)
-                && distanceSquared>=0 && distanceSquared<=64;
+        return seat>=0 && seat<held.length && active(seat,Item.BELL,tick)
+                && distanceSquared>=0 && distanceSquared<=144;
     }
     void use(int seat){if(seat>=0 && seat<held.length && held[seat]!=null)requested.set(seat);}
     List<Request> inputs(int tick,Set<Integer> online,CaptureRound round,List<Request> pending){

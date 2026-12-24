@@ -31,7 +31,7 @@ public final class PlotField {
         boolean restored;
         Board(int seat,int stride){
             plot=new Plot(seat,new Pos(seat%8*stride,0,seat/8*stride),new Pos(0,1,0),
-                new Pos(0,8,17),new Pos(15,1,0),new Pos(0,10,-17));
+                new Pos(0,stride==128?18:8,stride==128?36:17),new Pos(stride==128?34:15,1,0),new Pos(0,10,stride==128?-36:-17));
         }
     }
     private final Host host;
@@ -39,7 +39,8 @@ public final class PlotField {
     private final Map<UUID,Board> boards=new LinkedHashMap<>();
     private final Set<UUID> creative=new HashSet<>();
     private boolean frozen;
-    private static final int CELLS=27*27,BATCH=32,MIN_REMAINING=1+(CELLS+BATCH-1)/BATCH;
+    final int side,offset,height;
+    private final int CELLS,BATCH,MIN_REMAINING;
     private int changes,remaining;
     void timeLeft(int ticks){remaining=ticks;}
     boolean pendingFloor(){return boards.values().stream().anyMatch(b->b.pending!=null);}
@@ -72,6 +73,9 @@ public final class PlotField {
     }
     PlotField(int stride,String template,List<UUID> seats,Host host){
         this.template=template;this.host=host;
+        boolean wide=stride==128&&!template.equals("generated");
+        side=wide?64:27;offset=side/2;height=wide?102:32;
+        CELLS=side*side;BATCH=wide?192:32;MIN_REMAINING=1+(CELLS+BATCH-1)/BATCH;
         for(var p:seats)boards.put(p,new Board(boards.size(),stride));
     }
     public Plot plot(UUID owner){return boards.get(owner).plot;}
@@ -117,7 +121,7 @@ public final class PlotField {
         return b.edits.containsKey(pos)&&apply(b,pos,state);
     }
     public boolean edit(UUID actor,int seat,Pos p,String state){
-        if(frozen||!creative.contains(actor)||p.x()<-13||p.x()>13||p.z()<-13||p.z()>13||p.y()<0||p.y()>32)return false;
+        if(frozen||!creative.contains(actor)||p.x()<-offset||p.x()>=side-offset||p.z()<-offset||p.z()>=side-offset||p.y()<0||p.y()>height)return false;
         var b=boards.get(actor);
         if(b.plot.seat()!=seat||changes>=128||!AIR.equals(state)&&(!legal(state,false)||p.y()==0&&!AIR.equals(b.edits.get(p))))return false;
         changes++;
@@ -138,11 +142,19 @@ public final class PlotField {
         changes=0;
         for(var b:boards.values()){
             for(int i=0;i<BATCH&&b.pending!=null;i++){
-                var p=new Pos(b.cursor%27-13,0,b.cursor/27-13);
+                var p=new Pos(b.cursor%side-offset,0,b.cursor/side-offset);
                 if(!b.pending.equals(b.edits.getOrDefault(p,BASE))&&!apply(b,p,b.pending))continue;
                 if(++b.cursor==CELLS){b.current=b.pending;b.pending=null;}
             }
         }
+    }
+    void observed(UUID owner,Pos pos,String state){
+        var b=boards.get(owner);
+        if(b==null||frozen)return;
+        String initial=pos.y()==0?BASE:AIR;
+        String before=b.edits.getOrDefault(pos,initial);
+        if(initial.equals(state))b.edits.remove(pos);else b.edits.put(pos,state);
+        if(pos.y()>0)b.blocks+=(AIR.equals(before)?1:0)-(AIR.equals(state)?1:0);
     }
     void freeze(){
         frozen=true;
@@ -179,7 +191,7 @@ public final class PlotField {
     public Map<Pos,String> snapshot(UUID p){
         check(frozen,"尚未冻结");
         var map=new HashMap<>(boards.get(p).edits);
-        for(int x=-13;x<=13;x++)for(int z=-13;z<=13;z++)map.putIfAbsent(new Pos(x,0,z),BASE);
+        for(int x=-offset;x<side-offset;x++)for(int z=-offset;z<side-offset;z++)map.putIfAbsent(new Pos(x,0,z),BASE);
         map.values().removeIf(AIR::equals);
         return Map.copyOf(map);
     }

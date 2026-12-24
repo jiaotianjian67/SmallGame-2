@@ -487,7 +487,7 @@ public final class Arenas {
                 if (!support.isAir() || world.hasNeighborSignal(b.below()))
                     throw new IllegalStateException("底层非空或存在红石信号 " + b.below());
                 supports.put(p,support);
-                if(cover!=null && cover.segmented()){
+                if(cover!=null && cover.hasBase()){
                     BlockPos base=b.below(2);
                     within(base);check(world,base);
                     var original=before(base);
@@ -945,7 +945,7 @@ public final class Arenas {
             }
         }
         @Override public void replace(Map<Pos,String> cells) {
-            if (!live || expected==null || !cells.keySet().equals(originals.keySet()) || cells.size()>1024)
+            if (!live || expected==null || !cells.keySet().equals(originals.keySet()) || cells.size()>(board.masked()?1369:1024))
                 throw new IllegalStateException("换图范围不符");
             // Compare with our last write, not merely membership in that palette.
             var changes=new LinkedHashMap<Pos,BlockState>();
@@ -1032,7 +1032,7 @@ public final class Arenas {
             BlockPos b=at(p);
             if(cover==null)return safe(world,b);
             return cover.upper(cover.layers(p))>0 && world.getBlockState(b)==column(p,cover.layers(p),0)
-                    && world.getBlockState(b.below())==support && (!cover.segmented() || world.getBlockState(b.below(2))==support)
+                    && world.getBlockState(b.below())==support && (!cover.hasBase() || world.getBlockState(b.below(2))==support)
                     && world.getBlockState(b.above()).isAir()
                     && world.getBlockState(b.above(2)).isAir() && world.getWorldBorder().isWithinBounds(b);
         }
@@ -1067,6 +1067,7 @@ public final class Arenas {
 
     // A primed support or a falling surface must never become an explosive or a dropped item.
     boolean allowEntity(net.minecraft.world.entity.Entity entity, ServerLevel world) {
+        if(!ContestHost.allowEntity(world,entity))return false;
         boolean primed = entity instanceof net.minecraft.world.entity.item.PrimedTnt;
         if (!primed && !(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return true;
         for (FieldState field : games.values()) {
@@ -1110,7 +1111,7 @@ public final class Arenas {
         if(!f.world.getEntitiesOfClass(ServerPlayer.class,new net.minecraft.world.phys.AABB(b).expandTowards(0,-2,0)).isEmpty())return false;
         if(!f.world.getBlockState(b.above()).isAir()||!f.world.getBlockState(b.above(2)).isAir())
             throw new IllegalStateException("补雪位置遭修改");
-        f.replaceColumn(cell,0,24);
+        f.replaceColumn(cell,0,f.cover.restoredLayers());
         return true;
     }
     void collapse(io.github.jiaotianjian67.smallgame.Room r,Pos cell){

@@ -146,7 +146,7 @@ final class ArenaGeometry {
         }
         if(board.masked()){
             int s=board.size(),r=s/2;
-            if(s<19||s>25||s%2==0||board.layers()!=1||!board.underlay().isEmpty()||!board.starts().isEmpty())
+            if(board.outerMargin()!=0||board.innerMargin()!=0||s<19||s>37||s%2==0||board.layers()!=1||!board.underlay().isEmpty()||!board.starts().isEmpty())
                 throw new IllegalArgumentException("非法图案轮廓");
             int count=0;
             for(int z=-r;z<=r;z++)for(int x=-r;x<=r;x++)if(FloorMask.inside(board.footprint(),r,x,z)){

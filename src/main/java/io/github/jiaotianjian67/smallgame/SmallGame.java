@@ -129,6 +129,7 @@ public final class SmallGame implements ModInitializer {
         Room r=live.seats.get(subject.getUUID());
         if(r!=null&&r.observing(subject.getUUID()))
             return r!=live.seats.get(viewer.getUUID())||!r.observing(viewer.getUUID());
+        if(r!=null&&r.contest!=null&&r.contest.reviewVisible()&&r==live.seats.get(viewer.getUUID())&&r.members.containsKey(subject.getUUID()))return false;
         if(r!=null&&(r.contest!=null||r.returnAt!=0||r.guests.contains(subject.getUUID())))return true;
         if(r==null||r.game==null||r.game.search==null||r.game.done())return false;
         var m=r.game.search;
@@ -143,6 +144,7 @@ public final class SmallGame implements ModInitializer {
     public static void inspect(ServerPlayer p){
         if(contest(p)!=null){contest(p).swing(p);return;}
         Room r=live==null?null:live.seats.get(p.getUUID());
+        if(r!=null&&r.spectators.get(p.getUUID()) instanceof SpectatorView view&&live.now>view.suppressAimThrough)view.aim(p,r);
         if(r!=null&&r.search!=null)r.search.input(p,true);
         if(assisting(r)&&MatchItems.present(r,p.getUUID()))r.contact.swing(p.getUUID(),live.now+1);
     }
@@ -151,6 +153,7 @@ public final class SmallGame implements ModInitializer {
     }
     public static void suppressSwing(ServerPlayer p){
         Room r=live==null?null:live.seats.get(p.getUUID());
+        if(r!=null&&r.spectators.get(p.getUUID()) instanceof SpectatorView view)view.suppressAimThrough=live.now+1;
         if(assisting(r))r.contact.block(p.getUUID(),live.now+1);
     }
     public static boolean previewing(ServerPlayer viewer){
@@ -312,7 +315,7 @@ public final class SmallGame implements ModInitializer {
     public static boolean vanillaAttack(ServerPlayer p,int targetEntityId){
         if(live==null||p.isSpectator()||p.containerMenu!=p.inventoryMenu)return false;
         var r=live.seats.get(p.getUUID());
-        if(r==null||p.level()!=r.matchLevel||!r.pvp()
+        if(r==null||r.safeUntil!=0||p.level()!=r.matchLevel||!r.pvp()
                 ||!(p.level().getEntity(targetEntityId) instanceof ServerPlayer victim)
                 ||victim.isSpectator()||live.seats.get(victim.getUUID())!=r
                 ||!r.canFight(p.getUUID(),victim.getUUID()))return false;
@@ -358,12 +361,17 @@ public final class SmallGame implements ModInitializer {
         return r!=null&&r.roleRuntime!=null&&r.roleRuntime.facility(p,pos);
     }
     public static void attack(ServerPlayer p,int targetEntityId){
-        if(live!=null)live.attack(p,targetEntityId);
+        if(live==null)return;
+        var room=live.seats.get(p.getUUID());
+        if(room!=null&&room.spectators.containsKey(p.getUUID())){room.spectators.get(p.getUUID()).aim(p,room);return;}
+        live.attack(p,targetEntityId);
     }
     public static void dig(ServerPlayer p,BlockPos pos,int sequence,boolean start){
         if(contest(p)!=null){if(start)contest(p).edit(p,pos,null);return;}
         if(live!=null)live.dig(p,pos,sequence,start);
     }
+    public static boolean denyPlot(ServerLevel level,BlockPos pos){return ContestHost.denied(level,pos);}
+    public static void plotChange(ServerLevel level,BlockPos pos,net.minecraft.world.level.block.state.BlockState state){ContestHost.changed(level,pos,state);}
     public static boolean frozenPlot(ServerLevel level,BlockPos pos){
         return live!=null&&live.arenas.frozenPlot(level,pos.getX(),pos.getZ());
     }
@@ -725,6 +733,7 @@ final class Platform {
         }
     }
     void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
+        var warmup=seats.get(p.getUUID());if(warmup!=null&&warmup.safeUntil!=0)return;
         if(SmallGame.contest(p)!=null){
             if(hand==net.minecraft.world.InteractionHand.MAIN_HAND)SmallGame.contest(p).shortcut(p);
             return;
@@ -1070,6 +1079,7 @@ final class Platform {
             case "start"->{r.force(id,now);announce(r,"房主已启动准备倒计时");}
             default->throw new IllegalArgumentException("使用 /sg help 查看房间管理指令");
         }
+        if(!Set.of("start","invite","kick","transfer").contains(a[1]))r.resetBuffer(now);
         update(r);
         r.automatic=false;
         tell(p,a[1].equals("private")?"本房口令 "+r.code(id)+" · 仅用于本房，请勿使用账号密码":"房间设置已更新");
@@ -1601,27 +1611,27 @@ final class Platform {
                 if(r==null||a.length!=2||!a[1].matches("[0-9]{1,3} +[0-9]{1,3}"))
                     throw new IllegalArgumentException("入房后使用 /sg limits 最低人数 上限");
                 var bounds=a[1].split(" +");
-                r.limits(id,Integer.parseInt(bounds[0]),Integer.parseInt(bounds[1]),now);r.automatic=false;
+                r.limits(id,Integer.parseInt(bounds[0]),Integer.parseInt(bounds[1]),now);r.resetBuffer(now);r.automatic=false;
                 open(p,"room");update(r);
             }
             case "pvp"->{
                 if(r==null||a.length!=2||!Set.of("on","off").contains(a[1]))
                     throw new IllegalArgumentException("入房后使用 /sg pvp on 或 /sg pvp off");
                 boolean before=r.pvp();
-                r.pvp(id,a[1].equals("on"));r.automatic=false;
+                r.pvp(id,a[1].equals("on"));r.resetBuffer(now);r.automatic=false;
                 if(before!=r.pvp())announce(r,"本局 PvP 已"+r.pvpLabel());
                 open(p,"room");update(r);
             }
             case "species"->{
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定目标");
-                r.selectProfile(id,a[1],now);r.automatic=false;
+                r.selectProfile(id,a[1],now);r.resetBuffer(now);r.automatic=false;
                 announce(r,"目标已切换为 "+r.profile().label());
                 open(p,"room");update(r);
             }
             case "mode"->{
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定模式");
                 var previous=r.selectedMode();
-                r.selectMode(id,a[1]);r.automatic=false;
+                r.selectMode(id,a[1]);r.resetBuffer(now);r.automatic=false;
                 r.evaluate(now);
                 if(previous!=r.selectedMode())announce(r,"模式已切换为 "+r.modeLabel());
                 open(p,"room");update(r);
@@ -2217,6 +2227,7 @@ final class Platform {
             return;
         }
         if(r.game==null){
+            if(r.bufferUntil!=0&&now>=r.bufferUntil){r.bufferUntil=0;r.evaluate(now);update(r);}
             if(now%20==0||r.countdown!=0&&now>=r.countdown){
                 for(var id:List.copyOf(r.members.keySet())){
                     var online=player(id);
@@ -2298,7 +2309,8 @@ final class Platform {
                 arenas.retireWaiting(r.pack.id(),r.slot);
                 r.opening=null;
                 r.countdown=0;
-                r.game.rebase(now);r.start=now;r.building=false;
+                r.safeUntil=r.game.graceTicks==0?0:now+r.game.graceTicks;
+                r.game.rebase(now+r.game.graceTicks);r.start=now;r.building=false;
                 if(r.game.roles!=null){
                     r.roleRuntime=new RoleRuntime(r);
                     if(!r.practice)roleHistory.start(r.pack.id(),r.match,r.members.keySet(),r.game.roles);
@@ -2322,8 +2334,7 @@ final class Platform {
                     r.search.tick();
                 }
                 if(r.game.landing!=null)resetLanding(r);
-                r.grantItems(now);
-                r.holders.sync(r,now);
+                if(r.safeUntil==0){r.grantItems(now);r.holders.sync(r,now);}
                 if(r.profile()!=null)SmallGame.LOG.info("Target profile {} {}",r.key,r.profile().id());
                 SmallGame.LOG.info("Started {} {} revision {} layers {} tick={}",r.key,r.match,r.pack.hash(),r.game.board().layers(),now);
                 Map<Integer,StringJoiner> names=new HashMap<>();
@@ -2333,8 +2344,9 @@ final class Platform {
                         String team=r.teams.name(p.getUUID());
                         tell(p,team+" · "+names.get(r.teams.index(p.getUUID())));
                     }
-                    Feel.personal(p,Feel.Event.START);
-                    if(r.game.roles==null)RoleRuntime.title(p,"§aGO! §f"+Pages.headline(r),Pages.victory(r));
+                    if(r.safeUntil==0)Feel.personal(p,Feel.Event.START);
+                    if(r.safeUntil!=0)RoleRuntime.title(p,"§e5","自由移动 · 地板暂不掉落");
+                    else if(r.game.roles==null)RoleRuntime.title(p,"§aGO! §f"+Pages.headline(r),Pages.victory(r));
                     tell(p,"§e玩法目标 §f"+r.pack.name()+" · "+r.modeLabel()+" · "+Pages.objective(r));
                     tell(p,"§a获胜条件 §f"+Pages.victory(r));
                     if(r.practice)tell(p,"练习局 · 不记录战绩与大厅积分");
@@ -2344,6 +2356,22 @@ final class Platform {
             return;
         }
         if(r.building)return;
+        if(r.safeUntil!=0){
+            long left=r.safeUntil-now;
+            if(left>0){
+                if(left%20==0)for(var id:r.members.keySet()){
+                    var p=player(id);
+                    if(p!=null)RoleRuntime.title(p,(left<=40?"§c":"§e")+left/20,"自由移动 · 地板暂不掉落");
+                }
+                return;
+            }
+            r.safeUntil=0;r.start=now;r.grantItems(now);r.holders.sync(r,now);
+            for(var id:r.members.keySet()){
+                var p=player(id);
+                if(p!=null){Feel.personal(p,Feel.Event.START);RoleRuntime.title(p,"§aGO!","脚下方块开始掉落");}
+            }
+            update(r);
+        }
         if(r.finaleThreshold<0){
             int threshold=switch(IntroShot.Cut.of(r.pack)){case RUN->2;case RISE->3;default->0;};
             r.finaleThreshold=r.members.size()>threshold?threshold:0;
@@ -2652,7 +2680,7 @@ final class Platform {
             }catch(Exception e){blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,e);}
         }
         if(next!=null){
-            next.evaluate(now);
+            next.resetBuffer(now);
             for(UUID id:next.members.keySet())open(player(id),"hud");
         }
         if(r.game!=null){

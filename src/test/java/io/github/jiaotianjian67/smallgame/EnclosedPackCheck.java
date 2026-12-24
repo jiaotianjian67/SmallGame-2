@@ -275,8 +275,8 @@ public final class EnclosedPackCheck {
             assert tools.active(0,item,10+item.ordinal());
         }
         assert tools.highlight(0,14,true,64) && tools.highlight(0,113,true,0);
-        assert !tools.highlight(0,114,true,1) && !tools.highlight(0,14,true,64.01);
-        assert !tools.highlight(1,14,true,1) && !tools.highlight(0,14,false,1);
+        assert !tools.highlight(0,114,true,1) && !tools.highlight(0,14,true,144.01);
+        assert !tools.highlight(1,14,true,1) && tools.highlight(0,14,false,144);
         var lucky=new TargetMatch.Template("test",1,200,1,2,false,100,false,false,100,"lucky","normal");
         var noDrop=new Random(1){@Override public boolean nextBoolean(){return false;}};
         tools.reward(party,20,new CaptureRound.Contribution(0,same,1,true),lucky,online,new int[4],noDrop);

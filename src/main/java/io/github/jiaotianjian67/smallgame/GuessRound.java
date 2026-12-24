@@ -179,18 +179,19 @@ public final class GuessRound {
         }
         return List.copyOf(result);
     }
+    void waitForPlot(){if(phase==Phase.PICK)end++;}
     public Board board(){
         long remaining=Math.max(0,end-(frozen>=0?frozen:now));
         var hints=new ArrayList<String>();
         if(phase==Phase.BUILD){
             var thresholds=mode.remaining();int n=topic.title().codePointCount(0,topic.title().length());
-            if(remaining<=20L*thresholds.get(0))hints.add(topic.category());
-            if(remaining<=20L*thresholds.get(1))hints.add(n+" 字");
-            if(remaining<=20L*thresholds.get(2))hints.add(topic.direction());
-            if(remaining<=20L*thresholds.get(3)&&n>2){
-                int mid=n/2;
+            if(remaining<=20L*thresholds.get(0))hints.add(n+" 字");
+            if(remaining<=20L*thresholds.get(1))hints.add(topic.category());
+            if(remaining<=20L*thresholds.get(2)&&n>1){
+                int mid=Math.floorMod(topic.key().hashCode()+round,n);
                 hints.add("□".repeat(mid)+Character.toString(topic.title().codePointAt(topic.title().offsetByCodePoints(0,mid)))+"□".repeat(n-mid-1));
             }
+            if(remaining<=20L*thresholds.get(3))hints.add(topic.direction());
             if(remaining<=20L*thresholds.get(4))hints.add(topic.clue());
         }
         return new Board(phase,round,builder,remaining,frozen>=0,hits.size(),eligible.size(),List.copyOf(hints),

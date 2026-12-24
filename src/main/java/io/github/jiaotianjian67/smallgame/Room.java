@@ -92,7 +92,7 @@ final class Room {
     final String key;
     final Map<UUID,String> members=new LinkedHashMap<>();
     private boolean continuation;
-    boolean autoReady(){return continuation||automatic;}
+    boolean autoReady(){return automatic&&!continuation;}
     boolean automatic;
     long waitingSince;
     static Room publicRoom(Pack pack,int slot,String mode,long now){
@@ -110,7 +110,7 @@ final class Room {
     boolean accepts(Room desired,int count,boolean openMatch){
         return contest==null&&!restricted()&&!practice&&!finished&&!building&&game==null&&countdown==0
             &&offline.isEmpty()&&members.size()+count<=maximum()&&pack.hash().equals(desired.pack.hash())
-            &&(openMatch||automatic&&members.size()==ready.size()&&Objects.equals(selected,desired.selected));
+            &&(openMatch||(continuation||automatic&&members.size()==ready.size())&&Objects.equals(selected,desired.selected));
     }
     final Set<UUID> ready=new HashSet<>();
     final Map<UUID,Long> offline=new HashMap<>();
@@ -253,7 +253,7 @@ final class Room {
     Room nextRound(Pack current){
         if(current==null||!pack.hash().equals(current.hash()))return null;
         Room next=new Room(current,slot);
-        next.continuation=true;next.automatic=automatic;next.waitingSince=waitingSince;
+        next.continuation=true;next.automatic=false;next.waitingSince=waitingSince;
         next.minimum=minimum;
         next.maximum=maximum;
         next.pvp=pvp;
@@ -366,7 +366,8 @@ final class Room {
     void force(UUID id,long now){
         requireHost(id);
         Social.require(members.size()>=minimum()&&members.size()<=maximum()&&offline.isEmpty(),"人数不足或有人离线");
-        ready.addAll(members.keySet());evaluate(now);
+        Social.require(!continuation||ready.containsAll(members.keySet()),"续局需全员准备");
+        bufferUntil=0;ready.addAll(members.keySet());evaluate(now);
     }
     UUID leader(){
         if(appointed!=null&&members.containsKey(appointed)&&!offline.containsKey(appointed))return appointed;
@@ -520,7 +521,12 @@ final class Room {
         if(yes)ready.add(id);else {ready.remove(id);automatic=false;}
         evaluate(now);
     }
+    long bufferUntil,safeUntil;
+    void resetBuffer(long now){
+        if(continuation&&game==null){bufferUntil=now+300;evaluate(now);}
+    }
     void evaluate(long now){
+        if(bufferUntil>now){countdown=0;ballot=null;votingMaps=null;return;}
         if(members.size()<minimum()||members.size()>maximum()||ready.size()!=members.size()||!offline.isEmpty())countdown=0;
         else if(countdown==0)countdown=now+preparation();
         else if(mapPolicy==null)countdown=Math.min(countdown,now+preparation());

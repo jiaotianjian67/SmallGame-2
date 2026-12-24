@@ -127,7 +127,17 @@ public final class GuessPlan {
         for(var a:c.answers)if(a.length()>=3&&a.length()==clean.length()){
             int diff=0;
             for(int i=0;i<a.length()&&diff<2;i++)if(a.charAt(i)!=clean.charAt(i))diff++;
-            if(diff==1)return Verdict.NEAR;
+            if(diff==1){
+                if(a.length()<4||a.length()>12||!clean.matches("[一-龥]+"))return Verdict.NEAR;
+                for(var e:answers.entrySet()){
+                    String other=e.getKey();
+                    if(e.getValue().equals(key)||other.length()!=clean.length())continue;
+                    int delta=0;
+                    for(int i=0;i<other.length()&&delta<2;i++)if(other.charAt(i)!=clean.charAt(i))delta++;
+                    if(delta<=1)return Verdict.NEAR;
+                }
+                return Verdict.HIT;
+            }
         }
         return Verdict.WRONG;
     }

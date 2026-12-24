@@ -108,12 +108,13 @@ public final class ExhibitStore {
         return tag;
     }
     private static byte[] encode(Map<Pos,String> blocks,long now)throws IOException{
-        int volume=27*27*33;
+        boolean wide=blocks.keySet().stream().anyMatch(p->Math.abs(p.x())>13||Math.abs(p.z())>13||p.y()>32);
+        int side=wide?64:27,height=wide?103:33,offset=side/2,volume=side*side*height;
         var palette=new LinkedHashMap<String,Integer>();palette.put(PlotField.AIR,0);
         int[] ids=new int[volume];
         for(var b:blocks.entrySet()){
             var p=b.getKey();
-            ids[(p.y()*27+p.z()+13)*27+p.x()+13]=palette.computeIfAbsent(b.getValue(),k->palette.size());
+            ids[(p.y()*side+p.z()+offset)*side+p.x()+offset]=palette.computeIfAbsent(b.getValue(),k->palette.size());
         }
         int bits=Math.max(2,32-Integer.numberOfLeadingZeros(palette.size()-1));
         long[] words=new long[(bits*volume+63)/64];
@@ -123,13 +124,13 @@ public final class ExhibitStore {
             if(s+bits>64)words[j+1]|=(long)ids[i]>>>(64-s);
         }
         var tags=new ListTag();palette.keySet().forEach(v->tags.add(state(v)));
-        var region=new CompoundTag();region.put("Position",pos(0,0,0));region.put("Size",pos(27,33,27));
+        var region=new CompoundTag();region.put("Position",pos(0,0,0));region.put("Size",pos(side,height,side));
         region.put("BlockStatePalette",tags);region.putLongArray("BlockStates",words);
         for(String name:List.of("Entities","TileEntities","PendingBlockTicks","PendingFluidTicks"))region.put(name,new ListTag());
         var regions=new CompoundTag();regions.put("Plot",region);
         var meta=new CompoundTag();meta.putString("Name","Plot");meta.putString("Author","Anonymous");
         meta.putString("Description","");meta.putInt("RegionCount",1);meta.putInt("TotalVolume",volume);
-        meta.putInt("TotalBlocks",blocks.size());meta.put("EnclosingSize",pos(27,33,27));
+        meta.putInt("TotalBlocks",blocks.size());meta.put("EnclosingSize",pos(side,height,side));
         meta.putLong("TimeCreated",now);meta.putLong("TimeModified",now);
         var root=new CompoundTag();root.putInt("Version",6);root.putInt("SubVersion",1);
         root.putInt("MinecraftDataVersion",SharedConstants.getCurrentVersion().dataVersion().version());

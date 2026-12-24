@@ -34,7 +34,27 @@ final class SpectatorView {
         p.connection.send(net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket.of(railCamera));
     }
     private java.util.UUID following,focus,remembered;
-    private boolean free;
+    private boolean free,aimed;
+    long suppressAimThrough;
+    void aim(ServerPlayer p,Room r){
+        if(p.getLastClientInput().shift()||!r.liveMatch()||r.game.roles==null||locked()||aimed||following!=null||focus!=null||
+            !(free||r.guests.contains(p.getUUID()))||p.level()!=r.matchLevel)return;
+        var eye=p.getEyePosition();
+        var end=eye.add(p.getViewVector(1).scale(32));
+        var hit=r.matchLevel.clip(new net.minecraft.world.level.ClipContext(eye,end,
+            net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p));
+        double best=eye.distanceToSqr(hit.getLocation());
+        java.util.UUID selected=null;
+        for(var id:r.members.keySet())if(eligible(r,id)){
+            var box=r.matchLevel.getPlayerByUUID(id).getBoundingBox().inflate(.08);
+            var pt=box.clip(eye,end);
+            if(pt.isPresent()&&eye.distanceToSqr(pt.get())<best){best=eye.distanceToSqr(pt.get());selected=id;}
+        }
+        if(selected==null)return;
+        p.setCamera(p);focus=selected;aimed=true;autoFocus=false;free=false;track(p,r);
+        p.sendOverlayMessage(net.minecraft.network.chat.Component.literal("跟拍 · Shift 恢复自由视角"));
+    }
+
     static <T> T resumeTarget(java.util.List<T> order,T previous,java.util.function.Predicate<T> eligible){
         if(previous!=null&&eligible.test(previous))return previous;
         int at=order.indexOf(previous);
@@ -47,7 +67,7 @@ final class SpectatorView {
     void toggle(ServerPlayer p,Room r){
         Social.require(r.liveMatch()&&r.game.roles!=null&&r.observerBar(p.getUUID())&&!locked()&&p.level()==r.matchLevel,"当前不能切换自由视角");
         if(!free){
-            remembered=focus;
+            aimed=false;remembered=focus;
             var feet=p.position();
             detach(p);focus=null;autoFocus=false;free=true;
             move(p,r,feet,p.getYRot(),p.getXRot());
@@ -103,7 +123,7 @@ final class SpectatorView {
             return;
         }
         var targets=r.members.keySet().stream().filter(id->eligible(r,id)).toList();
-        focus=nextFocus(targets,free?remembered:focus,r.search==null&&r.game.roles==null);
+        aimed=false;focus=nextFocus(targets,free?remembered:focus,r.search==null&&r.game.roles==null);
         free=false;remembered=null;
         if(focus==null){
             move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
@@ -133,11 +153,11 @@ final class SpectatorView {
             var targets=r.members.keySet().stream().filter(id->eligible(r,id)).toList();
             var next=direction.equals("free")?null:cycle(targets,focus,direction);
             detach(p);
-            autoFocus=false;focus=next;
+            aimed=false;free=next==null;autoFocus=false;focus=next;
             if(focus!=null)track(p,r);
             return;
         }
-        autoFocus=false;focus=null;
+        aimed=false;autoFocus=false;focus=null;
         if(direction.equals("free")){
             following=null;p.setCamera(p);return;
         }
@@ -257,6 +277,10 @@ final class SpectatorView {
     }
 
     boolean tick(ServerPlayer p,Room r,long now){
+        if(aimed&&(!r.liveMatch()||p.getLastClientInput().shift()||focus==null||!eligible(r,focus))){
+            aimed=false;free=true;remembered=focus;focus=null;rail.clear(p);p.setCamera(p);
+            if(r.liveMatch()&&!r.guests.contains(p.getUUID()))FollowRail.controls(p);
+        }
         if(focus!=null||autoFocus&&r.liveMatch()&&now%20==0){
             if(p.level()!=r.matchLevel||!r.liveMatch()){
                 rail.clear(p);focus=null;
@@ -281,6 +305,9 @@ final class SpectatorView {
         }
         if(p.getCamera()!=p){
             var target=p.getCamera();
+            if(r.game.roles!=null&&r.liveMatch()&&(free||r.guests.contains(p.getUUID()))&&following==null){
+                p.setCamera(p);aim(p,r);return false;
+            }
             if(!r.guests.contains(p.getUUID())&&r.game.roles!=null&&!locked()&&r.returnAt==0&&target instanceof ServerPlayer other
                 &&MatchItems.present(r,other.getUUID())&&other.level()==r.matchLevel)return false;
             p.setCamera(p);

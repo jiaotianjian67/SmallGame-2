@@ -110,6 +110,8 @@ final class Cover {
     int initial(Pos p){return initial.getOrDefault(p,0);}
     int layers(Pos p){return thickness.getOrDefault(p,0);}
     int cooldownTicks(){return cooldown;}
+    boolean hasBase(){return baseLayers>0;}
+    int restoredLayers(){return baseLayers+lowerLayers+8;}
     boolean segmented(){return lowerLayers>0;}
     int holdTicks(){return hold;}
     // The key stays at board Y=0. Only the exposed level accepts input.

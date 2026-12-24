@@ -92,10 +92,13 @@ public final class ReportCheck {
             assert r.nextRound(null)==null;
             assert r.ready.isEmpty();
             next.add(a,"A",pack);next.evaluate(10);
-            assert next.ready.contains(a);
-            assert (next.countdown!=0)==(next.minimum()==1);
+            assert next.ready.isEmpty()&&next.countdown==0;
+            next.resetBuffer(10);next.ready(a,true,10);
             next.add(b,"B",pack);next.evaluate(11);
-            assert next.ready.size()==2;
+            assert next.ready.equals(Set.of(a));
+            next.ready(b,true,11);next.evaluate(309);assert next.countdown==0;
+            next.evaluate(310);assert (next.countdown>310)==(next.minimum()<=2);
+            next.resetBuffer(311);assert next.countdown==0&&next.bufferUntil==611;
             next.ready(a,false,11);assert next.countdown==0;
             next.ready(a,true,11);
             next.offline.put(b,100L);next.evaluate(11);assert next.countdown==0;
@@ -116,9 +119,10 @@ public final class ReportCheck {
             assert SpectatorView.nextFocus(List.of(a,b),b,true)==null;
             assert SpectatorView.nextFocus(List.of(a,b),b,false)==a;
             assert SpectatorView.nextFocus(List.of(b),a,true)==b;
-            assert next.countdown>11;
-            next.begin(11);
-            assert next.game!=null&&next.countdown>11;
+            assert next.countdown==0;
+            next.ready(b,true,611);assert next.countdown>611;
+            next.begin(611);
+            assert next.game!=null&&next.countdown>611;
             assert CameraPath.values().length>=20;
             var paths=new HashSet<List<SpectatorView.Shot>>();
             for(var path:CameraPath.values()){

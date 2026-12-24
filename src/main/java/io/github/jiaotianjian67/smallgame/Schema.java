@@ -178,7 +178,8 @@ final class Schema {
             "扩展街巷须声明大场地并启用寻找阵营");
         boolean stepped=a.has("radiusSteps"),covered=a.has("cover");
         if(a.has("shape")){
-            keys(a,"shape radius radiusSteps maxLayers outerMargin innerMargin layers spacing palette underlay cover");
+            keys(a,"shape radius radiusSteps maxLayers outerMargin innerMargin layers spacing palette underlay cover startDelay");
+            if(a.has("startDelay"))check(exact(a,"startDelay",100,100)==100&&"tnt".equals(str(a,"underlay")),"开场保护仅适用 TNT 地板");
             check(required.contains("arena:circle") && str(a,"shape").equals("circle"),"圆形需声明 arena:circle");
             if(stepped){
                 check(required.contains("arena:radius_steps"),"缺少 arena:radius_steps");
@@ -280,12 +281,13 @@ final class Schema {
                 int last=0,side=7;
                 for(var raw:steps){
                     var step=raw.getAsJsonObject();
-                    keys(step,"from size");
+                    keys(step,"from size timeBonusTicks");
+                    if(step.has("timeBonusTicks"))check(a.has("shapePool")&&exact(step,"timeBonusTicks",0,40)>=0,"限时补偿只适用于形状池");
                     last=exact(step,"from",last+1,last==0?1:128);
-                    side=exact(step,"size",side+2,25);
+                    side=exact(step,"size",side+2,a.has("shapePool")?37:25);
                     check(side%2==1&&side>=a.getAsJsonObject("palette").size()*2-2,"边长或调色板不匹配");
                     if(a.has("shapePool"))check(side>=19&&a.getAsJsonObject("palette").size()<=8,
-                        "arena.shapePool 边长须 19–25 且颜色不超过 8");
+                        "arena.shapePool 边长须 19–37 且颜色不超过 8");
                     ArenaGeometry.validateSpawns(side,last);
                 }
             }
@@ -324,7 +326,7 @@ final class Schema {
                 for(var step:a.getAsJsonArray("radiusSteps"))
                     check(step.getAsJsonObject().get("radius").getAsInt()>=36,"地形需要半径至少 36");
             }
-            if(cover.has("baseLayers"))check(required.contains("arena:harvest_base")&&exact(cover,"baseLayers",8,8)==8
+            if(cover.has("baseLayers"))check(required.contains("arena:harvest_base")&&Set.of(0,8).contains(exact(cover,"baseLayers",0,8))
                     &&exact(cover,"layersPerHarvest",2,2)==2,"底雪需声明能力且每次采集两片");
             if(cover.has("relief"))check(required.contains("arena:large_cover")&&stepped&&cover.get("relief").isJsonPrimitive()&&cover.getAsJsonPrimitive("relief").isBoolean(),"起伏需声明扩展覆盖层");
             check(str(cover,"material").equals("minecraft:snow"),"覆盖材质仅支持 minecraft:snow");

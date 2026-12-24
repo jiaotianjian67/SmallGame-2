@@ -224,15 +224,17 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
             var wolf=entry.getValue().marks;
             if(!wolf.marked.isEmpty())for(var viewer:List.copyOf(wolf.marked.keySet()))
                 if(!online.containsValue(viewer))wolf.mark(viewer,false);
-            if(!match.rare(entry.getKey()))continue;
-            if(audience!=null&&now%4==0){
+            boolean rare=match.rare(entry.getKey());
+            if(rare&&audience!=null&&now%4==0){
                 var at=wolf.animal.position().add(0,wolf.animal.getBbHeight(),0);
                 var beam=beacons.get(entry.getKey());
                 if(beam==null)beacons.put(entry.getKey(),new FlightDisplay(audience,at,"rare",10));
                 else beam.move(audience,at);
+                if(now%12==0)for(var viewer:online.values())if(viewer.distanceToSqr(at)<2304)
+                    viewer.level().sendParticles(viewer,net.minecraft.core.particles.ParticleTypes.END_ROD,false,false,at.x,at.y,at.z,2,.22,.2,.22,.01);
             }
             online.forEach((seat,viewer)->wolf.mark(viewer,
-                    match.tools.highlight(seat,now,true,viewer.distanceToSqr(wolf.animal))));
+                    rare||match.tools.highlight(seat,now,false,viewer.distanceToSqr(wolf.animal))));
         }
     }
     void prepare(TargetMatch targets,int tick,Collection<ServerPlayer> players){

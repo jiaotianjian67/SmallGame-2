@@ -153,7 +153,10 @@ public final class BuildRound {
                 if(works.isEmpty())start(Phase.END,0);else start(Phase.TRANSFER,0);
             }
             case TRANSFER->{
-                if(host.reviewReady(field.plot(works.get(index))))start(Phase.OBSERVE,200);
+                if(host.reviewReady(field.plot(works.get(index)))){
+                    if(field.side==64)start(Phase.REVIEW,plan.reviewTicks());
+                    else start(Phase.OBSERVE,200);
+                }
             }
             case OBSERVE->{if(--remaining==0)start(Phase.REVIEW,plan.reviewTicks());}
             case REVIEW->{

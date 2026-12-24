@@ -29,7 +29,10 @@ public final class Api {
             this(size,layers,spacing,cells,underlay,radius,outerMargin,innerMargin,starts,islandBoundary,perimeter,radius>0||islandBoundary>0?"circle":"square");
         }
         boolean pillars(){return islandBoundary==30&&size==61;}
-        boolean masked(){return radius==0&&islandBoundary==0&&!footprint.equals("square")&&!footprint.equals("template");}
+        boolean masked(){
+            if(radius!=0||islandBoundary!=0||footprint.equals("template"))return false;
+            return !footprint.equals("square")||size>25&&size<=37&&layers==1&&!perimeter&&starts.isEmpty()&&underlay.isEmpty();
+        }
         public Board(int size,int layers,int spacing,Map<Pos,String> cells,String underlay,int radius,int outerMargin,int innerMargin,List<Pos> starts,int boundary){
             this(size,layers,spacing,cells,underlay,radius,outerMargin,innerMargin,starts,boundary,false);
         }

@@ -65,7 +65,7 @@ final class ContestHost implements BuildRound.Host {
     }
     private boolean within(UUID id,BlockPos at){
         var pos=at.subtract(center(field.plot(id)));
-        return Math.abs(pos.getX())<=13&&Math.abs(pos.getZ())<=13&&pos.getY()>=0&&pos.getY()<=32;
+        return pos.getX()>=-field.offset&&pos.getX()<field.side-field.offset&&pos.getZ()>=-field.offset&&pos.getZ()<field.side-field.offset&&pos.getY()>=0&&pos.getY()<=field.height;
     }
     private void decorate(ServerPlayer p,BlockHitResult hit){
         var stack=p.getMainHandItem();
@@ -125,7 +125,125 @@ final class ContestHost implements BuildRound.Host {
     private final List<PlotField.Material> materials=new ArrayList<>();
     private final List<Map.Entry<BlockPos,BlockState>> base=new ArrayList<>();
 
-    private static final int EDGE=21;
+    private final int EDGE,ceiling;
+    private final boolean wide;
+    private final List<BlockPos> centers=new ArrayList<>();
+    private List<Map.Entry<BlockPos,BlockState>> layout;
+    private int seatIndex,cellIndex,sectionIndex;
+    private final Set<Entity> falling=new HashSet<>();
+    static boolean allowEntity(ServerLevel level,Entity entity){
+        if(entity instanceof ServerPlayer||entity instanceof Display)return true;
+        var host=at(level,entity.blockPosition());
+        if(host==null||host.vendors.containsValue(entity))return true;
+        if(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity&&host.creator(entity.blockPosition())!=null&&host.falling.size()<256){
+            host.falling.add(entity);return true;
+        }
+        return false;
+    }
+    private void clearFalling(){
+        falling.forEach(Entity::discard);falling.clear();
+    }
+    private void checkSpace(BlockPos center,int index){
+        int x=center.getX()-32+(index%4)*16,z=center.getZ()-32+(index/4%4)*16;
+        int y=center.getY()+index/16*16;
+        var section=world.getChunk(x>>4,z>>4).getSection(world.getSectionIndex(y));
+        if(section.hasOnlyAir())return;
+        for(int dy=(index<16?1:0);dy<(index>=96?7:16);dy++)for(int dx=0;dx<16;dx++)for(int dz=0;dz<16;dz++)
+            if(!section.getBlockState(dx,dy,dz).isAir())throw new IllegalStateException("建造空间存在外部修改 "+new BlockPos(x+dx,y+dy,z+dz));
+    }
+    private boolean internal;
+    private static final Map<ServerLevel,Map<Long,ContestHost>> active=new WeakHashMap<>();
+    private static final Map<ServerLevel,Map<BlockPos,Projection>> cached=new WeakHashMap<>();
+    private Projection source;
+    boolean reviewVisible(){return phase==REVIEW;}
+    private boolean ready(){return wide?seatIndex==centers.size():built==base.size();}
+    private static ContestHost at(ServerLevel level,BlockPos pos){
+        if(!level.getServer().isSameThread()||active.isEmpty())return null;
+        var map=active.get(level);
+        return map==null?null:map.get(net.minecraft.world.level.ChunkPos.containing(pos).pack());
+    }
+    static boolean denied(ServerLevel level,BlockPos pos){
+        var host=at(level,pos);
+        if(host==null||host.internal)return false;
+        return host.creator(pos)==null;
+    }
+    private UUID creator(BlockPos pos){
+        if(closed||permitted.isEmpty())return null;
+        for(var id:permitted)if(within(id,pos))return id;
+        return null;
+    }
+    static void changed(ServerLevel level,BlockPos pos,BlockState state){
+        var host=at(level,pos);
+        if(host==null||host.internal)return;
+        var id=host.creator(pos);if(id==null)return;
+        host.record(pos.immutable(),state);
+        host.field.observed(id,host.local(host.field.plot(id),pos),state.isAir()?PlotField.AIR:host.code(state));
+    }
+    private BlockState initial(BlockPos at){
+        return at.getY()==144?Blocks.WHITE_TERRACOTTA.defaultBlockState():Blocks.AIR.defaultBlockState();
+    }
+    private void record(BlockPos pos,BlockState state){
+        if(state==initial(pos))written.remove(pos);else written.put(pos,state);
+    }
+    private void install(BlockPos pos,BlockState state){
+        internal=true;
+        try{Arenas.put(world,pos,state,Arenas.COPY_FLAGS);}finally{internal=false;}
+    }
+    static List<Map.Entry<BlockPos,BlockState>> layout(Projection projection){
+        var cells=(SceneBlocks)projection.blocks();
+        if(!projection.exact()||cells.size()>250000)throw new IllegalArgumentException("请校验建筑模板摘要及体积");
+        var origin=cells.bounds.low().offset(61,2,61);
+        var result=new ArrayList<Map.Entry<BlockPos,BlockState>>();
+        for(var e:cells.entrySet()){
+            var p=e.getKey().subtract(origin);
+            if(p.getX() < -61||p.getX()>60||p.getZ() < -61||p.getZ()>60||p.getY() < -2||p.getY()>133)
+                throw new IllegalArgumentException("建筑模板范围错误");
+            boolean floor=p.getX()>=-32&&p.getX()<32&&p.getZ()>=-32&&p.getZ()<32;
+            if(floor&&p.getY()==-1)continue;
+            if(floor&&p.getY()>0&&p.getY()<103)throw new IllegalArgumentException("建造区存在装饰 "+p);
+            result.add(Map.entry(p,e.getValue()));
+        }
+        for(int x=-32;x<32;x++)for(int z=-32;z<32;z++){
+            if(!cells.getOrDefault(origin.offset(x,0,z),Blocks.AIR.defaultBlockState()).is(Blocks.WHITE_TERRACOTTA)
+                ||!cells.getOrDefault(origin.offset(x,103,z),Blocks.AIR.defaultBlockState()).is(Blocks.BARRIER))
+                throw new IllegalArgumentException("建筑模板底板或顶盖缺失");
+            result.add(Map.entry(new BlockPos(x,-1,z),Blocks.BEDROCK.defaultBlockState()));
+        }
+        result.sort(Comparator.comparingLong(e->net.minecraft.world.level.ChunkPos.containing(e.getKey()).pack()));
+        return result;
+    }
+    private void printPlots(){
+        int chunks=0;
+        var saved=cached.computeIfAbsent(world,k->new HashMap<>());
+        for(int budget=4096;budget>0&&!ready();){
+            var center=centers.get(seatIndex);
+            boolean reuse=saved.get(center)==source;
+            if(cellIndex==(reuse?64:layout.size())){
+                // 只扫描内侧 4×4 区块，纯空气区段常数时间跳过。复租也不接管服内编辑。
+                int end=Math.min(112,sectionIndex+16);
+                while(sectionIndex<end)checkSpace(center,sectionIndex++);
+                if(sectionIndex<112)return;
+                saved.put(center,source);cellIndex=sectionIndex=0;seatIndex++;continue;
+            }
+            var pos=reuse?center.offset(cellIndex%8*16-64,0,cellIndex/8*16-64):center.offset(layout.get(cellIndex).getKey());
+            var chunk=net.minecraft.world.level.ChunkPos.containing(pos);
+            if(!pinned.contains(chunk)){
+                if(chunks++>=4)return;
+                var prior=active.computeIfAbsent(world,k->new HashMap<>()).putIfAbsent(chunk.pack(),this);
+                if(prior!=null&&prior!=this)throw new IllegalStateException("地皮正在使用");
+                pinned.add(chunk);world.getChunkSource().addTicketWithRadius(tickets,chunk,0);
+            }
+            if(!reuse){
+                var state=layout.get(cellIndex).getValue();
+                var old=world.getBlockState(pos);
+                if(old!=state){
+                    if(!old.isAir())throw new IllegalStateException("建筑模板区域被占用 "+pos);
+                    install(pos,state);
+                }
+            }
+            cellIndex++;budget--;
+        }
+    }
     ContestHost(Platform owner,Room room){
         this.owner=owner;this.room=room;started=owner.now;
         rotation=room.pack.data().getAsJsonObject("rules").has("guess")?GuessPlan.read(room.pack,owner.catalog.values()):null;
@@ -137,13 +255,14 @@ final class ContestHost implements BuildRound.Host {
         guess=rotation==null?null:new GuessRound(rotation,room.modes.indexOf(room.selectedMode()),players,
             owner.guessHistory,owner.guessFirst.get(room.key),room.match.getLeastSignificantBits(),started);
         field=guess==null?game.field:new PlotField(rotation.stride,rotation.template,List.of(guess.board().builder()),this);
+        wide=field.side==64;EDGE=wide?60:21;ceiling=wide?103:36;
         initialPlot=guess==null?null:field.plot(guess.board().builder());
         palette.put(PlotField.AIR,Blocks.AIR.defaultBlockState());
         for(Block block:BuiltInRegistries.BLOCK){
             var state=block.defaultBlockState();
             if(!safe(state))continue;
             String id=code(state);
-            if(!(block instanceof FallingBlock)&&state.isCollisionShapeFullBlock(world,BlockPos.ZERO))
+            if(block!=Blocks.TNT&&!(block instanceof FallingBlock)&&state.isCollisionShapeFullBlock(world,BlockPos.ZERO))
                 materials.add(new PlotField.Material(id,id.matches(".*(planks|wood|log|bamboo|stem|hyphae).*")?"木材":
                     id.matches(".*(wool|concrete|terracotta|stained).*")?"彩色":"石材",block.getName().getString()));
         }
@@ -151,8 +270,16 @@ final class ContestHost implements BuildRound.Host {
         String template=rotation==null?plan.template():rotation.template;
         if(!template.equals("generated")){
             var model=owner.arenas.scenes.models().get(template);
-            if(model==null||model.model()==null||model.model().skipped()!=0||model.model().blocks().size()>4096)
+            if(model==null||model.model()==null||model.model().skipped()!=0||!wide&&model.model().blocks().size()>4096)
                 throw new IllegalArgumentException("建筑地皮外圈模板不可用");
+            if(wide){
+                source=model.model();layout=layout(source);
+                for(var id:guess==null?players:List.of(guess.board().builder())){
+                    var center=center(field.plot(id));centers.add(center);
+                    Arenas.check(world,center.offset(-61,-2,-61));Arenas.check(world,center.offset(60,133,60));
+                }
+                return;
+            }
             decor=model.model().blocks();
             for(var pos:decor.keySet()){
                 int d=Math.max(Math.abs(pos.getX()),Math.abs(pos.getZ()));
@@ -174,7 +301,7 @@ final class ContestHost implements BuildRound.Host {
     }
     private void putBase(BlockPos p,Block b){base.add(Map.entry(p,b.defaultBlockState()));}
     private BlockPos center(Plot plot){
-        return new BlockPos(4096+room.slot*1536+plot.origin().x(),144,4096+plot.origin().z());
+        return new BlockPos(4096+room.slot*1536+plot.origin().x(),144,(wide?8192:4096)+plot.origin().z());
     }
     static boolean safe(BlockState s){
         var b=s.getBlock();String path=BuiltInRegistries.BLOCK.getKey(b).getPath();
@@ -196,7 +323,7 @@ final class ContestHost implements BuildRound.Host {
     }
     public boolean allowed(String state,boolean floor){
         var s=palette.get(state);
-        return s!=null&&safe(s)&&(!floor||s.isCollisionShapeFullBlock(world,BlockPos.ZERO)&&!(s.getBlock() instanceof FallingBlock));
+        return s!=null&&!s.is(Blocks.TNT)&&safe(s)&&(!floor||s.isCollisionShapeFullBlock(world,BlockPos.ZERO)&&!(s.getBlock() instanceof FallingBlock));
     }
     private void change(BlockPos pos,BlockState state){
         var old=written.get(pos);
@@ -205,7 +332,16 @@ final class ContestHost implements BuildRound.Host {
         if(state.isAir())written.remove(pos);else written.put(pos,state);
     }
     public boolean write(Plot plot,Pos local,String state){
-        change(center(plot).offset(local.x(),local.y(),local.z()),palette.get(state));return true;
+        var pos=center(plot).offset(local.x(),local.y(),local.z());
+        if(!wide){change(pos,palette.get(state));return true;}
+        var next=palette.get(state);
+        if(world.getBlockState(pos)!=written.getOrDefault(pos,initial(pos)))throw new IllegalStateException("地皮存在外部修改 "+pos);
+        install(pos,next);record(pos,next);
+        if(!permitted.isEmpty()){
+            world.updateNeighborsAt(pos,next.getBlock());
+            if(next.getBlock() instanceof FallingBlock)world.scheduleTick(pos,next.getBlock(),2);
+        }
+        return true;
     }
     private void prepare(){
         int width=2*EDGE+1,volume=width*width*37;
@@ -226,12 +362,12 @@ final class ContestHost implements BuildRound.Host {
             var item=base.get(built);change(item.getKey(),item.getValue());
         }
     }
-    public boolean prepared(UUID id,Plot plot,String template){return built==base.size();}
+    public boolean prepared(UUID id,Plot plot,String template){return ready();}
     private void warp(ServerPlayer p,Plot plot,boolean viewing){
         var c=center(plot);var pos=viewing?plot.viewer():plot.spawn();
         BlockPos to=c.offset(pos.x(),pos.y(),pos.z());
         if(!viewing)to=resumes.getOrDefault(p.getUUID(),to);
-        if(!to.closerThan(c,45)||!world.getBlockState(to).isAir()||!world.getBlockState(to.above()).isAir())to=c.offset(0,3,15);
+        if(!to.closerThan(c,wide?145:45)||!world.getBlockState(to).isAir()||!world.getBlockState(to.above()).isAir())to=c.offset(0,3,15);
         Arenas.teleport(p,world,to.getX()+.5,to.getY()+.1,to.getZ()+.5,180,viewing?24:0);
     }
     private void empty(ServerPlayer p){
@@ -338,7 +474,7 @@ final class ContestHost implements BuildRound.Host {
                 if(guess!=null&&guess.isAnswerItem(p.getUUID(),BuiltInRegistries.ITEM.getKey(p.getMainHandItem().getItem()).getPath())){
                     floorNotice(p.getUUID(),"不能直接放置本轮答案，请用其他材料搭建");return;
                 }
-                var block=material(p.getMainHandItem());if(block==null){decorate(p,hit);return;}
+                var block=material(p.getMainHandItem());if(block==Blocks.TNT||block==null){decorate(p,hit);return;}
                 var ctx=new BlockPlaceContext(p,InteractionHand.MAIN_HAND,new ItemStack(block.asItem()),hit);
                 target=ctx.getClickedPos();
                 if(!world.getBlockState(target).isAir()&&!world.getBlockState(target).canBeReplaced(ctx))return;
@@ -389,18 +525,13 @@ final class ContestHost implements BuildRound.Host {
     private void ballot(ServerPlayer p){
         var s=game.screen(p.getUUID());
         var options=new ArrayList<Api.Button>();
-        boolean vote=s.phase()==VOTE;
-        if(!vote&&!s.canRate())return;
-        var labels=vote?s.options():List.of("糟糕 · 1 分","一般 · 4 分","不错 · 8 分","优秀 · 16 分","传奇 · 18 分");
-        var icons=vote?List.of("bricks","oak_planks","redstone","diamond","nether_star")
-            :List.of("red_concrete","orange_concrete","yellow_concrete","lime_concrete","emerald_block");
+        if(s.phase()!=VOTE)return;
+        var icons=List.of("bricks","oak_planks","redstone","diamond","nether_star");
         for(int i=0;i<5;i++){
-            String action=token+(vote?" vote ":" rate "+s.number()+" ")+i;
-            String label=(choices.getOrDefault(p.getUUID(),-1)==i?"✓ ":"")+labels.get(i)+(vote?" · "+s.votes().get(i)+" 票":"");
-            options.add(button(label,action,icons.get(i)));
+            String label=(choices.getOrDefault(p.getUUID(),-1)==i?"✓ ":"")+s.options().get(i)+" · "+s.votes().get(i)+" 票";
+            options.add(button(label,token+" vote "+i,icons.get(i)));
         }
-        panel(p,vote?"选择建筑主题":"匿名评分 · 作品 "+s.number()+" / "+s.total(),
-            (vote?"五选一":game.theme())+" · 截止前可改票 · /sgbuild 重开",options);
+        panel(p,"选择建筑主题","五选一 · 截止前可改票 · /sgbuild 重开",options);
     }
     private void menu(ServerPlayer p,String category,String query,int page){
         var plot=field.plot(p.getUUID());
@@ -441,6 +572,10 @@ final class ContestHost implements BuildRound.Host {
         UUID id=p.getUUID();
         var vendor=vendors.get(field.plot(id).seat());
         if(vendor==null||p.distanceToSqr(vendor)>36){floorNotice(id,"请靠近自己的换底村民");return;}
+        var material=palette.get(state);
+        if(guess!=null&&material!=null&&guess.isAnswerItem(id,BuiltInRegistries.BLOCK.getKey(material.getBlock()).getPath())){
+            floorNotice(id,"不能用本轮答案换底，请选其他材料");return;
+        }
         if(field.floor(id,field.plot(id).seat(),state))floorNotice(id,"正在更换底板");
         if(owner.session(p).page.equals("contest"))owner.close(p);
     }
@@ -456,12 +591,7 @@ final class ContestHost implements BuildRound.Host {
             for(int i=0;i<5;i++)p.sendSystemMessage(link(s.options().get(i),token+" vote "+i));
         }else if(s.phase()==REVIEW){
             if(!s.canRate()){p.sendSystemMessage(Component.literal("自己的作品 · 无需评分"));return;}
-            ballot(p);
-            var line=Component.literal("作品 "+s.number()+"  ");
-            int n=0;
-            for(String grade:List.of("糟糕","一般","不错","优秀","传奇"))
-                line.append(link(grade,token+" rate "+s.number()+" "+n++));
-            p.sendSystemMessage(line);
+            p.sendSystemMessage(Component.literal("第 3–7 格右键染料评分 · 截止前可改票"));return;
         }else if(s.phase()==BUILD)p.sendSystemMessage(Component.literal("主题 · "+s.theme()+"  创造栏选方块，右键村民换底，至少建造 "+plan.minimumBlocks()+" 格"));
         p.sendSystemMessage(Component.literal("按 T 点击选项 · /sgbuild 重显").append(link("离开",token+" leave")));
     }
@@ -521,7 +651,7 @@ final class ContestHost implements BuildRound.Host {
             }
             Boolean success=switch(a[1]){
                 case "vote"->host.game.vote(p.getUUID(),Integer.parseInt(a[2]));
-                case "rate"->host.game.rate(p.getUUID(),Integer.parseInt(a[2]),Integer.parseInt(a[3]));
+                case "rate"->false;
                 case "leave"->{platform.act(p,"leave");yield null;}
                 case "floor"->{if(host.building(p))host.floor(p,a[2]);yield null;}
                 case "menu"->{if(host.building(p))host.menu(p,a[2],a.length==5?a[4]:"",Integer.parseInt(a[3]));yield null;}
@@ -546,13 +676,13 @@ final class ContestHost implements BuildRound.Host {
         };
         npc.setNoAi(true);npc.setInvulnerable(true);npc.setNoGravity(true);npc.setSilent(true);
         npc.setCustomName(Component.literal("右键换底 · 空手浏览"));npc.setCustomNameVisible(true);
-        npc.setPos(c.getX()+15.5,c.getY()+1,c.getZ()+.5);
+        npc.setPos(c.getX()+plot.vendor().x()+.5,c.getY()+(wide?0:1),c.getZ()+.5);
         vendors.put(plot.seat(),npc);
         if(!world.addFreshEntity(npc))throw new IllegalStateException("换底村民生成失败");
         var label=new Display.TextDisplay(EntityType.TEXT_DISPLAY,world){
             @Override public boolean shouldBeSaved(){return false;}
         };
-        label.setPos(c.getX()+.5,c.getY()+10,c.getZ()-17);
+        label.setPos(c.getX()+.5,c.getY()+10,c.getZ()+plot.screen().z());
         label.setBillboardConstraints(Display.BillboardConstraints.CENTER);
         label.setTransformation(new com.mojang.math.Transformation(null,null,new org.joml.Vector3f(4f),null));
         displays.add(label);
@@ -597,6 +727,9 @@ final class ContestHost implements BuildRound.Host {
             net.minecraft.world.item.component.CustomData.of(handMarker()));
         inv.setItem(0,compass);hideHand(p,guess!=null);
         boolean rate=game!=null&&game.screen(p.getUUID()).canRate();
+        if(rate&&inv.getSelectedSlot()>=2&&inv.getSelectedSlot()<=6){
+            inv.setSelectedSlot(1);p.connection.send(new ClientboundSetHeldSlotPacket(1));
+        }
         for(int i=0;i<5;i++){
             var stack=rate?new ItemStack(DYES.get(i)):ItemStack.EMPTY;
             if(rate)stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal(GRADES.get(i)+" · 右键评分"));
@@ -614,7 +747,7 @@ final class ContestHost implements BuildRound.Host {
         if(!usedShortcuts.add(p.getUUID()))return;
         int slot=p.getInventory().getSelectedSlot();
         if(slot==0){
-            if(game!=null&&game.screen(p.getUUID()).canRate()||phase==VOTE||guess!=null&&guess.prompt(p.getUUID())!=null){prompt(p);return;}
+            if(phase==VOTE||guess!=null&&guess.prompt(p.getUUID())!=null){prompt(p);return;}
             var buttons=new ArrayList<Api.Button>();
             buttons.add(button("离开房间",token+" leave","oak_door"));
             panel(p,room.pack.name(),guess==null?"观察作品 · 评分阶段右键染料投票":"观察建筑 · 聊天输入答案",buttons);
@@ -628,7 +761,7 @@ final class ContestHost implements BuildRound.Host {
     public boolean reviewReady(Plot target){
 
         current=target;
-        each(p->{p.getAbilities().mayfly=p.getAbilities().flying=true;p.onUpdateAbilities();warp(p,target,true);if(game.phase()==TRANSFER)title(p,"观察作品 · 10 秒后评分");});
+        each(p->{p.getAbilities().mayfly=p.getAbilities().flying=true;p.onUpdateAbilities();warp(p,target,true);if(game.phase()==TRANSFER)title(p,wide?"观摩评分 · 右键染料":"观察作品 · 10 秒后评分");});
         return true;
     }
     private void tab(ServerPlayer p,boolean hide){
@@ -662,7 +795,7 @@ final class ContestHost implements BuildRound.Host {
             var p=owner.player(id);if(p==null)continue;
             if(p.getCamera()!=p)p.setCamera(p);
             if(p.level()!=world||p.getX()<c.getX()-EDGE||p.getX()>c.getX()+dx+EDGE||
-                p.getZ()<c.getZ()-EDGE||p.getZ()>c.getZ()+dz+EDGE||p.getY()<c.getY()-1||p.getY()>c.getY()+38)flyToPlot(p);
+                p.getZ()<c.getZ()-EDGE||p.getZ()>c.getZ()+dz+EDGE||p.getY()<c.getY()-1||p.getY()>c.getY()+ceiling+2)flyToPlot(p);
         }
     }
     void arrive(ServerPlayer p){
@@ -783,7 +916,7 @@ final class ContestHost implements BuildRound.Host {
                 rows.add(new Api.Field("builder","建筑师",round.builder()==null?"轮换中":names.getOrDefault(round.builder(),"轮换中"),"minecraft:bricks"));
                 if(id.equals(round.builder())&&guess.canBuild(id)){
                     var q=guess.prompt(id);
-                    if(q!=null&&!q.answer().isEmpty())rows.add(new Api.Field("subject","建筑主题",q.answer(),"minecraft:oak_planks"));
+                    if(q!=null&&!q.answer().isEmpty())rows.addFirst(new Api.Field("subject","§6本轮题目","§e"+q.answer(),"minecraft:oak_planks"));
                 }else if(!round.hints().isEmpty())rows.add(new Api.Field("hint","提示",String.join(" · ",round.hints()),"minecraft:paper"));
                 rows.add(Standings.title("猜题积分"));
                 for(var row:round.scores()){
@@ -799,7 +932,10 @@ final class ContestHost implements BuildRound.Host {
     boolean tick(){
         if(room.awards!=null)return showAwards();
         if(closed)return true;
-        if(built<base.size())prepare();
+        if(!falling.isEmpty()){
+            if(permitted.isEmpty())clearFalling();else falling.removeIf(Entity::isRemoved);
+        }
+        if(!ready()){if(wide)printPlots();else prepare();}
         if(guess!=null)return guessTick();
         game.tick();
         var s=game.screen(players.getFirst());
@@ -844,7 +980,7 @@ final class ContestHost implements BuildRound.Host {
             Plot plot=phase==BUILD?field.plot(p.getUUID()):current;
             if(plot==null)return;
             var c=center(plot);
-            if(p.level()!=world||Math.abs(p.getX()-c.getX()-.5)>EDGE||Math.abs(p.getZ()-c.getZ()-.5)>EDGE||p.getY()<c.getY()-1||p.getY()>c.getY()+36)
+            if(p.level()!=world||Math.abs(p.getX()-c.getX()-.5)>EDGE||Math.abs(p.getZ()-c.getZ()-.5)>EDGE||p.getY()<c.getY()-1||p.getY()>c.getY()+ceiling)
                 warp(p,plot,phase!=BUILD);
             p.resetFallDistance();
         });
@@ -860,6 +996,7 @@ final class ContestHost implements BuildRound.Host {
         if(guess==null||closed||current==null)return;
         UUID id=p.getUUID();
         for(var d:guess.chat(id,guess.board().round(),raw,owner.now)){
+            if("很接近".equals(d.message()))p.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP),net.minecraft.sounds.SoundSource.PLAYERS,p.getX(),p.getY(),p.getZ(),.35f,1.35f,owner.now));
             String prefix=switch(d.channel()){
                 case PRIVATE->"§e";
                 case ROOM->"§b"+names.get(id)+" §7› §f";
@@ -884,7 +1021,7 @@ final class ContestHost implements BuildRound.Host {
         }else p.sendSystemMessage(Component.literal("§e你的题目 · "+q.answer()+" §f使用创造栏建造，右键村民换底"));
     }
     private boolean guessTick(){
-        if(built<base.size())return false;
+        if(!ready()){guess.waitForPlot();return false;}
         guess.advance(owner.now);
         var s=guess.board();
         if(s.phase()==GuessRound.Phase.CANCELLED)return true;
@@ -946,7 +1083,7 @@ final class ContestHost implements BuildRound.Host {
         if(current!=null)each(p->{
             var c=center(current);
             if(p.level()!=world||Math.abs(p.getX()-c.getX()-.5)>EDGE||Math.abs(p.getZ()-c.getZ()-.5)>EDGE
-                ||p.getY()<c.getY()-1||p.getY()>c.getY()+36)warp(p,current,!building(p));
+                ||p.getY()<c.getY()-1||p.getY()>c.getY()+ceiling)warp(p,current,!building(p));
             p.resetFallDistance();
         });
         return false;
@@ -980,21 +1117,21 @@ final class ContestHost implements BuildRound.Host {
         while(budget-->0&&it.hasNext()){
             var e=it.next();
             if(world.getBlockState(e.getKey())!=e.getValue())throw new IllegalStateException("地皮存在外部修改");
-            Arenas.put(world,e.getKey(),Blocks.AIR.defaultBlockState(),Arenas.COPY_FLAGS);it.remove();
+            if(wide)install(e.getKey(),initial(e.getKey()));else Arenas.put(world,e.getKey(),Blocks.AIR.defaultBlockState(),Arenas.COPY_FLAGS);it.remove();
         }
         if(written.isEmpty())releaseTickets();
         return written.isEmpty();
     }
     void releaseTickets(){
         for(var chunk:pinned){
-            owner.arenas.contestChunk(world,chunk,false);
+            if(wide)active.get(world).remove(chunk.pack(),this);else owner.arenas.contestChunk(world,chunk,false);
             world.getChunkSource().removeTicketWithRadius(tickets,chunk,0);
         }
         pinned.clear();
     }
     void close(){
         if(closed)return;
-        closed=true;clearOrnaments();
+        closed=true;clearFalling();clearOrnaments();
         cameras.forEach((id,v)->v.detach(owner.player(id)));cameras.clear();
         if(!completed()){if(guess==null)game.cancel();else guess.cancel();}
         if(guess!=null)field.freeze();
