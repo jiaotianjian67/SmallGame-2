@@ -48,7 +48,7 @@ function main(){
         assert.equal(numbers.size,Math.max(...numbers),prefix+' 版本断档');
         assert(!numbers.has(0),prefix+' 不能从 0 开始');
     }
-    for(const f of ['DECISIONS.md','AGENTS.md','API_REGISTRY.md','CONTRIBUTING.md','HANDOFF.md']){
+    for(const f of ['project/DECISIONS.md','AGENTS.md','API_REGISTRY.md','CONTRIBUTING.md','HANDOFF.md']){
         const changes=git('diff','-U0','HEAD','--',f).split('\n')
             .filter(l=>/^-[^-]/.test(l)&&/用户|决定|确认|禁止|授权|待验|未测|阻塞/.test(l));
         if(changes.length&&f!=='HANDOFF.md')console.log('人工复核 '+f+' '+changes.length+' 行');

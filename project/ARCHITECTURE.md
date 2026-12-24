@@ -8,13 +8,13 @@
 
 |归属|输入 → 输出|约束|
 |---|---|---|
-|[packs](docs/packs/INDEX.md)|validate(归档, 能力表) → PackRevision 或诊断，reload(候选集) → Catalog|纯解析与发布分离，修订深度不可变|
-|[server](docs/server/INDEX.md)|dispatch(连接身份, Intent) → 接受或原因，project(玩家, 状态) → View|唯一席位写入口，先裁剪后投影|
-|[game](docs/game/INDEX.md)|step(房间, tick, 事件批次) → 有界场地动作、可见状态、可选 Result|不引用 Fabric、文件、连接或具体玩法|
-|[player](docs/player/INDEX.md)|capture(玩家) → 恢复凭据，restore(凭据) → 成功或待重试|只恢复本平台修改的状态|
-|[network](docs/network/INDEX.md)|encode(连接基线, View) → 快照或差分，decode(输入) → Intent|按连接隔离，永不接受客户端提交结果|
-|[client](docs/client/INDEX.md)|apply(展示消息) → 本地模型，输入 → Intent|不持有规则，不能推进阶段|
-|[testing](docs/testing/INDEX.md)|场景、时钟、固定输入 → 日志、断言和测量|时间、随机及异常可控，实机另验|
+|[packs](../docs/packs/INDEX.md)|validate(归档, 能力表) → PackRevision 或诊断，reload(候选集) → Catalog|纯解析与发布分离，修订深度不可变|
+|[server](../docs/server/INDEX.md)|dispatch(连接身份, Intent) → 接受或原因，project(玩家, 状态) → View|唯一席位写入口，先裁剪后投影|
+|[game](../docs/game/INDEX.md)|step(房间, tick, 事件批次) → 有界场地动作、可见状态、可选 Result|不引用 Fabric、文件、连接或具体玩法|
+|[player](../docs/player/INDEX.md)|capture(玩家) → 恢复凭据，restore(凭据) → 成功或待重试|只恢复本平台修改的状态|
+|[network](../docs/network/INDEX.md)|encode(连接基线, View) → 快照或差分，decode(输入) → Intent|按连接隔离，永不接受客户端提交结果|
+|[client](../docs/client/INDEX.md)|apply(展示消息) → 本地模型，输入 → Intent|不持有规则，不能推进阶段|
+|[testing](../docs/testing/INDEX.md)|场景、时钟、固定输入 → 日志、断言和测量|时间、随机及异常可控，实机另验|
 
 ## 数据流与所有权
 

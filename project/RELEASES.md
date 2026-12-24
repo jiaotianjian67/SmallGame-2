@@ -1,6 +1,6 @@
 # SmallGame 候选版本索引
 
-[返回首页](README.md) · [更新日志](CHANGELOG.md) · [GitHub Releases](https://github.com/jiaotianjian67/SmallGame-2/releases) · [发布规则](RELEASE_POLICY.md)
+[返回首页](../README.md) · [更新日志](../CHANGELOG.md) · [GitHub Releases](https://github.com/jiaotianjian67/SmallGame-2/releases) · [发布规则](RELEASE_POLICY.md)
 
 共 86 个候选，按版本从新到旧排列。每个候选包含一个核心 JAR，表中单列随附的游戏 ZIP 数量。同一游戏版本可能有多份修订，请以 SHA-256 区分。
 

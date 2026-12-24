@@ -1,66 +1,43 @@
 # SmallGame
 
-面向 Minecraft Java **26.1.2** 的 Fabric 小游戏平台。一个服务端核心加载独立游戏 ZIP，原版玩家和安装增强端的玩家可在同一房间比赛。
+**Minecraft 26.1.2 · Fabric · Java 25 · 0.4.0-dev.2**
 
-**当前候选为 `0.3.0-rc.14`**，包含 11 款游戏。查看[历代候选与校验值](RELEASES.md)、[更新日志](CHANGELOG.md)和[已测范围](HANDOFF.md)。[GitHub Releases](https://github.com/jiaotianjian67/SmallGame-2/releases) 中提供各版 JAR 和游戏 ZIP。[下载 rc.14 预发布版](https://github.com/jiaotianjian67/SmallGame-2/releases/tag/v0.3.0-rc.14)。稳定版仍待验收。
+同一台服务器上运行 13 款小游戏。原版客户端可以直接参加，安装同版本模组后可使用增强面板、主题和地图预览。进服输入 `/sg` 选择游戏和房间。
 
-## 玩家快速开始
+[玩家指令](指令树.md) · [更新记录](CHANGELOG.md) · [功能文档](docs/INDEX.md) · [开发入口](project/START_HERE.md) · [当前交接](HANDOFF.md)
 
-使用原版 26.1.2 即可连接已配置的服务器。增强端可选，在客户端安装下方同版本的 Fabric 环境和核心 JAR 即可使用增强面板。
+## 游戏目录
 
-| 想做什么 | 指令 |
-| --- | --- |
-| 打开大厅、查看帮助 | `/sg`、`/sg help` |
-| 自动匹配，进入准备区后准备 | `/sg quick`、`/sg ready` |
-| 选游戏、直达指定房间 | `/sg game tntrun`、`/sg join tntrun:1` |
-| 邀请好友、组队 | `/sg social` |
-| 观战已开始的比赛 | 在房间允许时用 `/sg join 游戏ID:房号` 加入，`/sg view` 打开控制面板 |
-| 查看个人统计、最近 100 局、大厅积分榜 | `/sg profile`、`/sg history`、`/sg points` |
-| 回到主城 | `/hub` 或 `/sg lobby` |
+点击游戏名称查看配置。人数为默认模式的房间范围，其他模式以各包配置为准。
 
-房号为 1–4。房主可设置人数、模式与观战权限。练习局不计战绩。完整指令以游戏内帮助和当前世界生成的 `smallgame/指令树.md` 为准。
+| 玩法 | 人数 | 默认模式 |
+| --- | ---: | --- |
+| [方块躲猫猫](gamepacks/blockhide/src/) | 2–16 | 经典 |
+| [天降方块](gamepacks/blockrain/src/) | 1–16 | 经典 |
+| [建筑猜猜乐](gamepacks/buildguess/src/) | 3–32 | 经典 |
+| [建筑大师](gamepacks/buildmaster/src/) | 4–32 | 单人匿名建筑赛 |
+| [色盲派对](gamepacks/colorparty/src/) | 2–8 | 淘汰 |
+| [疯狂抓捕](gamepacks/doghunt/src/) | 1–16 | 经典 |
+| [极限跳水](gamepacks/dropzone/src/) | 1–16 | 经典 |
+| [烫手山芋](gamepacks/hotpotato/src/) | 2–16 | 经典 |
+| [幸运之柱](gamepacks/luckypillars/src/) | 2–16 | 经典 |
+| [涂色大战](gamepacks/paintwar/src/) | 2–16 | 经典 |
+| [密室杀手](gamepacks/shadowmanor/src/) | 4–32 | 经典 |
+| [雪球大战](gamepacks/snowfight/src/) | 2–16 | 经典 |
+| [TNT Run](gamepacks/tntrun/src/) | 2–8 | 生存 |
 
-## 本版游戏目录
+建筑猜猜乐仍使用测试标识，需与建筑大师一起安装。
 
-| 游戏 | 包版本 | 玩法 |
-| --- | --- | --- |
-| 密室杀手 | 1.1.0 | 投票选图，隐藏身份，侦探弓与飞刀 |
-| 色盲派对 | 1.0.2 | 在随机形状的场地上寻找安全色 |
-| 烫手山芋 | 1.2.0 | 追逐传递，听持有者位置的倒计时提示 |
-| 雪球大战 | 1.4.0 | 铲雪、击退对手，争夺地图道具 |
-| TNT Run | 1.1.0 | 多层地板逐格消失，派对模式提供十种道具 |
-| 天降方块 | 1.0.0 | 观察落点预警，避开坠落方块和场地边缘 |
-| 疯狂抓捕 | 1.3.0 | 选择狼、猫或狐狸，捕捉不同目标得分 |
-| 幸运之柱 | 1.0.1 | 定时补给、搭桥、应对缩圈和上涨的岩浆 |
-| 极限跳水 | 1.1.0 | 跳入水池得分，覆盖模式可争夺对手的格子 |
-| 涂色大战 | 1.1.0 | 经典模式从出生格向八个方向扩张 |
-| 方块躲猫猫 | 1.1.0 | 集市伪装、金剑抓捕与感染转队 |
+## 构建与安装
 
-### 密室杀手的地图与时间
+使用 JDK 25。在 Windows 上运行 `gradlew.bat clean build paths`，其他系统使用 `./gradlew clean build paths`。
 
-本版使用独立地图池 `manor_full`，按人数筛选六张原尺寸地图。鸥海港最多 15 人，枕浪居最多 16 人，其他四张最多 24 人。旧地图池可保留。**地图、点表、水面文件和世界存档仅在本地交付，仓库及草稿附件不含这些资源。** 服主需要另行准备匹配的地图和配置。
+- `build/libs/` 生成服务端与增强客户端共用的 JAR。两端分别放入 mods，避免同时加载多个版本。
+- `build/gamepacks/` 生成 13 个玩法 ZIP，放入服务端存档的 `smallgame/packs/`。旧的 `build/packs/` 仅供示例回归，勿混装。
+- 私有地图、主城、预建区、建筑模板和音乐单独管理。源码构建无法还原这些资源。升级前停服并备份，保留存档、维度绑定和服内编辑。启动后用 `/sg status` 和 `/sg scene map list` 核对载入结果。
 
-身份揭晓后计时 7 分钟，10 秒后发剑。成功投掷飞刀消耗 10 金。金块点每 30 秒独立抽签，未拾取的金锭不叠加。最后 60 秒杀手可使用追踪指南针。大图建场会显示进度，满房耗时及双端实战仍待验证。
+## 仓库导航
 
-## 安装与回退
+日常开发使用 [dev](https://github.com/jiaotianjian67/SmallGame-2/tree/dev)，[main](https://github.com/jiaotianjian67/SmallGame-2/tree/main) 保存通过检查的同步点。开发版与历史正式发布分开管理。
 
-运行环境为 Java 25、Minecraft Java 26.1.2、Fabric Loader 0.19.3 和 Fabric API 0.154.0+26.1.2。建议使用独立小游戏服。专用服务器默认启用大厅管理，混合服请先评估交互限制及 JVM 参数 `-Dsmallgame.serverLobby=false`。
-
-1. 在空闲时保存并正常停服，完整备份世界、配置、模组和游戏包。核对下载文件与对应候选的 SHA-256。
-2. 将 Fabric API 和一份 `smallgame-0.3.0-rc.14.jar` 放入服务端 `mods/`。将独立游戏 ZIP 原样放入 `<世界目录>/smallgame/packs/`，保留服内编辑过的版本。
-3. 启动服务器。仅在新建隔离服上执行 `/sg init` 初始化预设场地。默认提供 32 个游戏维度，已有服务器保留 `smallgame/dimensions.properties` 中的绑定。
-4. 用 `/sg status` 检查房间和运行情况。只更换游戏包时可执行 `/sg reload`，核对加载结果。已有房间沿用原修订，清空后再使用新修订。
-
-单包回退时恢复原 ZIP 并重载。若新包加载失败，须在重启前修复磁盘上的文件。核心回退时先停服，再恢复配套的模组、配置和世界备份。保留场地恢复日志，尤其是 `copies.wal`。
-
-## 从源码构建
-
-在 JDK 25 环境下从仓库根目录运行。首次构建需要下载依赖。
-
-```sh
-./gradlew clean build paths
-```
-
-Windows 使用 `.\gradlew.bat clean build paths`。核心 JAR 位于 `build/libs/`，`build/packs/` 生成色盲派对与 TNT Run 两个示例包。11 款游戏的独立源码和历史候选位于 [gamepacks](gamepacks/)，仍由各游戏分支维护。方块躲猫猫 1.1.0 使用 [src-1.1.0](gamepacks/blockhide/src-1.1.0/)，其 src 保留旧版对照。候选归档中的游戏 ZIP 以各版校验值为准。
-
-[指令树](指令树.md) · [文档索引](docs/INDEX.md) · [开发入口](START_HERE.md) · [游戏包指南](GAMEPACK_GUIDE.md) · [接口登记](API_REGISTRY.md) · [验证脚本](scripts/README.md) · [贡献指南](CONTRIBUTING.md) · [发布规范](RELEASE_POLICY.md)
+[分支约定](project/BRANCH_POLICY.md) · [玩法制作](project/GAMEPACK_GUIDE.md) · [接口清单](API_REGISTRY.md) · [验收矩阵](docs/testing/acceptance.md) · [贡献说明](CONTRIBUTING.md)

@@ -1,22 +1,26 @@
 # SmallGame 快速接手
 
+## 当前协作方式
+
+仅使用 [main 与 dev](project/BRANCH_POLICY.md)。日常提交进 dev，通过验证且用户要求同步主干时快进 main。旧旁路继续使用本地工作树，禁止自动重新推送归档分支。仅在要求审查时创建或更新 dev 到 main 的 PR。下文与此冲突的旧分支和自动建 PR 流程停止使用。
+
 先看 AGENTS.md、本页、[当前交接](HANDOFF.md)。当次用户指令优先。以下命令在项目根目录执行，工具使用 Node 22.14+，构建用 Java 25。旧工作树缺少本页时从指定集成基线只读查阅，勿把核心改入包分支。
 
 ## 找到基线与代码
 
 - `node scripts/Context.mjs brief` 获取工作区、磁盘对照、待办和上次验证。完整状态用 `status`，精准读取用 `method 类.方法 任务号`，检索用 `refs 词`、`impact 词`。见[脚本用法](scripts/README.md)。交接写明候选、运行服及待验收项。切换工作树时重核，不把 main、开发分支和已部署版本混用。
-- 候选版本以 build.gradle 与 HANDOFF 首段为准。当前开发上限 0.3.0，固定服版本需核对运行日志与实际 JAR 摘要。对用户只交付含雪城的完整远端 ZIP、中文更新说明、记录与验收清单，摘要放入清单。其余独立产物继续本地归档。
+- 候选版本以 build.gradle 与 HANDOFF 首段为准。当前开发线 0.4.0，固定服版本需核对运行日志与实际 JAR 摘要。对用户只交付含雪城的完整远端 ZIP、中文更新说明、记录与验收清单，摘要放入清单。其余独立产物继续本地归档。
 - `node scripts/Context.mjs find Ownership` 首次建立 Java 声明索引，随后按文件元数据增量更新。结果最多 24 条。索引只做定位，重名用完整相对路径，多行声明、调用方、未收录项用 `rg -n -F '目标' src`。元数据可能失真时用 `find Ownership --force`。
 - `node scripts/Context.mjs read Ownership 5-24 taskA` 每次最多 80 行。为当前对话任务选独有代号，只有相同代号、路径、行区间和内容才跳过输出。每次读取会在本机核算片段摘要。省略代号、追加 `--force` 或换新代号可重读。上下文压缩后若缺原文请重读。缓存仅存于 .local/context，索引不保存源码正文。
 - 先搜入口与测试，再看变更行、调用者和断言。修改后优先 `git diff -U3 -- 文件`，同时核对暂存和新文件。不要循环打印整份源码、历史对话、日志或重复读相同契约。
 
 |任务|首次定位|按需查阅|
 |---|---|---|
-|包加载、校验、接口申请|Packs、Schema、Api、CapabilitiesCheck|[注册表](API_REGISTRY.md)、[格式](docs/packs/format.md)、[申请](API_REQUESTS.md)|
+|包加载、校验、接口申请|Packs、Schema、Api、CapabilitiesCheck|[注册表](API_REGISTRY.md)、[格式](docs/packs/format.md)、[申请](project/API_REQUESTS.md)|
 |比赛、场地、道具|Game、Room、Arenas、RoundLayouts、Cover、Loadout|[规则](docs/game/rules.md)、同名 Check|
-|归属、交接、边界|Ownership、Contact、HolderDisplay、RelayCheck、InsetCheck|[公共契约](CONTRACTS.md)|
+|归属、交接、边界|Ownership、Contact、HolderDisplay、RelayCheck、InsetCheck|[公共契约](project/CONTRACTS.md)|
 |原版、增强端、网络|SmallGame、Vanilla、Pages、Frames、Wire、ClientMod|[模块索引](docs/INDEX.md)、WireCheck|
-|ZIP 旁路、交付|仅写指定游戏目录，保留旧包|[模板](GAMEPACK_GUIDE.md)、[交接与授权](CONTRIBUTING.md)|
+|ZIP 旁路、交付|仅写指定游戏目录，保留旧包|[模板](project/GAMEPACK_GUIDE.md)、[交接与授权](CONTRIBUTING.md)|
 
 ## 按风险选择验证
 

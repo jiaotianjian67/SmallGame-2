@@ -7,7 +7,7 @@
 1. 在 Codex 的 SmallGame-2 项目中新建一个对话，或从当前对话分叉。确认工作目录属于 SmallGame-2 仓库。本地试做可共用目录。正式提交先关联 [Issue](ISSUE_POLICY.md)，按 [分支规范](BRANCH_POLICY.md) 分开工作树，交付时遵守 [PR 规范](PR_POLICY.md)。若选择独立工作树，先看 [分支说明](BRANCH_POLICY.md)，新工作树不会自动带上未提交文件。
 2. 每款游戏用一个固定 ID 和一个专属目录。建议先在主对话报备游戏名、ID、目录和目标，检查 [任务表](PARALLEL_TASKS.md)。不同游戏可以并行，同一款游戏的不同改版由同一个对话依次处理最简单。
 3. 新建时复制下方第一段。已有包优先回原旁路对话继续，也可以开新对话贴第二段和文件路径。用自己的需求替换示范内容。
-4. 由旁路按[直接交接流程](CONTRIBUTING.md#旁路直接同步主对话)先查重建单，只发一次合并请求。主对话修好并回传一次后，旁路验证通过再发一次接入申请。共享目录里的文件可直接核查，独立工作树还要提供目录与提交。聊天记录、已部署包与任务状态不会自动同步。
+4. 由旁路按[直接交接流程](../CONTRIBUTING.md#旁路直接同步主对话)先查重建单，只发一次合并请求。主对话修好并回传一次后，旁路验证通过再发一次接入申请。共享目录里的文件可直接核查，独立工作树还要提供目录与提交。聊天记录、已部署包与任务状态不会自动同步。
 
 两段开发提示词都可独立使用。发送前替换游戏 ID、分支描述、版本和玩法。额外的 GitHub 操作按你发出的授权执行。仅本地试做时，把授权及交接段替换为“仅本地试做，不创建 Issue、分支或 PR，不提交、不推送、不部署、不发布，交回本地路径和测试结果”。
 
@@ -95,7 +95,7 @@ gamepacks/timed_floor/
       NOTES.md
 ```
 
-当前 [Gradle 任务](build.gradle) 和 [打包脚本](scripts/Build-Packs.ps1) 只遍历两个内置示例。新包可以直接使用以下 PowerShell 7 命令。它从清单读取 ID 和版本，不改构建文件。输出目录必须是新版本目录。
+当前 [Gradle 任务](../build.gradle) 和 [打包脚本](../scripts/Build-Packs.ps1) 只遍历两个内置示例。新包可以直接使用以下 PowerShell 7 命令。它从清单读取 ID 和版本，不改构建文件。输出目录必须是新版本目录。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -125,7 +125,7 @@ $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Get-Item -LiteralPath $zip
 ```
 
-这一步只检查目录、JSON 可解析性和摘要。加载器还要检查 [声明格式](docs/packs/format.md)、[规则与动作](docs/game/rules.md)、[归档预算](docs/packs/loader.md)。不把 NOTES.md、备份、上级目录或额外资源装进 ZIP。Git 不自动追踪本地未提交文件。
+这一步只检查目录、JSON 可解析性和摘要。加载器还要检查 [声明格式](../docs/packs/format.md)、[规则与动作](../docs/game/rules.md)、[归档预算](../docs/packs/loader.md)。不把 NOTES.md、备份、上级目录或额外资源装进 ZIP。Git 不自动追踪本地未提交文件。
 
 ## 验收与回退
 
@@ -149,4 +149,4 @@ Issue 和 PR 链接、工作树路径、分支及提交 SHA 为 <填写>。
 
 ## 同 ID 迭代与 rc.5 接口
 
-[字段、声明和指令](docs/packs/format.md#rc4-圆形场地与定时道具)。已有底包的迭代仍放 gamepacks/<id>/src。[回合扩展](docs/packs/format.md#rc5-回合扩展)。VerifyGamepacks 首先完整加载内置包，再在全新目录按内部 ID 替换同名示例、保留未被替换的示例，并联合校验所有独立源。REPLACE 标出来源，VERIFIED 代表目录 ID 和临时 ZIP 哈希匹配。独立发布包仍须另验哈希和四文件。服务器目录仍禁止同 ID 两包并存，部署时保留原文件名。旁路分支若早于平台支持提交，使用主工作区的编译产物和验证脚本，从分支只读复制源到临时校验目录，勿把核心改动带入玩法 PR。
+[字段、声明和指令](../docs/packs/format.md#rc4-圆形场地与定时道具)。已有底包的迭代仍放 gamepacks/<id>/src。[回合扩展](../docs/packs/format.md#rc5-回合扩展)。VerifyGamepacks 首先完整加载内置包，再在全新目录按内部 ID 替换同名示例、保留未被替换的示例，并联合校验所有独立源。REPLACE 标出来源，VERIFIED 代表目录 ID 和临时 ZIP 哈希匹配。独立发布包仍须另验哈希和四文件。服务器目录仍禁止同 ID 两包并存，部署时保留原文件名。旁路分支若早于平台支持提交，使用主工作区的编译产物和验证脚本，从分支只读复制源到临时校验目录，勿把核心改动带入玩法 PR。

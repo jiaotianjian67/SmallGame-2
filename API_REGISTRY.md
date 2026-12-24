@@ -16,7 +16,7 @@
 
 0.3.0-dev.4 #232 #210。身份模式可选 rules:role_environment，rules.json 顶层 environment.waterDeath 为私发提示（1–48 字符），blockUse=false 禁止方块和设施交互。默认不启用水淘汰且允许原设施。地图可配 maps/<地图ID>.water，UTF-8 每行局部 x y z level（原版水等级 0–15），192 KiB、8192 格、合计最多 65536 格，不能重叠建筑、出生、观战、拾取和设施点及其上方两格。仅在声明遇水淘汰的房间加入静态水格。
 
-先查下表，再查[需求池](API_REQUESTS.md)和对应 Issue。实际可用范围由加载器和运行时代码决定。下方历史分段保留原始契约。
+先查下表，再查[需求池](project/API_REQUESTS.md)和对应 Issue。实际可用范围由加载器和运行时代码决定。下方历史分段保留原始契约。
 
 0.2.0-rc.4 新增 [#167 动态外围与模块包边](docs/server/world.md#外围装饰的三种用法)，读取实际 Board，复用投影、预览、场地租约和恢复日志。管理员配置，不新增 ZIP requires。
 
@@ -204,7 +204,7 @@ arena:inner_margin、rules:ownership、items:holder_speed 见[字段契约](docs
 
 ## 核心维护者的接入点
 
-以下为内部 Java 集成接口。ZIP 不能导入 Java 类。签名见 [契约](CONTRACTS.md)，目录为 [公共源码](src/main/java/io/github/jiaotianjian67/smallgame) 和 [客户端源码](src/client/java/io/github/jiaotianjian67/smallgame)。
+以下为内部 Java 集成接口。ZIP 不能导入 Java 类。签名见 [契约](project/CONTRACTS.md)，目录为 [公共源码](src/main/java/io/github/jiaotianjian67/smallgame) 和 [客户端源码](src/client/java/io/github/jiaotianjian67/smallgame)。
 
 |归属|入口与消费者|建议最低验证|
 |---|---|---|

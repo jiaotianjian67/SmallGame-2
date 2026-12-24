@@ -58,7 +58,7 @@ function step(name, exe, argv,cwd=process.cwd()) {
 function t0() {
     assert.match(version,/^\d+\.\d+\.\d+(?:-(?:rc|dev|beta)\.\d+)?$/);
     assert.ok(read('HANDOFF.md').startsWith('# '+version+' '),'交接与构建版本不一致');
-    for(const file of ['AGENTS.md','AI_CONTEXT.md','HANDOFF.md','START_HERE.md','CONTRIBUTING.md','GAMEPACK_GUIDE.md','PR_POLICY.md','README.md','docs/testing/acceptance.md']) {
+    for(const file of ['AGENTS.md','AI_CONTEXT.md','HANDOFF.md','project/START_HERE.md','CONTRIBUTING.md','project/GAMEPACK_GUIDE.md','project/PR_POLICY.md','README.md','docs/testing/acceptance.md']) {
         for(const [,link] of read(file).matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
             if(!/^https?:/.test(link)) statSync(resolve(file,'..',decodeURIComponent(link)));
         }

@@ -21,12 +21,12 @@
 
 ## 第一轮确认
 
-Q1–2 见 [预设场地](docs/server/world.md)。Q3 见 [玩家恢复](docs/player/recovery.md)。Q4–5 见 [示例](docs/packs/examples.md)。Q6 见 [加载与回退](docs/packs/loader.md)。Q7 见 [增强界面](docs/client/rendering.md)。Q8 用户同意 Minecraft EULA，允许本机回环专服与独立原版、增强客户端实测，仅使用隔离目录，不修改现有游戏配置与正式存档。
+Q1–2 见 [预设场地](../docs/server/world.md)。Q3 见 [玩家恢复](../docs/player/recovery.md)。Q4–5 见 [示例](../docs/packs/examples.md)。Q6 见 [加载与回退](../docs/packs/loader.md)。Q7 见 [增强界面](../docs/client/rendering.md)。Q8 用户同意 Minecraft EULA，允许本机回环专服与独立原版、增强客户端实测，仅使用隔离目录，不修改现有游戏配置与正式存档。
 
 ## 第二轮
 
-Q9、Q10 见 [规则](docs/game/rules.md) 和 [展示](docs/server/presentation.md)。Q11 优先一款游戏独占一个维度，同款多房共享该维度，每房独立准备大厅和游玩场景。已查本机 26.1.2 MinecraftServer.createLevels 从冻结的 LEVEL_STEM 注册表取定义，普通资源重载不能作为在线创建世界的保证。本机专服已实际加载预注册空白维度。
+Q9、Q10 见 [规则](../docs/game/rules.md) 和 [展示](../docs/server/presentation.md)。Q11 优先一款游戏独占一个维度，同款多房共享该维度，每房独立准备大厅和游玩场景。已查本机 26.1.2 MinecraftServer.createLevels 从冻结的 LEVEL_STEM 注册表取定义，普通资源重载不能作为在线创建世界的保证。本机专服已实际加载预注册空白维度。
 
 ## 最终确认及实现
 
-Q12 默认提供 8 个通用预注册维度，按稳定游戏 ID 绑定。扩容与回退见 [场地](docs/server/world.md)。Q13 采用 A，提供既有包参数、规则、场地与界面草稿编辑。完整服内创作、导出不提前实现。用户追加的 [指令树](指令树.md) 使用 Routes 同源生成，游戏帮助按权限分页，世界目录副本跟随当前目录。真实测试和未验收项见 [交接](HANDOFF.md)。
+Q12 默认提供 8 个通用预注册维度，按稳定游戏 ID 绑定。扩容与回退见 [场地](../docs/server/world.md)。Q13 采用 A，提供既有包参数、规则、场地与界面草稿编辑。完整服内创作、导出不提前实现。用户追加的 [指令树](../指令树.md) 使用 Routes 同源生成，游戏帮助按权限分页，世界目录副本跟随当前目录。真实测试和未验收项见 [交接](../HANDOFF.md)。
