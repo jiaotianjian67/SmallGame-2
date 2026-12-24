@@ -59,7 +59,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
     private final Map<UUID,Float> disconnectedHP=new HashMap<>();
     void disconnect(ServerPlayer player){
         UUID id=player.getUUID();
-        if(lava!=null&&room.pvp())disconnectedHP.put(id,player.getHealth());
+        if(survival!=null&&survival.gradualBorder()&&room.pvp())disconnectedHP.put(id,player.getHealth());
         gravity(player,false);
         present.remove(id);
         if(lava!=null)lava.detach(id);mining.remove(id);drags.remove(id);
@@ -72,7 +72,14 @@ final class SupplyRuntime implements SupplyClock.Sink {
     final Map<UUID,Integer> health=new HashMap<>();
     final Map<UUID,Double> peaks=new HashMap<>();
     final Map<UUID,Long> guard=new HashMap<>();
-    private record Dig(Api.Pos cell,long since,int slot,Stack tool,BuildLedger.Cell original){}
+    record Dig(Api.Pos cell,long since,int slot,Stack tool,BuildLedger.Cell original){
+        static Dig start(Dig prior,Api.Pos cell,long tick,int slot,Stack tool,BuildLedger.Cell original){
+            if(slot==MatchStorage.MENU||original==null)return null;
+            if(prior!=null&&prior.cell.equals(cell)&&prior.slot==slot&&prior.original==original
+                    &&MatchStorage.sameTool(prior.tool,tool))return prior;
+            return new Dig(cell,tick,slot,tool,original);
+        }
+    }
     private final Map<UUID,Dig> mining=new HashMap<>();
     final Map<UUID,ServerPlayer> present=new LinkedHashMap<>();
     private record Ground(RoomDrop entity,long ready){}
@@ -108,6 +115,12 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(!plan.shared&&plan.eventInterval==0){
             var rng=new Random(r.game.supplySeed);
             for(UUID id:seats)clocks.put(id,new SupplyClock(plan,List.of(id),rng.nextLong()));
+        }
+        if(r.game.board().pillars()){
+            clock.interval=r.supplySeconds*20;
+            for(var c:clocks.values())c.interval=clock.interval;
+            if(build!=null&&r.platformFloor)for(var pos:r.game.board().cells().keySet())
+                if(pos.y()==-25)build.platform(pos);
         }
         rewards=plan.rewards?new SupplyRewards(this):null;
         var allowed=new HashMap<>(plan.allowed);
@@ -271,7 +284,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
             var id=e.getKey();var f=e.getValue();
             if(rewards!=null){
                 var p=present.get(id);
-                if(lava==null&&p!=null&&f.y()<build.bottom&&rewards.rescue(p,tick)){
+                if(!survival.gradualBorder()&&p!=null&&f.y()<build.bottom&&rewards.rescue(p,tick)){
                     var v=p.position();
                     e.setValue(new Api.Foot(v.x-room.centerX(),v.y-160,v.z-room.shiftZ,true));continue;
                 }
@@ -284,7 +297,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
             }
         }
         room.suspended.forEach((id,foot)->{if(room.game.alive(id))feet.putIfAbsent(id,foot);});
-        if(lava!=null&&tick>pulse&&time%20==0){
+        if(survival.gradualBorder()&&tick>pulse&&time%20==0){
             pulse=tick;
             for(var e:feet.entrySet()){
                 UUID id=e.getKey();
@@ -300,13 +313,32 @@ final class SupplyRuntime implements SupplyClock.Sink {
             }
         }
     }
+    private final Map<UUID,ServerPlayer> bordered=new HashMap<>();
+    private double lastRadius=-1;
+    private void restoreBorder(UUID id){
+        var p=bordered.remove(id);
+        if(p!=null&&!p.hasDisconnected())p.connection.send(new net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket(p.level().getWorldBorder()));
+    }
+    private void border(double radius){
+        var boundary=new net.minecraft.world.level.border.WorldBorder();
+        boundary.setCenter(room.centerX()+.5,room.shiftZ+.5);boundary.setSize(2*radius);
+        boundary.setWarningBlocks(2);boundary.setWarningTime(0);
+        for(var p:present.values())if(p.level()==room.matchLevel&&!p.isChangingDimension()&&p.connection.hasClientLoaded()){
+            if(bordered.put(p.getUUID(),p)!=p)p.connection.send(new net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket(boundary));
+            else if(lastRadius!=radius)p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetBorderSizePacket(boundary));
+        }
+        for(var id:List.copyOf(bordered.keySet()))if(!present.containsKey(id))restoreBorder(id);
+        lastRadius=radius;
+    }
     void close(){
+        for(var id:List.copyOf(bordered.keySet()))restoreBorder(id);
         if(lava!=null)lava.close();
         for(var g:ground.values())g.entity.discard();
         ground.clear();
         for(var p:present.values())gravity(p,false);
     }
     void leave(UUID id){
+        restoreBorder(id);
         mining.remove(id);drags.remove(id);
         if(lava!=null)lava.detach(id);
         if(present.containsKey(id)){gravity(present.get(id),false);}
@@ -326,6 +358,15 @@ final class SupplyRuntime implements SupplyClock.Sink {
             Set.of("stone","cobblestone","dirt","glass","snow_block","stone_bricks","polished_andesite",
                 "quartz_block","bricks","calcite","hay_block","moss_block","pumpkin","slime_block","honey_block","packed_ice","ice","oak_leaves","cherry_leaves","ladder","cobweb","water_bucket").contains(key);
     }
+    // Native survival predicts bucket and placement sounds for the actor. The ledger
+    // replaces vanilla's world broadcast, so supply it only to nearby room members.
+    private void feedback(ServerPlayer actor,net.minecraft.core.BlockPos at,net.minecraft.sounds.SoundEvent sound,long tick){
+        for(var viewer:present.values()){
+            if(viewer!=actor&&viewer.level()==room.matchLevel&&!viewer.hasDisconnected()
+                &&!room.offline.containsKey(viewer.getUUID())&&at.closerToCenterThan(viewer.position(),16))
+                room.sounds.action(viewer,at,sound,tick);
+        }
+    }
     boolean scoop(ServerPlayer p,long tick){
         if(build==null||p.containerMenu!=p.inventoryMenu)return false;
         var id=p.getUUID();int slot=p.getInventory().getSelectedSlot();var stack=bags.get(id,slot);
@@ -336,7 +377,8 @@ final class SupplyRuntime implements SupplyClock.Sink {
         var target=local(hit.getBlockPos());
         if(hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&build.water.contains(target)
                 &&p.level().getFluidState(hit.getBlockPos()).isSource())
-            bags.exchange(id,slot,stack,new Stack("water_bucket",1),()->build.dismantle(id,target,tick));
+            if(bags.exchange(id,slot,stack,new Stack("water_bucket",1),()->build.dismantle(id,target,tick)))
+                feedback(p,hit.getBlockPos(),net.minecraft.sounds.SoundEvents.BUCKET_FILL,tick);
         return true;
     }
     void place(ServerPlayer p,net.minecraft.world.phys.BlockHitResult hit,long tick){
@@ -352,7 +394,9 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(stack==null||!solid(stack.key()))return;
         var target=local(actual.getBlockPos().relative(actual.getDirection()));
         if(stack.key().equals("water_bucket")){
-            if(bags.exchange(id,slot,stack,new Stack("bucket",1),()->build.flow(id,target,tick)))count(id,5);
+            if(bags.exchange(id,slot,stack,new Stack("bucket",1),()->build.flow(id,target,tick))){
+                count(id,5);feedback(p,actual.getBlockPos().relative(actual.getDirection()),net.minecraft.sounds.SoundEvents.BUCKET_EMPTY,tick);
+            }
             return;
         }
         if(stack.key().equals("ladder")&&(!actual.getDirection().getAxis().isHorizontal()||
@@ -362,7 +406,11 @@ final class SupplyRuntime implements SupplyClock.Sink {
             case "ladder"->"ladder:"+actual.getDirection().name();
             default->stack.key();
         };
-        if(bags.spend(id,slot,stack,()->build.place(id,Map.of(target,material),tick,0)))count(id,5);
+        if(bags.spend(id,slot,stack,()->build.place(id,Map.of(target,material),tick,0))){
+            count(id,5);
+            var at=actual.getBlockPos().relative(actual.getDirection());
+            feedback(p,at,p.level().getBlockState(at).getSoundType().getPlaceSound(),tick);
+        }
     }
     void dig(ServerPlayer p,net.minecraft.core.BlockPos pos,boolean start,long tick){
         UUID id=p.getUUID();
@@ -371,16 +419,19 @@ final class SupplyRuntime implements SupplyClock.Sink {
             if(old!=null&&old.cell.equals(local(pos)))mining.remove(id);
             return;
         }
-        mining.remove(id);
-        if(build==null||!build.cells.containsKey(local(pos)))return;
+        var cell=local(pos);
         int slot=p.getInventory().getSelectedSlot();
-        if(slot!=8&&!build.water.contains(local(pos)))
-            mining.put(id,new Dig(local(pos),tick,slot,bags.get(id,slot),build.cells.get(local(pos))));
+        if(build==null||slot==MatchStorage.MENU||build.water.contains(cell)||p.level()!=room.matchLevel
+                ||p.containerMenu!=p.inventoryMenu||p.isSpectator()){
+            mining.remove(id);
+            return;
+        }
+        mining.compute(id,(key,prior)->Dig.start(prior,cell,tick,slot,bags.get(id,slot),build.cells.get(cell)));
     }
     private void mine(long now){
         mining.entrySet().removeIf(e->{
             var p=present.get(e.getKey());
-            if(p==null||p.level()!=room.matchLevel||p.containerMenu!=p.inventoryMenu)return true;
+            if(p==null||p.isSpectator()||p.level()!=room.matchLevel||p.containerMenu!=p.inventoryMenu)return true;
             var hit=ray(p);var dig=e.getValue();
             if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK||!local(hit.getBlockPos()).equals(dig.cell))return true;
             var id=e.getKey();
@@ -423,9 +474,12 @@ final class SupplyRuntime implements SupplyClock.Sink {
                 staged.put(key.get(),new Ground(entity,now+10));
                 if(!room.matchLevel.addFreshEntity(entity))return false;
             }
+            var broken=room.matchLevel.getBlockState(pos);
             if(!build.dismantle(id,cell,now))return false;
             ground.putAll(staged);
             committed=true;
+            var actor=SmallGame.live.player(id);
+            if(actor!=null&&actor.level()==room.matchLevel)room.sounds.block(actor,pos,broken,true,now);
             return true;
         }finally{
             if(!committed)staged.forEach((key,g)->{bags.cancelLoot(key);g.entity.discard();});
@@ -444,10 +498,14 @@ final class SupplyRuntime implements SupplyClock.Sink {
             if(p.isInWater())peaks.put(p.getUUID(),p.getY()-160);
         }
         if(lava!=null)lava.frame(now-room.start,present,survival);
+        else if(survival!=null&&survival.shrinkOnly()&&(now-room.start)%10==0){
+            double radius=survival.radius(now-room.start,room.game.board().islandBoundary());
+            border(radius);
+        }
         if(survival!=null)for(var p:present.values()){
             int hp=health.getOrDefault(p.getUUID(),20);
             if(!room.pvp()&&p.getHealth()!=hp)p.setHealth(hp);
-            if(survival.warning(now-room.start))Platform.tell(p,lava!=null?"岩浆即将上涨或安全区缩小，请向中心高处移动":"虚空或边界即将收缩，请向中心高处移动");
+            if(survival.warning(now-room.start))Platform.tell(p,survival.warningText());
         }
         if(gravityEnd>=0&&now-room.start>=gravityEnd){
             gravityEnd=-1;

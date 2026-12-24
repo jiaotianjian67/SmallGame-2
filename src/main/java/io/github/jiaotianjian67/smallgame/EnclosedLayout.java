@@ -12,6 +12,24 @@ final class EnclosedLayout {
     final List<Pos> blocks;
     final List<Pos> spawns;
 
+    boolean mapped;
+    EnclosedLayout(MapLibrary.Copy map){
+        mapped=true;expanded=true;edge=127;
+        var floor=new LinkedHashSet<Pos>();
+        var open=new HashSet<Pos>();
+        var source=map.blocks();
+        for(var e:source.entrySet()){
+            var q=e.getKey();var s=e.getValue();
+            if(q.getY()!=0||source.containsKey(q.above())||source.containsKey(q.above(2))||!map.allowsFoot(q))continue;
+            var tile=new Pos(q.getX(),0,q.getZ());
+            if(s.is(net.minecraft.world.level.block.Blocks.STONE)||s.is(net.minecraft.world.level.block.Blocks.STONE_BRICKS))floor.add(tile);
+            if(s.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE,q))open.add(tile);
+        }
+        if(floor.isEmpty())throw new IllegalArgumentException("捕捉地图缺少石头或石砖地面");
+        blocks=List.copyOf(floor);roads=Set.copyOf(floor);terrain=Set.copyOf(open);
+        wide=roads;wideTerrain=terrain;
+        spawns=map.starts().stream().map(q->new Pos(q.getX(),q.getY(),q.getZ())).toList();
+    }
     final boolean expanded;
     final int edge;
     EnclosedLayout(int radius,int wall,List<Rect> obstacles,List<Pos> starts) {

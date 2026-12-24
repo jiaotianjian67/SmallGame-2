@@ -59,8 +59,39 @@ public final class PlatformCheck {
         for(var bad:List.of("a npc 1 1 1 NaN","a npc 1 999 1 0","a bad 1 1 1 0","a npc")){
             try{HubGates.Gate.parse(bad);throw new AssertionError();}catch(IllegalStateException expected){}
         }
+        var location=HubGates.Gate.parse("sample fox -1 13 4 90 2 测试");
+        assert location.direct()&&location.slot()==2&&location.equals(HubGates.Gate.parse(location.line()));
+        assert !HubGates.Gate.parse("sample board 2 13 3 30").direct();
+        var props=new Properties();
+        var calendar=HubShow.Config.read(props);
+        var midnight=java.time.ZonedDateTime.of(2027,1,1,0,0,0,0,calendar.zone());
+        for(int left:new int[]{600,60,10,1,0,-5,-10}){
+            var at=midnight.minusSeconds(left);
+            assert calendar.until(at,calendar.season(at.toLocalDate()))==left;
+        }
+        assert calendar.until(midnight.minusDays(7),HubSeason.CHRISTMAS)==0;
+        assert calendar.sky(0,0,61)==6000&&calendar.sky(0,0,60)==18000;
+        props.setProperty("time","real");
+        assert HubShow.Config.read(props).sky(1,43200,1000)==6000;
+        props.setProperty("time","cycle");assert HubShow.Config.read(props).sky(24011,0,1000)==11;
+        for(var cut:IntroShot.Cut.values()){
+            assert cut.ticks>=60&&cut.ticks<=160;
+            var last=cut.offset(0);
+            for(int i=1;i<=cut.ticks;i++){
+                var shot=IntroShot.stage(cut,i/(double)cut.ticks);
+                assert shot.y<=-3&&shot.y>=-41&&shot.horizontalDistance()<=17;
+                var eye=cut.offset(i/(double)cut.ticks);
+                assert eye.distanceTo(last)<.55&&eye.length()<10&&eye.y>=2;
+                last=eye;
+            }
+        }
         var rootNpc=Files.createTempDirectory("entrances");
         try{
+            var festival=new HubShow(rootNpc);
+            festival.configure(null,new String[]{"gate","festival","theme","newyear"});
+            try{festival.configure(null,new String[]{"gate","festival","time","24000"});throw new AssertionError();}catch(IllegalStateException expected){}
+            assert new HubShow(rootNpc).configure(null,new String[]{"gate","festival"}).contains("newyear");
+            Files.delete(rootNpc.resolve("hub-show.properties"));
             var looks=new NpcSettings(rootNpc);
             assert looks.distance()==64&&looks.look("sample").hand().equals("auto");
             looks.change(null,"distance","128");
@@ -141,7 +172,51 @@ public final class PlatformCheck {
         room.ready(new UUID(0,0),false,130);
         assert room.countdown==0;
         room.ready(new UUID(0,0),true,140);
+        for(int year=2025;year<=2028;year++){
+            assert HubSeason.on(java.time.LocalDate.of(year,12,14))==HubSeason.REGULAR;
+            assert HubSeason.on(java.time.LocalDate.of(year,12,15))==HubSeason.CHRISTMAS;
+            assert HubSeason.on(java.time.LocalDate.of(year,12,27))==HubSeason.CHRISTMAS;
+            assert HubSeason.on(java.time.LocalDate.of(year,12,28))==HubSeason.NEW_YEAR;
+            assert HubSeason.on(java.time.LocalDate.of(year,1,7))==HubSeason.NEW_YEAR;
+            assert HubSeason.on(java.time.LocalDate.of(year,1,8))==HubSeason.REGULAR;
+        }
+        assert Pages.hubSidebar("Alex",13,1).fields().get(1).label().equals(HubSeason.current().title);
+        var tabLobby=TabSummary.row(null,"","Alex");
+        assert tabLobby.display().getString().equals("[大厅] Alex 大厅中");
+        assert tabLobby.state().color==net.minecraft.ChatFormatting.GREEN;
+        assert TabSummary.row(null,pack.name(),"Alex").display().getString().equals("["+pack.name()+"] Alex 大厅中");
+        var preparing=TabSummary.row(room,"","Alex");
+        assert preparing.state().color==net.minecraft.ChatFormatting.GOLD;
+        assert preparing.display().getString().equals("["+pack.name()+"] Alex 准备中");
         room.begin(room.countdown);
+        room.building=true;
+        assert preparing.equals(TabSummary.row(room,"","Alex"));
+        room.building=false;
+        var access=new SuperAccess();
+        for(int i=0;i<15;i++)assert !access.tap(false,i*100L);
+        for(int i=0;i<9;i++)assert !access.tap(true,i*100L);
+        assert !access.tap(true,2401);
+        for(int i=1;i<9;i++)assert !access.tap(true,2401+i*100);
+        assert access.tap(true,3301);
+        assert !access.tap(true,3401);
+        for(int i=0;i<8;i++)assert !access.tap(true,3501+i*100);
+        assert !access.tap(false,4401)&&!access.tap(true,4501);
+        var idle=new RoomActivity();
+        assert idle.update(room.key,0,false)==0;
+        assert idle.update(room.key,59_999_999_999L,false)==0;
+        assert idle.update(room.key,60_000_000_000L,false)==1;
+        assert idle.update(room.key,61_000_000_000L,false)==0;
+        assert idle.update(room.key,180_000_000_000L,false)==3;
+        assert idle.update(room.key,299_000_000_000L,true)==0;
+        assert idle.update(room.key,300_000_000_000L,false)==0;
+        assert idle.update(room.key,599_000_000_000L,false)==5;
+        assert idle.update("other",999_000_000_000L,false)==0;
+        var playing=TabSummary.row(room,"","Alex");
+        assert playing.state().color==net.minecraft.ChatFormatting.AQUA;
+        assert playing.display().getString().equals("["+pack.name()+"] Alex 正在游戏");
+        room.returnAt=1000;
+        assert preparing.equals(TabSummary.row(room,"","Alex"));
+        room.returnAt=0;
         assert room.game.board().layers()==16;
         assert room.finish()&&!room.finish();
         var other=new Room(pack,2);

@@ -52,15 +52,28 @@ public final class InventoryLock {
         try{
             if(valid&&menu instanceof Vanilla.Menu panel&&panel.stillValid(p)
                     &&(menuClick(packet.slotNum(),packet.buttonNum(),packet.containerInput())
+                        ||favoriteClick(panel.view,packet.slotNum(),packet.buttonNum(),packet.containerInput(),panel.actions.get((int)packet.slotNum()))
                         ||panel.choices.containsKey((int)packet.slotNum())&&packet.buttonNum()==0
                         &&packet.containerInput()==ContainerInput.PICKUP))
                 panel.clicked(packet.slotNum(),packet.buttonNum(),packet.containerInput(),p);
             else if(valid&&slot>=0&&(menu==p.inventoryMenu||!Wire.enhanced(p))&&!(menu instanceof Vanilla.Menu m&&!m.choices.isEmpty()))SmallGame.live.clickShortcut(p,slot);
         }finally{
             // Cancel vanilla prediction handling. Send only the post-action menu, including its cursor.
-            if(p.containerMenu==menu)menu.sendAllDataToRemote();
+            if(p.containerMenu==menu){
+                if(valid&&menu instanceof Vanilla.Menu&&menuClick(packet.slotNum(),packet.buttonNum(),packet.containerInput())){
+                    // One normal navigation click can predict only its own slot and cursor.
+                    menu.broadcastChanges();
+                    p.connection.send(new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(
+                        menu.containerId,menu.incrementStateId(),packet.slotNum(),menu.getSlot(packet.slotNum()).getItem()));
+                    p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket(menu.getCarried()));
+                }else menu.sendAllDataToRemote();
+            }
         }
         return true;
+    }
+    static boolean favoriteClick(Api.View view,int index,int button,ContainerInput type,String action){
+        return index>=0&&index<54&&button==1&&type==ContainerInput.PICKUP&&view.page().equals("lobby")
+            &&action!=null&&action.startsWith("detail ")&&Frames.permits(view,"star "+action.substring(7));
     }
     static boolean menuClick(int index,int button,ContainerInput type){
         return index>=0&&index<54&&button==0&&type==ContainerInput.PICKUP;

@@ -147,15 +147,15 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
             return;
         }
         String summary="第 "+game.rank(id)+" 名 · 生存 "+game.score(id)/20.0+" 秒";
-        showScene(p,Result.LOSS,!game.reason(id).isEmpty()?game.reason(id):game.ownership()!=null&&game.ownership().expired(id)?"持有到期":"已淘汰",summary);
+        showScene(p,Result.LOSS,!game.reason(id).isEmpty()?game.reason(id):game.ownership()!=null&&game.ownership().expired(id)?"持有到期":"已淘汰",summary,true);
         p.sendSystemMessage(Component.literal("个人结算 · "+summary+" · 第 5 格中继器切换视角").withStyle(ChatFormatting.YELLOW));
     }
     void scene(ServerPlayer p){
-        showScene(p,result,result.label,!personal.equals("存活至结束")&&!personal.equals("已淘汰")?personal+" · "+summary():summary());
+        showScene(p,result,result.label,!personal.equals("存活至结束")&&!personal.equals("已淘汰")?personal+" · "+summary():summary(),false);
     }
-    private static void showScene(ServerPlayer p,Result result,String label,String summary){
+    private static void showScene(ServerPlayer p,Result result,String label,String summary,boolean out){
         var c=p.connection;
-        c.send(new ClientboundSetTitlesAnimationPacket(3,39,14));
+        c.send(new ClientboundSetTitlesAnimationPacket(3,out?20:39,out?7:14));
         c.send(new ClientboundSetSubtitleTextPacket(Component.literal(summary).withStyle(ChatFormatting.WHITE)));
         c.send(new ClientboundSetTitleTextPacket(Component.literal(label).withStyle(result.color,ChatFormatting.BOLD)));
         var tone=switch(result){
@@ -171,7 +171,7 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
             case DRAW,SOLO->ParticleTypes.END_ROD;
         };
         var center=p.getEyePosition().add(p.getLookAngle().scale(1.7));
-        c.send(new ClientboundLevelParticlesPacket(particles,true,true,center.x,center.y,center.z,.68f,.43f,.42f,.045f,32));
+        c.send(new ClientboundLevelParticlesPacket(particles,true,true,center.x,center.y,center.z,.68f,.43f,.42f,.045f,out?8:32));
     }
     void sendChat(ServerPlayer p){
         p.sendSystemMessage(Component.literal("◆ "+title+"  ·  "+result.label).withStyle(result.color)

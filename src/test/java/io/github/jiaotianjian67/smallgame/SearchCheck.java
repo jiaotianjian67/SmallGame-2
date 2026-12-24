@@ -21,16 +21,17 @@ public final class SearchCheck {
         assert r.activate(other,4,false)&&!r.activate(other,4,false)&&r.ring(other);
         assert r.activate(h,5,false)&&!r.activate(h,5,false)&&r.seats[h].smokeUntil==740;
         assert r.inspect(a,h,false,3.01,true)==Hit.REJECT&&r.inspect(a,h,false,2,false)==Hit.REJECT;
-        assert r.inspect(a,-1,false,1,true)==Hit.MISS&&r.seats[a].points==-2&&r.seats[a].energy==4;
+        assert r.inspect(a,-1,false,1,true)==Hit.MISS&&r.seats[a].points==0&&r.seats[a].energy==4;
         advance(r,759);
         assert r.inspect(a,h,false,2,true)==Hit.REJECT;
         r.begin(760);
-        assert r.inspect(a,h,false,3,true)==Hit.FOUND&&r.seats[a].points==3&&r.seats[a].energy==5;
+        r.seats[h].health=10; // 此处专测最后一斧的计分和转队
+        assert r.inspect(a,h,false,3,true)==Hit.FOUND&&r.seats[a].points==5&&r.seats[a].energy==5;
         assert r.inspect(b,h,false,2,true)==Hit.REJECT&&r.seats[b].points==0;
         assert r.seats[h].smokeUntil==0&&r.seats[a].nextCheck==780;
         assert r.decoy(other,new Cell(2,1,2),true);
         advance(r,780);
-        assert r.inspect(a,other,true,2,true)==Hit.DECOY&&r.seats[a].points==1;
+        assert r.inspect(a,other,true,2,true)==Hit.DECOY&&r.seats[a].points==5;
         assert r.inspect(b,other,true,2,true)==Hit.REJECT&&r.seats[b].misses==0;
         advance(r,919);
         assert !r.seeking(h);
@@ -42,12 +43,49 @@ public final class SearchCheck {
         assert r.autoBell(other);
         advance(r,4300);
         assert !r.activate(hides.get(1),4,true);
+        advance(r,4899);
+        assert r.activate(a,3,true)&&r.activate(a,4,true)&&r.probe(a,false,1)==0;
+        assert r.seats[a].nextCompass==5099&&r.seats[a].nextSprint==5139;
+        advance(r,4900);
+        assert r.seats[a].nextCompass==4960&&r.seats[a].nextSprint==4960&&r.seats[a].nextDetect==4960;
+        assert r.probe(a,true,1)==1;
+        advance(r,4959);
+        assert !r.activate(a,3,true)&&r.probe(a,true,1)==-1;
+        advance(r,4960);
+        assert r.activate(a,3,true)&&r.activate(a,4,true)&&r.probe(a,true,1)==1&&r.probe(a,false,1)==0;
+        assert r.seats[a].nextSprint==5020;
         advance(r,5500);
         r.settle();
         assert r.won(other)&&r.won(h)==infection&&!r.won(a);
         assert r.stats(a).found()==1&&r.stats(a).misses()==2;
     }
+    static void combat(boolean infection){
+        var r=new SearchRound(6,infection,124,List.of(wood),true,true);
+        advance(r,700);
+        int h=0,a=0;
+        while(!r.hiding(h))h++;
+        while(!r.seeking(a))a++;
+        assert r.strike(a,h,false,3.1,1,true)==Hit.REJECT;
+        assert r.strike(a,h,false,3,1,true)==Hit.DAMAGED;
+        assert r.seats[h].health==5&&r.hiding(h)&&r.seats[a].points==0;
+        assert r.strike(a,h,false,2,1,false)==Hit.REJECT;
+        advance(r,720);
+        assert r.strike(a,h,false,2,1,false)==Hit.FOUND;
+        assert !r.hiding(h)&&r.seats[a].points==5&&r.seats[a].found==1;
+        assert r.strike(a,h,false,2,1,false)==Hit.REJECT;
+    }
     public static void main(String[] args){
+        assert Sidebar.wrap("状态 生命 20/20 · spruce_stairs").stream().anyMatch(line->line.contains("spruce_stairs"));
+        for(int slot:new int[]{1,2,3,4,5,7,8}){
+            var file=java.nio.file.Path.of("src/client/resources/assets/smallgame/items/tool_"+slot+".json");
+            try{
+                var model=com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject().getAsJsonObject("model");
+                var entry=model.getAsJsonArray("cases").get(0).getAsJsonObject();
+                assert entry.get("when").getAsString().equals("gui");
+                if(slot==7)assert entry.getAsJsonObject("model").get("model").getAsString().equals("minecraft:item/ender_eye");
+            }catch(java.io.IOException e){throw new AssertionError(file.toString(),e);}
+        }
+        combat(true);combat(false);
         assert EXTRA.size()==24;
         for(String shape:EXTRA)new Shape(shape,"");
         for(int i=0;i<16;i++){
@@ -59,6 +97,8 @@ public final class SearchCheck {
                 assert c.progress().endsWith(t+"%");
             }
             assert !c.update(false)&&c.progress().isEmpty();
+            assert !c.flying&&!c.update(true)&&!c.update(false)&&c.flying;
+            assert !c.update(true)&&!c.update(false)&&!c.flying;
             for(int t=1;t<=100;t++)assert c.update(true)==(t==100);
             assert c.progress().endsWith("100%");
             var landing=new SearchCamera.Landing();
@@ -124,6 +164,7 @@ public final class SearchCheck {
             advance(r,710);
             assert r.inspect(a,b,false,3.001,true)==Hit.REJECT;
             assert r.inspect(a,b,false,3,false)==Hit.REJECT;
+            r.seats[b].health=10;
             assert r.inspect(a,b,false,3,true)==Hit.FOUND;
             assert r.view(b,b)==null&&r.seats[a].energy==5;
             for(int who:seekers)assert r.inspect(who,b,false,2,true)==Hit.REJECT;
@@ -142,8 +183,12 @@ public final class SearchCheck {
                 assert r.probe(a,true,64)==1&&r.probe(a,true,1)==-1;
                 for(int j=1;j<hidden.size()-1;j++){
                     advance(r,r.tick+10);
+                    assert r.inspect(a,hidden.get(j),false,1,true)==Hit.DAMAGED;
+                    advance(r,r.tick+20);
                     assert r.inspect(a,hidden.get(j),false,1,true)==Hit.FOUND;
                 }
+                advance(r,5480);
+                assert r.inspect(a,hidden.getLast(),false,1,true)==Hit.DAMAGED;
                 advance(r,5500);
                 assert r.inspect(a,hidden.getLast(),false,1,true)==Hit.FOUND;
             }

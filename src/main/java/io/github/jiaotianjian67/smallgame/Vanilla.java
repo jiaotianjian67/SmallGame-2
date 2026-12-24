@@ -20,6 +20,7 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 final class Vanilla {
     private Objective side;
     private List<String> previous=List.of();
+    private List<Field> sideFields;
     private String title="";
     private List<String> titleLines=List.of();
     static ItemStack icon(String id){
@@ -65,6 +66,32 @@ final class Vanilla {
             if(view!=null&&view.key().equals(v.key())&&view.fields().equals(v.fields())&&view.buttons().equals(v.buttons())
                     &&seconds(view)==seconds(v)&&view.deadline()==v.deadline())return;
             view=v; actions.clear();choices.clear();box.clearContent();
+            if(v.page().equals("vote")){
+                box.setItem(4,item("minecraft:clock","§b地图投票 · "+seconds(v)+" 秒","点击地图可改票"));
+                int slot=v.fields().size()==6?19:9;
+                for(var f:v.fields()){
+                    String action="vote "+f.id().substring(4);
+                    boolean enabled=v.buttons().stream().anyMatch(b->b.action().equals(action));
+                    boolean chosen=f.value().startsWith("已选择");
+                    box.setItem(slot,item(!enabled?"minecraft:barrier":chosen?"minecraft:lime_dye":"minecraft:map",
+                        (!enabled?"§7":chosen?"§a":"§f")+f.label(),f.value()));
+                    if(enabled)actions.put(slot,action);
+                    slot++;
+                }
+                broadcastChanges();return;
+            }
+            if(v.page().equals("contest")){
+                box.setItem(4,item("minecraft:bricks","§b"+v.title(),v.fields().getFirst().value()));
+                int n=0;
+                for(var b:v.buttons()){
+                    int slot=v.buttons().size()<=6?19+n++:9+n++;
+                    if(b.action().equals("dismiss"))slot=49;
+                    if(slot>=54)break;
+                    box.setItem(slot,item(b.icon(),"§a"+b.label(),v.fields().getFirst().value()));
+                    actions.put(slot,b.action());
+                }
+                broadcastChanges();return;
+            }
             if(v.page().equals("room")&&!v.fields().isEmpty()&&v.fields().getFirst().id().equals("rules")){
                 preparation(v);
                 broadcastChanges();
@@ -73,15 +100,23 @@ final class Vanilla {
             boolean lobby=v.page().equals("lobby");
             boolean records=records(v.page());
             box.setItem(49,item("minecraft:name_tag","§b"+v.title(),"当前页面"));
-            int i=0;
+            int i=0,gameRow=0;
             for(Field f:v.fields()){
                 if(i==(lobby?Lobby.GAMES_PER_PAGE:27))break;
                 if(Lobby.directory(v.page())){
-                    int slot=lobby||Lobby.socialPage(v.page())?memberSlot(i++):Lobby.rowSlot(i++);
+                    int slot=lobby||Lobby.tiles(v.page())?memberSlot(i++):Lobby.rowSlot(i++);
                     String action=Lobby.action(f);
                     var option=v.buttons().stream().filter(b->b.action().equals(action)).findFirst();
                     String prompt=option.map(b->"\n§a点击"+b.label()).orElse("");
-                    box.setItem(slot,item(f.icon(),"§b"+f.label(),f.value()+prompt));
+                    if(lobby&&action.startsWith("detail "))prompt+="\n§e右键"+(f.label().startsWith("★ ")?"取消收藏":"收藏");
+                    var entry=item(f.icon(),"§b"+f.label(),f.value()+prompt);
+                    var contact=SocialPanel.contactId(f.id());
+                    if(contact!=null&&viewer!=null){
+                        var online=viewer.level().getServer().getPlayerList().getPlayer(contact);
+                        if(online!=null)entry.set(net.minecraft.core.component.DataComponents.PROFILE,
+                            net.minecraft.world.item.component.ResolvableProfile.createResolved(online.getGameProfile()));
+                    }
+                    box.setItem(slot,entry);
                     if(option.isPresent())actions.put(slot,action);
                     continue;
                 }
@@ -95,16 +130,19 @@ final class Vanilla {
                     continue;
                 }
                 String text=f.value();
-                int fieldSlot=records?memberSlot(i++):v.page().equals("server")?Lobby.rowSlot(i++):i++;
+                int fieldSlot=v.page().equals("profile")&&f.id().startsWith("game")?memberSlot(7+gameRow++):records?memberSlot(i++):v.page().equals("server")?Lobby.rowSlot(i++):i++;
                 box.setItem(fieldSlot,item(f.icon(),"§b"+f.label()+" §f"+(text.length()>22?text.substring(0,21)+"…":text),text));
             }
             if(v.deadline()>0)box.setItem(26,item("clock","§e剩余 "+seconds(v)+" 秒",""));
             i=0;
             for(Button b:v.buttons()){
+                if(b.action().equals("lobby")){box.setItem(53,item(b.icon(),"§b返回主城","点击返回主城"));actions.put(53,"lobby");continue;}
                 if(Lobby.directory(v.page())){
                     int tab=Lobby.slot(b.action());
                     if(lobby){
                         if(b.action().startsWith("page "))tab=45;
+                        if(b.action().equals("fast"))tab=16;
+                        if(b.action().startsWith("filter "))tab=10+List.of("all","recent","popular").indexOf(b.action().substring(7));
                         if(b.action().equals("room")||b.action().equals("controls"))tab=4;
                     }
                     if(tab>=0){
@@ -114,9 +152,13 @@ final class Vanilla {
                     }
                     if(b.action().startsWith("ui ")||b.action().startsWith("detail ")||b.action().startsWith("join "))continue;
                 }
+                if(v.page().equals("detail")&&b.action().startsWith("modes ")){
+                    int entry=47;
+                    box.setItem(entry,item(b.icon(),"§a"+b.label(),v.title()));actions.put(entry,b.action());continue;
+                }
                 if(v.page().equals("detail")&&b.action().startsWith("hall ")){
-                    box.setItem(53,item(b.icon(),"§a"+b.label(),v.title()));
-                    actions.put(53,b.action());
+                    box.setItem(8,item(b.icon(),"§a返回大厅",v.title()));
+                    actions.put(8,b.action());
                     continue;
                 }
                 if(v.page().equals("detail")&&b.action().startsWith("join ")){
@@ -135,7 +177,7 @@ final class Vanilla {
                     case "lobby","cancel"->52;
                     case "directory"->45;
                     case "refresh"->51;
-                    case "exit","leave"->53;
+                    case "exit","leave"->50;
                     default->28+(i/7)*9+i++%7;
                 };
                 if(slot>=54)break;
@@ -207,6 +249,12 @@ final class Vanilla {
                 box.clearContent();actions.clear();preparation(view);return;
             }
             String action=actions.get(index);
+            if(player==viewer&&type==ContainerInput.PICKUP&&button==1&&view.page().equals("lobby")
+                &&action!=null&&action.startsWith("detail ")){
+                SmallGame.intent(viewer,view.key(),"star "+action.substring(7));
+                if(viewer.containerMenu==this)sendAllDataToRemote();
+                return;
+            }
             if(player==viewer&&action!=null&&type==ContainerInput.PICKUP&&button==0)
                 SmallGame.intent(viewer,view.key(),action);
         }
@@ -227,7 +275,8 @@ final class Vanilla {
     static int preparationSlot(String action){
         return switch(action){
             case "back"->45;
-            case "leave"->53;
+            case "leave"->44;
+            case "lobby"->53;
             case "refresh"->52;
             case "host teams 2","host teams 3","host teams 4","host teams off"->12;
             case "host practice on","host practice off"->14;
@@ -235,8 +284,8 @@ final class Vanilla {
             default->action.startsWith("species ")?SPECIES_SLOT:MODE_SLOT;
         };
     }
-    static boolean records(String page){return page.equals("profile")||page.equals("points")||page.equals("history");}
-    static int recordButton(String action,int index){return action.equals("back")?45:50+index;}
+    static boolean records(String page){return page.equals("profile")||page.equals("points")||page.equals("history")||page.equals("playtime");}
+    static int recordButton(String action,int index){return switch(action){case "back"->45;case "points"->3;case "history"->4;case "playtime"->5;default->50+(index>=3?index-3:index);};}
     static int memberSlot(int index){
         if(index<0||index>=21)throw new IllegalArgumentException("成员序号越界");
         return 19+index/7*9+index%7;
@@ -262,7 +311,7 @@ final class Vanilla {
     void preparation(ServerPlayer p,Room r){
         sidebar(p,Pages.readySidebar(r,0));
     }
-    private void sidebar(ServerPlayer p,View v){
+    void sidebar(ServerPlayer p,View v){
         if(side==null||!title.equals(v.title())){
             clearSide(p);
             title=v.title();
@@ -272,19 +321,20 @@ final class Vanilla {
             p.connection.send(new ClientboundSetObjectivePacket(side,0));
             p.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR,side));
         }
+        if(v.fields().equals(sideFields))return;
         var lines=Sidebar.lines(v.fields(),titleLines);
         for(int i=0;i<lines.size();i++){
             if(i<previous.size()&&previous.get(i).equals(lines.get(i)))continue;
             p.connection.send(new ClientboundSetScorePacket("sg"+i,side.getName(),15-i,Optional.of(Component.literal(lines.get(i))),Optional.empty()));
         }
         for(int i=lines.size();i<previous.size();i++)p.connection.send(new ClientboundResetScorePacket("sg"+i,side.getName()));
-        previous=lines;
+        previous=lines;sideFields=List.copyOf(v.fields());
     }
     void clearSide(ServerPlayer p){
         if(side==null)return;
         p.connection.send(new ClientboundSetObjectivePacket(side,1));
         p.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR,p.level().getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR)));
-        side=null; previous=List.of();
+        side=null; previous=List.of();sideFields=null;
     }
     void clear(ServerPlayer p){
         clearSide(p);

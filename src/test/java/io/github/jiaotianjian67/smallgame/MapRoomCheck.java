@@ -10,6 +10,81 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 public final class MapRoomCheck {
+    static void studio(Projection model)throws Exception{
+        var world=Files.createTempDirectory("map-studio");
+        var root=Files.createDirectory(world.resolve("smallgame"));
+        var draft=new MapDraft("my_house","house","test","建造者",2,2,false,BlockPos.ZERO);
+        draft.config("title","自建 小屋");
+        draft.mark(0,new BlockPos(10,0,10));
+        try{draft.text();throw new AssertionError();}catch(IllegalArgumentException expected){}
+        var snapshots=new StudioDrafts(root);
+        var owner=java.util.UUID.randomUUID();
+        var snapshot=draft.snapshot("test",3,64,"digest");
+        snapshots.save(owner,draft.id,snapshot);
+        assert snapshots.list(owner).equals(List.of(draft.id));
+        assert snapshots.list(java.util.UUID.randomUUID()).isEmpty();
+        var restored=new MapDraft(draft.id,"house","test","作者",2,2,false,BlockPos.ZERO);
+        try{restored.restore(snapshot,2);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        restored.restore(snapshots.load(owner,draft.id),3);
+        assert restored.pending();
+        restored.mark(0,BlockPos.ZERO);
+        assert restored.text().contains("bounds=0 0 0 10 0 10")&&!restored.text().contains("@game");
+        snapshots.save(owner,draft.id,restored.snapshot("test",3,64,"digest"));
+        assert !snapshots.load(owner,draft.id).containsKey("@first");
+        draft.mark(0,BlockPos.ZERO);
+        draft.mark(2,new BlockPos(1,0,1));draft.mark(2,new BlockPos(2,0,2));
+        try{draft.mark(3,new BlockPos(2,0,2));throw new AssertionError();}catch(IllegalArgumentException expected){}
+        draft.mark(3,new BlockPos(3,0,3));draft.mark(4,new BlockPos(4,0,4));
+        draft.device("lift");draft.mark(6,new BlockPos(5,0,5));draft.mark(6,new BlockPos(6,0,6));
+        draft.mark(5,new BlockPos(4,0,4));draft.mark(5,new BlockPos(3,0,3));
+        try{MapLibrary.compile(draft.id,draft.text(),model);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        draft.undo();
+        var copy=MapLibrary.compile(draft.id,draft.text(),model);
+        assert copy.blocks().size()==121&&copy.starts().size()==2&&copy.devices().size()==1;
+        assert copy.entry().card().title().equals("自建 小屋");
+        var plot=StudioPlot.reserve(root,3,draft.id);
+        assert plot>=64&&StudioPlot.reserve(root,3,"second")!=plot;
+        var lib=new MapLibrary(root);
+        var templates=Map.of("house",new Scenes.Model(1,1,model,""));
+        assert lib.scan(templates).copies().isEmpty();
+        assert copy.prebuilt()&&!copy.large();
+        var trial=new MapLibrary.Catalog(Map.of(draft.id,copy),Map.of());
+        var target=new MapLibrary.Target("test","test",3,false,false);
+        assert MapLibrary.playable(world,target,trial,trial).copies().isEmpty();
+        var files=Files.createDirectories(world.resolve("dimensions/smallgame/arena_3/region"));
+        int number=0;
+        for(var origin:StudioPlot.rooms(plot)){
+            for(int x=-1;x<=0;x++)for(int z=-1;z<=0;z++)
+                Files.write(files.resolve(Prebuilt.region((origin.getX()>>9)+x,(origin.getZ()>>9)+z)),new byte[8192]);
+            if(++number<4){
+                try{StudioPlot.publish(root,"test",draft.id,3,plot,draft.text(),copy);throw new AssertionError();}
+                catch(IllegalArgumentException expected){}
+                assert lib.scan(templates).copies().isEmpty();
+                assert MapLibrary.playable(world,target,trial,trial).copies().isEmpty();
+            }
+        }
+        StudioPlot.publish(root,"test",draft.id,3,plot,draft.text(),copy);
+        assert MapLibrary.playable(world,target,trial,trial).copies().get(draft.id)==copy;
+        for(int slot=1;slot<=4;slot++)
+            assert Prebuilt.find(world,"test",3,slot,copy,false).equals(Prebuilt.center(plot,slot));
+        var legacy=MapLibrary.compile(draft.id,draft.text().replace("prebuilt=true",""),model);
+        assert !legacy.prebuilt()&&!legacy.large();
+        var loaded=lib.scan(templates).copies().get(draft.id);
+        assert loaded!=null&&loaded.entry().equals(copy.entry());
+        var file=root.resolve("maps/my_house.properties");
+        try{StudioPlot.publish(root,"test",draft.id,3,plot,"broken",copy);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        assert Files.readString(file).equals(draft.text());
+        Files.writeString(file,"template=house\nmin=broken");
+        var broken=lib.scan(templates);
+        assert broken.copies().get(draft.id)==loaded&&broken.errors().containsKey(draft.id);
+        Files.writeString(file,draft.text()+"enabled=false\n");
+        assert lib.scan(templates).copies().isEmpty();
+        Files.writeString(file,draft.text());assert lib.scan(templates).copies().containsKey(draft.id);
+        Files.delete(file);assert lib.scan(templates).copies().isEmpty();
+        assert loaded.starts().size()==2;
+        assert Routes.list(List.of(),true).stream().anyMatch(r->r.path().equals("map"));
+        assert Routes.list(List.of(),false).stream().noneMatch(r->r.path().startsWith("map"));
+    }
     record Cell(BlockState state) implements net.minecraft.world.level.BlockGetter {
         public int getHeight(){return 384;}
         public int getMinY(){return -64;}
@@ -19,6 +94,27 @@ public final class MapRoomCheck {
     }
     public static void main(String[] args)throws Exception{
         SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
+        for(var type:List.of(net.minecraft.world.entity.ai.attributes.Attributes.WAYPOINT_RECEIVE_RANGE,
+                net.minecraft.world.entity.ai.attributes.Attributes.WAYPOINT_TRANSMIT_RANGE)){
+            var range=new net.minecraft.world.entity.ai.attributes.AttributeInstance(type,ignored->{});
+            for(double initial:new double[]{0,32,128}){
+                range.setBaseValue(initial);
+                RoleRuntime.range(range,true);RoleRuntime.range(range,true);
+                assert range.getValue()==0&&range.getBaseValue()==initial&&range.getPermanentModifiers().isEmpty();
+                RoleRuntime.range(range,false);RoleRuntime.range(range,false);
+                assert range.getValue()==initial&&range.getModifiers().isEmpty();
+            }
+        }
+        for(var role:RoleRound.Role.values()){
+            var title=RoleRuntime.roleTitle("本人",role);
+            assert title.getString().equals("本人");
+            var color=title.getStyle().getColor();
+            switch(role){
+                case ATTACKER -> {assert color.getValue()==net.minecraft.ChatFormatting.RED.getColor();}
+                case INVESTIGATOR -> {assert color.getValue()==net.minecraft.ChatFormatting.BLUE.getColor();}
+                case CIVILIAN -> {assert color==null;}
+            }
+        }
         assert (Arenas.COPY_FLAGS & net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE)!=0;
         assert (Arenas.COPY_FLAGS & net.minecraft.world.level.block.Block.UPDATE_CLIENTS)!=0;
         var stripe=new SceneBlocks.Builder(16);
@@ -30,7 +126,7 @@ public final class MapRoomCheck {
         var closed=MapLibrary.closeStripes(stripe.build());
         var deck=Prebuilt.withDeck(closed);
         var seatsOnDeck=new HashSet<BlockPos>();
-        for(int i=0;i<24;i++){
+        for(int i=0;i<32;i++){
             var floor=Prebuilt.deck(closed).offset(Prebuilt.seat(i));
             assert seatsOnDeck.add(floor)&&deck.get(floor).is(Blocks.BARRIER);
             assert !deck.containsKey(floor.above())&&!deck.containsKey(floor.above(2));
@@ -46,6 +142,15 @@ public final class MapRoomCheck {
         var scene=terrain.build();
         var target=Prebuilt.deck(scene);
         assert target.getY()==10&&target.distSqr(new BlockPos(0,10,0))==64;
+        var layout=new HashMap<BlockPos,BlockState>();
+        for(int x=0;x<51;x++)for(int z=0;z<51;z++)layout.put(new BlockPos(x,0,z),Blocks.STONE.defaultBlockState());
+        var boxes=AwardLayout.compile(layout);
+        assert boxes.size()==1&&boxes.getFirst().width()==51&&boxes.getFirst().depth()==51;
+        layout.put(new BlockPos(51,0,0),Blocks.GLASS.defaultBlockState());
+        try{AwardLayout.compile(layout);throw new AssertionError();}catch(java.io.IOException expected){}
+        layout.clear();
+        for(int i=0;i<97;i++)layout.put(new BlockPos(i%20*2,0,i/20*2),Blocks.GLASS.defaultBlockState());
+        try{AwardLayout.compile(layout);throw new AssertionError();}catch(java.io.IOException expected){}
         var before=Prebuilt.footprint(new BlockPos(0,118,0));
         var air=Blocks.AIR.defaultBlockState();
         var barrier=Blocks.BARRIER.defaultBlockState();
@@ -82,6 +187,7 @@ public final class MapRoomCheck {
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
             builder.add(x,0,z,builder.id(Blocks.STONE.defaultBlockState()));
         var model=new Projection(builder.build(),0);
+        studio(model);
         var clock=new GoldClock();
         var field=new RolePlan.Field(600,50,true);
         var points=List.of(BlockPos.ZERO,BlockPos.ZERO.east(),BlockPos.ZERO.north());
@@ -97,6 +203,12 @@ public final class MapRoomCheck {
         clock.roll(1200,field,points,random,pending,Set.of());assert pending.size()==2&&random.n==6;
         for(var init:net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS
             .build(net.minecraft.data.registries.VanillaRegistries.createLookup()))init.apply();
+        var bladeItem=net.minecraft.world.item.Items.IRON_SWORD.getDefaultInstance();
+        Hotbar.bladeInput(bladeItem);
+        assert bladeItem.get(net.minecraft.core.component.DataComponents.CONSUMABLE).consumeSeconds()>20;
+        var bladeCooldown=bladeItem.get(net.minecraft.core.component.DataComponents.USE_COOLDOWN);
+        assert bladeCooldown.ticks()==300&&bladeCooldown.cooldownGroup().orElseThrow().equals(Hotbar.BLADE_GROUP);
+        assert !net.minecraft.world.item.Items.IRON_SWORD.getDefaultInstance().has(net.minecraft.core.component.DataComponents.USE_COOLDOWN);
         var speed=net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED;
         var mods=net.minecraft.world.item.Items.IRON_SWORD.components().get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
         assert Math.ceil(20/mods.compute(speed,4,net.minecraft.world.entity.EquipmentSlot.MAINHAND))==13;
@@ -169,6 +281,39 @@ public final class MapRoomCheck {
         var a=MapLibrary.compile("a",text,model);
         var b=MapLibrary.compile("b",text,model);
         assert Arenas.canShift(b.blocks());
+        var wide=new SceneBlocks.Builder(2);
+        int wideStone=wide.id(Blocks.STONE.defaultBlockState());
+        wide.add(-145,-20,-100,wideStone);wide.add(164,55,150,wideStone);
+        var blocks=wide.build();
+        var copy=new MapLibrary.Copy(a.entry(),blocks,a.markers(),a.starts(),a.pickups(),a.spectator(),a.locked(),a.devices(),blocks,true,false,a.geometry());
+        var plots=Files.createTempDirectory("studio-index");
+        var poolTarget=new MapLibrary.Target("probe","test",11,true,true);
+        var pool=new MapLibrary.Catalog(Map.of("a",copy),Map.of());
+        var hide=new MapLibrary.Copy(a.entry(),blocks,a.markers(),a.starts(),List.of(),a.spectator(),a.locked(),Map.of(),blocks,true,false,a.geometry());
+        var hiddenPool=new MapLibrary.Catalog(Map.of("a",hide),Map.of());
+        var hiddenTarget=new MapLibrary.Target("probe","test",11,true,false,true);
+        assert MapLibrary.playable(plots,hiddenTarget,hiddenPool,hiddenPool).copies().isEmpty();
+        Files.createDirectories(plots.resolve("smallgame/prebuilt/probe"));
+        var unavailable=MapLibrary.playable(plots,poolTarget,pool,pool);
+        assert unavailable.copies().isEmpty()&&unavailable.errors().containsKey("a");
+        var studioRegions=Files.createDirectories(plots.resolve("dimensions/smallgame/arena_11/region"));
+        var lease=StudioPlot.reserve(plots.resolve("smallgame"),11,"a");
+        assert lease==64;
+        for(var origin:StudioPlot.rooms(lease))for(int dx=-1;dx<=0;dx++)for(int dz=-1;dz<=0;dz++)
+            Files.write(studioRegions.resolve(Prebuilt.region((origin.getX()>>9)+dx,(origin.getZ()>>9)+dz)),new byte[8192]);
+        StudioPlot.publish(plots.resolve("smallgame"),"probe","a",11,lease,text,copy);
+        assert MapLibrary.playable(plots,poolTarget,pool,unavailable).copies().get("a")==copy;
+        var changed=new MapLibrary.Copy(a.entry(),blocks,a.markers(),a.starts(),a.pickups(),a.spectator(),a.locked(),a.devices(),blocks,true,false,"wrong");
+        var revised=MapLibrary.playable(plots,poolTarget,new MapLibrary.Catalog(Map.of("a",changed),Map.of()),pool);
+        assert revised.copies().get("a")==copy&&revised.errors().containsKey("a");
+        var last=StudioPlot.rooms(lease).getLast();
+        Files.delete(studioRegions.resolve(Prebuilt.region(last.getX()>>9,last.getZ()>>9)));
+        assert MapLibrary.playable(plots,poolTarget,pool,pool).copies().isEmpty();
+        for(int i=0;i<9;i++)assert !MapStudio.tool(i).isEmpty();
+        assert copy.allowsFoot(new net.minecraft.core.BlockPos(-145,-20,149));
+        assert copy.allowsFoot(new net.minecraft.core.BlockPos(164,55,-100));
+        assert !copy.allowsFoot(new net.minecraft.core.BlockPos(166,55,-100));
+        assert !copy.allowsFoot(new net.minecraft.core.BlockPos(164,64,-100));
         assert a.starts().size()==24&&a.spectator().getX()==-11&&a.devices().size()==1;
         for(String bad:List.of("offset=128 0 0","spawn.1=0 0 0","exclude.wall=0 0 6 12 0 6","pickup.1=10 1 10","action.a=foo 1 0 1")){
             try{MapLibrary.compile("bad",text+bad,model);throw new AssertionError(bad);}
@@ -215,7 +360,11 @@ public final class MapRoomCheck {
                         assert retry.poll(maps,null,205)&&retry.copy==a;
                         retry.begin(205);
                         var scores=new ArrayList<Api.Field>();Pages.scoreBoard(retry,host,scores);
-                        assert scores.stream().noneMatch(f->f.label().contains("seat")||f.id().contains(host.toString()));
+                        assert scores.stream().anyMatch(f->Standings.self(f)&&host.equals(Standings.player(f)));
+                        for(var row:scores)if(Standings.contains(row)&&!Standings.header(row)){
+                            assert retry.members.containsKey(Standings.player(row));
+                            assert row.label().matches("#[0-9]+ seat")&&row.value().matches("[0-9]+ 分");
+                        }
                     }else assert retry.members.size()<retry.minimum();
                 }
                 var cleanup=room.cancelMapBuild();

@@ -217,12 +217,20 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
             sent++;
         }
     }
+    Room audience;
+    private final Map<UUID,FlightDisplay> beacons=new HashMap<>();
     private void highlights(){
         for(var entry:owned.entrySet()){
             var wolf=entry.getValue().marks;
             if(!wolf.marked.isEmpty())for(var viewer:List.copyOf(wolf.marked.keySet()))
                 if(!online.containsValue(viewer))wolf.mark(viewer,false);
             if(!match.rare(entry.getKey()))continue;
+            if(audience!=null&&now%4==0){
+                var at=wolf.animal.position().add(0,wolf.animal.getBbHeight(),0);
+                var beam=beacons.get(entry.getKey());
+                if(beam==null)beacons.put(entry.getKey(),new FlightDisplay(audience,at,"rare",10));
+                else beam.move(audience,at);
+            }
             online.forEach((seat,viewer)->wolf.mark(viewer,
                     match.tools.highlight(seat,now,true,viewer.distanceToSqr(wolf.animal))));
         }
@@ -500,6 +508,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         owned.values().removeIf(o->{
             Mob w=o.entity;
             if(o.until>now && w.isAlive() && w.level()==level && validRoad(w)) return false;
+            var beam=beacons.remove(w.getUUID());if(beam!=null)beam.clear();
             o.marks.clearMarks();
             w.discard();
             return true;
@@ -517,6 +526,10 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         if(tick<0 || closed || spawned>=4 || owned.size()>=limit || !layout.roads.contains(tile)) return null;
         BlockPos p=base.offset(tile.x(),1,tile.z());
         if(!level.hasChunkAt(p) || !level.getBlockState(p.below()).isCollisionShapeFullBlock(level,p.below())) return null;
+        if(layout.mapped){
+            var ground=level.getBlockState(p.below());
+            if(!ground.is(net.minecraft.world.level.block.Blocks.STONE)&&!ground.is(net.minecraft.world.level.block.Blocks.STONE_BRICKS))return null;
+        }
         var marks=new Marks();
         var look=request.look();
         Mob w=switch(look==null?"minecraft:wolf":look.entity()){
@@ -681,6 +694,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         thread();
         Owned o=owned.remove(id);
         if(o==null) return false;
+        var beam=beacons.remove(id);if(beam!=null)beam.clear();
         boxes.remove(id);
         removed.put(id,o.entity.position());
         o.marks.clearMarks();
@@ -693,6 +707,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         for(var p:List.copyOf(conditions.keySet()))reset(p);
         for(var p:List.copyOf(modified.keySet()))reset(p);
         for(var p:List.copyOf(extended))reset(p);
+        beacons.values().forEach(FlightDisplay::clear);beacons.clear();
         boxes.clear();
         if(match!=null)match.tools.area=null;
         online.clear();removed.clear();frozen.clear();

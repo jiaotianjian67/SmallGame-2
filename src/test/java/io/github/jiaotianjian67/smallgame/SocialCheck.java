@@ -8,6 +8,10 @@ public final class SocialCheck {
         try{r.run();throw new AssertionError("应拒绝");}catch(IllegalStateException expected){}
     }
     public static void main(String[] args)throws Exception{
+        UUID contact=UUID.randomUUID();
+        if(!contact.equals(SocialPanel.contactId("do:ui contact "+contact))
+            ||SocialPanel.contactId("do:ui invite "+contact)!=null
+            ||SocialPanel.contactId("do:ui contact "+"x".repeat(36))!=null)throw new AssertionError();
         for(int n=2;n<=128;n++){
             var ids=new ArrayList<UUID>();
             for(int i=0;i<n;i++)ids.add(new UUID(0,i));
@@ -24,6 +28,21 @@ public final class SocialCheck {
         var root=Files.createTempDirectory("sg-social");
         var a=UUID.randomUUID();var b=UUID.randomUUID();var c=UUID.randomUUID();
         var s=new Social(root);
+        s.offer(a,c,"friend",0);
+        assert s.seconds(a,c,"friend",0)==60&&s.seconds(a,c,"friend",1199)==1;
+        s.toggle(c,Social.Option.FRIEND);
+        assert s.inbox(c,2).isEmpty();
+        reject(()->s.offer(a,c,"friend",3));
+        s.toggle(c,Social.Option.ROOM);
+        reject(()->s.checkRoom(c));
+        s.toggle(c,Social.Option.PARTY);
+        var policy=new Social(root);policy.load(c);
+        assert !policy.allows(c,Social.Option.FRIEND)&&!policy.allows(c,Social.Option.ROOM);
+        assert policy.allows(a,Social.Option.ROOM)&&policy.allows(c,Social.Option.ALERT);
+        policy.create(a);reject(()->policy.offer(a,c,"party",5));
+        for(var option:Social.Option.values())if(!s.allows(c,option))s.toggle(c,option);
+        Files.delete(root.resolve("social-settings").resolve(c+".txt"));
+        Files.delete(root.resolve("social-settings"));
         var fields=new ArrayList<Api.Field>();
         var buttons=new ArrayList<Api.Button>();
         var panel=new SocialPanel(fields,buttons);
@@ -68,6 +87,10 @@ public final class SocialCheck {
         var rng=new Random(3);
         assert Social.pick(choices,2,false,rng).room().equals("b:2");
         reject(()->Social.pick(choices,9,true,rng));
+        assert Social.pick(List.of(new Social.Choice("a:1",8,16,12,1),
+            new Social.Choice("a:2",3,8,4,2)),1,false,rng).room().equals("a:1");
+        assert Social.pick(List.of(new Social.Choice("a:1",4,8,6,2),
+            new Social.Choice("a:2",4,8,6,1)),1,false,rng).room().equals("a:2");
         var hits=new HashSet<String>();
         for(int i=0;i<1000;i++)hits.add(Social.pick(choices,2,true,rng).room());
         assert hits.equals(Set.of("b:2","c:1"));

@@ -138,7 +138,7 @@ final class WinterHub {
         return buildMode(p.gameMode())&&operator(p);
     }
     private void enforceMode(ServerPlayer p){
-        if(p.gameMode()!=GameType.ADVENTURE&&!operator(p))p.setGameMode(GameType.ADVENTURE);
+        if(p.gameMode()!=GameType.ADVENTURE&&!operator(p)&&!SmallGame.pinned(p))p.setGameMode(GameType.ADVENTURE);
     }
     void home(ServerPlayer p){
         if(world==null)return;
@@ -158,18 +158,36 @@ final class WinterHub {
         }
         publish(at);
         if(p.isPassenger())p.stopRiding();
-        Arenas.teleport(p,world,at.x(),at.y(),at.z(),at.yaw(),at.pitch());
+        boolean correction=contains(p.level())&&outside(p.getX(),p.getY(),p.getZ());
+        Arenas.teleport(p,world,at.x(),at.y(),at.z(),correction?p.getYRot():at.yaw(),correction?p.getXRot():at.pitch());
         enforceMode(p);
         snow(p);
     }
-    void tick(ServerPlayer p,long now){
-        if(!contains(p.level()))return;
+    static final class Weather {
+        private ServerPlayer viewer;
+        private float rain,thunder;
+        private boolean raining;
+        private long refresh,recheck;
+        boolean due(ServerPlayer p,long now,boolean wet,float level,float storm){
+            if(viewer==p&&now<refresh&&(now<recheck||raining==wet&&rain==level&&thunder==storm))return false;
+            recheck=now+40;
+            viewer=p;raining=wet;rain=level;thunder=storm;refresh=now+200;
+            return true;
+        }
+    }
+    void tick(ServerPlayer p,long now,Weather weather){
+        if(!contains(p.level())){
+            if(weather.viewer!=null)p.connection.send(p.level().clockManager().createFullSyncPacket());
+            weather.viewer=null;return;
+        }
         if(outside(p.getX(),p.getY(),p.getZ())){
             home(p);
             return;
         }
         enforceMode(p);
-        if(now%40==0)snow(p);
+        // Overworld weather transitions can overwrite the local snow. Reassert on changes and a slow heartbeat.
+        var source=world.getServer().overworld();
+        if(weather.due(p,now,source.isRaining(),source.getRainLevel(1),source.getThunderLevel(1)))snow(p);
     }
     private static void snow(ServerPlayer p){
         p.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.START_RAINING,0));

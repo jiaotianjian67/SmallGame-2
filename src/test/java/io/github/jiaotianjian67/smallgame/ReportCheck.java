@@ -7,6 +7,56 @@ import static io.github.jiaotianjian67.smallgame.MatchReport.Result.*;
 public final class ReportCheck {
     public static void main(String[] args)throws Exception{
         for(int i=0;i<9;i++)assert Pages.settlementShortcut(i).equals(i==0?"controls":i==4?"view cycle":i==8?"leave":"");
+        var a1=UUID.randomUUID();var a2=UUID.randomUUID();
+        var ids=Map.of(a1,"A",a2,"B");
+        var empty=new Honors(ids,List.of());
+        empty.best("MVP",id->id.equals(a1)?2:1);
+        assert empty.lines.isEmpty();
+        var podium=new Honors(ids,List.of(a1,a2));
+        podium.best("MVP",id->3);
+        assert podium.lines.isEmpty()&&podium.winners.size()==2;
+        podium.best("MVP",id->id.equals(a2)?12:10);
+        assert podium.lines.equals(List.of("MVP · B"));
+        var mix=new Playlist();
+        for(String key:List.of("play.a","ready.a","hall.hub","event.newyear","event.christmas","event.awards")){
+            assert Playlist.valid(key)&&mix.allowed(key);
+            assert mix.pick(key,62,0)==1&&mix.pick(key,62,4)==5&&mix.pick(key,30,4)==1;
+            var pace=new MatchSounds.Pace();
+            assert pace.sample(0,3,0,false,false,false,1)==0;
+            assert pace.sample(0,2,0,true,false,false,2)==4;
+            assert pace.sample(8,2,0,true,false,false,3)==0;
+            assert pace.sample(9,2,0,true,false,true,4)==0;
+            assert pace.sample(10,2,0,true,false,false,5)==0;
+            assert pace.sample(11,2,0,true,false,false,6)==0;
+            assert pace.sample(12,2,0,true,false,false,7)==1;
+            assert pace.sample(12,2,0,false,true,false,8)==2;
+            assert pace.sample(13,2,0,false,true,false,9)==0;
+            assert pace.sample(14,2,0,false,true,false,12)==3;
+            mix.toggle(key,1);assert mix.pick(key,2,0)==0;
+            assert mix.pick(key,30,4)==2;
+            mix.pin(key,1);assert mix.pick(key,62,5)==1;
+            mix.pin(key,1);assert mix.pick(key,6,1)==2;
+        }
+        mix.toggle("ready",0);assert !mix.allowed("ready.a")&&mix.allowed("play.a");
+        var prefs=new Properties();mix.write(prefs);var again=new Playlist();again.read(prefs);
+        assert !again.allowed("ready.a")&&!Playlist.valid("play../oops");
+        var feel=new Feel();
+        var firstMatch=UUID.randomUUID();var secondMatch=UUID.randomUUID();
+        feel.offer(firstMatch,1,Feel.Event.CLICK,"");
+        feel.offer(firstMatch,1,Feel.Event.HIT,"命中");
+        assert feel.take(firstMatch,2)==Feel.Event.HIT;
+        assert feel.take(firstMatch,2)==null&&feel.notice(firstMatch,2).equals("命中");
+        assert feel.notice(secondMatch,2).isEmpty()&&feel.notice(firstMatch,22).isEmpty();
+        feel.offer(firstMatch,3,Feel.Event.HIT,"命中");
+        assert feel.take(firstMatch,3)==null&&feel.notice(firstMatch,3).equals("命中");
+        feel.offer(firstMatch,4,Feel.Event.READY,"");
+        assert feel.take(secondMatch,4)==null;
+        feel.offer(secondMatch,5,Feel.Event.READY,"");
+        assert feel.take(secondMatch,5)==Feel.Event.READY;
+        for(int n=0;n<=7;n++){
+            assert Feel.count(true,false,n)==(n>=1&&n<=3);
+            assert !Feel.count(false,false,n)&&!Feel.count(true,true,n);
+        }
         var seen=EnumSet.noneOf(CameraPath.class);
         for(int i=0;i<CameraPath.values().length;i++)assert seen.add(CameraPath.next());
         var loader=new Packs(Path.of("build"));loader.reload();
@@ -27,7 +77,7 @@ public final class ReportCheck {
             var view=new SpectatorView(10,SpectatorView.overview(r,161));
             assert view.held(69)&&!view.held(70);
             var board=r.game.board();
-            assert SpectatorView.SETTLEMENT==300;
+            assert SpectatorView.SETTLEMENT==240;
             for(int n:new int[]{1,49,113,361,4782,8173})for(int first:new int[]{0,8,25}){
                 int prev=0;
                 for(int tick=0;tick<=100;tick++){
@@ -50,6 +100,17 @@ public final class ReportCheck {
             next.ready(a,true,11);
             next.offline.put(b,100L);next.evaluate(11);assert next.countdown==0;
             next.offline.remove(b);next.resumeReady(b,11);
+            assert Math.abs(FollowRail.turn(179,-179)-179.9f)<.01;
+            assert Math.abs(FollowRail.turn(0,170))<=22;
+            var passenger=FollowRail.seat(65538,4000);
+            assert passenger.getVehicle()==65538&&Arrays.equals(passenger.getPassengers(),new int[]{4000});
+            assert FollowRail.range(.7,3.5)==.7;
+            assert FollowRail.range(3.5,.7)>.7&&FollowRail.range(3.5,.7)<3.5;
+            assert FollowRail.range(0,1)==0;
+            assert SpectatorView.resumeTarget(List.of(a,b),a,x->true)==a;
+            assert SpectatorView.resumeTarget(List.of(a,b),a,x->x==b)==b;
+            assert SpectatorView.resumeTarget(List.of(a,b),b,x->x==a)==a;
+            assert SpectatorView.resumeTarget(List.of(a,b),a,x->false)==null;
             assert SpectatorView.nextFocus(List.of(a,b),null,true)==a;
             assert SpectatorView.nextFocus(List.of(a,b),a,true)==b;
             assert SpectatorView.nextFocus(List.of(a,b),b,true)==null;

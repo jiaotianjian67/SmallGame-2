@@ -50,6 +50,9 @@ final class SupplyPlan {
         return a;
     }
     SupplyPlan(JsonObject spec,JsonObject mode,String modeId,Set<String> modes){
+        this(spec,mode,modeId,modes,false);
+    }
+    private SupplyPlan(JsonObject spec,JsonObject mode,String modeId,Set<String> modes,boolean pillars){
         keys(spec,"eventInterval pool initial phases shared building survival rewards");
         rewards=spec.has("rewards");
         if(rewards)check(spec.get("rewards") instanceof JsonPrimitive p&&p.isBoolean()&&p.getAsBoolean(),"rewards 须显式为 true");
@@ -62,7 +65,7 @@ final class SupplyPlan {
         check(eventInterval==0||spec.has("eventInterval")&&exact(spec,"eventInterval",300,72000)%100==0&&eventInterval%100==0,
             "事件间隔需基础配置和整百 tick");
         var survivalSpec=mode!=null&&mode.has("survival")?mode:spec;
-        survival=survivalSpec.has("survival")?SurvivalPlan.read(survivalSpec.getAsJsonObject("survival")):null;
+        survival=survivalSpec.has("survival")?SurvivalPlan.read(survivalSpec.getAsJsonObject("survival"),pillars):null;
         if(survival!=null&&survival.risingLava())check(spec.getAsJsonObject("survival").has("risingLava"),"模式熔岩需要基础 risingLava");
         if(rewards)check(survival!=null,"rewards 需要 survival");
         if(survival!=null)check(building,"生存曲线需启用 building");
@@ -139,7 +142,7 @@ final class SupplyPlan {
         if(eventInterval!=0)check(initial.isEmpty()&&guaranteedBuild==1&&!allowed.containsKey("hourglass")
             &&phases.stream().allMatch(x->x.interval==100),"事件需要空初始、单件池、100 tick 间隔且不含 hourglass");
     }
-    static SupplyPlan read(JsonObject rules,String mode){
+    static SupplyPlan read(JsonObject rules,String mode,boolean pillars){
         var ids=new HashSet<String>();
         JsonObject options=null;
         if(rules.has("modes"))for(var m:rules.getAsJsonArray("modes")){
@@ -147,7 +150,7 @@ final class SupplyPlan {
             String id=str(obj,"id");ids.add(id);
             if(id.equals(mode)&&obj.has("supply"))options=obj.getAsJsonObject("supply");
         }
-        return new SupplyPlan(rules.getAsJsonObject("supply"),options,mode,ids);
+        return new SupplyPlan(rules.getAsJsonObject("supply"),options,mode,ids,pillars);
     }
     List<Stack> initial(int seat){
         var items=new ArrayList<>(initial);

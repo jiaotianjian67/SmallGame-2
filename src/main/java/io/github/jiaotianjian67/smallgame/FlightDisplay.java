@@ -21,10 +21,11 @@ final class FlightDisplay implements MatchItems.Projection {
 
     FlightDisplay(Room room,Vec3 eye){this(room,eye,(Item)null);}
     FlightDisplay(Room room,Vec3 point,String kind,int height){
-        fixed=true;
+        fixed=!kind.equals("rare");
         var beam=Objects.requireNonNull(EntityType.BLOCK_DISPLAY.create(room.matchLevel,EntitySpawnReason.COMMAND));
         model=beam;
         var block=switch(kind){
+            case "rare" -> net.minecraft.world.level.block.Blocks.YELLOW_STAINED_GLASS;
             case "guard" -> net.minecraft.world.level.block.Blocks.LIME_STAINED_GLASS;
             case "impact" -> net.minecraft.world.level.block.Blocks.ORANGE_STAINED_GLASS;
             default -> net.minecraft.world.level.block.Blocks.CYAN_STAINED_GLASS;

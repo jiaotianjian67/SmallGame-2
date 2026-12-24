@@ -5,13 +5,15 @@ import java.util.*;
 /** 单房单局。由服务端提供已校验的世界碰撞和眼点射线，席位索引不接受客户端输入。 */
 final class SearchRound {
     enum Role { WAIT, SEEK, HIDE, WATCH, LEFT }
-    enum Hit { REJECT, MISS, DECOY, FOUND }
+    enum Hit { REJECT, MISS, DECOY, FOUND, DAMAGED }
     record Cell(int x,int y,int z){}
     static final Set<String> EXTRA=Set.of(
         "spruce_slab","spruce_stairs","stone_slab","stone_brick_stairs","spruce_fence","cobblestone_wall","glass_pane","lantern","trapped_chest","ender_chest","shulker_box","hopper","smoker","blast_furnace","crafting_table","anvil","spruce_leaves","oak_leaves","spruce_sapling","short_grass","fern","poppy","dandelion","red_mushroom");
-    record Shape(String block,String facing){
+    record Shape(String block,String facing,net.minecraft.world.level.block.state.BlockState appearance){
+        Shape(String block,String facing){this(block,facing,null);}
         Shape {
-            if(!EXTRA.contains(block)&&!Set.of("snow_block","spruce_planks","spruce_log","cobblestone","red_wool","green_wool",
+            if(appearance==null){
+                if(!EXTRA.contains(block)&&!Set.of("snow_block","spruce_planks","spruce_log","cobblestone","red_wool","green_wool",
                     "white_wool","pumpkin","bookshelf","chest","barrel","furnace").contains(block)
                     ||!switch(block){
                         case "spruce_log" -> Set.of("x","y","z").contains(facing);
@@ -20,6 +22,7 @@ final class SearchRound {
                         case "chest","barrel","furnace" -> Set.of("north","east","south","west").contains(facing);
                         default -> facing.equals("");
                     })throw new IllegalArgumentException("外观材质或朝向非法");
+            }
         }
     }
     record View(Shape shape,Cell fixed,boolean marked){}
@@ -31,9 +34,24 @@ final class SearchRound {
         Shape shape;
         Cell fixed;
         Echo echo;
-        boolean copied,boosted,placed,scan,sneaking;
+        boolean copied,boosted,placed,sneaking;
         int points,smokeUntil;
-        boolean sprint,detected,muted,silenced,smoked;
+        boolean muted,silenced,smoked;
+        int nextSprint,nextDetect,nextScan;
+        String cooldown(int due,int now){return due<=now?"§a就绪":"§e"+((due-now+19)/20)+"秒";}
+        private int hudKey=-1;
+        private String hud;
+        private static int seconds(int deadline,int now){return Math.max(0,(deadline-now+19)/20);}
+        String hunterHud(int now,boolean extra){
+            int key=seconds(nextCompass,now)|(seconds(nextSprint,now)<<8)|(seconds(nextDetect,now)<<16)
+                |(seconds(nextScan,now)<<24)|(now>=RAGE?1<<30:0)|(extra?1<<29:0);
+            if(key==hudKey)return hud;
+            hudKey=key;
+            return hud="§f罗盘 "+cooldown(nextCompass,now)+(extra?" §f冲刺 "+cooldown(nextSprint,now)+" §f定向 "+cooldown(nextDetect,now):"")
+                +(now>=RAGE?" §f探测 "+cooldown(nextScan,now):"");
+        }
+        float health=20,lastDamage;
+        int protectedUntil,lastSwing=-20;
         int release,nextCheck,energy=5,found,misses,bells,nextBell,nextCompass,boostUntil,caught=-1;
         Seat(boolean seeker,Shape initial){
             initialSeeker=seeker;
@@ -51,6 +69,8 @@ final class SearchRound {
     }
     final Seat[] seats;
     final boolean infection,scored,extra;
+    static final int RAGE=5500-30*20;
+    private int due(int normal){return tick+(tick>=RAGE?60:normal);}
     int tick;
     int finish=-1;
     boolean seekersWon;
@@ -77,6 +97,12 @@ final class SearchRound {
         if(now!=tick+1||finish>=0||now>5500)throw new IllegalStateException("阵营时钟不连续或已结算");
         tick=now;
         for(Seat s:seats){
+            if(tick==RAGE){
+                s.nextCompass=Math.min(tick+60,s.nextCompass);
+                s.nextSprint=Math.min(tick+60,s.nextSprint);
+                s.nextDetect=Math.min(tick+60,s.nextDetect);
+                s.nextBell=Math.min(tick+60,s.nextBell);
+            }
             if(s.role==Role.WAIT&&tick>=s.release)s.role=Role.SEEK;
             if(s.role==Role.SEEK&&tick>s.release&&(tick-s.release)%60==0)s.energy=Math.min(5,s.energy+1);
             if(s.echo!=null&&tick>=s.echo.expires)s.echo=null;
@@ -147,22 +173,39 @@ final class SearchRound {
         if(moved||edge&&s.fixed!=null)s.fixed=null;
         else if(edge&&legal&&free(p))s.fixed=p;
     }
+    Hit strike(int i,int target,boolean echo,double distance,float strength,boolean critical){
+        if(target<0||echo)return inspect(i,target,echo,distance,true);
+        if(finish>=0||!seeking(i)||!hiding(target)||!(distance>=0&&distance<=3)||!(strength>=0&&strength<=1))return Hit.REJECT;
+        Seat victim=seats[target];
+        float raw=10f*(.2f+.8f*strength*strength)*(critical&&strength>.9f?1.5f:1f);
+        float damage=raw;
+        if(tick<victim.protectedUntil){
+            damage-=victim.lastDamage;
+            if(damage<=0)return Hit.REJECT;
+        }else victim.protectedUntil=tick+10;
+        victim.lastDamage=raw;
+        victim.health=Math.max(0,victim.health-damage);
+        if(victim.health>0)return Hit.DAMAGED;
+        var hunter=seats[i];
+        hunter.nextCheck=tick+(scored?20:10);
+        if(scored)hunter.points+=5;
+        return capture(hunter,victim);
+    }
     Hit inspect(int i,int target,boolean echo,double distance,boolean clear){
         if(finish>=0||!seeking(i)||!clear||!(distance>=0&&distance<=3))return Hit.REJECT;
         Seat s=seats[i];
         if(s.energy==0||s.nextCheck>tick)return Hit.REJECT;
         if(echo&&target==-1)return Hit.REJECT;
         if(target!=-1&&(!hiding(target)||echo&&seats[target].echo==null))return Hit.REJECT;
-        boolean miss=target==-1||echo;
-        s.nextCheck=tick+(scored?(miss?60:20):10);
-        if(scored)s.points+=miss?-2:5;
-        if(target==-1||echo){
-            s.energy--;
-            s.misses++;
-            if(target!=-1)seats[target].echo=null;
-            return target==-1?Hit.MISS:Hit.DECOY;
-        }
-        Seat victim=seats[target];
+        if(target!=-1&&!echo)return strike(i,target,false,distance,1,false);
+        s.nextCheck=tick+(scored?60:10);
+        // A miss still costs energy and recovery time.
+        s.energy--;
+        s.misses++;
+        if(target!=-1)seats[target].echo=null;
+        return target==-1?Hit.MISS:Hit.DECOY;
+    }
+    private Hit capture(Seat s,Seat victim){
         victim.clear();
         victim.caught=tick;
         victim.role=infection?Role.WAIT:Role.WATCH;
@@ -187,7 +230,7 @@ final class SearchRound {
     }
     boolean ring(int i){
         if(!tools(i)||tick<seats[i].nextBell)return false;
-        seats[i].nextBell=tick+600;
+        seats[i].nextBell=due(600);
         seats[i].bells++;
         return true;
     }
@@ -205,8 +248,8 @@ final class SearchRound {
         if(!extra||finish>=0||tick<700||(!hiding(i)&&!seeking(i)))return false;
         var s=seats[i];
         if(seeking(i)){
-            if(slot==3&&!s.sprint){s.sprint=true;s.boostUntil=tick+60;return true;}
-            if(slot==4&&!s.detected&&target){s.detected=true;return true;}
+            if(slot==3&&tick>=s.nextSprint){s.nextSprint=due(240);s.boostUntil=tick+60;return true;}
+            if(slot==4&&tick>=s.nextDetect&&target){s.nextDetect=due(240);return true;}
         }else{
             if(slot==4&&!s.silenced&&tick<4300){s.silenced=s.muted=true;return true;}
             if(slot==5&&!s.smoked){s.smoked=true;s.smokeUntil=tick+40;return true;}
@@ -222,12 +265,12 @@ final class SearchRound {
         if(finish>=0||!seeking(i)||!(nearestSquared>=0))return -1;
         Seat s=seats[i];
         if(finalScan){
-            if(tick<4900||s.scan)return -1;
-            s.scan=true;
+            if(tick<RAGE||tick<s.nextScan)return -1;
+            s.nextScan=due(60);
             return nearestSquared<=64?1:0;
         }
         if(tick<s.nextCompass)return -1;
-        s.nextCompass=tick+400;
+        s.nextCompass=due(200);
         return nearestSquared<=64?0:nearestSquared<=256?1:2;
     }
 }

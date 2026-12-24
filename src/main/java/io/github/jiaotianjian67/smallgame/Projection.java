@@ -12,7 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
 /** Immutable template in projection-origin coordinates. Never load entities, ticks or block entity payloads. */
-record Projection(Map<BlockPos,BlockState> blocks,int skipped,SceneBlocks barriers) {
+record Projection(Map<BlockPos,BlockState> blocks,int skipped,SceneBlocks barriers,boolean exact) {
+    Projection(Map<BlockPos,BlockState> blocks,int skipped,SceneBlocks barriers){this(blocks,skipped,barriers,false);}
     Projection(Map<BlockPos,BlockState> blocks,int skipped){this(blocks,skipped,null);}
     static final int MAX=10000000;
     private static int axis(CompoundTag p,String axis){
@@ -23,7 +24,8 @@ record Projection(Map<BlockPos,BlockState> blocks,int skipped,SceneBlocks barrie
     private static <T extends Comparable<T>> BlockState set(BlockState s,Property<T> p,String value){
         return s.setValue(p,p.getValue(value).orElseThrow());
     }
-    private static BlockState state(CompoundTag tag){
+    static BlockState state(CompoundTag tag){return state(tag,false);}
+    private static BlockState state(CompoundTag tag,boolean exact){
         var id=Identifier.parse(tag.getString("Name").orElseThrow());
         if(!id.getNamespace().equals("minecraft")||!BuiltInRegistries.BLOCK.containsKey(id))
             throw new IllegalArgumentException("未知方块 "+id);
@@ -35,7 +37,7 @@ record Projection(Map<BlockPos,BlockState> blocks,int skipped,SceneBlocks barrie
             if(p==null)throw new IllegalArgumentException("未知属性 "+key);
             s=set(s,p,props.getString(key).orElseThrow());
         }
-        if(s.isAir())return s;
+        if(s.isAir()||exact)return s;
         String name=id.getPath();
         if(s.hasBlockEntity()||!s.getFluidState().isEmpty()||s.isSignalSource()||s.is(Blocks.TNT)
                 ||name.contains("portal")||name.contains("fire")||name.contains("piston")
@@ -53,7 +55,14 @@ record Projection(Map<BlockPos,BlockState> blocks,int skipped,SceneBlocks barrie
     static Projection read(Path path)throws IOException{
         long start=System.nanoTime();
         if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>32L<<20)throw new IOException("文件超限");
-        var input=new ProjectionInput(Files.readAllBytes(path));
+        byte[] bytes=Files.readAllBytes(path);
+        Path stamp=path.resolveSibling(path.getFileName()+".static");
+        boolean exact=Files.isRegularFile(stamp,LinkOption.NOFOLLOW_LINKS);
+        if(exact)try{
+            if(Files.size(stamp)>70||!Files.readString(stamp).trim().equals(HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))))
+                throw new IOException("静态投影与预建摘要不符");
+        }catch(java.security.NoSuchAlgorithmException ex){throw new AssertionError(ex);}
+        var input=new ProjectionInput(bytes);
         long total=0;
         for(var r:input.regions.values()){
             var size=r.getCompoundOrEmpty("Size");
@@ -74,7 +83,7 @@ record Projection(Map<BlockPos,BlockState> blocks,int skipped,SceneBlocks barrie
             if(list.isEmpty()||list.size()>4096)throw new IOException("调色板越界");
             int[] palette=new int[list.size()];
             for(int i=0;i<palette.length;i++){
-                var b=state(list.getCompoundOrEmpty(i));
+                var b=state(list.getCompoundOrEmpty(i),exact);
                 palette[i]=b==null?("minecraft:barrier".equals(list.getCompoundOrEmpty(i).getString("Name").orElse(""))?-3:-2):b.isAir()?-1:blocks.id(b);
             }
             int bits=Math.max(2,32-Integer.numberOfLeadingZeros(list.size()-1));
@@ -98,6 +107,6 @@ record Projection(Map<BlockPos,BlockState> blocks,int skipped,SceneBlocks barrie
         });
         var result=blocks.build();
         SmallGame.LOG.info("Projection volume={} blocks={} skipped={} ms={}",total,result.size(),skipped[0],(System.nanoTime()-start)/1000000);
-        return new Projection(result,skipped[0],barriers.optional());
+        return new Projection(result,skipped[0],barriers.optional(),exact);
     }
 }

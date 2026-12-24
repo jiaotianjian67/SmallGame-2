@@ -37,6 +37,7 @@ final class Routes {
         new Route("help <topic> <page>","分类内翻页，从 1 开始",false),
         new Route("profile","个人信息与分游戏统计",false),
         new Route("history","最近 100 局历史战绩",false),
+        new Route("ranks","查看本局已公开的完整排名",false),
         new Route("points","大厅总积分排名",false),
         new Route("lobby","返回主城（也可用 /hub），立即退房",false),
         new Route("game <alias>","未入房时进入该游戏大厅并选房，已入房时查看详情",false),
@@ -61,7 +62,14 @@ final class Routes {
         new Route("resetspawn","恢复全服默认主城出生点",true),
         new Route("init","仅隔离服，检查并初始化预设场地",true),
         new Route("reload","重新读取游戏包并更新目录、帮助和补全",true),
+        new Route("map","打开管理员地图工具",true),
+        new Route("map <args...>","list / drafts / resume 地图ID / new 游戏ID 地图ID 投影名 / go / set / device / undo / check / enable / exit",true),
         new Route("scene <args...>","投影 list / scan / info / preview / move / rotate / clip / align / map / border / apply / cancel / set / spawn / area / reset / remove",true),
+        new Route("assets","后台重载本地资源索引",true),
+        new Route("fairreload","重载公平规则和授权，失败保留上次配置",true),
+        new Route("gm <gametype>","超级管理切换本人游戏模式，auto 恢复自动",true),
+        new Route("audit","查看近期公平提示和维护操作",true),
+        new Route("maintenance <toggle>","开启或关闭非参赛维护模式",true),
         new Route("status","查看房间、玩家、耗时及网络统计",true),
         new Route("edit <id> set <path> <json...>","修改草稿，如 arena.layers 8，字符串须带双引号",true),
         new Route("edit <id> shape square <size>","草稿转方形，奇数边长 9–25，按各人数检查层数",true),
@@ -73,8 +81,15 @@ final class Routes {
         new Route("edit <id> reload","从磁盘重读",true),
         new Route("edit <id> discard","丢弃未保存的草稿",true)
     );
-    static boolean admin(CommandSourceStack src){return src.permissions().hasPermission(Permissions.COMMANDS_ADMIN);}
+    static boolean permitted(CommandSourceStack src,String root){
+        if(root.equals("gm")&&src.getPlayer()!=null)return SuperAccess.owner(src.getPlayer())||SuperAccess.op(src.getPlayer());
+        if(admin(src))return true;
+        var live=SmallGame.live;
+        return live!=null&&src.getPlayer()!=null&&live.policy.granted(src.getPlayer().getUUID(),root);
+    }
+    static boolean admin(CommandSourceStack src){return SuperAccess.owner(src.getPlayer())||src.permissions().hasPermission(Permissions.COMMANDS_ADMIN);}
     static void register(CommandDispatcher<CommandSourceStack> d){
+        ContestHost.register(d);
         var vanilla=d.getRoot().getChild("help");
         var help=literal("help");
         var index=BASE.stream().filter(r->r.path.equals("help")).findFirst().orElseThrow();
@@ -102,7 +117,7 @@ final class Routes {
                     if(key.equals("room")) arg=argument(key,StringArgumentType.greedyString());
                     next=arg.suggests((ctx,b)->complete(ctx.getSource(),r,key,b));
                 }else next=literal(w);
-                if(i==0 && r.admin())next.requires(Routes::admin);
+                if(i==0 && r.admin())next.requires(src->permitted(src,words[0]));
                 if(node==null)next.executes(ctx->run(ctx.getSource(),r,ctx.getInput().substring(ctx.getNodes().getFirst().getRange().getEnd()).trim()));
                 else next.then(node);
                 node=next;
@@ -113,7 +128,8 @@ final class Routes {
         }
     }
     private static CompletableFuture<Suggestions> complete(CommandSourceStack src,Route route,String key,SuggestionsBuilder b){
-        if(route.admin&&!admin(src))return b.buildFuture();
+        if(route.admin&&!permitted(src,route.path.split(" ",2)[0]))return b.buildFuture();
+        if(key.equals("gametype"))return SharedSuggestionProvider.suggest(List.of("survival","creative","adventure","spectator","auto"),b);
         if(key.equals("topic"))return SharedSuggestionProvider.suggest(CommandGuide.keys(admin(src)),b);
         if(!key.endsWith("..."))return SharedSuggestionProvider.suggest(
             key.equals("preset")||key.equals("profile")?presets(src,key):SmallGame.suggestions(key),b);
@@ -125,6 +141,14 @@ final class Routes {
             else if(!key.equals("json...")){
                 String root=route.path.split(" ")[0];
                 for(var row:list(List.of(),admin(src)))if(row.path.startsWith(root+" "))options.add(row.path.split(" ")[1]);
+            }
+        }else if(route.path.startsWith("map ")&&SmallGame.live!=null){
+            if(words[0].equals("new")){
+                if(words.length==2)SmallGame.live.catalog.values().stream().filter(Pack::mapped).map(Pack::id).forEach(options::add);
+                if(words.length==4)options.addAll(SmallGame.live.arenas.scenes.models().keySet());
+            }else if(words.length==2){
+                if(words[0].equals("set"))options.addAll(List.of("title","author","description","min","max"));
+                if(words[0].equals("device"))options.addAll(List.of("lift","passage","drink"));
             }
         }else if(key.equals("entry...")){
             if(words.length==2)options.addAll(switch(words[0]){
@@ -157,7 +181,7 @@ final class Routes {
         return room.modes.stream().map(Room.Mode::id).toList();
     }
     private static int run(CommandSourceStack src,Route r,String input){
-        if(r.admin()&&!admin(src))return 0;
+        if(r.admin()&&!permitted(src,r.path().split(" ",2)[0]))return 0;
         try{
             SmallGame.command(src,input);
             return 1;

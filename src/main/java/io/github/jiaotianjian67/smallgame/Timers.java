@@ -89,6 +89,12 @@ final class Timers {
     static final class Progress {
         private long lastTick=Long.MIN_VALUE;
         private float lastValue=-1;
+        float outbound(long now,long end,long span,boolean reset){
+            // Let the client finish the preceding 100 ms interpolation. Never delay zero or a reset.
+            long left=end-now;
+            if(!reset&&left<=120&&left>2&&lastTick==now-1)return -1;
+            return sample(now,end,span,reset);
+        }
         float sample(long now,long end,long span,boolean reset){
             long left=end-now;
             boolean smooth=left<=120;
@@ -105,9 +111,9 @@ final class Timers {
         final Progress samples=new Progress();
         UUID match;
         long end,span,seconds=-1;
-        boolean preparing;
+        boolean preparing,safe;
         void refresh(ServerPlayer p,long now,boolean reset){
-            float target=samples.sample(now,end,span,reset);
+            float target=samples.outbound(now,end,span,reset);
             if(target>=0)event.setProgress(target);
             if(reset)event.addPlayer(p);
         }
@@ -128,21 +134,29 @@ final class Timers {
             countdown(p,r,now,true,r.countdown);
             return;
         }
+        boolean showing=false;
         if(r!=null&&MatchItems.present(r,id)){
             String notice=r.game.targets!=null?r.game.targets.feedback(id,Math.toIntExact(now-r.start)):r.contact.notice(id,now);
             if(r.search!=null){
                 String pin=r.search.pinNotice(id);
                 if(!pin.isEmpty())notice=pin;
             }
+            if(notice.isEmpty()&&r.game.roles==null&&r.game.search==null&&r.game.targets==null
+                    &&r.game.ownership()==null){
+                var s=SmallGame.live.sessions.get(id);
+                if(s!=null)notice=s.feel.notice(r.match,now);
+            }
             if(!notice.isEmpty()){
                 var overlay=overlays.computeIfAbsent(id,k->new Overlay());
-                if(!notice.equals(overlay.previous)){
+                if(!notice.equals(overlay.previous)||now-overlay.lastSent>=40){
+                    overlay.lastSent=now;
                     p.sendOverlayMessage(Component.literal(notice));
                     overlay.previous=notice;
                 }
-                return;
+                showing=true;
             }
         }
+        if(showing&&Wire.enhanced(p)){remove(bars,id);remove(grants,id);return;}
         if(r==null||r.building||r.finished||r.offline.containsKey(id)||Wire.enhanced(p)
                 ||(r.game==null?r.countdown<=now:r.game.done()||!r.game.alive(id))){
             clear(p);return;
@@ -152,7 +166,7 @@ final class Timers {
         if(end>now)countdown(p,r,now,preparing,end);
         else remove(bars,id);
         if(preparing)clearOverlay(p);
-        else{
+        else if(!showing){
             String text=overlays.computeIfAbsent(id,k->new Overlay()).update(r,id,now);
             if(text!=null)p.sendOverlayMessage(Component.literal(text));
         }
@@ -175,14 +189,21 @@ final class Timers {
         boolean changed=!r.match.equals(bar.match)||end!=bar.end||preparing!=bar.preparing;
         if(changed){
             bar.match=r.match;bar.end=end;bar.preparing=preparing;
-            bar.span=preparing&&r.opening==null&&!r.skyWait?Arenas.PREPARE:end-now;
+            bar.span=Math.max(1,end-now);
         }
         long seconds=seconds(now,r.start,end);
-        if(changed||seconds!=bar.seconds){
-            bar.seconds=seconds;
-            String title=(preparing?"开局倒计时  ":"剩余  ")+seconds+" 秒";
+        boolean safe=r.building&&r.sceneReady&&(r.rolePlan==null||r.skyWait);
+        if(changed||seconds!=bar.seconds||safe!=bar.safe){
+            bar.seconds=seconds;bar.safe=safe;
+            boolean voting=r.ballot!=null&&r.game==null;
+            if(preparing&&Feel.count(safe,voting,seconds))Feel.count(p,seconds);
+            if(!preparing&&end==r.game.roundEnd()&&seconds>=1&&seconds<=10&&!changed)
+                Feel.pulse(p,seconds);
+            String title=(voting?"地图投票  ":preparing?"开局倒计时  ":"剩余  ")+seconds+" 秒";
+            if(preparing&&!safe&&!voting&&r.building&&seconds<=3)title="正在确认场地";
             bar.event.setName(Component.literal(title));
-            bar.event.setColor(seconds<=3?BossBarColor.RED:preparing?BossBarColor.GREEN:BossBarColor.BLUE);
+            bar.event.setColor(seconds<=3?BossBarColor.RED:preparing?BossBarColor.GREEN:
+                end==r.game.roundEnd()&&seconds<=30?(seconds<=10?BossBarColor.RED:BossBarColor.YELLOW):BossBarColor.BLUE);
         }
         bar.refresh(p,now,changed);
     }

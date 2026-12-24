@@ -14,7 +14,26 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Only the server administrator may edit these files. Publication happens after preflight. */
 final class MapLibrary {
     record Copy(MapVote.Entry entry,SceneBlocks blocks,MapMarkers markers,List<BlockPos> starts,
-                List<BlockPos> pickups,BlockPos spectator,boolean locked,Map<BlockPos,RoomFacilities.Device> devices,SceneBlocks wet,boolean large,String geometry){
+                List<BlockPos> pickups,BlockPos spectator,boolean locked,Map<BlockPos,RoomFacilities.Device> devices,SceneBlocks wet,boolean large,boolean prebuilt,String geometry,boolean spread){
+        Copy(MapVote.Entry entry,SceneBlocks blocks,MapMarkers markers,List<BlockPos> starts,List<BlockPos> pickups,
+                BlockPos spectator,boolean locked,Map<BlockPos,RoomFacilities.Device> devices,SceneBlocks wet,boolean large,boolean prebuilt,String geometry){
+            this(entry,blocks,markers,starts,pickups,spectator,locked,devices,wet,large,prebuilt,geometry,false);
+        }
+        List<BlockPos> assignment(int count,Random random){
+            if(!spread)return starts;
+            var selected=new ArrayList<>(starts.subList(0,count));
+            Collections.shuffle(selected,random);
+            return selected;
+        }
+        // A compiled role map always has at least one pickup. Search maps explicitly forbid them.
+        boolean search(){return large&&pickups.isEmpty();}
+        boolean allowsFoot(BlockPos floor){
+            var bounds=wet.bounds;
+            boolean inside=large?within(floor.getX(),floor.getZ())
+                &&floor.getY()>=bounds.low().getY()-2&&floor.getY()<=bounds.high().getY()+8:
+                Math.abs((long)floor.getX())<=126&&Math.abs((long)floor.getZ())<=126&&floor.getY()>=-121;
+            return inside&&markers.zones().stream().noneMatch(z->z.kind()==MapMarkers.Area.EXCLUDE&&z.contains(floor));
+        }
         boolean within(double x,double z){
             var b=wet.bounds;
             return x>=b.low().getX()-1&&x<b.high().getX()+2&&z>=b.low().getZ()-1&&z<b.high().getZ()+2;
@@ -25,9 +44,35 @@ final class MapLibrary {
             return copies.values().stream().anyMatch(c->c.entry.pool().equals(pool));
         }
     }
+    record Target(String game,String pool,int dimension,boolean large,boolean water,boolean search){
+        Target(String game,String pool,int dimension,boolean large,boolean water){this(game,pool,dimension,large,water,false);}
+    }
+    static Catalog playable(Path world,Target target,Catalog next,Catalog previous){
+        var ready=new TreeMap<String,Copy>();
+        var pending=new TreeMap<String,String>();
+        for(var entry:next.copies().entrySet()){
+            String id=entry.getKey();var map=entry.getValue();
+            if(!map.entry.pool().equals(target.pool)||map.large()!=target.large||map.search()!=target.search)continue;
+            try{
+                if(map.large()||map.prebuilt())for(int slot=1;slot<=4;slot++)
+                    Prebuilt.lookup(world,target.game,target.dimension,slot,map,target.water);
+                ready.put(id,map);
+            }catch(IllegalArgumentException invalid){
+                var old=previous.copies().get(id);
+                if(old!=null&&old.search()==target.search&&old.large()==target.large&&old.entry.pool().equals(target.pool)&&!old.geometry.equals(map.geometry)){
+                    try{
+                        for(int slot=1;slot<=4;slot++)Prebuilt.lookup(world,target.game,target.dimension,slot,old,target.water);
+                        ready.put(id,old);
+                    }catch(IllegalArgumentException noLongerAvailable){/* omit incomplete plots */}
+                }
+                pending.put(id,ready.containsKey(id)?"新图待预建，沿用旧图":"预建未就绪");
+            }
+        }
+        return new Catalog(Collections.unmodifiableMap(ready),Map.copyOf(pending));
+    }
     private final Path dir;
     private record Cached(Projection model,String text,String water,Copy copy){}
-    private final Map<String,Cached> cache=new HashMap<>();
+    private final Map<String,Cached> cache=new java.util.concurrent.ConcurrentHashMap<>();
     MapLibrary(Path root){dir=root.resolve("maps");}
 
     private static String read(Path file)throws IOException{
@@ -40,13 +85,15 @@ final class MapLibrary {
     Catalog scan(Map<String,Scenes.Model> templates)throws IOException{
         var maps=new TreeMap<String,Copy>();
         var errors=new TreeMap<String,String>();
-        if(Files.notExists(dir))return new Catalog(Map.of(),Map.of());
+        if(Files.notExists(dir)){cache.clear();return new Catalog(Map.of(),Map.of());}
         if(Files.isSymbolicLink(dir))throw new IOException("地图目录禁止链接");
+        int seen=0;
         try(var list=Files.list(dir)){
             for(var file:list.filter(p->p.toString().endsWith(".properties")).limit(33).toList()){
                 String id=file.getFileName().toString().replaceFirst("[.]properties$","");
-                if(maps.size()+errors.size()>=32)throw new IOException("最多 32 张地图");
+                if(seen++>=32)throw new IOException("最多 32 张地图");
                 try{
+                    check(id.matches("[a-z0-9_-]{1,40}"),"地图 ID 无效");
                     String text=read(file);
                     var props=properties(text);
                     var template=templates.get(props.getProperty("template",""));
@@ -59,7 +106,12 @@ final class MapLibrary {
                     }
                     if(old.copy.entry.enabled())maps.put(id,old.copy);
                     else errors.put(id,"已停用");
-                }catch(Exception e){errors.put(id,e.getMessage()==null?"地图配置无效":e.getMessage());}
+                }catch(Exception e){
+                    var old=cache.get(id);
+                    boolean keep=old!=null&&old.copy.entry.enabled();
+                    if(keep)maps.put(id,old.copy);
+                    errors.put(id,(keep?"新修订无效，继续使用旧版 · ":"")+(e.getMessage()==null?"地图配置无效":e.getMessage()));
+                }
             }
         }
         cache.keySet().removeIf(id->!maps.containsKey(id)&&!"已停用".equals(errors.get(id)));
@@ -105,11 +157,29 @@ final class MapLibrary {
         String pool=p.getProperty("pool","");
         check(pool.matches("[a-z0-9_-]{1,40}"),"地图池名无效");
         int min=Integer.parseInt(p.getProperty("min")),max=Integer.parseInt(p.getProperty("max"));
-        check(min>=1&&min<=max&&max<=24,"地图人数不符");
+        boolean spread=p.containsKey("spread");
+        check(!spread||"true".equals(p.getProperty("spread"))&&"true".equals(p.getProperty("large"))&&!p.containsKey("search"),
+            "分散点序仅支持大型身份地图");
+        check(min>=1&&min<=max&&max<=(spread?32:24),"地图人数不符");
         var rotation=SceneDraft.rotation(Integer.parseInt(p.getProperty("rotation","0")));
         var origin=pos(p.getProperty("offset","0 0 0").split(" +"),0);
         boolean large=Boolean.parseBoolean(p.getProperty("large","false"));
-        check(model.blocks().size()<=(large?1800000:65536),"比赛副本格数超限");
+        boolean search=p.containsKey("search");
+        check(!search||"true".equals(p.getProperty("search"))&&large&&min>=1&&max<=16&&water.isBlank()
+            &&!p.containsKey("pickupFloor"),"寻找地图须为 1–16 人大型干地图");
+        check(!model.exact()||large&&"true".equals(p.getProperty("prebuilt"))&&rotation==net.minecraft.world.level.block.Rotation.NONE&&!p.containsKey("bounds")&&water.isBlank(),"完整投影仅支持原尺寸静态预建区");
+        check(model.blocks().size()<=(model.exact()?2400000:large?1800000:65536),"比赛副本格数超限");
+        Zone clip=null;
+        if(p.containsKey("bounds")){
+            var coords=p.getProperty("bounds").trim().split(" +");
+            check(coords.length==6,"范围需要两个角点");
+            clip=new Zone(Area.PICKUP,pos(coords,0),pos(coords,3));
+            check(!clip.min().equals(clip.max()),"框选范围太小");
+        }
+        boolean prebuilt=p.containsKey("prebuilt");
+        check(!prebuilt||"true".equals(p.getProperty("prebuilt")),"预建标记须为 true 或省略");
+        boolean marked="marked".equals(p.getProperty("pickupFloor"));
+        check(!p.containsKey("pickupFloor")||large&&marked,"pickupFloor 仅允许大型地图 marked");
         var devices=new HashMap<BlockPos,RoomFacilities.Device>();
         var points=new ArrayList<Point>();
         var zones=new ArrayList<Zone>();
@@ -131,13 +201,18 @@ final class MapLibrary {
                 check(v.length==6,"区域需要六个坐标");
                 zones.add(new Zone(key.startsWith("exclude.")?Area.EXCLUDE:Area.PICKUP,pos(v,0),pos(v,3)));
             }else if(key.startsWith("action."))check(p.containsKey("facility."+key.substring(7)),"缺少设施触发点");
-            else check(Set.of("pool","title","author","description","template","min","max","rotation","offset","enabled","locked","large").contains(key),"不支持的地图字段 "+key);
+            else check(Set.of("pool","title","author","description","template","min","max","rotation","offset","enabled","locked","large","bounds","pickupFloor","prebuilt","search","spread").contains(key),"不支持的地图字段 "+key);
         }
-        check(!large||devices.isEmpty()&&zones.stream().noneMatch(z->z.kind()==Area.PICKUP),"大型副本仅允许精确资源点且禁用设施");
+        check(!large||zones.stream().noneMatch(z->z.kind()==Area.PICKUP),"大型副本仅允许精确资源点");
+        if(clip!=null){
+            for(var point:points)check(clip.contains(point.at()),"点位超出框选范围");
+            for(var zone:zones)check(clip.contains(zone.min())&&clip.contains(zone.max()),"区域超出框选范围");
+        }
         var bounds=large?new Zone(Area.PICKUP,new BlockPos(-384,-190,-384),new BlockPos(384,154,384)):new Zone(Area.PICKUP,new BlockPos(-126,-120,-126),new BlockPos(126,145,126));
         var markers=new MapMarkers(points,zones).place(rotation,origin,bounds);
         var builder=new SceneBlocks.Builder(model.blocks().size());
         for(var e:model.blocks().entrySet()){
+            if(clip!=null&&!clip.contains(e.getKey()))continue;
             var q=e.getKey().rotate(rotation).offset(origin);
             check(bounds.contains(q),"投影超出房间，请调整偏移");
             builder.add(q.getX(),q.getY(),q.getZ(),builder.id(e.getValue().rotate(rotation)));
@@ -145,14 +220,15 @@ final class MapLibrary {
         if(large){
             int barrier=builder.id(Blocks.BARRIER.defaultBlockState());
             if(model.barriers()!=null)for(var pos:model.barriers().keySet()){
+                if(clip!=null&&!clip.contains(pos))continue;
                 var q=pos.rotate(rotation).offset(origin);
                 check(bounds.contains(q),"屏障超出房间");
                 builder.add(q.getX(),q.getY(),q.getZ(),barrier);
             }
         }
         var blocks=builder.build();
-        if(large)blocks=closeStripes(blocks);
-        check(!large||blocks.size()<=1800000,"含屏障的副本格数超限");
+        if(large&&!model.exact())blocks=closeStripes(blocks);
+        check(!large||blocks.size()<=(model.exact()?2400000:1800000),"含屏障的副本格数超限");
         var starts=new ArrayList<BlockPos>();
         var drops=new LinkedHashSet<BlockPos>();
         var walk=new HashSet<BlockPos>();
@@ -186,10 +262,14 @@ final class MapLibrary {
                 default->throw new IllegalArgumentException();
             }
         }
-        check(starts.size()>=max&&spectator!=null&&!drops.isEmpty(),"出生点、观战点或资源点不足");
+        if(search)check(starts.size()>=max&&starts.size()<=16&&spectator!=null&&drops.isEmpty()&&devices.isEmpty(),
+            "寻找地图须有足够出生点（最多 16）和一个观战点，无资源点与身份设施");
+        else check(starts.size()>=max&&spectator!=null&&!drops.isEmpty(),"出生点、观战点或资源点不足");
         for(var e:devices.entrySet()){
             var q=e.getValue().target();
             check(blocks.containsKey(e.getKey())&&blocks.containsKey(q),"设施或目标不属于地图");
+            if(large||prebuilt)check(e.getValue().type()!=RoomFacilities.Type.DOOR&&e.getValue().type()!=RoomFacilities.Type.TRAP,
+                "预建区不支持改写方块的门和陷阱");
             switch(e.getValue().type()){
                 case PASSAGE,LIFT,TRAP->check(walk.contains(q)&&!starts.contains(q)&&!drops.contains(q),"设施目标冲突");
                 case DOOR->check(blocks.get(q).hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN),"目标不是可开关方块");
@@ -228,29 +308,30 @@ final class MapLibrary {
             }
         }
         check(Collections.disjoint(walk,starts)&&Collections.disjoint(walk,drops),"出生和资源点须可步行连通 "+starts.stream().filter(walk::contains).count()+"/"+drops.stream().filter(walk::contains).count());
-        if(large){
+        if(large&&!search){
+            if(spread)check(starts.size()==max,"分散点表需按优先级提供与人数上限相同的出生点");
             for(var q:starts){
                 check(drops.stream().anyMatch(d->!walk.contains(d)&&d.distSqr(q)<=25),"出生点附近缺少可达金块 "+q.toShortString());
                 for(var other:starts)if(!q.equals(other)){
                     long dx=q.getX()-other.getX(),dz=q.getZ()-other.getZ();
-                    check(dx*dx+dz*dz>=400,"大型副本出生点水平间隔不足20格");
+                    check(dx*dx+dz*dz>=(spread?49:400),"大型副本出生点水平间隔不足"+(spread?7:20)+"格");
                 }
             }
             check(drops.size()<=96,"大型地图金块点超过 96");
-            for(var q:drops)check(blocks.get(q).is(net.minecraft.world.level.block.Blocks.GOLD_BLOCK),"金块点必须位于金块上");
+            if(!marked)for(var q:drops)check(blocks.get(q).is(net.minecraft.world.level.block.Blocks.GOLD_BLOCK),"金块点必须位于金块上");
         }
         var digest=MessageDigest.getInstance("SHA-256");
         if(!water.isEmpty())digest.update(water.getBytes(UTF_8));
         digest.update(text.getBytes(UTF_8));
         var shape=MessageDigest.getInstance("SHA-256");
-        if(large)shape.update(water.getBytes(UTF_8));
+        if(large||prebuilt)shape.update(water.getBytes(UTF_8));
         for(var e:blocks.entrySet()){
             var line=(e.getKey().toShortString()+"="+e.getValue()+"\n").getBytes(UTF_8);
             digest.update(line);
-            if(large)shape.update(line);
+            if(large||prebuilt)shape.update(line);
         }
         var entry=new MapVote.Entry(pool,card,min,max,HexFormat.of().formatHex(digest.digest()),Boolean.parseBoolean(p.getProperty("enabled","true")));
-        return new Copy(entry,blocks,markers,List.copyOf(starts),List.copyOf(drops),spectator,Boolean.parseBoolean(p.getProperty("locked","false")),Map.copyOf(devices),wet,large,HexFormat.of().formatHex(shape.digest()));
+        return new Copy(entry,blocks,markers,List.copyOf(starts),List.copyOf(drops),spectator,Boolean.parseBoolean(p.getProperty("locked","false")),Map.copyOf(devices),wet,large,prebuilt,HexFormat.of().formatHex(shape.digest()),spread);
     }
 
     private static boolean obstructs(SceneBlocks blocks,BlockPos q){

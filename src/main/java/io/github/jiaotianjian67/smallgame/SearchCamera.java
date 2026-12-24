@@ -26,9 +26,14 @@ final class SearchCamera {
         boolean done(){return remaining==0;}
     }
     SearchCamera(boolean down){armed=!down;}
+    private boolean returnToFlight;
     boolean update(boolean down){
-        if(!down){armed=true;held=0;return false;}
+        if(!down){
+            if(held>0&&held<HOLD&&returnToFlight)flying=true;
+            armed=true;held=0;returnToFlight=false;return false;
+        }
         if(!armed)return false;
+        if(held==0)returnToFlight=!flying;
         flying=false;
         return ++held>=HOLD;
     }

@@ -26,7 +26,11 @@ final class BuildLedger {
     private final World world;
     private final Set<Pos> fixed;
     private long stamp=-1;
-    private int writes;
+    private int writes,platformCells;
+    private static final UUID PLATFORM=new UUID(0,0);
+    void platform(Pos pos){
+        if(cells.putIfAbsent(pos,new Cell(PLATFORM,0))==null)platformCells++;
+    }
     double bottom=-24,limit=Double.POSITIVE_INFINITY;
     BuildLedger(int boundary,Set<Pos> fixed,World world){
         this(boundary,fixed,world,false);
@@ -53,7 +57,7 @@ final class BuildLedger {
     boolean place(UUID id,Map<Pos,String> batch,long now,int life){
         int n=batch.size();
         if(n==0||n>25||last.getOrDefault(id,-1L)>=now||!budget(now)||writes+n>128
-            ||cells.size()+n>4096||counts.getOrDefault(id,0)+n>512||!batch.entrySet().stream().allMatch(e->"flow".equals(e.getValue())?inside(e.getKey())&&world.wettable(e.getKey()):legal(e.getKey())))return false;
+            ||cells.size()-platformCells+n>4096||counts.getOrDefault(id,0)+n>512||!batch.entrySet().stream().allMatch(e->"flow".equals(e.getValue())?inside(e.getKey())&&world.wettable(e.getKey()):legal(e.getKey())))return false;
         for(var e:batch.entrySet()){
             if(e.getValue()==null||!e.getValue().equals("flow")&&!world.accepts(e.getKey(),e.getValue()))return false;
         }
@@ -80,7 +84,7 @@ final class BuildLedger {
             return true;
         }
         var owner=cells.get(from).owner();
-        if(depth<0||water.size()>=128||cells.size()>=4096||counts.getOrDefault(owner,0)>=512
+        if(depth<0||water.size()>=128||cells.size()-platformCells>=4096||counts.getOrDefault(owner,0)>=512
             ||!inside(to)||!world.wettable(to))return false;
         world.water(to,depth);
         cells.put(to,new Cell(owner,0));water.add(to);at(to).add(to);
@@ -96,7 +100,7 @@ final class BuildLedger {
         writes++;
         var old=cells.remove(pos);
         if(old!=null){
-            counts.merge(old.owner,-1,Integer::sum);
+            if(old.owner.equals(PLATFORM))platformCells--;else counts.merge(old.owner,-1,Integer::sum);
             if(old.expires>0)expiry.get(old.expires).remove(pos);
         }
         at(pos).remove(pos);

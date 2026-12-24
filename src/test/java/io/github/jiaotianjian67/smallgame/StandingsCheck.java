@@ -32,18 +32,30 @@ public final class StandingsCheck {
     }
     public static void main(String[] args)throws Exception{
         layout();
+        assert Sidebar.wrap("§7欢迎回来 §fjiao_tianjian").size()==1;
+        assert Sidebar.wrap("§7想马上开玩？ §f点击一键快配").size()==1;
         assert Sidebar.wrap("12345678901234567890").size()==1;
-        assert Sidebar.wrap("§7规则 §f"+"玩".repeat(17)+"😀").equals(List.of("§7规则 §f"+"玩".repeat(17),"§f😀"));
+        assert Sidebar.wrap("§7规则 §f"+"玩".repeat(9)+"😀").size()==1;
         assert Sidebar.wrap("§a§l开局\n准备§r\n继续").equals(List.of("§a§l开局","§a§l准备§r","继续"));
         var longFields=new ArrayList<Field>();
         longFields.add(new Field("rules","规则","中".repeat(45),""));
         longFields.add(new Field("time","时间","100",""));
-        assert Sidebar.lines(longFields,List.of()).size()==3;
-        assert Sidebar.lines(longFields,Sidebar.wrap("§b"+"长".repeat(21))).getFirst().equals("§b长");
+        assert Sidebar.lines(longFields,List.of()).size()==4;
+        assert Sidebar.wrap("界".repeat(24)).equals(List.of("界".repeat(14),"界".repeat(10)));
+        assert Sidebar.wrap("§l"+"界".repeat(13)).getLast().equals("§l界");
+        assert Sidebar.wrap("1234567890"+"界".repeat(9)).getLast().equals("界");
+        assert Sidebar.lines(longFields,Sidebar.wrap("§b"+"长".repeat(15))).getFirst().equals("§b长");
         for(int i=1;i<12;i++)longFields.add(new Field("p"+i,"参数","值".repeat(40),""));
         longFields.add(new Field("sg:ranks","实时排名","积分",""));
         for(int i=1;i<5;i++)longFields.add(new Field("sg:place:"+i,"#"+i+" Player","50 分",""));
         longFields.add(new Field("sg:self:viewer","#128 ABCDEFGHIJKLMNOP","12345 分",""));
+        var sample=new ArrayList<Field>();
+        sample.add(Standings.title("积分"));
+        for(int i=1;i<=32;i++)sample.add(new Field((i==32?"sg:self:":"sg:place:")+i,"#"+i+" P"+i,"1",""));
+        var first=Standings.visible(sample,1+Standings.DEFAULT_ROWS);
+        assert first.size()==9&&first.getLast().label().equals("#8 P8");
+        assert Standings.visible(sample,33).size()==33;
+        assert Sidebar.lines(sample,List.of()).size()==9;
         var limited=Sidebar.lines(longFields,List.of());
         assert limited.size()==15&&limited.getLast().startsWith("§b#128 ")&&limited.getLast().endsWith("12345 分");
         for(String line:limited){
@@ -121,7 +133,7 @@ public final class StandingsCheck {
         var before=view(game,members,me,139);
         var state=Frames.decode(null,Frames.encode(null,before,true));
         assert state.view().fields().equals(before.fields());
-        assert before.fields().size()==6;
+        assert before.fields().size()==9;
         assert before.fields().getLast().label().equals("#1 Player7");
         assert Standings.self(before.fields().getLast());
         assert Standings.player(before.fields().getLast()).equals(me);

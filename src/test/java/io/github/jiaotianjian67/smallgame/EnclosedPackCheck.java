@@ -361,6 +361,25 @@ public final class EnclosedPackCheck {
             match.tick(5500,Map.of(),null);
             assert match.done()&&match.champions.size()==13;
         }
+        // A valid projection can start below the legacy town's -2 elimination plane.
+        var projected=searchPack.data().deepCopy();
+        projected.getAsJsonObject("manifest").getAsJsonArray("requires").add("arena:search_pool");
+        projected.getAsJsonObject("arena").add("searchPool",Schema.parse("{\"pool\":\"hide\",\"voteTicks\":200}"));
+        var hidePack=Schema.validate(projected,"below");
+        var card=new MapVote.Card("below","below","author","test");
+        var entry=new MapVote.Entry("hide",card,2,16,"a".repeat(64),true);
+        var belowStarts=java.util.stream.IntStream.range(0,16).mapToObj(i->new net.minecraft.core.BlockPos(i,-16,0)).toList();
+        var map=new MapLibrary.Copy(entry,null,null,belowStarts,List.of(),null,false,Map.of(),null,true,true,"test");
+        var feet=new HashMap<UUID,Api.Foot>();
+        for(var id:ids)feet.put(id,new Api.Foot(feet.size()+.5,-15,.5,true));
+        for(var mode:Room.modes(hidePack)){
+            var projectedGame=new Game(hidePack,ids,0,7,mode,null,(i,pos)->pos,null,map);
+            projectedGame.tick(720,feet,null);
+            assert !projectedGame.done()&&ids.stream().allMatch(projectedGame::alive);
+            var oldTown=new Game(searchPack,ids,0,7,mode);
+            oldTown.tick(1,feet,null);
+            assert ids.stream().noneMatch(oldTown::alive);
+        }
         var ext=searchPack.data().deepCopy();
         var req=ext.getAsJsonObject("manifest").getAsJsonArray("requires");
         var spec=ext.getAsJsonObject("rules").getAsJsonObject("search");

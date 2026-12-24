@@ -11,7 +11,7 @@ import static io.github.jiaotianjian67.smallgame.Schema.*;
 final class RetainedPool {
     enum Kind {
         double_jump_feather("二段跳羽毛"),knockback_snowball("击退雪球"),speed_sugar("疾跑糖"),
-        slow_fall_membrane("缓降膜"),shield("护盾"),wind_charge("风弹"),freeze_snowball("冰冻雪球"),
+        slow_fall_membrane("缓降膜"),shield("护盾"),wind_charge("末影珍珠"),freeze_snowball("冰冻雪球"),
         ghost_boots("幽灵之靴"),blast_charge("爆破弹"),repair_block("修复方块");
         final String label;
         Kind(String name){label=name;}
@@ -21,7 +21,7 @@ final class RetainedPool {
             case speed_sugar->Items.SUGAR;
             case slow_fall_membrane->Items.PHANTOM_MEMBRANE;
             case shield->Items.SHIELD;
-            case wind_charge->Items.WIND_CHARGE;
+            case wind_charge->Items.ENDER_PEARL;
             case freeze_snowball->Items.BLUE_ICE;
             case ghost_boots->Items.CHAINMAIL_BOOTS;
             case blast_charge->Items.FIRE_CHARGE;

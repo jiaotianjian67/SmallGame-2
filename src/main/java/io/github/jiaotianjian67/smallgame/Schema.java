@@ -14,7 +14,7 @@ final class Schema {
                 "arena:scatter","rules:repeat_chance","items:repeat_from","room:sparse_stages",
                 "room:large","arena:radius_steps","arena:cover","items:field_pickups","items:loadout","arena:segmented_cover","room:target_distance",
                 "room:modes","items:knockback_snowball","arena:inner_margin","rules:ownership","rules:holder_reach","rules:transfer_assist","items:holder_speed",
-                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:expanded_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:territory_expansion","rules:search","rules:scored_capture","items:role_tools","views:disguise","views:extended_shapes","rules:free_look","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive","arena:map_pool","rules:private_roles","items:ground_drops","rules:role_environment","rules:role_pursuit","rules:role_field");
+                "items:supply_events","targets:effects","targets:events","targets:agility","targets:pick","targets:wander","targets:armor","targets:wolf","room:target_profiles","targets:species","targets:feedback","targets:self_status","targets:capture","scores:events","items:rewards","rules:rising_lava","rules:survival_curve","items:building","items:storage","items:supply","arena:cover_terrain","arena:shape_pool","arena:size_steps","arena:large_cover","arena:harvest_base","effects:zone_materials","arena:pillars","arena:islands","arena:enclosure","arena:large_enclosure","arena:expanded_enclosure","arena:landing","rules:landing","arena:seat_seals","rules:landing_penalty","rules:landing_life","rules:mixed_landing","rules:landing_health","rules:landing_capture","arena:territory","items:floor_tool","rules:territory","rules:territory_expansion","rules:search","arena:search_pool","rules:scored_capture","items:role_tools","views:disguise","views:extended_shapes","rules:free_look","items:area_tools","rules:area_events","arena:material_stages","rules:zones","rules:zone_terrain","effects:zone_projection","rules:survival_goal","rules:finish_on_last_alive","arena:map_pool","rules:private_roles","items:ground_drops","rules:role_environment","rules:role_pursuit","rules:blade_unlock","rules:role_field");
     static final Set<String> PARTS = Set.of("manifest", "arena", "rules", "views");
     private static final Set<String> BLOCKS = Set.of("sandstone","stone","glass","quartz_block","smooth_stone",
         "gold_block","red_wool","blue_wool","yellow_wool","lime_wool","white_wool","black_wool","purple_wool",
@@ -50,6 +50,7 @@ final class Schema {
             case BEGIN_ARRAY -> {
                 JsonArray out = new JsonArray();
                 int cap=switch(r.getPath()){
+                    case "$.topics.rows","$.guess.rows"->1024;
                     case "$.supply.pool"->150;
                     case "$.enclosure.obstacles","$.search.compact.enclosure.obstacles"->96;
                     case "$.search.decor","$.search.compact.decor"->192;
@@ -132,7 +133,7 @@ final class Schema {
         Set<String> required = new HashSet<>();
         for (var v:m.getAsJsonArray("requires")) {
             String capability=text(v,48,"requires");
-            check(CAPABILITIES.contains(capability), "缺少必需能力 "+v);
+            check(CAPABILITIES.contains(capability)||BuildPlan.EXTRA.contains(capability)||GuessPlan.REQUIRED.contains(capability), "缺少必需能力 "+v);
             required.add(capability);
         }
         for (var v:m.getAsJsonArray("optional")) text(v,48,"optional");
@@ -145,17 +146,32 @@ final class Schema {
             text(m.get("description"),160,"description"),icon(m),id(str(m,"alias")),min,max,
             number(m,"countdown",1,60),number(m,"grace",0,60),data);
         JsonObject a = data.getAsJsonObject("arena");
+        if(a.has("plots")){
+            if(data.getAsJsonObject("rules").has("guess"))GuessPlan.validate(pack);
+            else BuildPlan.read(pack);
+            return validateViews(pack,required,a,Set.of(),false);
+        }
+        check(Collections.disjoint(required,GuessPlan.SPECIAL),"猜题能力需要 plots");
+        check(Collections.disjoint(required,BuildPlan.EXTRA),"建筑赛能力需要 plots");
+        check(required.contains("arena:search_pool")==a.has("searchPool"),"寻找地图池能力不匹配");
+        if(a.has("searchPool")){
+            check(a.has("enclosure")&&!a.has("mapPool")&&(data.getAsJsonObject("rules").has("search")||data.getAsJsonObject("rules").has("targets")),"投影地图需要寻找或捕捉玩法");
+            SearchMatch.policy(pack);
+        }
         if(a.has("mapPool")){
             var needs=new java.util.HashSet<>(Set.of("core:1","room:modes","room:large","arena:map_pool",
                 "rules:private_roles","items:ground_drops"));
             if(pack.data().getAsJsonObject("rules").has("environment"))needs.add("rules:role_environment");
-            if(data.getAsJsonObject("rules").has("pursuit"))needs.add("rules:role_pursuit");
+            if(data.getAsJsonObject("rules").has("pursuit")){
+                needs.add("rules:role_pursuit");
+                if(data.getAsJsonObject("rules").getAsJsonObject("pursuit").has("bladeUnlock"))needs.add("rules:blade_unlock");
+            }
             if(data.getAsJsonObject("rules").has("field"))needs.add("rules:role_field");
             check(required.equals(needs),"地图身份模式能力不匹配");
             RolePlan.read(pack);
             return validateViews(pack,required,a,Set.of(),false);
         }
-        check(Collections.disjoint(required,Set.of("arena:map_pool","rules:private_roles","items:ground_drops","rules:role_environment","rules:role_pursuit","rules:role_field")),
+        check(Collections.disjoint(required,Set.of("arena:map_pool","rules:private_roles","items:ground_drops","rules:role_environment","rules:role_pursuit","rules:blade_unlock","rules:role_field")),
             "缺少地图池配置");
         boolean expanded=required.contains("arena:expanded_enclosure");
         if(expanded)check(a.has("enclosure")&&required.contains("arena:large_enclosure")&&data.getAsJsonObject("rules").has("search"),
@@ -217,7 +233,7 @@ final class Schema {
                 var rules=data.getAsJsonObject("rules");
                 check(!rules.has("zones")&&!rules.has("targets")&&Zones.goal(rules),"柱群需要独立生存终局");
             }else if(a.has("enclosure")){
-                keys(a,"size layers spacing palette enclosure");
+                keys(a,"size layers spacing palette enclosure searchPool");
                 check(required.contains("arena:enclosure") && exact(a,"layers",1,1)==1 && max<=16,
                         "封闭场地需 arena:enclosure、单层、最多16人");
                 check(!data.getAsJsonObject("rules").has("zones"),"封闭场地禁止区域陷阱");
@@ -722,8 +738,8 @@ final class Schema {
                 "rules.supply 需柱群、items:storage 和 items:supply");
             if(r.has("modes"))for(var m:r.getAsJsonArray("modes")){
                 check(!m.getAsJsonObject().has("loadout"),"补给与腰带冲突");
-                SupplyPlan.read(r,str(m.getAsJsonObject(),"id"));
-            }else SupplyPlan.read(r,"");
+                SupplyPlan.read(r,str(m.getAsJsonObject(),"id"),arena.has("pillars"));
+            }else SupplyPlan.read(r,"",arena.has("pillars"));
         }
         if(r.has("targets")){
             check(arena.has("enclosure") && required.containsAll(Set.of("targets:wolf","targets:capture","scores:events"))
@@ -875,6 +891,7 @@ final class Schema {
         }
         if(r.has("supply"))for(String name:List.of("stage","center","void_line","preview"))
             check(fields.add(name),"补给占用 "+name);
+        if(arena.has("pillars")&&r.has("supply")&&r.getAsJsonObject("supply").has("survival"))fields.add("safe_radius");
         if(r.has("zones")||Zones.goal(r))check(fields.add("reason"),"规则占用 reason");
         return fields;
     }

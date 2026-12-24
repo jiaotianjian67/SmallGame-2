@@ -60,12 +60,15 @@ final class LavaDisplay {
                 }
                 p.connection.send(spawn);
             }else if(moved)p.connection.send(motion);
-            double cx=room.centerX()+.5, angle=Math.atan2(p.getZ()-room.shiftZ-.5,p.getX()-cx);
-            for(int i=-2;i<=2;i++){
-                double a=angle+i/radius;
-                p.level().sendParticles(p,ParticleTypes.FLAME,false,false,cx+radius*Math.cos(a),p.getY()+.5,
-                    room.shiftZ+.5+radius*Math.sin(a),3,.05,.6,.05,0);
-            }
+            border(room,p,radius,true);
+        }
+    }
+    static void border(Room room,ServerPlayer p,double radius,boolean fiery){
+        double cx=room.centerX()+.5, angle=Math.atan2(p.getZ()-room.shiftZ-.5,p.getX()-cx);
+        for(int i=-2;i<=2;i++){
+            double a=angle+i/radius;
+            p.level().sendParticles(p,fiery?ParticleTypes.FLAME:ParticleTypes.END_ROD,false,false,cx+radius*Math.cos(a),p.getY()+.5,
+                room.shiftZ+.5+radius*Math.sin(a),3,.05,.6,.05,0);
         }
     }
     void detach(UUID id){

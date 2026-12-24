@@ -17,6 +17,9 @@ final class Scenes {
     record Model(long time,long size,Projection model,String error){}
     private final Path templates,dir;
     private final MapLibrary library;
+    final MapStudio studio;
+    Map<String,Model> models(){return Collections.unmodifiableMap(models);}
+    void rescan(){if(scan==null)refresh(false);else rescan=true;}
     MapLibrary.Catalog maps=new MapLibrary.Catalog(Map.of(),Map.of());
     final ArenaJournal journal;
     final CopyJournal copies;
@@ -34,9 +37,19 @@ final class Scenes {
     private final Map<String,SceneStore> scenes=new TreeMap<>();
     private final Set<String> removing=new HashSet<>();
     private final Deque<SceneStore> replay=new ArrayDeque<>();
-    private record Catalog(Map<String,Model> models,Properties borders,MapLibrary.Catalog maps){}
+    AwardLayout awards=AwardLayout.DEFAULT;
+    private record Catalog(AwardLayout awards,Map<String,Model> models,Properties borders,MapLibrary.Catalog maps,Map<String,MapLibrary.Catalog> pools,Map<String,MapPreview.Image> previews){}
+    Map<String,MapPreview.Image> previews=Map.of();
+    private Map<String,MapLibrary.Catalog> pools=Map.of();
+    private static final MapLibrary.Catalog EMPTY=new MapLibrary.Catalog(Map.of(),Map.of());
+    MapLibrary.Catalog playable(String game){return pools.getOrDefault(game,EMPTY);}
+    String readiness(){
+        var out=new StringJoiner("\n");
+        pools.forEach((game,ready)->out.add(game+" 可开局 "+ready.copies().keySet()+" "+ready.errors()));
+        return out+scanError;
+    }
     private Properties borders=new Properties();
-    private boolean catalogReady;
+    private boolean catalogReady,rescan,forceScan;
     private CompletableFuture<Catalog> scan;
     Map<BlockPos,BlockState> border(String game,Api.Board board){
         String profile=borders.getProperty("game."+game,"").trim();
@@ -53,6 +66,7 @@ final class Scenes {
     Scenes(MinecraftServer server,Arenas arenas,Path root){
         this.server=server;this.arenas=arenas;
         library=new MapLibrary(root);
+        studio=new MapStudio(root,io,arenas,this);
         templates=root.resolve("templates");dir=root.resolve("scenes");
         journal=new ArenaJournal(root.resolve("arena.wal"));
         copies=new CopyJournal(root.resolve("copies.wal"));
@@ -79,8 +93,15 @@ final class Scenes {
         refresh(false);
     }
     private void refresh(boolean force){
-        if(scan!=null)return;
+        if(scan!=null){rescan|=force;forceScan|=force;return;}
         var cache=models;
+        var targets=new ArrayList<MapLibrary.Target>();
+        if(SmallGame.live!=null)for(var pack:SmallGame.live.catalog.values())if(pack.mapped()&&arenas.binding(pack.id())>0)
+            targets.add(new MapLibrary.Target(pack.id(),pack.mapPool(),arenas.binding(pack.id()),pack.searchPool()||pack.ruleHas("field"),
+                !pack.searchPool()&&!RolePlan.read(pack).waterDeath().isEmpty(),pack.searchPool()));
+        var previous=pools;
+        var lastStage=awards;
+        var oldImages=force?Map.<String,MapPreview.Image>of():previews;
         scan=CompletableFuture.supplyAsync(()->{
             var result=new TreeMap<String,Model>();
             try(var files=Files.list(templates)){
@@ -95,8 +116,14 @@ final class Scenes {
                         if(!name.matches("[\\p{L}0-9_-]{1,48}"))throw new IOException("文件名请用中英文、数字、短横线或下划线");
                         time=Files.getLastModifiedTime(path).toMillis();size=Files.size(path);
                         Model item=cache.get(name);
-                        if(force||item==null||item.time!=time||item.size!=size)
-                            item=new Model(time,size,Projection.read(path),"");
+                        if(force||item==null||item.time!=time||item.size!=size){
+                            var projection=Projection.read(path);
+                            if(time!=Files.getLastModifiedTime(path).toMillis()||size!=Files.size(path)){
+                                time=-1;size=-1;
+                                throw new IOException("投影正在写入，等待下一次扫描");
+                            }
+                            item=new Model(time,size,projection,"");
+                        }
                         if(item.model==null){result.put(name,item);continue;}
                         if(total+item.model.blocks().size()>Projection.MAX)throw new IOException("模板总量超限");
                         total+=item.model.blocks().size();
@@ -105,7 +132,16 @@ final class Scenes {
                         result.put(name.replaceAll("[\\p{Cntrl}§]","_"),new Model(time,size,null,ex instanceof IOException?ex.getMessage():"格式或方块不兼容"));
                     }
                 }
-                return new Catalog(result,ArenaBorder.read(templates.resolveSibling("borders.properties")),library.scan(result));
+                var profiles=ArenaBorder.read(templates.resolveSibling("borders.properties"));
+                var next=library.scan(result);
+                var available=new HashMap<String,MapLibrary.Catalog>();
+                for(var target:targets)available.put(target.game(),MapLibrary.playable(dir.getParent().getParent(),target,next,previous.getOrDefault(target.game(),EMPTY)));
+                AwardLayout stage;
+                try{stage=AwardLayout.read(templates,result);}
+                catch(IOException|IllegalArgumentException ex){
+                    SmallGame.LOG.warn("颁奖舞台无效，保留原舞台 {}",ex.getMessage());stage=lastStage;
+                }
+                return new Catalog(stage,result,profiles,next,Map.copyOf(available),MapPreview.fixed(templates.resolveSibling("maps"),next,oldImages));
             }catch(IOException e){throw new UncheckedIOException(e);}
         },io);
     }
@@ -156,7 +192,7 @@ final class Scenes {
                 floor=player.blockPosition().below();
             }else if(!idle)return "有活动房间或编辑，暂不能改图";
             String msg=library.edit(a,models,floor,center);
-            refresh(true);
+            refresh(false);
             return msg;
         }
         if(a.length<3)return "/sg scene list | scan | info 名称 | preview 名称 模板 here | move 名称 dx dy dz | rotate 名称 90 | clip 名称 x1 y1 z1 x2 y2 z2 | show / apply / cancel / remove 名称 | area / spawn / reset";
@@ -387,11 +423,13 @@ final class Scenes {
     }
     void tick(){
         if(scan!=null&&scan.isDone()){
-            try{var next=scan.join();models=next.models();maps=next.maps();borders=next.borders();scanError="";}
+            try{var next=scan.join();awards=next.awards();models=next.models();maps=next.maps();pools=next.pools();previews=next.previews();borders=next.borders();scanError="";}
             catch(Exception ex){scanError=" 扫描失败，保留旧目录，请检查数量、重名与包边配置";}
             scan=null;catalogReady=true;
+            if(rescan){rescan=false;refresh(forceScan);forceScan=false;}
         }
         if(++clock%100==0)refresh(false);
+        studio.tick(server);
         if(!drafts.isEmpty())for(UUID id:List.copyOf(drafts.keySet()))
             if(clock>=drafts.get(id).expires||!id.equals(CONSOLE)&&server.getPlayerList().getPlayer(id)==null)drop(id);
         if(!fault.isEmpty())return;
@@ -425,6 +463,7 @@ final class Scenes {
         }
     }
     void checkpoint(){
+        studio.checkpoint();
         if(locked()||!arenas.idle())return;
         try{
             journal.checkpoint();copies.checkpoint();
@@ -434,6 +473,7 @@ final class Scenes {
         }catch(IOException e){SmallGame.LOG.warn("保留恢复日志",e);}
     }
     void stop(){
+        studio.stop(server);
         io.shutdown();
         try{copies.close();journal.close();}catch(IOException e){SmallGame.LOG.error("场地日志关闭异常",e);}
     }

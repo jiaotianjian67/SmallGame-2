@@ -35,6 +35,7 @@ public final class SmallGame implements ModInitializer {
     }
     @Override public void onInitialize(){
         Wire.register();
+        FairSession.register();
         InventoryLock.register();
         net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register(Hotbar::startTracking);
         net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((p,from,to)->{
@@ -61,7 +62,9 @@ public final class SmallGame implements ModInitializer {
         });
         ServerEntityEvents.ALLOW_LOAD.register((entity,world,reason,loaded)->live==null||live.arenas.allowEntity(entity,world));
         net.fabricmc.fabric.api.message.v1.ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message,sender,params)->{
+            input(sender);
             var r=live==null?null:live.seats.get(sender.getUUID());
+            if(r!=null&&r.contest!=null){if(!r.guests.contains(sender.getUUID()))r.contest.chat(sender,message.signedContent());return false;}
             if(r==null||r.game==null||(!r.guests.contains(sender.getUUID())&&(r.roleRuntime==null||r.game.alive(sender.getUUID()))))return true;
             for(var id:r.viewers()){
                 var viewer=r.matchLevel.getServer().getPlayerList().getPlayer(id);
@@ -74,15 +77,21 @@ public final class SmallGame implements ModInitializer {
             if(flush&&live!=null)live.arenas.scenes.checkpoint();
         });
         ServerLifecycleEvents.SERVER_STARTED.register(s->{live=new Platform(s);live.start();});
-        ServerLifecycleEvents.SERVER_STOPPING.register(s->{if(live!=null)live.stop();live=null;});
-        ServerTickEvents.END_SERVER_TICK.register(s->{if(live!=null)live.tick();});
+        ServerLifecycleEvents.SERVER_STOPPING.register(s->{if(live!=null)live.stop();MusicFiles.clear();live=null;});
+        ServerTickEvents.END_SERVER_TICK.register(s->{if(live!=null){live.tick();MusicFiles.tick();}});
         net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.LEAVE.register(p->{
             if(live!=null)live.disconnect(p);
             Wire.disconnect(p);
         });
-        ServerPlayConnectionEvents.JOIN.register((h,sender,s)->{if(live!=null)live.arrivals.add(h.getPlayer());});
+        ServerPlayConnectionEvents.JOIN.register((h,sender,s)->{
+            if(live!=null){
+                live.roster.join(h.getPlayer().getGameProfile().name());
+                live.arrivals.add(h.getPlayer());
+            }
+        });
     }
     static void command(CommandSourceStack src,String input){
+        if(src.getPlayer()!=null)SmallGame.input(src.getPlayer());
         if(live==null)throw new IllegalStateException("平台尚未就绪");
         live.command(src,input);
     }
@@ -99,20 +108,40 @@ public final class SmallGame implements ModInitializer {
     public static boolean locked(ServerPlayer p){
         return live!=null && live.locked(p);
     }
+    static ContestHost contest(ServerPlayer p){
+        var r=live==null?null:live.seats.get(p.getUUID());return r==null?null:r.contest;
+    }
+    public static boolean contestSlot(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket packet){
+        var host=contest(p);if(host==null)return false;host.slot(p,packet);return true;
+    }
+    public static void manualMode(ServerPlayer p,net.minecraft.world.level.GameType mode){
+        if(live!=null)live.session(p).access.remember(p,mode);
+    }
+    static boolean pinned(ServerPlayer p){
+        var s=live==null?null:live.sessions.get(p.getUUID());
+        return s!=null&&s.access.pinned(p);
+    }
+    public static void input(ServerPlayer p){
+        if(live!=null&&p.level().getServer().isSameThread()&&live.seats.containsKey(p.getUUID()))live.session(p).activity.input();
+    }
     public static boolean concealed(ServerPlayer subject,ServerPlayer viewer){
         if(live==null||subject==viewer)return false;
         Room r=live.seats.get(subject.getUUID());
-        if(r!=null&&(r.returnAt!=0||r.guests.contains(subject.getUUID())))return true;
+        if(r!=null&&r.observing(subject.getUUID()))
+            return r!=live.seats.get(viewer.getUUID())||!r.observing(viewer.getUUID());
+        if(r!=null&&(r.contest!=null||r.returnAt!=0||r.guests.contains(subject.getUUID())))return true;
         if(r==null||r.game==null||r.game.search==null||r.game.done())return false;
         var m=r.game.search;
         return m.round.hiding(m.index(subject.getUUID()))||r!=live.seats.get(viewer.getUUID())||
             r.search!=null&&r.search.roles.get(viewer.getUUID())==SearchRound.Role.WAIT;
     }
     public static boolean pickShape(ServerPlayer p,BlockPos pos){
+        if(contest(p)!=null){contest(p).pick(p,pos);return true;}
         Room r=live==null?null:live.seats.get(p.getUUID());
         return r!=null&&r.search!=null&&r.search.pick(p,pos);
     }
     public static void inspect(ServerPlayer p){
+        if(contest(p)!=null){contest(p).swing(p);return;}
         Room r=live==null?null:live.seats.get(p.getUUID());
         if(r!=null&&r.search!=null)r.search.input(p,true);
         if(assisting(r)&&MatchItems.present(r,p.getUUID()))r.contact.swing(p.getUUID(),live.now+1);
@@ -147,11 +176,22 @@ public final class SmallGame implements ModInitializer {
         r.search.cameras.get(r.search.match.index(p.getUUID())).flying=false;
         return true;
     }
+    public static boolean holdMovement(ServerPlayer p){
+        if(live!=null){
+            var session=live.sessions.get(p.getUUID());
+            if(session!=null&&session.intro.active())return true;
+        }
+        if(watching(p,true))return true;
+        Room room=live==null?null:live.seats.get(p.getUUID());
+        var view=room==null?null:room.spectators.get(p.getUUID());
+        return view!=null&&view.tracking();
+    }
     public static boolean watching(ServerPlayer p,boolean lockedOnly){
         if(live==null)return false;
         Room r=live.seats.get(p.getUUID());
         if(r==null)return false;
         if(r.observerBar(p.getUUID()))return !lockedOnly||r.spectators.get(p.getUUID()).locked();
+        if(r.contest!=null&&r.guests.contains(p.getUUID()))return !lockedOnly;
         if(r.search!=null&&(r.search.locked(p.getUUID())||!lockedOnly&&r.search.flying(p.getUUID())))return true;
         if(r.opening!=null)return true;
         var view=r.spectators.get(p.getUUID());
@@ -167,16 +207,25 @@ public final class SmallGame implements ModInitializer {
             ||packet.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||p.containerMenu!=p.inventoryMenu
             ||!s.acceptUse(packet.getSequence()))return true;
         var pos=packet.getHitResult().getBlockPos();
-        var center=Arenas.center(r.slot);
-        var cell=new Pos(pos.getX()-center.getX(),pos.getY()-center.getY(),pos.getZ()-center.getZ());
-        if(r.game.territory.cells.contains(cell)&&live.aimed(p,pos))
+        var cell=r.game.territory.localHit(pos,r.centerX(),r.shiftZ);
+        if(cell!=null&&live.aimed(p,pos))
             r.game.territory.offer(id,cell,p.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos)));
         return true;
     }
     public static boolean build(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundUseItemOnPacket packet){
+        if(contest(p)!=null){
+            if(packet.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND){
+                if(contest(p).building(p))contest(p).edit(p,packet.getHitResult().getBlockPos(),packet.getHitResult());
+                else contest(p).shortcut(p);
+            }
+            return true;
+        }
         var run=SupplyRuntime.active(p);
         if(run==null||run.build==null||p.getInventory().getSelectedSlot()==8)return false;
-        if(packet.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||!live.sessions.get(p.getUUID()).acceptUse(packet.getSequence()))return true;
+        var session=live.sessions.get(p.getUUID());
+        if(session==null||p.containerMenu!=p.inventoryMenu||p.isSpectator()||p.level()!=run.room.matchLevel
+                ||packet.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||!session.acceptUse(packet.getSequence())
+                ||!session.supplyUse(live.now,p.getInventory().getSelectedSlot()))return true;
         try{
             if(run.rewards==null||!run.rewards.use(p,live.now))run.place(p,packet.getHitResult(),live.now);
             live.display(p);
@@ -226,6 +275,15 @@ public final class SmallGame implements ModInitializer {
     public static boolean capture(ServerPlayer player,int entityId,boolean attack,boolean mainHand){
         if(live==null)return false;
         Room r=live.seats.get(player.getUUID());
+        if(!attack&&mainHand&&r==null&&player.containerMenu==player.inventoryMenu
+                &&(live.arenas.hub.contains(player.level())||!live.arenas.hall(player.getUUID()).isEmpty())
+                &&player.level().getEntity(entityId) instanceof ServerPlayer other&&other!=player
+                &&!live.seats.containsKey(other.getUUID())&&!other.isSpectator()&&!other.isInvisibleTo(player)
+                &&player.distanceToSqr(other)<=9&&player.hasLineOfSight(other)){
+            var session=live.session(player);
+            session.contact=other.getUUID();session.socialList="online";session.socialPage=0;
+            session.lastCompass=live.now;session.lastShortcut=0;live.open(player,"contact");return true;
+        }
         if(!attack&&mainHand&&r!=null&&r.roleRuntime!=null&&r.roleRuntime.market!=null
             &&r.roleRuntime.market.open(player,entityId))return true;
         if(r==null || r.wolves==null)return false;
@@ -258,20 +316,34 @@ public final class SmallGame implements ModInitializer {
                 ||!(p.level().getEntity(targetEntityId) instanceof ServerPlayer victim)
                 ||victim.isSpectator()||live.seats.get(victim.getUUID())!=r
                 ||!r.canFight(p.getUUID(),victim.getUUID()))return false;
+        if(p.distanceToSqr(victim)>144){
+            live.session(p).fair.incident(p,live,IncidentWindow.Kind.REACH);
+            return false;
+        }
         var s=r.supplies;
         return s==null||(!s.protectedAt(p.getUUID(),live.now+1)
             &&!s.protectedAt(victim.getUUID(),live.now+1));
+    }
+    public static void cancelBlade(ServerPlayer p){
+        Room r=live==null?null:live.seats.get(p.getUUID());
+        if(r!=null&&r.roleRuntime!=null)r.roleRuntime.cancelBlade(p);
     }
     public static void releaseRoleItem(ServerPlayer p){
         Room r=live==null?null:live.seats.get(p.getUUID());
         if(r!=null&&r.roleRuntime!=null)r.roleRuntime.release(p);
     }
     public static boolean gate(ServerPlayer p,int entity,BlockPos pos){
+        if(contest(p)!=null)return entity>=0&&contest(p).merchant(p,entity);
         return live!=null&&live.gate(p,entity,pos);
     }
     public static boolean blockLocked(ServerPlayer p){
         Room r=live==null?null:live.seats.get(p.getUUID());
         return r!=null&&r.rolePlan!=null&&!r.rolePlan.blockUse()&&r.game!=null;
+    }
+    public static boolean studioTool(ServerPlayer p,BlockPos pos,net.minecraft.world.InteractionHand hand){
+        if(live==null||!live.arenas.scenes.studio.editing(p))return false;
+        if(hand==net.minecraft.world.InteractionHand.MAIN_HAND)live.arenas.scenes.studio.use(p,pos);
+        return true;
     }
     public static boolean denyBlock(ServerPlayer p,BlockPos pos,net.minecraft.core.Direction side){
         if(!blockLocked(p))return false;
@@ -289,7 +361,11 @@ public final class SmallGame implements ModInitializer {
         if(live!=null)live.attack(p,targetEntityId);
     }
     public static void dig(ServerPlayer p,BlockPos pos,int sequence,boolean start){
+        if(contest(p)!=null){if(start)contest(p).edit(p,pos,null);return;}
         if(live!=null)live.dig(p,pos,sequence,start);
+    }
+    public static boolean frozenPlot(ServerLevel level,BlockPos pos){
+        return live!=null&&live.arenas.frozenPlot(level,pos.getX(),pos.getZ());
     }
     public static boolean staticChunk(ServerLevel level,int x,int z){
         return live!=null&&live.arenas.staticChunk(level,x,z);
@@ -301,7 +377,52 @@ public final class SmallGame implements ModInitializer {
 
 final class Platform {
     private final MinecraftServer server;
-    private final Path root;
+    final Path root;
+    final PlayPolicy policy;
+    private AssetIndex assets=AssetIndex.EMPTY;
+    private boolean indexing;
+    private void scanAssets(CommandSourceStack src){
+        if(indexing){if(src!=null)answer(src,"正在扫描资源");return;}
+        indexing=true;
+        CompletableFuture.supplyAsync(()->{
+            try{return AssetIndex.scan(root.resolve("resources"));}
+            catch(Exception ex){throw new CompletionException(ex);}
+        },loader).whenComplete((result,error)->server.execute(()->{
+            indexing=false;
+            if(stopped)return;
+            if(error==null)assets=result;
+            String msg=error==null?assets.summary():"保留原资源索引 · "+error.getCause().getMessage();
+            if(src!=null)answer(src,msg);
+            if(error!=null)SmallGame.LOG.warn("{}",msg);
+        }));
+    }
+    final Map<UUID,Long> guessHistory=new HashMap<>();
+    final Map<String,UUID> guessFirst=new HashMap<>();
+    final Map<String,Set<String>> recentTopics=new HashMap<>();
+    final Map<String,List<String>> winningTopics=new HashMap<>();
+    private final Map<String,ContestHost> plotCleanup=new LinkedHashMap<>();
+    private ExhibitStore exhibits;
+    ExhibitStore gallery()throws java.io.IOException{
+        if(exhibits==null)exhibits=new ExhibitStore(root.resolve("exhibits"),id->{
+            var p=player(id);return p!=null&&Routes.admin(p.createCommandSourceStack());
+        },java.time.Clock.systemUTC(),1L<<30);
+        return exhibits;
+    }
+    void archive(BuildRound round){
+        try{
+            var store=gallery();
+            loader.execute(()->{try{store.save(round);}catch(Exception ex){SmallGame.LOG.error("作品归档失败",ex);}});
+        }catch(Exception ex){SmallGame.LOG.error("作品目录不可用",ex);}
+    }
+    private void restorePlots(int budget){
+        var it=plotCleanup.entrySet().iterator();
+        if(it.hasNext()){
+            var e=it.next();
+            try{if(!e.getValue().clean(budget))return;clearing.remove(e.getKey());}
+            catch(Exception ex){e.getValue().releaseTickets();blocked.add(e.getKey());SmallGame.LOG.error("建筑场地隔离 "+e.getKey(),ex);}
+            it.remove();
+        }
+    }
     private final Packs packs;
     final Arenas arenas;
     private final Timers timers=new Timers();
@@ -310,6 +431,16 @@ final class Platform {
     private boolean busy,stopped;
     private String directoryStatus="";
     private long maxNanos, samples,totalNanos;
+    private final long[] recentTicks=new long[1200];
+    private int cursor;
+    private String tailLatency(){
+        int size=(int)Math.min(samples,recentTicks.length);
+        if(size==0)return "";
+        // Sort only on explicit admin query, never on the hot path.
+        var sorted=Arrays.copyOf(recentTicks,size);
+        Arrays.sort(sorted);
+        return " 核心最近 "+size+" 刻 P95/P99 μs "+sorted[(size*95-1)/100]/1000+"/"+sorted[(size*99-1)/100]/1000;
+    }
     long now;
     Map<String,Pack> catalog=Map.of();
     final Map<String,Room> rooms=new HashMap<>();
@@ -318,58 +449,129 @@ final class Platform {
     final Set<String> blocked=new HashSet<>();
     final Map<UUID,Session> sessions=new HashMap<>();
     final Career career;
+    final PlayerRoster roster;
     final Social social;
     final HubGates gates;
+    final HubShow festival;
     final RoleHistory roleHistory;
     private final MatchReport.Inbox reports=new MatchReport.Inbox();
     // Location index includes guests for inventory locking, commands and recovery.
     final Map<UUID,Room> seats=new HashMap<>();
     private final Map<UUID,Room> reconnectViews=new HashMap<>();
     int seatCount(){return seats.size()-rooms.values().stream().mapToInt(r->r.guests.size()).sum();}
+    static final class AirJump {
+        private Arenas.Travel zone=Arenas.Travel.NORMAL;
+        private long first=-100;
+        private boolean held,armed,grounded;
+        boolean step(Arenas.Travel travel,boolean ground,boolean down,long tick){
+            boolean press=down&&!held;
+            held=down;
+            if(zone!=travel){zone=travel;armed=false;grounded=false;}
+            boolean permitted=travel==Arenas.Travel.HUB||travel==Arenas.Travel.HALL;
+            if(!permitted||ground||tick-first>7)armed=false;
+            boolean fire=armed&&!ground&&press;
+            if(fire)armed=false;
+            else if(permitted&&press&&(ground||grounded)){first=tick;armed=true;}
+            grounded=ground;
+            return fire;
+        }
+        static double height(double speed){
+            double height=0;
+            for(;speed>0;speed=(speed-.08)*.98)height+=speed;
+            return height;
+        }
+        static double impulse(double speed){
+            double target=2.5*height(speed),lo=speed,hi=3*speed;
+            for(int i=0;i<20;i++){double mid=(lo+hi)/2;if(height(mid)<target)lo=mid;else hi=mid;}
+            return hi;
+        }
+    }
     static final class Session {
+        final AirJump airJump=new AirJump();
+        final FairSession fair=new FairSession();
+        boolean hideGuessHand;
         final Vanilla vanilla=new Vanilla();
         final Hotbar bar=new Hotbar();
+        final Feel feel=new Feel();
+        final Arenas.JumpSample jump=Boolean.getBoolean("smallgame.trial.jumpTrace")?new Arenas.JumpSample():null;
         long lastCompass=-10;
         int lastShortcut=-1;
         int lastUse=-1;
         DigProgress dig;
         long nextDig,lastCorrection=-1,lastCrack=-1;
         // Vanilla prediction sequences belong to the client level, not the connection.
-        void resetUse(){lastUse=-1;lastCompass=-10;nextDig=0;lastCorrection=-1;}
+        private long supplyTick=Long.MIN_VALUE;
+        private int supplySlots;
+        // A block use can be followed by an air-use packet with a different prediction sequence.
+        boolean supplyUse(long tick,int slot){
+            if(slot<0||slot>=MatchStorage.MENU)return false;
+            if(tick!=supplyTick){supplyTick=tick;supplySlots=0;}
+            int bit=1<<slot;
+            if((supplySlots&bit)!=0)return false;
+            supplySlots|=bit;
+            return true;
+        }
+        void resetUse(){supplySlots=0;lastUse=-1;lastCompass=-10;nextDig=0;lastCorrection=-1;}
         boolean acceptUse(int sequence){
             if(sequence<=lastUse)return false;
             lastUse=sequence;
             return true;
         }
         String page="",detail="",pending="",key="";
+        List<UUID> previewTeam=List.of();
+        String previewMode="",previewHash="";
         String roomParent="detail",confirmParent="lobby";
         MatchReport report;
         int offset,occupiedOffset;
-        boolean pendingView;
+        boolean pendingView,quiet,welcome,arrivalPanel,hubVisit;
+        void visit(boolean hub){
+            if(hub==hubVisit)return;
+            hubVisit=welcome=hub;
+            arrivalPanel=hub&&(page.isEmpty()||page.equals("hud"));
+        }
+        final Set<String> stars=new LinkedHashSet<>();
+        String filter="all",queueLabel="",lastTab="";
+        TabSummary.Row tabRow;
+        boolean tabFull=true;
+        long lastTabTick;
+        final SuperAccess access=new SuperAccess();
+        final RoomActivity activity=new RoomActivity();
+        Room tabScope,rankRoom;
+        List<Field> ranks=List.of();
+        Set<String> observerNames=Set.of();
         String negotiation="";
+        final IntroShot intro=new IntroShot();
+        final SceneMusic music=new SceneMusic();
+        final WinterHub.Weather weather=new WinterHub.Weather();
         // Vanilla's login/respawn timer does not restart on ordinary dimension transfers.
         long loadDeadline;
         void waitForLevel(long tick){loadDeadline=tick+40;}
         boolean canOpen(ServerPlayer p,long tick){
             return tick>=loadDeadline&&p.connection.hasClientLoaded()&&!p.isChangingDimension();
         }
-        int historyPage,pointsPage,profilePage,socialPage;
+        int historyPage,pointsPage,profilePage,playtimePage,socialPage;
+        String editingGate="";int gatePage;
         String socialList="friends";
         UUID contact;
         long last=-100,expires;
-        View sent;
+        View sent,contestView;
         void invalidate(){key="";sent=null;}
     }
     Platform(MinecraftServer s){
         server=s;root=s.getWorldPath(LevelResource.ROOT).resolve("smallgame");
+        policy=new PlayPolicy(root);
+        try{policy.reload();}catch(java.io.IOException ex){SmallGame.LOG.warn("公平规则不可用，采用默认警告 "+ex.getMessage());}
         gates=new HubGates(root);
+        festival=new HubShow(root);
         social=new Social(root);
         career=new Career(root);roleHistory=new RoleHistory(root);
-        packs=new Packs(root);arenas=new Arenas(s,root);
+        roster=new PlayerRoster(root,s.getServerDirectory().resolve("usercache.json"),career.recordedNames());
+        packs=new Packs(root,true,true);arenas=new Arenas(s,root);
         serverLobby=Boolean.parseBoolean(System.getProperty("smallgame.serverLobby",Boolean.toString(s.isDedicatedServer())));
     }
     boolean locked(ServerPlayer p){
         if(stopped)return false;
+        if(arenas.scenes.studio.editing(p))return true;
         boolean managed=seats.containsKey(p.getUUID())||!arenas.hall(p.getUUID()).isEmpty();
         return interactionLocked(managed,arenas.hub.contains(p.level()),serverLobby&&!catalog.isEmpty(),arenas.hub.editing(p));
     }
@@ -510,7 +712,10 @@ final class Platform {
         if(r==null||r.game==null||(!r.pvp()&&r.supplies==null&&r.game.ownership()==null))return;
         try{
             if(targetEntityId==-1){r.contact.block(p.getUUID(),now+1);return;}
-            if(!r.contact.attack(r,p,targetEntityId,now+1))return;
+            if(!r.contact.attack(r,p,targetEntityId,now+1)){
+                if(!r.contact.notice(p.getUUID(),now+1).isEmpty())Feel.personal(p,Feel.Event.MISS);
+                return;
+            }
             tell(p,"已传出标记");
             r.holders.sync(r,now+1,(ServerPlayer)p.level().getEntity(targetEntityId));
             update(r);
@@ -520,12 +725,23 @@ final class Platform {
         }
     }
     void use(ServerPlayer p,net.minecraft.world.InteractionHand hand,int sequence){
+        if(SmallGame.contest(p)!=null){
+            if(hand==net.minecraft.world.InteractionHand.MAIN_HAND)SmallGame.contest(p).shortcut(p);
+            return;
+        }
+        if(SmallGame.studioTool(p,null,hand))return;
         if(SmallGame.observerBar(p)){
             if(hand==net.minecraft.world.InteractionHand.MAIN_HAND&&p.containerMenu==p.inventoryMenu
                     &&(sequence<0||session(p).acceptUse(sequence)))clickShortcut(p,p.getInventory().getSelectedSlot());
             return;
         }
-        if(SmallGame.watching(p,false))return;
+        if(SmallGame.watching(p,false)){
+            Room cameraRoom=seats.get(p.getUUID());
+            if(cameraRoom!=null&&cameraRoom.search!=null&&cameraRoom.search.flying(p.getUUID())
+                &&hand==net.minecraft.world.InteractionHand.MAIN_HAND&&sequence>=0&&session(p).acceptUse(sequence))
+                cameraRoom.search.input(p,false);
+            return;
+        }
         Session s=session(p);
         Room r=seats.get(p.getUUID());
         boolean playing=r!=null && r.game!=null && !r.building;
@@ -557,6 +773,8 @@ final class Platform {
             }
             if(r.supplies!=null&&r.supplies.rewards!=null&&sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND
                 &&SupplyRuntime.active(p)!=null){
+                if(p.containerMenu!=p.inventoryMenu||p.level()!=r.matchLevel||p.isSpectator()
+                        ||!s.supplyUse(now,p.getInventory().getSelectedSlot()))return;
                 try{if(!r.supplies.scoop(p,now)){
                     var held=r.supplies.bags.get(p.getUUID(),p.getInventory().getSelectedSlot());
                     if(held!=null&&held.key().equals("water_bucket"))r.supplies.place(p,r.supplies.ray(p),now);
@@ -573,11 +791,21 @@ final class Platform {
             if(r.hasLoadout()||r.game!=null&&r.game.retained!=null){
                 if(sequence<0 || hand!=net.minecraft.world.InteractionHand.MAIN_HAND ||
                     p.containerMenu!=p.inventoryMenu || (!s.page.isEmpty()&&!s.page.equals("hud")) ||
-                    !r.items.use(r,p,now))s.bar.resendSelected(p);
+                    !r.items.use(r,p,now)){
+                    s.bar.resendSelected(p);
+                    var belt=r.belt(p.getUUID());
+                    int slot=p.getInventory().getSelectedSlot();
+                    if(sequence>=0&&hand==net.minecraft.world.InteractionHand.MAIN_HAND&&belt!=null
+                            &&p.containerMenu==p.inventoryMenu&&!r.isTool(p.getUUID(),slot)){
+                        if(belt.count(slot)==0)Feel.personal(p,Feel.Event.UNAVAILABLE,"§7此格没有雪球");
+                        else if(belt.cooldown(now)>0)Feel.personal(p,Feel.Event.COOLDOWN,"§7投掷冷却中");
+                        else Feel.personal(p,Feel.Event.WAIT,"§7暂时无法投掷");
+                    }
+                }
                 else display(p);
                 return;
             }
-            if(sequence>=0 && p.containerMenu==p.inventoryMenu && r.hasItem(p.getUUID())){
+            if(sequence>=0 && hand==net.minecraft.world.InteractionHand.MAIN_HAND && p.containerMenu==p.inventoryMenu && r.hasItem(p.getUUID())){
                 r.items.use(r,p,now);
                 display(p);
             }
@@ -587,13 +815,14 @@ final class Platform {
             clickShortcut(p,p.getInventory().getSelectedSlot());
     }
     void clickShortcut(ServerPlayer p,int slot){
+        if(SmallGame.contest(p)!=null)return;
         Session s=session(p);
         boolean settlement=SmallGame.observerBar(p);
         if((!settlement&&SmallGame.watching(p,false))||!s.bar.projected(p,slot))return;
         if(s.lastCompass==now||(s.lastShortcut==slot&&now-s.lastCompass<5))return;
         Room r=seats.get(p.getUUID());
         boolean playing=r!=null&&r.game!=null&&!r.building;
-        String action=settlement?Pages.settlementShortcut(slot):r!=null&&!playing?Pages.shortcut(slot,r.ready.contains(p.getUUID()),r.building)
+        String action=settlement&&slot==6&&r.liveMatch()&&r.game.roles!=null?"view toggle":settlement?Pages.settlementShortcut(slot):r!=null&&!playing?Pages.shortcut(slot,r.ready.contains(p.getUUID()),r.building)
             :slot==(playing?8:0)?"open":"";
         if(action.isEmpty())return;
         s.lastCompass=now;s.lastShortcut=slot;
@@ -601,15 +830,17 @@ final class Platform {
     }
     void display(ServerPlayer p){
         Room r=seats.get(p.getUUID());
+        if(r!=null&&r.contest!=null){InventoryLock.sync(p,!r.contest.building(p));return;}
         session(p).bar.update(p,locked(p),r);
         timers.update(p,r,now);
     }
-    void start(){SmallGame.LOG.info("SmallGame {} | {}",root,packs.reload());publish();}
+    void start(){SmallGame.LOG.info("SmallGame {} | {}",root,packs.reload());publish();scanAssets(null);}
     private void publish(){
         gates.clear();
         catalog=packs.all();
         arenas.catalog(catalog.values());
         String info=arenas.bind(catalog.keySet());
+        arenas.scenes.rescan();
         directoryStatus=info;
         SmallGame.LOG.info("SmallGame catalog {} · {}",catalog.keySet(),info);
         try{Routes.write(root,catalog.values());}
@@ -658,13 +889,53 @@ final class Platform {
     boolean lobbyHelp(){return serverLobby;}
     void command(CommandSourceStack src,String input){
         String[] a=input.split("\\s+",4);
+        if(a[0].equals("ranks")){
+            var player=src.getPlayer();if(player==null)return;
+            RoomHud.showRanks(this,player);return;
+        }
         if(a[0].equals("help")){
             CommandGuide.show(src,catalog.values(),input.substring(4).trim());
             return;
         }
-        if(Routes.admin(src)){
+        if(Routes.permitted(src,a[0])){
             switch(a[0]){
-                case "gate"->{answer(src,gates.configure(this,src.getPlayer(),a));return;}
+                case "gm"->{
+                    var p=src.getPlayer();
+                    if(p!=null&&a.length==2)session(p).access.command(p,a[1]);
+                    return;
+                }
+                case "assets"->{scanAssets(src);return;}
+                case "fairreload"->{
+                    try{
+                        policy.reload();
+                        for(var online:server.getPlayerList().getPlayers()){
+                            if(!Routes.permitted(online.createCommandSourceStack(),"maintenance"))session(online).fair.maintain(online,false);
+                            server.getCommands().sendCommands(online);
+                        }
+                        answer(src,"已更新准入与授权 · "+policy.revision);
+                    }catch(java.io.IOException ex){src.sendFailure(Component.literal("保留原规则 · "+ex.getMessage()));}
+                    return;
+                }
+                case "audit"->{answer(src,policy.recent());return;}
+                case "maintenance"->{
+                    var p=src.getPlayer();
+                    if(p==null||a.length!=2||!Set.of("on","off").contains(a[1]))throw new IllegalArgumentException("玩家使用 /sg maintenance on|off");
+                    boolean enable=a[1].equals("on");
+                    if(enable&&seats.containsKey(p.getUUID()))throw new IllegalStateException("请先离开房间");
+                    if(enable)queue.remove(p.getUUID());
+                    session(p).fair.maintain(p,enable);
+                    policy.record(now,p.getUUID(),"维护 "+a[1]);
+                    answer(src,enable?"维护模式，禁止参赛":"已退出维护模式，恢复准入检查");return;
+                }
+                case "gate"->{
+                    if(a.length==2&&a[1].equals("panel")){
+                        var admin=src.getPlayer();
+                        Social.require(admin!=null&&inHub(admin),"请在主城打开");
+                        session(admin).editingGate="";open(admin,"gates");
+                    }else answer(src,gates.configure(this,src.getPlayer(),a));
+                    return;
+                }
+                case "map"->{answer(src,arenas.scenes.studio.command(src.getPlayer(),input));return;}
                 case "scene"->{
                     answer(src,arenas.scenes.command(src.getPlayer(),input,rooms.isEmpty()&&seats.isEmpty()&&terrain.isEmpty()&&!packs.editing()));return;
                 }
@@ -676,7 +947,10 @@ final class Platform {
                 case "edit"->{load(src,()->packs.edit(a[1],a[2],a.length==4?a[3]:""));return;}
                 case "status"->{
                     answer(src,"已加载 "+catalog.keySet()+" 房间 "+rooms.keySet()+" 席位 "+seatCount()+" 隔离 "+blocked
-                        +" 平均/峰值 μs "+totalNanos/Math.max(1,samples)/1000+"/"+maxNanos/1000+" "+Wire.stats());return;
+                        +(arenas.scenes.studio.busy()?" 地图编辑中":"")+" 平均/峰值 μs "+totalNanos/Math.max(1,samples)/1000+"/"+maxNanos/1000+tailLatency()
+                        +" 服务器平均 MSPT "+String.format(Locale.ROOT,"%.2f",server.getAverageTickTimeNanos()/1_000_000d)
+                        +" "+assets.summary()+" 待处理 "+(terrain.size()+plotCleanup.size()+(indexing?1:0)+(busy?1:0)+(packs.editing()?1:0))
+                        +" "+Wire.stats());return;
                 }
             }
         }
@@ -716,8 +990,8 @@ final class Platform {
         var gate=gates.click(p,entity,pos);
         if(gate==null||!catalog.containsKey(gate.game()))return false;
         if(gate.slot()>0){
-            if(!hall.equals(gate.game())||!arenas.matches(hall,p.level().dimension().identifier().toString()))return false;
-            try{act(p,"join "+hall+":"+gate.slot());}
+            if(!inHub(p)&&(!hall.equals(gate.game())||!arenas.matches(hall,p.level().dimension().identifier().toString())))return false;
+            try{act(p,"join "+gate.game()+":"+gate.slot());}
             catch(IllegalStateException|IllegalArgumentException ex){tell(p,ex.getMessage());}
             var s=session(p);s.lastCompass=now;s.lastShortcut=0;
             return true;
@@ -725,7 +999,7 @@ final class Platform {
         if(!arenas.hub.contains(p.level()))return false;
         if(gate.direct()){
             try{
-                visitHall(p,gate.game(),null);
+                session(p).detail=gate.game();open(p,"detail");
                 // One right-click may also send a use-item packet after the dimension change.
                 var s=session(p);s.lastCompass=now;s.lastShortcut=0;
             }
@@ -746,7 +1020,7 @@ final class Platform {
         r.requireHost(id);
         if(a.length==1){
             tell(p,(r.restricted()?"私人 · 口令 "+r.code(id):"公开")+" · 观战 "+(r.audience?"开":"关")
-                +" · 中途进入 "+(r.late?"开":"关")+" · 准备 "+r.prepareTicks/20+" 秒 · "+r.modeLabel());return;
+                +" · 中途进入 "+(r.late?"开":"关")+" · 准备 "+r.preparation()/20+" 秒 · "+r.modeLabel());return;
         }
         String value=a.length==3?a[2]:"";
         switch(a[1]){
@@ -763,14 +1037,27 @@ final class Platform {
                 Social.require(value.equals("on")||value.equals("off"),"使用 on 或 off");
                 if(a[1].equals("watch"))r.audience=value.equals("on");else r.late=value.equals("on");
             }
+            case "interval","platform"->{
+                Social.require(r.pack.arenaHas("pillars")&&r.game==null&&!r.building&&r.countdown==0,"仅限独立柱体准备阶段");
+                if(a[1].equals("interval")){
+                    int seconds=Integer.parseInt(value);
+                    Social.require(seconds>=1&&seconds<=60,"刷新间隔限 1–60 秒");
+                    r.supplySeconds=seconds;
+                }else{
+                    Social.require(value.equals("on")||value.equals("off"),"底部平台使用 on 或 off");
+                    r.platformFloor=value.equals("on");
+                }
+                announce(r,"物品刷新 "+r.supplySeconds+" 秒 · "+(r.platformFloor?"可破坏平台":"虚空"));
+            }
             case "countdown"->{
                 int seconds=Integer.parseInt(value);
                 Social.require(r.rolePlan==null&&seconds>=5&&seconds<=60,"普通准备房间可设置 5 到 60 秒");
-                r.prepareTicks=seconds*20;
+                r.prepareTicks=seconds*20;r.hostClock=true;
             }
             case "invite"->{
                 var other=lookup(value);
                 Social.require(!seats.containsKey(other),"对方不在大厅");
+                social.checkRoom(other);
                 r.invite(id,other,now);
                 tell(player(other),onlineName(id)+" 邀请你加入 "+r.pack.name()+" · 60 秒内 /sg join "+r.key);
             }
@@ -784,6 +1071,7 @@ final class Platform {
             default->throw new IllegalArgumentException("使用 /sg help 查看房间管理指令");
         }
         update(r);
+        r.automatic=false;
         tell(p,a[1].equals("private")?"本房口令 "+r.code(id)+" · 仅用于本房，请勿使用账号密码":"房间设置已更新");
     }
     private String onlineName(UUID id){
@@ -792,8 +1080,9 @@ final class Platform {
     }
     String socialState(UUID id){
         if(player(id)==null)return "离线";
+        if(!social.allows(id,Social.Option.STATUS))return "在线";
         var room=seats.get(id);
-        if(room==null)return "在线";
+        if(room==null)return !arenas.hall(id).isEmpty()?"游戏大厅":arenas.hub.contains(player(id).level())?"主城":"在线";
         if(room.spectators.containsKey(id)||room.guests.contains(id))return "观战中";
         return room.game==null?"准备中":"游戏中";
     }
@@ -801,6 +1090,12 @@ final class Platform {
         var other=server.getPlayerList().getPlayerByName(name);
         if(other==null)throw new IllegalArgumentException("未找到在线玩家");
         return other.getUUID();
+    }
+    private void notifyTeam(List<UUID> members,UUID except,String text){
+        for(var id:members){
+            var member=player(id);
+            if(member!=null&&!id.equals(except)&&social.allows(id,Social.Option.ALERT)&&!seats.containsKey(id))tell(member,text);
+        }
     }
     private void socialCommand(ServerPlayer p,String[] args,String input){
         var id=p.getUUID();
@@ -822,14 +1117,18 @@ final class Platform {
             return;
         }
         if(cmd.equals("party")&&verb.equals("leave")){
-            social.leave(id);tell(p,"已离队");return;
+            var members=social.roster(id);
+            social.leave(id);
+            notifyTeam(members,id,onlineName(id)+" 已离队");
+            tell(p,"已离队");return;
         }
         // Do not use team chat, invites or presence actions to bypass hidden-role isolation.
         Social.require(r==null||r.game==null&&!r.building,"比赛期间暂停社交操作");
         if(cmd.equals("party")){
             switch(verb){
                 case "create"->{social.create(id);tell(p,"队伍已创建 · /sg party invite 玩家名");return;}
-                case "disband"->{social.manage(id,verb,id);tell(p,"已解散队伍");return;}
+                case "disband"->{var members=social.roster(id);social.manage(id,verb,id);
+                    notifyTeam(members,id,"队长已解散队伍");tell(p,"已解散队伍");return;}
                 case "chat"->{
                     Social.require(social.grouped(id)&&args.length>=3,"组队后输入 /sg party chat 消息");
                     var text=input.split("\\s+",3)[2];
@@ -852,7 +1151,7 @@ final class Platform {
         }
         UUID other=lookup(args[2]);var target=player(other);var seat=seats.get(other);
         if(cmd.equals("friend")&&verb.equals("watch")){
-            Social.require(social.has(id,other)&&seat!=null&&seat.liveMatch()&&seat.members.containsKey(other),"好友当前未在比赛");
+            Social.require(social.allows(other,Social.Option.WATCH)&&social.has(id,other)&&seat!=null&&seat.liveMatch()&&seat.members.containsKey(other),"好友当前未在比赛");
             act(p,"join "+seat.key);return;
         }
         Social.require(seat==null||seat.game==null&&!seat.building,"对方正在比赛");
@@ -863,50 +1162,129 @@ final class Platform {
             case "friend reject","party reject"->social.reply(id,other,cmd,now);
             case "friend add","party invite"->{
                 social.offer(id,other,cmd,now);
-                tell(target,onlineName(id)+(cmd.equals("party")?" 邀请你组队":" 申请成为好友")+" · 60 秒内 /sg "+cmd+" accept "+onlineName(id));
+                if(social.allows(other,Social.Option.ALERT)){
+                    String name=onlineName(id);
+                    var note=Component.literal(name+(cmd.equals("party")?" 邀请你组队":" 申请成为好友")+" · 60 秒内 ");
+                    if(name.matches("[A-Za-z0-9_]{1,16}"))for(String action:List.of("accept","reject")){
+                        boolean accept=action.equals("accept");
+                        note.append(Component.literal(accept?" [接受]":" [拒绝]").withColor(accept?0x74edd1:0xff9898)
+                            .withStyle(style->style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/sg "+cmd+" "+action+" "+name))));
+                    }else note.append("请到社交页处理");
+                    target.sendSystemMessage(note);
+                }
                 tell(p,"已发送");return;
             }
             case "friend invite"->{
                 Social.require(r!=null&&social.has(id,other),"请在准备房间邀请好友");
+                social.checkRoom(other);
                 if(r.restricted())r.invite(id,other,now);
                 tell(target,onlineName(id)+" 邀请你加入 "+r.pack.name()+" · /sg join "+r.key);
                 tell(p,"已发送");return;
             }
             default->throw new IllegalArgumentException("未知操作，使用 /sg help");
         }
-        tell(p,"已处理 "+onlineName(other)+" · "+verb);
-        tell(target,onlineName(id)+" · "+verb);
+        String result=switch(verb){
+            case "kick"->"移出队伍";case "transfer"->"转让队长";
+            case "accept"->cmd.equals("party")?"加入队伍":"成为好友";
+            default->"拒绝邀请";
+        };
+        tell(p,onlineName(other)+" · "+result);
+        if(social.allows(other,Social.Option.ALERT))tell(target,onlineName(id)+" · "+result);
     }
-    private void quick(ServerPlayer captain,boolean random,String filter){
+    private record Ticket(List<UUID> team,boolean random,String filter,String mode,long expires){}
+    private final Map<UUID,Ticket> queue=new LinkedHashMap<>();
+    private void quick(ServerPlayer captain,boolean random,String filter){match(captain,random,filter,"");}
+    private void match(ServerPlayer captain,boolean random,String filter,String mode){
         var id=captain.getUUID();
         Social.require(!social.grouped(id)||social.leader(id),"请由队长匹配");
-        var group=social.roster(id);
-        var options=new ArrayList<Social.Choice>();
-        for(var pack:catalog.values()){
-            if(!filter.isEmpty()&&!filter.equals(pack.id())&&!filter.equals(pack.alias()))continue;
-            for(int i=1;i<=4;i++){
-                String key=pack.id()+":"+i;
-                var room=rooms.get(key);
-                if(room!=null&&(room.game!=null||room.countdown>0||room.practice||room.restricted()||group.stream().anyMatch(u->!room.permits(u,now,false)))||!reason(pack,i).isEmpty())continue;
-                options.add(new Social.Choice(key,room==null?0:room.members.size(),room==null?pack.max():room.maximum()));
+        var team=List.copyOf(social.roster(id));
+        Social.require(team.stream().noneMatch(seats::containsKey),"请全队先返回大厅");
+        queue.remove(id);
+        var ticket=new Ticket(team,random,filter,mode,now+1200);
+        if(assign(ticket))return;
+        var s=session(captain);
+        var pack=catalog.get(filter);
+        s.queueLabel=(pack==null?"自动选择":pack.name())+" · "+team.size()+" 人";
+        queue.put(id,ticket);
+        open(captain,"queued");
+        tell(captain,"暂无空位，最多等待 60 秒 · 关闭排队页可取消");
+    }
+    private void retryMatches(){
+        for(var id:List.copyOf(queue.keySet())){
+            var ticket=queue.get(id);
+            var p=player(id);
+            if(ticket==null)continue;
+            if(p==null||p.hasDisconnected()){queue.remove(id);continue;}
+            try{
+                Social.require(now<ticket.expires,"匹配超时，请重新选择");
+                Social.require(session(p).page.equals("queued")&&social.roster(id).equals(ticket.team)
+                    &&(!social.grouped(id)||social.leader(id))&&ticket.team.stream().noneMatch(seats::containsKey),
+                    "队伍或位置变化，已取消匹配");
+                if(assign(ticket))queue.remove(id);
+            }catch(IllegalArgumentException|IllegalStateException error){
+                queue.remove(id);tell(p,error.getMessage());
+                if(session(p).page.equals("queued"))open(p,"lobby");
             }
         }
-        var key=Social.pick(options,group.size(),random,java.util.concurrent.ThreadLocalRandom.current()).room();
-        if(group.size()==1){
-            Social.require(!seats.containsKey(id),"请先返回大厅");
-            join(captain,key,null);
-        }else partyJoin(group,key);
     }
-    private void partyJoin(List<UUID> group,String key){
+    private boolean assign(Ticket ticket){
+        String key=pickRoom(ticket);
+        if(key==null)return false;
+        partyJoin(ticket.team,key,ticket.mode,!ticket.random&&ticket.filter.isEmpty()&&ticket.mode.isEmpty());
+        return true;
+    }
+    private void previewMatch(ServerPlayer p){
+        var id=p.getUUID();
+        Social.require(!social.grouped(id)||social.leader(id),"请由队长匹配");
+        var team=List.copyOf(social.roster(id));
+        Social.require(team.stream().noneMatch(seats::containsKey),"请全队先返回大厅");
+        String key=pickRoom(new Ticket(team,false,"","",now+200));
+        Social.require(key!=null,"暂无空位，请稍后重试");
+        var pack=catalog.get(key.split(":")[0]);
+        var room=rooms.get(key);
+        if(room==null)room=Room.publicRoom(pack,Lobby.targetSlot(key),"",now);
+        var s=session(p);
+        s.previewTeam=team;s.previewMode=room.modeLabel();s.previewHash=pack.hash();
+        confirm(p,"fast "+key);
+    }
+    private String pickRoom(Ticket ticket){
+        int size=ticket.team.size();
+        boolean suitable=false;
+        boolean openMatch=!ticket.random&&ticket.filter.isEmpty()&&ticket.mode.isEmpty();
+        var options=new ArrayList<Social.Choice>();
+        for(var pack:catalog.values()){
+            if(!ticket.filter.isEmpty()&&!ticket.filter.equals(pack.id())&&!ticket.filter.equals(pack.alias()))continue;
+            var desired=Room.publicRoom(pack,1,ticket.mode,now);
+            if(desired.maximum()<size&&!openMatch)continue;
+            if(desired.maximum()>=size)suitable=true;
+            for(int i=1;i<=4;i++){
+                var key=pack.id()+":"+i;
+                var room=rooms.get(key);
+                if(room==null&&desired.maximum()<size)continue;
+                if(room!=null&&(!room.accepts(desired,size,openMatch)||ticket.team.stream().anyMatch(u->!room.permits(u,now,false))))continue;
+                if(!reason(pack,i).isEmpty())continue;
+                suitable=true;
+                Room limits=room==null?desired:room;
+                options.add(new Social.Choice(key,room==null?0:room.members.size(),limits.maximum(),
+                    limits.minimum(),room==null?now:room.waitingSince));
+            }
+        }
+        Social.require(suitable,"没有符合模式和队伍人数的游戏");
+        return options.isEmpty()?null:Social.pick(options,size,ticket.random,java.util.concurrent.ThreadLocalRandom.current()).room();
+    }
+    private void partyJoin(List<UUID> group,String key){partyJoin(group,key,null,false);}
+    private void partyJoin(List<UUID> group,String key,String mode,boolean openMatch){
         int slot=Lobby.targetSlot(key);
         var pack=catalog.get(key.substring(0,key.indexOf(':')));
         Social.require(pack!=null&&reason(pack,slot).isEmpty(),"该房间不可加入");
-        Room existing=rooms.get(key);
-        var room=existing==null?new Room(pack,slot):existing;
+        var existing=rooms.get(key);
+        var room=existing!=null?existing:mode==null?new Room(pack,slot):Room.publicRoom(pack,slot,mode,now);
         Social.require(room.game==null&&room.countdown==0&&room.members.size()+group.size()<=room.maximum(),"队伍无法完整加入");
+        if(mode!=null&&existing!=null)Social.require(room.accepts(Room.publicRoom(pack,slot,mode,now),group.size(),openMatch),"匹配条件变化");
         var members=new ArrayList<ServerPlayer>();
         for(var id:group){
             var p=player(id);
+            if(p!=null)checkAdmission(p,pack.id());
             Social.require(room.permits(id,now,false),"有队员未获入房许可");
             Social.require(p!=null&&!seats.containsKey(id)&&!room.members.containsKey(id)&&!arenas.hub.editing(p),"请全队在线并返回大厅");
             members.add(p);
@@ -922,7 +1300,7 @@ final class Platform {
             room.evaluate(now);
         }catch(RuntimeException failure){
             for(var p:entered.reversed()){
-                room.members.remove(p.getUUID());
+                room.members.remove(p.getUUID());room.ready.remove(p.getUUID());
                 try{arenas.restore(p);}catch(RuntimeException rollback){blocked.add(key);failure.addSuppressed(rollback);}
             }
             throw failure;
@@ -931,24 +1309,57 @@ final class Platform {
         for(var p:members)seats.put(p.getUUID(),room);
         for(var p:members){
             var s=session(p);s.report=null;s.pending="";s.detail="";
-            display(p);tell(p,"队伍已加入 "+key);
-            if(Wire.enhanced(p)||p.containerMenu instanceof Vanilla.Menu)open(p,"room");else close(p);
+            Feel.personal(p,Feel.Event.JOIN);
+            display(p);tell(p,room.automatic?"快速匹配 · "+pack.name()+" · "+slot+" 号房 · 已准备":"已加入 "+key);
+            if(Wire.enhanced(p)||p.containerMenu instanceof Vanilla.Menu)open(p,"room");else open(p,"hud");
         }
         update(room);
     }
     int online(){return server.getPlayerCount();}
     int capacity(){return server.getMaxPlayers();}
-    private Session session(ServerPlayer p){return sessions.computeIfAbsent(p.getUUID(),id->new Session());}
+    Session session(ServerPlayer p){return sessions.computeIfAbsent(p.getUUID(),id->new Session());}
     List<UUID> onlineIds(){return server.getPlayerList().getPlayers().stream().map(ServerPlayer::getUUID).toList();}
     ServerPlayer player(UUID id){return server.getPlayerList().getPlayer(id);}
     static void tell(ServerPlayer p,String text){p.sendSystemMessage(Component.literal("§b[SG] §f"+text));}
+    boolean inHub(ServerPlayer p){
+        return arenas.hub.contains(p.level())&&!arenas.hub.editing(p)&&!arenas.scenes.studio.editing(p)
+            &&!seats.containsKey(p.getUUID())&&arenas.hall(p.getUUID()).isEmpty();
+    }
+    private void welcome(ServerPlayer p,Session s){
+        if(!s.welcome||p.hasDisconnected()||!inHub(p))return;
+        s.welcome=s.arrivalPanel=false;
+        var title=Component.literal("欢迎来到 ").withColor(0xfff4cd)
+            .append(Component.literal("PWT").withColor(0xffcf55).withStyle(net.minecraft.ChatFormatting.BOLD))
+            .append(Component.literal(" 小游戏服").withColor(0x76ebcd));
+        var season=HubSeason.current();
+        var subtitle=Component.literal("✦  ").withColor(0xffdf80)
+            .append(Component.literal(season.title).withColor(season==HubSeason.NEW_YEAR?0xffbe57:0xff626c))
+            .append(Component.literal(" · "+season.greeting).withColor(0x65e9a4))
+            .append(Component.literal("  ✦").withColor(0xffdf80));
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(10,55,15));
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(subtitle));
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(title));
+        if(season!=HubSeason.REGULAR){
+            var front=p.getLookAngle().scale(2);
+            p.level().sendParticles(p,season==HubSeason.NEW_YEAR?net.minecraft.core.particles.ParticleTypes.FIREWORK:
+                net.minecraft.core.particles.ParticleTypes.SNOWFLAKE,false,false,
+                p.getX()+front.x,p.getEyeY()+front.y+.45,p.getZ()+front.z,12,1.1,.6,1.1,.03);
+        }
+    }
     void closed(ServerPlayer p,String key){
         Session s=sessions.get(p.getUUID());
         if(s!=null&&s.key.equals(key)&&!s.page.equals("hud")){
             Room r=seats.get(p.getUUID());
+            if(s.page.equals("contest")){
+                s.contestView=null;s.page="";s.invalidate();return;
+            }
+            if(s.page.equals("queued"))queue.remove(p.getUUID());
             s.pending="";
             boolean hall=r==null&&!arenas.hall(p.getUUID()).isEmpty();
-            s.page=hall||r!=null&&!r.building&&(r.game!=null||Wire.enhanced(p))?"hud":"";
+            boolean hub=inHub(p);
+            s.visit(hub);
+            if(hub)welcome(p,s);
+            s.page=hall||hub||r!=null?"hud":"";
             s.invalidate();
             if(s.page.equals("hud")){
                 if(Wire.enhanced(p))render(p);
@@ -960,33 +1371,71 @@ final class Platform {
         Session s=session(p);
         if(Wire.enhanced(p)){
             s.invalidate();s.vanilla.clear(p);
-            InventoryLock.sync(p,locked(p)&&SupplyRuntime.active(p)==null);
+            InventoryLock.sync(p,locked(p)&&SupplyRuntime.active(p)==null&&(SmallGame.contest(p)==null||!SmallGame.contest(p).building(p)));
         }
         render(p);
     }
     void intent(ServerPlayer p,String key,String action){
         Session s=session(p);
         if(!s.key.equals(key)||s.sent==null||!Frames.permits(s.sent,action)){
+            Feel.personal(p,Feel.Event.UNAVAILABLE);
             tell(p,"操作已失效，已刷新");render(p);return;
         }
+        // A new view key acknowledges processing even when the same page remains open.
+        if(Wire.enhanced(p))s.invalidate();
         if(s.page.equals("occupied")&&action.startsWith("join ")){
             Room target=rooms.get(action.substring(5));
             if(target==null||target.members.size()<=target.offline.size()){
                 tell(p,"该房间已无人在线");render(p);return;
             }
         }
-        if(now==s.last)return;
+        if(now==s.last){
+            Feel.personal(p,Feel.Event.WAIT);
+            render(p);return;
+        }
         s.last=now;
-        try{panelAction(p,action);}
-        catch(RuntimeException e){tell(p,e.getMessage());render(p);}
+        if(!action.equals("settings"))s.access.resetClicks();
+        try{
+            panelAction(p,action);
+            if(!Wire.integrated(p))Feel.personal(p,Feel.Event.CLICK);
+        }catch(RuntimeException e){Feel.personal(p,Feel.Event.FAILED);tell(p,e.getMessage());render(p);}
     }
     private void panelAction(ServerPlayer p,String action){
+        if(session(p).page.equals("contest")){
+            if(action.equals("dismiss")){close(p);return;}
+            if(action.startsWith("contest ")){
+                ContestHost.handle(p.createCommandSourceStack(),action.substring(8));
+                return;
+            }
+            close(p);return;
+        }
+        if(session(p).page.equals("gates")&&action.startsWith("ui gate ")){
+            if(!inHub(p)||!Routes.permitted(p.createCommandSourceStack(),"gate")){close(p);return;}
+            var a=action.substring(3).split(" ");
+            if(a[1].equals("select"))session(p).editingGate=a.length==3?a[2]:"";
+            else if(a[1].equals("page"))session(p).gatePage=Integer.parseInt(a[2]);
+            else tell(p,gates.configure(this,p,a));
+            render(p);return;
+        }
+        if(session(p).page.equals("studio")&&action.startsWith("map ")){
+            if(!Routes.admin(p.createCommandSourceStack())){close(p);return;}
+            var result=arenas.scenes.studio.command(p,action);
+            tell(p,result);
+            if(Set.of("map exit","map list","map drafts","map settings","map go").contains(action)||action.startsWith("map resume "))close(p);
+            else render(p);
+            return;
+        }
         if(action.startsWith("ui ")){
             var s=session(p);
             Social.require(Lobby.socialPage(s.page),"请重新打开社交面板");
             var seat=seats.get(p.getUUID());
             Social.require(seat==null||seat.game==null&&!seat.building,"比赛期间暂停社交操作");
             String op=action.substring(3);
+            if(op.startsWith("privacy ")){
+                Social.require(s.page.equals("people")&&s.socialList.equals("privacy"),"请打开隐私设置");
+                social.toggle(p.getUUID(),Social.Option.valueOf(op.substring(8)));
+                open(p,"people");return;
+            }
             if(op.startsWith("list ")){
                 var parts=op.split(" ");
                 s.socialList=parts[1];s.socialPage=Integer.parseInt(parts[2]);
@@ -1015,8 +1464,11 @@ final class Platform {
         if(action.equals("refresh")){session(p).invalidate();render(p);return;}
         act(p,action);
     }
-    private void open(ServerPlayer p,String page){
+    void open(ServerPlayer p,String page){
+        if(!page.equals("hud"))SmallGame.cancelBlade(p);
+        if(!page.equals("queued"))queue.remove(p.getUUID());
         Session s=session(p);
+        if(!page.equals("settings"))s.access.resetClicks();
         if(!s.page.equals(page)){
             if(s.page.equals("confirm"))s.pending="";
             if((page.equals("room")||page.equals("controls"))&&!s.page.equals("confirm"))
@@ -1027,11 +1479,16 @@ final class Platform {
         s.page=page;
         render(p);
     }
-    private void close(ServerPlayer p){
-        Session s=session(p);s.page="";s.pending="";s.pendingView=false;s.invalidate();
+    void close(ServerPlayer p){
+        Session s=session(p);s.access.resetClicks();s.page="";s.pending="";s.pendingView=false;s.invalidate();
         s.vanilla.clear(p);Wire.clear(p);
     }
-    private void act(ServerPlayer p,String action){
+    void act(ServerPlayer p,String action){
+        SmallGame.input(p);
+        if(SmallGame.contest(p)!=null&&!Set.of("leave","exit","lobby").contains(action)){
+            if(seats.get(p.getUUID()).guests.contains(p.getUUID())){tell(p,"正在自由观战 · /sg leave 退出");return;}
+            tell(p,"请用 /sgbuild 打开建筑赛选项");return;
+        }
         if(SmallGame.watching(p,true)&&!Set.of("leave","exit","lobby").contains(action))return;
         Session s=session(p);UUID id=p.getUUID();Room r=seats.get(id);
         String[] a=action.split(" ",2);
@@ -1048,12 +1505,42 @@ final class Platform {
                 if(r!=null&&parent.equals("room")&&r.game!=null&&!r.building)parent="controls";
                 open(p,parent);
             }
-            case "directory"->open(p,"lobby");
+            case "directory"->{s.filter="all";s.offset=0;open(p,"lobby");}
+            case "fast"->previewMatch(p);
+            case "settings"->{s.access.settings(p);open(p,"settings");}
+            case "intro"->{
+                Social.require(s.page.equals("settings"),"请先打开设置");
+                social.toggle(id,Social.Option.INTRO);
+                s.intro.enabled(p,social.allows(id,Social.Option.INTRO));open(p,"settings");
+            }
+            case "sound"->{s.quiet=!s.quiet;open(p,"settings");}
+            case "star"->{
+                Social.require(a.length==2&&catalog.containsKey(a[1])&&s.page.equals("lobby"),"请重新选择游戏");
+                if(!s.stars.remove(a[1]))s.stars.add(a[1]);
+                s.invalidate();
+                s.offset=0;open(p,"lobby");
+            }
+            case "filter"->{
+                Social.require(a.length==2&&Set.of("all","recent","popular").contains(a[1]),"无效分类");
+                s.filter=a[1];s.offset=0;open(p,"lobby");
+            }
+            case "modes"->{
+                Social.require(r==null&&a.length==2&&catalog.containsKey(a[1]),"请先选择游戏");
+                s.detail=a[1];open(p,"modes");
+            }
+            case "match"->{
+                Social.require(a.length==2&&r==null&&catalog.containsKey(s.detail),"请先选择游戏");
+                match(p,false,s.detail,a[1]);
+            }
+            case "dequeue"->{queue.remove(id);open(p,"lobby");}
             case "social"->{
                 Social.require(r==null||r.game==null&&!r.building,"比赛期间暂停社交操作");
                 open(p,"social");
             }
             case "view"->{
+                if(r!=null&&r.observerBar(id)&&action.equals("view toggle")){
+                    r.spectators.get(id).toggle(p,r);open(p,"hud");return;
+                }
                 if(r!=null&&r.observerBar(id)&&action.equals("view cycle")){
                     r.spectators.get(id).rotate(p,r);
                     open(p,"hud");
@@ -1065,10 +1552,23 @@ final class Platform {
                 open(p,"hud");
             }
             case "controls"->open(p,"controls");
-            case "profile","points","history"->{
+            case "inline"->{
+                Social.require(s.page.equals("profile")&&Wire.integrated(p),"请重新打开个人中心");
+                var part=a[1].split(" ");
+                int page=Integer.parseInt(part[1]);
+                switch(part[0]){
+                    case "points"->s.pointsPage=page;
+                    case "history"->s.historyPage=page;
+                    case "playtime"->s.playtimePage=page;
+                    case "profile"->s.profilePage=page;
+                }
+                open(p,"profile");
+            }
+            case "profile","points","history","playtime"->{
                 int page=a.length==1?0:Integer.parseInt(a[1]);
                 switch(a[0]){
                     case "profile"->s.profilePage=page;
+                    case "playtime"->s.playtimePage=page;
                     case "points"->s.pointsPage=page;
                     default->s.historyPage=page;
                 }
@@ -1085,17 +1585,14 @@ final class Platform {
             }
             case "detail"->{
                 if(!catalog.containsKey(a[1]))throw new IllegalArgumentException("玩法已停用");
-                if(Lobby.enterHallOnSelection(r!=null,arenas.hall(id))){
-                    String error=arenas.enterHall(p,a[1]);
-                    if(!error.isEmpty())throw new IllegalStateException(error);
-                    display(p);
-                }
+                // Browsing must leave location and room membership intact.
                 s.detail=a[1];open(p,"detail");
             }
             case "hall"->{
                 visitHall(p,a[1],r);
             }
             case "room","cancel"->{
+                if(r==null&&s.page.equals("confirm")&&a[0].equals("cancel")){open(p,"lobby");return;}
                 s.pending="";
                 if(r==null)throw new IllegalStateException("尚未加入");
                 open(p,r.game==null||r.building?"room":"hud");
@@ -1104,27 +1601,27 @@ final class Platform {
                 if(r==null||a.length!=2||!a[1].matches("[0-9]{1,3} +[0-9]{1,3}"))
                     throw new IllegalArgumentException("入房后使用 /sg limits 最低人数 上限");
                 var bounds=a[1].split(" +");
-                r.limits(id,Integer.parseInt(bounds[0]),Integer.parseInt(bounds[1]),now);
+                r.limits(id,Integer.parseInt(bounds[0]),Integer.parseInt(bounds[1]),now);r.automatic=false;
                 open(p,"room");update(r);
             }
             case "pvp"->{
                 if(r==null||a.length!=2||!Set.of("on","off").contains(a[1]))
                     throw new IllegalArgumentException("入房后使用 /sg pvp on 或 /sg pvp off");
                 boolean before=r.pvp();
-                r.pvp(id,a[1].equals("on"));
+                r.pvp(id,a[1].equals("on"));r.automatic=false;
                 if(before!=r.pvp())announce(r,"本局 PvP 已"+r.pvpLabel());
                 open(p,"room");update(r);
             }
             case "species"->{
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定目标");
-                r.selectProfile(id,a[1],now);
+                r.selectProfile(id,a[1],now);r.automatic=false;
                 announce(r,"目标已切换为 "+r.profile().label());
                 open(p,"room");update(r);
             }
             case "mode"->{
                 if(r==null||a.length!=2)throw new IllegalArgumentException("请先入房并指定模式");
                 var previous=r.selectedMode();
-                r.selectMode(id,a[1]);
+                r.selectMode(id,a[1]);r.automatic=false;
                 r.evaluate(now);
                 if(previous!=r.selectedMode())announce(r,"模式已切换为 "+r.modeLabel());
                 open(p,"room");update(r);
@@ -1133,11 +1630,13 @@ final class Platform {
                 if(r==null||r.game!=null||r.ballot==null||a.length!=2||!r.ballot.cast(id,a[1],now))
                     throw new IllegalStateException("投票已结束或地图无效");
                 tell(p,"选票已记录，截止前可修改");
+                render(p);
             }
             case "ready","unready"->{
                 if(r==null)throw new IllegalStateException("尚未加入");
                 boolean before=r.ready.contains(id);
                 r.ready(id,action.equals("ready"),now);
+                Feel.personal(p,before==r.ready.contains(id)?Feel.Event.ALREADY:Feel.Event.READY);
                 if(before!=r.ready.contains(id))announce(r,r.members.get(id)+(before?" §7取消了准备":" §a已准备"),true);
                 update(r);
             }
@@ -1158,6 +1657,19 @@ final class Platform {
                 else open(p,"lobby");
             }
             case "confirm"->{
+                if(r==null&&s.page.equals("confirm")&&s.pending.startsWith("fast ")&&now<=s.expires){
+                    String key=s.pending.substring(5);s.pending="";
+                    try{
+                        var pack=catalog.get(key.split(":")[0]);
+                        Social.require(pack!=null&&s.previewHash.equals(pack.hash())&&(!social.grouped(id)||social.leader(id))
+                            &&s.previewTeam.equals(List.copyOf(social.roster(id))),"队伍或玩法变化，请重新匹配");
+                        var target=rooms.get(key);
+                        if(target==null)target=Room.publicRoom(pack,Lobby.targetSlot(key),"",now);
+                        Social.require(target.modeLabel().equals(s.previewMode),"模式变化，请重新匹配");
+                        partyJoin(s.previewTeam,key,"",true);
+                    }catch(RuntimeException failure){open(p,"lobby");throw failure;}
+                    return;
+                }
                 if(r==null||!s.page.equals("confirm")||s.pending.isEmpty()||now>s.expires)
                     throw new IllegalStateException("确认已过期");
                 String pending=s.pending;s.pending="";
@@ -1189,19 +1701,23 @@ final class Platform {
     }
     String reason(Pack pack,int slot,UUID visitor){
         var r=rooms.get(pack.id()+":"+slot);
-        if(r!=null&&!r.members.containsKey(visitor)&&!r.guests.contains(visitor)&&!r.permits(visitor,now,r.liveMatch()))
-            return r.liveMatch()&&(!r.audience||!r.late)?"不开放观战":"限受邀玩家";
+        if(r!=null&&!r.members.containsKey(visitor)&&!r.guests.contains(visitor)&&!r.permits(visitor,now,r.watchable()))
+            return r.watchable()&&(!r.audience||!r.late)?"不开放观战":"限受邀玩家";
         return reason(pack,slot);
     }
     String reason(Pack pack,int slot){
-        if(pack.mapped()&&!arenas.scenes.maps.available(pack.mapPool()))return "尚无通过预检的地图副本";
+        if(pack.mapped()&&!arenas.scenes.playable(pack.id()).available(pack.mapPool()))return "尚无通过预检的地图副本";
         String key=pack.id()+":"+slot;
         if(!arenas.available(pack.id()))return "未初始化或维度不足";
         if(blocked.contains(key))return "场地隔离";
         if(clearing.contains(key))return "清场中";
         Room r=rooms.get(key);
-        if(r!=null&&r.liveMatch()&&r.pack.hash().equals(pack.hash()))return "";
+        if(r!=null&&r.watchable()&&r.pack.hash().equals(pack.hash()))return "";
         return r==null?"":r.unavailable(pack);
+    }
+    private void checkAdmission(ServerPlayer p,String game){
+        String issue=session(p).fair.denied(policy,game);
+        if(!issue.isEmpty())throw new IllegalStateException(issue);
     }
     private void join(ServerPlayer p,String target,Room from){
         int slot=Lobby.targetSlot(target);
@@ -1209,18 +1725,27 @@ final class Platform {
         if(pack==null)throw new IllegalStateException("玩法已停用");
         String msg=reason(pack,slot);
         if(!msg.isEmpty())throw new IllegalStateException(msg);
+        checkAdmission(p,pack.id());
         UUID id=p.getUUID();Room r=rooms.get(target);
-        Social.require(r==null||r.permits(id,now,r.liveMatch()),"房间受限，请检查邀请、口令或观战设置");
-        if(from==null&&social.leader(id)&&social.roster(id).size()>1&&(r==null||!r.liveMatch())){
+        Social.require(r==null||r.permits(id,now,r.watchable()),"房间受限，请检查邀请、口令或观战设置");
+        if(from==null&&social.leader(id)&&social.roster(id).size()>1&&(r==null||!r.watchable())){
             partyJoin(social.roster(id),target);return;
         }
         if(r==null)r=new Room(pack,slot);
         if(from!=null&&from==r)throw new IllegalStateException("已在该房间");
-        String error=from==null?arenas.enter(p,pack.id(),slot)
-            :arenas.transfer(p,from.pack.id(),from.slot,pack.id(),slot);
-        if(!error.isEmpty())throw new IllegalStateException(error);
+        boolean shield=r.roleRuntime!=null;
+        if(shield)RoleRuntime.locator(p,true);
+        try{
+            String error=from==null?arenas.enter(p,pack.id(),slot)
+                :arenas.transfer(p,from.pack.id(),from.slot,pack.id(),slot);
+            if(!error.isEmpty())throw new IllegalStateException(error);
+        }catch(RuntimeException failure){
+            RoleRuntime.locator(p,from!=null&&from.roleRuntime!=null);
+            throw failure;
+        }
+        if(!shield)RoleRuntime.locator(p,false);
         if(from!=null)remove(from,id,p,false,true);
-        if(r.liveMatch()){
+        if(r.watchable()){
             enterAudience(p,r);
             return;
         }
@@ -1229,13 +1754,21 @@ final class Platform {
         rooms.put(target,r);seats.put(id,r);
         display(p);
         Session s=session(p);s.report=null;s.pending="";s.detail="";
-        tell(p,"已加入 "+target+" · "+(Wire.enhanced(p)?Pages.wording(pack.description()):Pages.goal(pack)+" · "+Pages.WIN));
+        tell(p,"已加入 "+target+" · "+(Wire.enhanced(p)||pack.arenaHas("plots")?Pages.wording(pack.description()):Pages.goal(pack)+" · "+Pages.victory(pack)));
+        Feel.personal(p,Feel.Event.JOIN);
         onPreparationEntry(p,r);
     }
 
     private void enterAudience(ServerPlayer p,Room r){
         UUID id=p.getUUID();
         try{
+            if(r.contest!=null){
+                r.admitGuest(id);seats.put(id,r);
+                var s=session(p);s.report=null;s.detail="";
+                r.contest.admitObserver(p);
+                tell(p,"自由观战 · /sg leave 退出");
+                return;
+            }
             arenas.spectate(p,r.pack.id(),r.slot);
             r.admitGuest(id);
             seats.put(id,r);
@@ -1249,7 +1782,7 @@ final class Platform {
             tell(p,"正在观战 "+r.pack.name()+" · "+r.slot+" 号房 · /sg view 视角 · /sg leave 退出");
         }catch(RuntimeException error){
             if(r.guests.contains(id))remove(r,id,p);
-            else arenas.restore(p);
+            else {RoleRuntime.locator(p,false);arenas.restore(p);}
             throw error;
         }
     }
@@ -1282,8 +1815,13 @@ final class Platform {
     }
 
     void render(ServerPlayer p){
-        if(SmallGame.watching(p,true))return;
+        if(SmallGame.contest(p)!=null&&!session(p).page.equals("contest"))return;
         Session s=session(p);
+        if(SmallGame.watching(p,true)){
+            var room=seats.get(p.getUUID());
+            // A waiting seeker has a locked camera but still needs the round clock and role.
+            if(!s.page.equals("hud")||room==null||room.search==null||!room.search.waiting(p.getUUID()))return;
+        }
         s.pendingView=false;
         if(s.page.isEmpty())return;
         // Respawn replaces the vanilla LocalPlayer and its menu. Wait for the new level.
@@ -1291,10 +1829,11 @@ final class Platform {
             s.invalidate();s.pendingView=true;
             return;
         }
-        View v=Pages.build(this,p,s);
+        View v=s.page.equals("contest")?s.contestView:s.page.equals("studio")?arenas.scenes.studio.view(p):Pages.build(this,p,s);
         if(v==null){close(p);return;}
         if(s.sent==null||!s.sent.buttons().equals(v.buttons())||!s.sent.title().equals(v.title())||!s.sent.page().equals(v.page()))
             s.key=Long.toString(++serial,36);
+        if(v.page().equals("hud"))v=RoomHud.decorate(this,p,seats.get(p.getUUID()),v);
         View sent=new View(s.key,v.page(),v.title(),v.fields(),v.buttons(),now,v.deadline(),v.started());
         if(s.sent==null||!sent.page().equals(s.sent.page()))
             SmallGame.LOG.info("View {} {} {} fields={} actions={}",Wire.enhanced(p)?"enhanced":"vanilla",sent.page(),sent.title(),Lobby.socialPage(sent.page())?sent.fields().size():sent.fields().stream().map(Field::id).toList(),sent.buttons().size());
@@ -1304,7 +1843,11 @@ final class Platform {
             s.negotiation=negotiation;
             SmallGame.LOG.info("SmallGame handshake: {}",negotiation);
         }
-        if(Wire.enhanced(p))Wire.show(p,sent);else s.vanilla.show(p,sent);
+        if(Wire.enhanced(p)){
+            Wire.show(p,sent);
+            if(sent.page().equals("lobby"))Wire.gallery(p,this,sent);
+            if(sent.page().equals("vote"))Wire.previews(p,sent,arenas.scenes.previews);
+        }else s.vanilla.show(p,sent);
     }
     private long serial;
     private void update(Room r){
@@ -1316,8 +1859,7 @@ final class Platform {
                 continue;
             }
             if(!Wire.enhanced(p)){
-                if(r.game==null)session(p).vanilla.preparation(p,r);
-                else if(r.building)session(p).vanilla.clearSide(p);
+                if(r.game==null||r.building)session(p).vanilla.preparation(p,r);
             }
             render(p);
         }
@@ -1341,9 +1883,14 @@ final class Platform {
     private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){remove(r,id,p,toHall,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall,boolean transferring){
+        if(p!=null)session(p).intro.stop(p);
+        if(r.contest!=null&&p!=null){
+            if(r.guests.contains(id))r.contest.leaveObserver(p);else r.contest.detach(p,true);
+        }
         var departure=r.departure(id);
         if(departure!=null)saveResults(r,List.of(departure));
         if(r.rolePlan!=null&&r.game==null&&p!=null)p.sendOverlayMessage(Component.empty());
+        if(r.rolePlan!=null&&!transferring)RoleRuntime.locator(p,false);
         if(r.roleRuntime!=null&&p!=null)r.roleRuntime.detach(p);
         if(r.search!=null&&p!=null)r.search.detach(p);
         if(r.game!=null&&r.game.pickups!=null)r.game.pickups.detach(id);
@@ -1354,14 +1901,20 @@ final class Platform {
         if(view!=null)view.detach(p);
         if(p!=null && r.wolves!=null)r.wolves.reset(p);
         cancelDig(id);seats.remove(id);r.items.remove(id);r.holders.remove(id);r.contact.remove(id);
-        if(!r.guests.remove(id))r.remove(id,r.game!=null&&r.game.ownership()!=null?now+1:now);
+        if(p!=null){RoomHud.clear(session(p));session(p).activity.clear();}
+        boolean observer=r.guests.remove(id);
+        if(!observer)r.remove(id,r.game!=null&&r.game.ownership()!=null?now+1:now);
         try{
-            if(p!=null&&!transferring)returnFromRoom(p,r,toHall);
+            if(p!=null&&!transferring){
+                returnFromRoom(p,r,toHall);
+                Feel.personal(p,Feel.Event.LEAVE);
+            }
         }catch(RuntimeException failure){
             blocked.add(r.key);SmallGame.LOG.error("Player restore "+r.key,failure);
             throw new IllegalStateException("恢复失败，已隔离房间，请重连恢复",failure);
         }finally{
-            if(r.building&&!r.members.isEmpty()&&!stopped)restartPreparation(r);
+            if(r.contest!=null){if(!observer&&r.members.isEmpty())finish(r,false);}
+            else if(r.building&&!r.members.isEmpty()&&!stopped)restartPreparation(r);
             else if(r.building)finish(r,false);
             else if(r.members.isEmpty()&&r.game==null)rooms.remove(r.key);
             else if(r.game==null)update(r);
@@ -1388,6 +1941,8 @@ final class Platform {
     // Cross-level placement must wait until that registration is complete.
     final Set<ServerPlayer> arrivals=new LinkedHashSet<>();
     private void connect(ServerPlayer p){
+        social.load(p.getUUID());
+        session(p).intro.enabled(p,social.allows(p.getUUID(),Social.Option.INTRO));
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
             if(!arenas.recoverInventory(p))arenas.hub.home(p);
@@ -1398,12 +1953,17 @@ final class Platform {
                 r=null;
             }
             if(r==null&&previous!=null&&previous.resumeWatch(id)&&rooms.get(previous.key)==previous&&!blocked.contains(previous.key)){
+                if(previous.roleRuntime!=null)RoleRuntime.locator(p,true);
                 String reason=arenas.enter(p,previous.pack.id(),previous.slot);
                 if(!reason.isEmpty())throw new IllegalStateException(reason);
                 enterAudience(p,previous);
                 return;
             }
             if(r==null||!r.offline.containsKey(id)){
+                if(r==null&&inHub(p)){
+                    var joined=session(p);
+                    joined.visit(true);
+                }
                 if(r==null&&report!=null){
                     session(p).report=report;
                     tell(p,"上局个人战报仍有效 · /sg report");
@@ -1415,14 +1975,20 @@ final class Platform {
                 if(report!=null){session(p).report=report;tell(p,"上局个人战报仍有效 · /sg report");}
                 return;
             }
+            if(r.roleRuntime!=null)RoleRuntime.locator(p,true);
             String reason=arenas.enter(p,r.pack.id(),r.slot);
             if(!reason.isEmpty())throw new IllegalStateException(reason);
+            if(r.contest!=null){
+                r.offline.remove(id);
+                if(!r.contest.resume(p))remove(r,id,p);
+                return;
+            }
             if(r.supplies!=null&&r.game.alive(id)&&!arenas.supplyBackup(id))throw new IllegalStateException("重连背包备份失败");
             if(r.game!=null&&!r.out(id)){
-                try{arenas.resume(p,r.pack.id(),r.slot,r.suspended.get(id));}
+                try{arenas.resume(p,r.pack.id(),r.slot,r.suspended.get(id),r.game);}
                 catch(IllegalArgumentException invalidPosition){
                     remove(r,id,null);
-                    if(!r.resumeWatch(id)){arenas.restore(p);return;}
+                    if(!r.resumeWatch(id)){RoleRuntime.locator(p,false);arenas.restore(p);return;}
                     enterAudience(p,r);
                     return;
                 }
@@ -1438,13 +2004,17 @@ final class Platform {
             open(p,r.game==null||r.building?"room":"hud");
         }catch(Exception ex){
             if(r!=null&&seats.get(id)==r)remove(r,id,p);
+            RoleRuntime.locator(p,false);
             tell(p,"重连恢复失败 "+ex.getMessage());SmallGame.LOG.error("Reconnect",ex);
         }
     }
     void disconnect(ServerPlayer p){
+        session(p).access.release(p);
         Arenas.clearLobbySpeed(p);
+        queue.remove(p.getUUID());
         gates.detach(p.getUUID());
         social.disconnect(p.getUUID());
+        arenas.scenes.studio.disconnect(p);
         arenas.scenes.drop(p.getUUID());
         arrivals.remove(p);
         var receipt=sessions.get(p.getUUID());
@@ -1452,6 +2022,12 @@ final class Platform {
         cancelDig(p.getUUID());
         UUID id=p.getUUID();Room r=seats.get(id);
         try{
+            if(r!=null&&r.contest!=null&&r.guests.contains(id)){
+                r.contest.leaveObserver(p);remove(r,id,null);arenas.disconnect(p);return;
+            }
+            if(r!=null&&r.contest!=null){
+                r.contest.detach(p,false);r.offline.put(id,now+20L*r.pack.grace());arenas.disconnect(p);return;
+            }
             if(r!=null&&r.liveMatch())reconnectViews.put(id,r);
             if(r!=null&&r.guests.contains(id)){
                 if(r.search!=null)r.search.detach(p);
@@ -1467,9 +2043,11 @@ final class Platform {
             if(r!=null&&r.search!=null)r.search.detach(p);
             if(r!=null&&r.projection!=null)r.projection.disconnect(id);
             if(r!=null){r.items.remove(id);r.offlineItems(id);}
-            if(r!=null&&r.returnAt==0&&!r.building&&r.pack.grace()>0&&(r.game==null||r.game.alive(id)||r.roleRuntime!=null)){
+            boolean standing=r!=null&&r.roleRuntime!=null&&r.liveMatch()&&r.game.alive(id);
+            if(r!=null&&r.returnAt==0&&!r.building&&(r.pack.grace()>0||standing&&r.rolePlan.retainFigure())&&(r.game==null||r.game.alive(id)||r.roleRuntime!=null)){
                 if(r.game!=null)r.suspended.put(id,anchor!=null?anchor:arenas.foot(p,r.pack.id(),r.slot));
-                r.offline.put(id,now+20L*r.pack.grace());r.ready.remove(id);r.countdown=0;r.ballot=null;r.votingMaps=null;
+                r.offline.put(id,standing?r.rolePlan.disconnectUntil(now,r.pack.grace(),true):now+20L*r.pack.grace());
+                r.ready.remove(id);r.countdown=0;r.ballot=null;r.votingMaps=null;
                 if(r.game==null){announce(r,r.members.get(id)+" 已掉线，准备已取消");update(r);}
             }else if(r!=null)remove(r,id,null);
             arenas.disconnect(p);
@@ -1481,6 +2059,7 @@ final class Platform {
         arenas.scenes.tick();
         long t=System.nanoTime();
         if(now%200==0)reports.expire(now);
+        if(now%20==0&&!queue.isEmpty())retryMatches();
         if(!arrivals.isEmpty()){
             var joined=List.copyOf(arrivals);
             arrivals.clear();
@@ -1494,14 +2073,62 @@ final class Platform {
                 finish(r,false);
             }
         }
+        long roomsDone=System.nanoTime();
+        restorePlots(1024);
         terrainStep();
+        long terrainDone=System.nanoTime();
+        if(now%5==0)festival.tick(this,server.getPlayerList().getPlayers());
+        if(now%5==0)TabSummary.refresh(this,server.getPlayerList().getPlayers());
         for(var p:server.getPlayerList().getPlayers()){
-            arenas.hub.tick(p,now);
-            arenas.updateLobbySpeed(p);
+            Session s=session(p);
+            s.access.tick(p);
+            s.fair.refresh(p,now,this);
+            if((now&1)==0)s.fair.movement(p,this,seats.get(p.getUUID()));
+            if(p.hasDisconnected())continue;
+            if(s.activity.tick(p,seats.get(p.getUUID()),now)){
+                var idleRoom=seats.get(p.getUUID());
+                s.activity.clear();
+                try{
+                    remove(idleRoom,p.getUUID(),p,false);
+                    arenas.hub.home(p);
+                    tell(p,"连续 5 分钟未操作，已退出房间并返回主城");
+                }catch(RuntimeException ex){SmallGame.LOG.error("Idle room exit "+idleRoom.key,ex);}
+                continue;
+            }
+            arenas.hub.tick(p,now,s.weather);
+            var travel=arenas.updateLobbySpeed(p);
+            boolean allowJump=!seats.containsKey(p.getUUID())&&!p.isPassenger()&&!p.isInWater()&&!p.onClimbable()
+                &&!p.getAbilities().flying&&(travel==Arenas.Travel.HALL||travel==Arenas.Travel.HUB&&inHub(p));
+            if(s.airJump.step(allowJump?travel:Arenas.Travel.NORMAL,p.onGround(),p.getLastClientInput().jump(),now)){
+                var v=p.getDeltaMovement();
+                double speed=Math.min(1,p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH));
+                p.setDeltaMovement(v.x,AirJump.impulse(speed),v.z);p.hurtMarked=true;p.resetFallDistance();
+            }
             gates.tick(this,p,now);
+            Room audioRoom=seats.get(p.getUUID());
+            try{s.intro.tick(p,audioRoom,now);}
+            catch(RuntimeException failed){
+                s.intro.enabled(p,false);
+                SmallGame.LOG.warn("Intro disabled for this session",failed);
+            }
+            if(now%4==0)Wire.syncRoster(p,roster);
+            Wire.audioContext(p,audioRoom);
+            s.music.tick(p,audioRoom,now);
+            s.feel.readyPrompt(p,audioRoom,now,audioRoom!=null&&!s.activity.warning(now)&&s.canOpen(p,now));
+            s.feel.flush(p,audioRoom,now);
             display(p);
-            Session s=sessions.get(p.getUUID());
-            if(s==null)continue;
+            if(s.jump!=null){
+                double height=s.jump.sample(travel,p.onGround(),p.getY());
+                if(height>0)SmallGame.LOG.info("Jump trial {} peak_mm={}",travel,Math.round(height*1000));
+            }
+            s.visit(inHub(p));
+            if(s.arrivalPanel&&s.canOpen(p,now)){
+                if(!s.page.isEmpty()&&!s.page.equals("hud"))s.arrivalPanel=false;
+                else if(p.containerMenu==p.inventoryMenu){
+                    s.arrivalPanel=false;
+                    open(p,"lobby");
+                }
+            }
             if(s.pendingView&&s.canOpen(p,now))render(p);
             if(s.report!=null){
                 if(now>=s.report.expires()){
@@ -1510,11 +2137,20 @@ final class Platform {
                 }
             }
             if(now%20!=0)continue;
-            if(Lobby.directory(s.page)||s.page.equals("detail")||s.page.equals("server"))render(p);
-            if(s.page.equals("confirm")&&now>s.expires&&seats.containsKey(p.getUUID()))act(p,"cancel");
+            TabSummary.send(this,p,s,now);
+            if(s.page.isEmpty()&&!s.arrivalPanel&&inHub(p)&&p.containerMenu==p.inventoryMenu)open(p,"hud");
+            else if(s.page.equals("hud")&&audioRoom==null)render(p);
+            if(Lobby.directory(s.page)||s.page.equals("detail")||s.page.equals("server")||s.page.equals("studio")&&arenas.scenes.studio.busy())render(p);
+            if(s.page.equals("confirm")&&now>s.expires&&(seats.containsKey(p.getUUID())||s.pending.startsWith("fast ")))act(p,"cancel");
         }
         long took=System.nanoTime()-t;maxNanos=Math.max(maxNanos,took);totalNanos+=took;samples++;
+        if(took>=40_000_000L&&now-lastSlowLog>=20){
+            lastSlowLog=now;
+            SmallGame.LOG.info("Slow tick={} rooms_us={} field_us={} sessions_us={}",now,(roomsDone-t)/1000,(terrainDone-roomsDone)/1000,(took-terrainDone+t)/1000);
+        }
+        recentTicks[cursor]=took;cursor=(cursor+1)%recentTicks.length;
     }
+    private long lastSlowLog;
     private void resetLanding(Room r){
         var match=r.game.landing;
         for(var id:List.copyOf(match.resets)){
@@ -1549,7 +2185,8 @@ final class Platform {
         String notice=targets.notice(Math.toIntExact(now-r.start));
         if(!notice.isEmpty())announce(r,notice,true);
     }
-    private static void closeTargets(Room r){
+    private void closeTargets(Room r){
+        if(r.rolePlan!=null)for(var id:r.viewers())RoleRuntime.locator(player(id),false);
         if(r.roleRuntime!=null){r.roleRuntime.close();r.roleRuntime=null;}
         if(r.search!=null){r.search.close();r.search=null;r.game.search.input=null;}
         if(r.wolves!=null){r.wolves.close();r.wolves=null;}
@@ -1559,6 +2196,10 @@ final class Platform {
             if(now>=r.returnAt||r.members.isEmpty())finish(r,true);
             else{
                 observe(r);
+                if(r.awards!=null){
+                    if(!r.spectators.isEmpty()&&r.spectators.values().stream().allMatch(SpectatorView::skipped)){finish(r,true);return;}
+                    r.awards.tick(this,r,now);
+                }
                 if((r.returnAt-now)%20==0)for(UUID id:r.spectators.keySet()){
                     var p=player(id);
                     if(p!=null&&(session(p).page.equals("hud")||session(p).page.equals("result")))render(p);
@@ -1567,8 +2208,26 @@ final class Platform {
             return;
         }
         for(var e:Map.copyOf(r.offline).entrySet())if(now>=e.getValue())remove(r,e.getKey(),null);
+        if(r.finished)return;
         if(r.members.isEmpty()){finish(r,false);return;}
+        if(r.contest!=null){
+            if(r.contest.tick())finish(r,r.contest.completed());
+            else if(r.awards!=null)endAudience(r);
+            else r.contest.observeGuests();
+            return;
+        }
         if(r.game==null){
+            if(now%20==0||r.countdown!=0&&now>=r.countdown){
+                for(var id:List.copyOf(r.members.keySet())){
+                    var online=player(id);
+                    if(online==null)continue;
+                    String issue=session(online).fair.denied(policy,r.pack.id());
+                    if(!issue.isEmpty()){
+                        tell(online,issue);remove(r,id,online);
+                        if(r.finished||r.members.isEmpty())return;
+                    }
+                }
+            }
             if(r.rolePlan!=null&&now%4==0)for(var id:r.members.keySet()){
                 var p=player(id);
                 if(p==null||r.offline.containsKey(id))continue;
@@ -1576,13 +2235,25 @@ final class Platform {
                 if(age<=20||age%20==0)p.sendOverlayMessage(Component.literal(roleHistory.estimate(r,id,(int)Math.min(age,20))));
             }
             if(r.countdown!=0&&!clearing.contains(r.key)&&!blocked.contains(r.key)){
-                if(r.rolePlan!=null){
+                if(r.pack.arenaHas("plots")){
+                    if(now<r.countdown)return;
+                    for(var id:r.members.keySet()){var member=player(id);if(member!=null)session(member).intro.stop(member);}
+                    r.contest=new ContestHost(this,r);r.countdown=0;
+                    for(var id:r.members.keySet())timers.clear(player(id));
+                    r.contest.start();return;
+                }
+                if(r.mapPolicy!=null){
                     var before=r.ballot;
                     try{
-                        if(before==null)r.weights=roleHistory.seats(r.pack.id(),r.members.keySet());
-                        if(!r.poll(arenas.scenes.maps,previousMaps.get(r.key),now)){
+                        if(before==null&&r.rolePlan!=null)r.weights=roleHistory.seats(r.pack.id(),r.members.keySet());
+                        if(!r.poll(arenas.scenes.playable(r.pack.id()),previousMaps.get(r.key),now)){
                             r.countdown=r.ballot.deadline;
-                            if(before!=r.ballot)for(var id:r.members.keySet())open(player(id),"vote");
+                            for(var id:r.members.keySet()){
+                                var voter=player(id);
+                                if(voter==null)continue;
+                                if(before!=r.ballot)open(voter,"vote");
+                                else if(now%20==0&&!Wire.enhanced(voter)&&session(voter).page.equals("vote"))render(voter);
+                            }
                             return;
                         }
                     }catch(IllegalArgumentException|IllegalStateException e){
@@ -1594,14 +2265,14 @@ final class Platform {
                 r.previousFootprint=previousFootprints.get(r.key);
                 r.begin(now,arenas.scenes.rules,social::roster);
                 r.building=true;
-                r.countdown=now+(r.rolePlan==null?r.prepareTicks:r.rolePlan.clock().prepare());
+                r.countdown=now+r.preparation();
                 for(UUID id:r.members.keySet()){
                     var p=Objects.requireNonNull(player(id));
                     session(p).report=null;
-                    close(p);
+                    open(p,"hud");
                     if(r.copy!=null){
                         p.sendOverlayMessage(Component.empty());
-                        if(r.copy.large())continue;
+                        if(r.copy.large()||r.copy.prebuilt())continue;
                         var card=r.copy.entry().card();
                         var pursuit=r.rolePlan.pursuit();
                         RoleRuntime.title(p,pursuit.title(card),pursuit.sourceTitles().containsKey(card.id())
@@ -1616,12 +2287,15 @@ final class Platform {
         if(r.opening!=null||r.skyWait){
             if(r.skyWait?now>=r.countdown:r.opening.complete(r,now)){
                 var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
+                for(var p:players)session(p).intro.stop(p);
                 if(r.copy!=null)previousMaps.put(r.key,r.copy.entry().card().id());
                 if(r.game.cover()!=null)previousFootprints.put(r.key,r.game.board().footprint());
+                if(r.game.roles!=null)for(var p:players)RoleRuntime.locator(p,true);
                 if(r.skyWait){
                     arenas.start(r.pack.id(),r.slot,r.game.board(),players);
                     r.skyWait=false;
                 }else r.opening.release();
+                arenas.retireWaiting(r.pack.id(),r.slot);
                 r.opening=null;
                 r.countdown=0;
                 r.game.rebase(now);r.start=now;r.building=false;
@@ -1635,6 +2309,7 @@ final class Platform {
                 }
                 if(r.game.targets!=null){
                     r.wolves=arenas.createTargets(r.pack.id(),r.slot,r.game.targets);
+                    r.wolves.audience=r;
                     advanceTargets(r);
                 }
                 if(r.game.zones!=null){
@@ -1658,7 +2333,8 @@ final class Platform {
                         String team=r.teams.name(p.getUUID());
                         tell(p,team+" · "+names.get(r.teams.index(p.getUUID())));
                     }
-                    if(r.game.roles==null)RoleRuntime.title(p,Pages.headline(r),Pages.victory(r));
+                    Feel.personal(p,Feel.Event.START);
+                    if(r.game.roles==null)RoleRuntime.title(p,"§aGO! §f"+Pages.headline(r),Pages.victory(r));
                     tell(p,"§e玩法目标 §f"+r.pack.name()+" · "+r.modeLabel()+" · "+Pages.objective(r));
                     tell(p,"§a获胜条件 §f"+Pages.victory(r));
                     if(r.practice)tell(p,"练习局 · 不记录战绩与大厅积分");
@@ -1668,24 +2344,40 @@ final class Platform {
             return;
         }
         if(r.building)return;
+        if(r.finaleThreshold<0){
+            int threshold=switch(IntroShot.Cut.of(r.pack)){case RUN->2;case RISE->3;default->0;};
+            r.finaleThreshold=r.members.size()>threshold?threshold:0;
+        }
+        int remaining=0;
         Map<UUID,Foot> feet=HashMap.newHashMap(r.members.size());
         for(UUID id:r.members.keySet()){
-            if(!r.game.alive(id)||r.offline.containsKey(id))continue;
+            if(!r.game.alive(id))continue;
+            remaining++;
+            if(r.offline.containsKey(id))continue;
             var p=player(id);
             var anchor=r.search==null?null:r.search.anchor(id);
-            if(p!=null)feet.put(id,anchor!=null?anchor:arenas.foot(p,r.pack.id(),r.slot));
+            if(p!=null){
+                if(anchor==null&&p.level()==r.matchLevel)r.sounds.movement(p,now,r.game.waterHazard||r.game.landing!=null);
+                feet.put(id,anchor!=null?anchor:arenas.foot(p,r.pack.id(),r.slot));
+            }
         }
+        if(r.finaleThreshold>0&&remaining<=r.finaleThreshold){
+            r.finaleThreshold=0;
+            if(remaining>1)announce(r,remaining==2?"最后两人 · 决战开始":"场上仅剩三人",true);
+        }
+        if((now-r.start)%5==0&&r.game.search==null)
+            feet.forEach((id,foot)->r.motion.computeIfAbsent(id,k->new Honors.Motion()).step(foot,now));
         for(UUID id:feet.keySet())r.playTicks.merge(id,1L,Long::sum);
         if(r.wolves!=null)advanceTargets(r);
         if(r.supplies!=null)r.supplies.before(now,feet);
         if(r.game.ownership()!=null&&r.game.ownership().assist!=null){
-            for(var id:r.contact.drain()){
+            for(var id:r.contact.drain(now)){
                 var sender=player(id);
                 if(sender!=null&&r.contact.attack(r,sender,-1,now)){
                     tell(sender,"已传出标记");
                     r.holders.sync(r,now,(ServerPlayer)r.matchLevel.getEntity(r.contact.recipient()));
                     update(r);
-                }
+                }else if(sender!=null&&!r.contact.notice(id,now).isEmpty())Feel.personal(sender,Feel.Event.MISS);
             }
         }
         if(r.roleRuntime!=null)r.roleRuntime.before(now-r.start);
@@ -1699,7 +2391,13 @@ final class Platform {
                 AreaDisplay.show(r,viewer,feet.get(id));
             }
         }
-        if(r.game.landing!=null&&!r.game.done())resetLanding(r);
+        if(r.game.landing!=null){
+            for(var id:r.game.landing.splashes){
+                var diver=player(id);
+                if(diver!=null&&diver.level()==r.matchLevel)r.sounds.splash(diver,now);
+            }
+            if(!r.game.done())resetLanding(r);
+        }
         if(r.supplies!=null){
             if(r.game.done()){r.supplies.close();r.supplies=null;}
             else r.supplies.tick(now,feet.keySet().stream().filter(id->!r.offline.containsKey(id)).map(this::player).filter(Objects::nonNull).toList());
@@ -1738,11 +2436,11 @@ final class Platform {
             if(r.roleRuntime!=null)r.roleRuntime.reveal();
             endAudience(r);
             closeTargets(r);
-            r.returnAt=now+(r.rolePlan==null?SpectatorView.SETTLEMENT:r.rolePlan.clock().result());
+            r.returnAt=now+Math.max(SpectatorView.SETTLEMENT,r.rolePlan==null?0:r.rolePlan.clock().result());
             r.items.clear();
             if(r.game.retained!=null)r.game.retained.clear();
             if(r.game.pickups!=null)r.game.pickups.clear();
-            var shot=shot(r);
+            var shot=new SpectatorView.Shot(shot(r).eye().add(0,5,0),0,7);
             SmallGame.LOG.info("Settlement {} tick={} returnAt={}",r.key,now,r.returnAt);
             var receipts=new LinkedHashMap<UUID,MatchReport>();
             var results=new ArrayList<Career.Entry>();
@@ -1753,6 +2451,7 @@ final class Platform {
                     r.playTicks.getOrDefault(id,0L),report.place()+" · "+report.personal()));
             }
             saveResults(r,results);
+            r.awards=new AwardShow(this,r,receipts,shot.eye(),now);
             receipts.forEach((id,report)->{
                 if(r.offline.containsKey(id))reports.save(id,report,now);
                 else watch(r,id,shot,report);
@@ -1791,7 +2490,9 @@ final class Platform {
     }
     private void saveResults(Room r,List<Career.Entry> results){
         if(r.practice)return;
-        career.record(new Career.Batch(r.match,System.currentTimeMillis(),r.pack.id(),r.pack.name(),r.modeLabel(),r.slot,results));
+        String condition=" · 获胜条件："+Pages.victory(r);
+        var recorded=results.stream().map(e->new Career.Entry(e.player(),e.name(),e.result(),e.ticks(),e.detail()+condition)).toList();
+        career.record(new Career.Batch(r.match,System.currentTimeMillis(),r.pack.id(),r.pack.name(),r.modeLabel(),r.slot,recorded));
     }
     private void watch(Room r,UUID id,SpectatorView.Shot shot,MatchReport report){
         boolean terminal=report!=null;
@@ -1811,12 +2512,12 @@ final class Platform {
             s.report=report;
             s.report.scene(p);
             open(p,"hud");
-            tell(p,"赛后飞行 "+(r.returnAt-now)/20+" 秒 · 人数足够自动开局 · 1 面板 · 5 视角 · 9 退出");
+            tell(p,r.awards!=null&&r.awards.hasWinners?"赛后展示 · Shift 跳过镜头 · 全员跳过立即返回":"本局无获奖者 · 已跳过颁奖镜头");
             if(r.game.search!=null&&!r.game.search.reveal.isEmpty())tell(p,"幸存藏点（相对场心） "+r.game.search.reveal);
         }else{
             MatchReport.eliminated(p,r.game,id);
             open(p,"hud");
-            tell(p,"1 指南针打开面板 · 5 中继器切换视角 · 9 退出房间");
+            tell(p,r.game.roles!=null?"1 指南针打开面板 · 5 切换玩家 · 7 自由视角 · 9 退出房间":"1 指南针打开面板 · 5 中继器切换视角 · 9 退出房间");
         }
     }
     private void observe(Room r){
@@ -1862,15 +2563,21 @@ final class Platform {
                 else terrain.addLast(r);
                 return;
             }
+            long buildAt=System.nanoTime();
             if(!r.sceneReady&&arenas.buildStep(r.pack.id(),r.slot,r.game,budget,(int)Math.min(Arenas.PREPARE,now-r.start))){
-                r.sceneReady=true;
+                r.fieldReady(now);
                 SmallGame.LOG.info("SceneReady {} tick={}",r.key,now);
             }
+            long checkedAt=System.nanoTime();
+            if(checkedAt-buildAt>10_000_000L&&r.copy!=null)SmallGame.LOG.info("Preload {} tick={} us={}",r.key,now,(checkedAt-buildAt)/1000);
             if(!r.sceneReady||r.copy==null&&now<r.countdown){
                 terrain.addLast(r);return;
             }
             var players=r.members.keySet().stream().map(this::player).map(Objects::requireNonNull).toList();
-            if(r.copy!=null)arenas.stage(r.pack.id(),r.slot,players);
+            if(r.copy!=null){
+                arenas.stage(r.pack.id(),r.slot,players);
+                SmallGame.LOG.info("Deck {} seats={} transfer_us={}",r.key,players.size(),(System.nanoTime()-checkedAt)/1000);
+            }
             var origin=arenas.origin(r.pack.id(),r.slot);
             r.shiftX=origin.getX()-512*r.slot;
             r.shiftZ=origin.getZ();
@@ -1879,7 +2586,7 @@ final class Platform {
             r.countdown=now+(r.copy==null?0:Prebuilt.WAIT_TICKS);
             if(r.copy!=null){
                 var card=r.copy.entry().card();
-                for(var p:players)RoleRuntime.title(p,r.rolePlan.pursuit().title(card),"地图上方准备 · 5 秒后进入出生点");
+                for(var p:players)RoleRuntime.title(p,r.rolePlan==null?card.title():r.rolePlan.pursuit().title(card),"地图上方准备 · 5 秒后进入出生点");
             }
             SmallGame.LOG.info("SkyWait {} tick={} startAt={}",r.key,now,r.countdown);
         }catch(Exception e){
@@ -1903,6 +2610,13 @@ final class Platform {
     }
     void finish(Room r,boolean success){
         if(r.finished)return;
+        boolean contest=r.contest!=null;
+        arenas.restoreWaiting(r.pack.id(),r.slot);
+        if(contest){
+            var host=r.contest;
+            endAudience(r);
+            try{host.close();}finally{r.contest=null;clearing.add(r.key);plotCleanup.put(r.key,host);}
+        }
         endAudience(r);
         for(UUID id:r.members.keySet())cancelDig(id);
         if(r.supplies!=null)r.supplies.close();
@@ -1913,7 +2627,7 @@ final class Platform {
         if(!r.finish())return;
         rooms.remove(r.key);
         Room next=success&&!stopped?r.nextRound(catalog.get(r.pack.id())):null;
-        SmallGame.LOG.info("Finish {} {} {} tick={}",r.key,r.match,!success?"中止":r.game.winner()==null && r.game.champions.isEmpty()?"无人获胜":"有冠军",now);
+        SmallGame.LOG.info("Finish {} {} {} tick={}",r.key,r.match,!success?"中止":contest?"建筑赛完成":r.game.winner()==null && r.game.champions.isEmpty()?"无人获胜":"有冠军",now);
         for(UUID id:r.members.keySet()){
             seats.remove(id);
             ServerPlayer p=player(id);
@@ -1923,14 +2637,15 @@ final class Platform {
                 var view=r.spectators.remove(id);
                 if(view!=null)view.detach(p);
                 Session s=session(p);
-                if(next!=null&&!p.hasDisconnected()&&arenas.transfer(p,r.pack.id(),r.slot,r.pack.id(),r.slot).isEmpty()){
+                if(next!=null&&!p.hasDisconnected()&&s.fair.denied(policy,next.pack.id()).isEmpty()&&arenas.transfer(p,r.pack.id(),r.slot,r.pack.id(),r.slot).isEmpty()){
                     close(p);
                     next.add(id,r.members.get(id),next.pack);
                     seats.put(id,next);
                     rooms.put(next.key,next);
                     display(p);
                 }else returnFromRoom(p,r,success);
-                if(success){
+                if(success&&contest){s.report=null;tell(p,"建筑赛结束 · 战绩已结算");}
+                else if(success){
                     if(s.report==null)s.report=MatchReport.create(r,id,now);
                     s.report.sendChat(p);
                 }else {s.report=null;tell(p,"本局中止，已退出房间");}
@@ -1946,8 +2661,9 @@ final class Platform {
         }
     }
     void stop(){
-        stopped=true;loader.shutdownNow();career.close();roleHistory.close();
+        stopped=true;roster.flush();loader.shutdown();career.close();roleHistory.close();
         for(var r:List.copyOf(rooms.values()))finish(r,false);
+        while(!plotCleanup.isEmpty())restorePlots(8192);
         for(var r:terrain)try{arenas.clear(r.pack.id(),r.slot);}
         catch(Exception e){SmallGame.LOG.error("Shutdown cleanup "+r.key,e);}
         terrain.clear();

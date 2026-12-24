@@ -12,6 +12,44 @@ final class Social {
     private final Map<Offer,Long> offers=new HashMap<>();
     private final Map<UUID,LinkedHashSet<UUID>> teams=new HashMap<>();
     private boolean readOnly;
+    enum Option {
+        FRIEND("好友申请"), PARTY("组队邀请"), ROOM("房间邀请"), WATCH("好友观战入口"), STATUS("社交详细状态"), ALERT("邀请聊天提醒"), INTRO("开场镜头");
+        final String title;
+        Option(String title){this.title=title;}
+    }
+    private final Map<UUID,Integer> disabled=new HashMap<>();
+    private Path settings(UUID id){return path.resolveSibling("social-settings").resolve(id+".txt");}
+    void load(UUID id){
+        Path file=settings(id);
+        disabled.remove(id);
+        try{
+            if(Files.notExists(file))return;
+            if(Files.size(file)>16)throw new IOException();
+            int mask=Integer.parseInt(Files.readString(file).trim());
+            if(mask<0||mask>=(1<<Option.values().length))throw new IOException();
+            disabled.put(id,mask);
+        }catch(IOException|NumberFormatException e){disabled.put(id,-1);}
+    }
+    boolean allows(UUID id,Option option){return (disabled.getOrDefault(id,0)&1<<option.ordinal())==0;}
+    void toggle(UUID id,Option option){
+        int before=disabled.getOrDefault(id,0);
+        require(before>=0,"社交设置损坏，请联系管理员");
+        int next=before^(1<<option.ordinal());
+        var file=settings(id);
+        var tmp=file.resolveSibling(id+".tmp");
+        try{
+            Files.createDirectories(file.getParent());
+            Files.writeString(tmp,Integer.toString(next));
+            Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        }catch(IOException ex){throw new IllegalStateException("社交设置保存失败，保留原设置");}
+        disabled.put(id,next);
+        if(!allows(id,option)&&(option==Option.FRIEND||option==Option.PARTY))
+            offers.keySet().removeIf(o->o.recipient.equals(id)&&o.kind.equalsIgnoreCase(option.name()));
+    }
+    void checkRoom(UUID id){require(allows(id,Option.ROOM),"对方已关闭房间邀请");}
+    long seconds(UUID from,UUID to,String kind,long now){
+        return Math.ceilDiv(Math.max(0L,offers.getOrDefault(new Offer(from,to,kind),now)-now),20L);
+    }
     Social(Path root){
         path=root.resolve("friends.tsv");
         if(!Files.exists(path))return;
@@ -65,6 +103,8 @@ final class Social {
     }
     void offer(UUID a,UUID b,String kind,long now){
         require(!a.equals(b),"不能邀请自己");
+        require(kind.equals("friend")||kind.equals("party"),"邀请类型无效");
+        require(allows(b,kind.equals("friend")?Option.FRIEND:Option.PARTY),"对方已关闭此类邀请");
         if(kind.equals("friend"))require(!has(a,b)&&!readOnly,"已经是好友或好友服务不可用");
         if(kind.equals("party"))require(leader(a)&&!teams.containsKey(b),"需由队长邀请未组队玩家");
         offers.values().removeIf(end->end<=now);
@@ -121,15 +161,26 @@ final class Social {
         offers.keySet().removeIf(o->o.kind.equals("party")&&o.sender.equals(id));
     }
     void disconnect(UUID id){
+        disabled.remove(id);
         leave(id);
         offers.keySet().removeIf(o->o.sender.equals(id)||o.recipient.equals(id));
     }
-    record Choice(String room,int occupied,int capacity){}
+    record Choice(String room,int occupied,int capacity,int minimum,long since){
+        Choice(String room,int occupied,int capacity){this(room,occupied,capacity,capacity,0);}
+        int missing(int size){return Math.max(0,minimum-occupied-size);}
+    }
+    static Comparator<Choice> order(int size){
+        return Comparator.comparing((Choice c)->c.occupied==0)
+            .thenComparingInt(c->c.missing(size)).thenComparingLong(Choice::since)
+            .thenComparing(Comparator.comparingInt(Choice::occupied).reversed()).thenComparing(Choice::room);
+    }
     static Choice pick(List<Choice> choices,int size,boolean random,Random rng){
         var games=new LinkedHashMap<String,Choice>();
+        var priority=order(size);
+        if(!random)priority=Comparator.comparingInt(Choice::occupied).reversed().thenComparing(priority);
         for(var c:choices)if(c.capacity-c.occupied>=size){
             String key=random?c.room.split(":")[0]:"";
-            games.merge(key,c,(a,b)->a.occupied>=b.occupied?a:b);
+            games.merge(key,c,java.util.function.BinaryOperator.minBy(priority));
         }
         require(!games.isEmpty(),"暂无能容纳全队的准备房间");
         return List.copyOf(games.values()).get(rng.nextInt(games.size()));

@@ -13,7 +13,7 @@ public final class HandsCheck {
         var inventory=new net.minecraft.world.entity.player.Inventory(null,new net.minecraft.world.entity.EntityEquipment());
         var button=new Button("返回","back","minecraft:arrow");
         var room=new View("room","room","测试",List.of(new Field("rules","目标","活到最后","minecraft:paper"),
-            new Field("p1","P1","准备","minecraft:feather")),List.of(button,new Button("PvP","pvp on","minecraft:iron_sword"),new Button("模式","mode next","minecraft:paper"),new Button("离开","leave","minecraft:barrier")),0,0,0);
+            new Field("p1","P1","准备","minecraft:feather")),List.of(button,new Button("PvP","pvp on","minecraft:iron_sword"),new Button("模式","mode next","minecraft:paper"),new Button("离开","leave","minecraft:barrier"),new Button("返回主城","lobby","minecraft:compass")),0,0,0);
         var profile=new View("profile","profile","资料",List.of(new Field("player","玩家","P1","minecraft:paper")),List.of(button),0,0,0);
         var menu=new Vanilla.Menu(1,null,inventory,new net.minecraft.world.SimpleContainer(54),room);
         var remote=new ContainerSynchronizer(){
@@ -25,7 +25,7 @@ public final class HandsCheck {
             public void sendInitialData(AbstractContainerMenu m,List<ItemStack> items,ItemStack cursor,int[] data){
                 snapshots++;
                 assert items.size()==90&&cursor.isEmpty()&&m.containerId==1;
-                var occupied=menu.view==room?List.of(4,19,45,47,49,53):List.of(19,45,49);
+                var occupied=menu.view==room?List.of(4,19,44,45,47,49,53):List.of(19,45,49);
                 for(int i=0;i<54;i++)assert items.get(i).isEmpty()!=occupied.contains(i):i;
                 assert "pvp on".equals(menu.actions.get(47))==(menu.view==room);
                 if(menu.view==room)assert items.get(47).is(net.minecraft.world.item.Items.IRON_SWORD);
@@ -52,8 +52,8 @@ public final class HandsCheck {
             new Button("进入大厅","hall test","minecraft:ender_pearl"),
             new Button("返回主城","lobby","minecraft:compass")),0,0,0));
         assert menu.getSlot(49).getItem().is(Items.NAME_TAG);
-        assert menu.getSlot(53).getItem().is(Items.ENDER_PEARL);
-        assert "hall test".equals(menu.actions.get(53))&&"lobby".equals(menu.actions.get(52));
+        assert menu.getSlot(8).getItem().is(Items.ENDER_PEARL)&&menu.getSlot(53).getItem().is(Items.COMPASS);
+        assert "hall test".equals(menu.actions.get(8))&&"lobby".equals(menu.actions.get(53));
         menu.update(new View("capacity","room","测试",room.fields(),List.of(
             new Button("当前人数","limits 2 8","minecraft:paper"),button),0,0,0));
         assert menu.getSlot(18).getItem().is(Items.PLAYER_HEAD)&&menu.getSlot(26).getItem().is(Items.ARMOR_STAND);
@@ -119,11 +119,14 @@ public final class HandsCheck {
         Bootstrap.bootStrap();
         // Standalone test has no world data pack to supply item defaults.
         for(var item:java.util.List.of(Items.IRON_SWORD,Items.DIAMOND_SWORD,Items.WOODEN_SHOVEL,Items.SNOWBALL,Items.FEATHER,Items.PAPER,Items.NAME_TAG,Items.ARROW,Items.BARRIER,Items.LIME_DYE,Items.RED_DYE,Items.ENDER_PEARL,Items.COMPASS,
-                Items.ARMOR_STAND,Items.GRAY_DYE,Items.APPLE,Items.PLAYER_HEAD,Items.GOLD_INGOT,Items.WRITTEN_BOOK,Items.ENDER_EYE,Items.NETHER_STAR,Items.CHEST,Items.CAMPFIRE)){
+                Items.ARMOR_STAND,Items.GRAY_DYE,Items.APPLE,Items.PLAYER_HEAD,Items.GOLD_INGOT,Items.WRITTEN_BOOK,Items.ENDER_EYE,Items.NETHER_STAR,Items.CHEST,Items.REPEATER,Items.CAMPFIRE)){
             var holder=item.builtInRegistryHolder();
             if(!holder.areComponentsBound())holder.bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
         }
         menuTransitions();
+        for(int x=-7;x<=7;x++)for(int z=-7;z<=7;z++)for(int h=0;h<=6;h++)
+            assert (HallDesign.sky(1,x,z,h)!=net.minecraft.world.level.block.Blocks.AIR)
+                ==(h==0||Math.max(Math.abs(x),Math.abs(z))==7&&h<=4);
         var halls=new java.util.HashSet<List<net.minecraft.world.level.block.Block>>();
         for(int dimension=1;dimension<=64;dimension++){
             var platforms=new java.util.HashSet<List<net.minecraft.world.level.block.Block>>();

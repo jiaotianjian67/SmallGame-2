@@ -85,7 +85,11 @@ public final class RoleRoundCheck {
             var officer=ids.stream().filter(id->r.role(id)==INVESTIGATOR).findFirst().orElseThrow();
             r.begin(r.combatStart());
             assert r.arrows(officer)==1&&r.launch(officer);
+            r.failedArrow(officer);r.failedArrow(officer);
+            assert r.arrows(officer)==1&&r.launch(officer);
             r.impact(officer,null);
+            r.failedArrow(officer);
+            assert r.arrows(officer)==0;
             r.begin(r.combatStart()+100);
             assert !r.launch(officer)&&r.bow(officer)&&r.arrows(officer)==0;
             for(int i=1;i<=21;i++){
@@ -125,6 +129,15 @@ public final class RoleRoundCheck {
         var room=new Room(p,1);
         var plan=room.rolePlan;
         market(p);
+        assert !plan.retainFigure()&&plan.disconnectUntil(100,15,true)==400;
+        var edited=p.data().deepCopy();
+        edited.getAsJsonObject("rules").addProperty("retainFigure",true);
+        var kept=RolePlan.read(Schema.validate(edited,"2".repeat(64)));
+        assert kept.disconnectUntil(100,15,true)==Long.MAX_VALUE;
+        assert kept.disconnectUntil(100,60,true)>1300;
+        assert kept.disconnectUntil(100,15,false)==400;
+        edited.getAsJsonObject("rules").addProperty("retainFigure","true");
+        try{Schema.validate(edited,"2".repeat(64));throw new AssertionError();}catch(IllegalArgumentException expected){}
         assert plan.drops().forCount(4).cap()==12&&plan.drops().forCount(5).cap()==20;
         assert plan.blockUse()&&plan.waterDeath().isEmpty();
         String env="{\"waterDeath\":\"你被神秘黑魔法杀死\",\"blockUse\":false}";
@@ -140,6 +153,69 @@ public final class RoleRoundCheck {
         pack(file,20,env,true,chase,true);updated.reload();
         var current=updated.all().get(p.id());
         var configured=RolePlan.read(current);
+        var trackingData=current.data();
+        var settings=trackingData.getAsJsonObject("rules").getAsJsonObject("pursuit");
+        for(int window:new int[]{0,1200,8200,8201,8400}){
+            settings.addProperty("compassTicks",window);
+            var trackingPlan=RolePlan.read(Schema.validate(trackingData,"3".repeat(64)));
+            for(var mode:trackingPlan.modes().keySet()){
+                var members=java.util.stream.IntStream.range(0,12).mapToObj(i->new UUID(2,i)).toList();
+                var trial=new RoleRound(trackingPlan,mode,members,new Random(9),Map.of());
+                for(int tick:new int[]{0,198,199,200,7199,7200,8399,8400}){
+                    trial.begin(tick);
+                    for(var id:members){
+                        boolean killer=trial.role(id)==ATTACKER;
+                        boolean enabled=killer&&tick<8400&&tick>=8400-window;
+                        assert trial.tracking(id)==enabled;
+                        assert trial.sword(id)==(killer&&tick>=200);
+                        var target=trial.nearest(id,other->trial.role(other)==ATTACKER?0:1);
+                        assert enabled?target!=null&&trial.role(target)!=ATTACKER:target==null;
+                        assert trial.nearest(id,other->Double.POSITIVE_INFINITY)==null;
+                    }
+                }
+            }
+        }
+        var editedBlade=current.data().deepCopy();
+        var bladeSettings=editedBlade.getAsJsonObject("rules").getAsJsonObject("pursuit");
+        bladeSettings.addProperty("bladeUnlock",true);
+        try{Schema.validate(editedBlade,"4".repeat(64));throw new AssertionError();}catch(IllegalArgumentException expected){}
+        editedBlade.getAsJsonObject("manifest").getAsJsonArray("requires").add("rules:blade_unlock");
+        var skill=RolePlan.read(Schema.validate(editedBlade,"4".repeat(64)));
+        assert skill.pursuit().bladeUnlock()&&!configured.pursuit().bladeUnlock();
+        for(var mode:skill.modes().keySet()){
+            var members=java.util.stream.IntStream.range(0,12).mapToObj(i->new UUID(1,i)).toList();
+            var blade=new RoleRound(skill,mode,members,new Random(42),Map.of());
+            var killers=members.stream().filter(id->blade.role(id)==ATTACKER).toList();
+            var victim=members.stream().filter(id->blade.role(id)!=ATTACKER).findFirst().orElseThrow();
+            var owner=killers.getFirst();
+            blade.begin(199);assert !blade.sword(owner);
+            blade.begin(200);assert blade.sword(owner);
+            for(int i=0;i<9;i++)assert blade.collect(owner);
+            assert blade.gold(owner)==9&&!blade.unlocked(owner)&&!blade.charge(owner);
+            assert blade.collect(owner)&&blade.unlocked(owner)&&blade.gold(owner)==0;
+            if(killers.size()>1)assert !blade.unlocked(killers.getLast())&&!blade.charge(killers.getLast());
+            assert blade.charge(owner)&&!blade.charge(owner);
+            blade.begin(219);assert !blade.launch(owner);
+            blade.cancelCharge(owner);blade.begin(220);
+            assert !blade.launch(owner)&&blade.bladeRemaining(owner)==0&&blade.charge(owner);
+            blade.begin(240);assert blade.launch(owner)&&blade.bladeRemaining(owner)==300;
+            assert blade.melee(owner,victim,2,20);
+            blade.impact(owner,null);
+            for(int i=0;i<10;i++)assert blade.collect(owner);
+            assert blade.gold(owner)==10&&blade.spend(owner,4,()->true)&&blade.gold(owner)==6;
+            if(killers.size()>1){
+                var peer=killers.getLast();
+                for(int i=0;i<10;i++)assert blade.collect(peer);
+                assert blade.charge(peer)&&blade.bladeRemaining(peer)==0;
+            }
+            blade.begin(539);assert blade.bladeRemaining(owner)==1&&!blade.charge(owner);
+            blade.begin(540);assert blade.charge(owner)&&blade.gold(owner)==6;
+            blade.begin(560);assert blade.launch(owner)&&blade.gold(owner)==6;
+            blade.hazard(owner);blade.settle();
+            assert !blade.unlocked(owner)&&blade.bladeRemaining(owner)==0&&!blade.charge(owner);
+        }
+        bladeSettings.addProperty("bladeCost",9);
+        try{Schema.validate(editedBlade,"4".repeat(64));throw new AssertionError();}catch(IllegalArgumentException expected){}
         var card=new MapVote.Card("lane","分区","测试","说明");
         assert configured.pursuit().title(card).equals("原投影")&&plan.pursuit().title(card).equals("分区");
         for(var mode:configured.modes().keySet()){
@@ -169,7 +245,7 @@ public final class RoleRoundCheck {
             r.begin(8399);assert r.tracking(a);
             r.begin(8400);assert !r.tracking(a);
         }
-        for(var bad:List.of(chase.replace("200,","201,"),chase.replace("1200","8201"),"{}",chase.replace("lane","!"),chase.replace("10,","0,"))){
+        for(var bad:List.of(chase.replace("200,","201,"),chase.replace("1200","8401"),"{}",chase.replace("lane","!"),chase.replace("10,","0,"))){
             pack(file,20,env,true,bad,true);updated.reload();assert updated.all().get(p.id()).hash().equals(current.hash());
             var refused=new Packs(root);refused.reload();assert refused.all().isEmpty();
         }

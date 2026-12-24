@@ -135,6 +135,10 @@ final class Territory {
     }
     int owner(UUID id){int i=seats.indexOf(id);return teams==0?i:i%teams;}
     int points(UUID id){return scores[owner(id)];}
+    Pos localHit(net.minecraft.core.BlockPos hit,int originX,int originZ){
+        var p=new Pos(hit.getX()-originX,hit.getY()-160,hit.getZ()-originZ);
+        return cells.contains(p)?p:null;
+    }
     boolean offer(UUID id,Pos p,double distance){
         if(ended||tools!=null&&tools.queued.containsKey(id)||!seats.contains(id)||gone.contains(id)||!cells.contains(p)||distance<0||!Double.isFinite(distance))return false;
         return inputs.putIfAbsent(id,new Hit(id,p,distance))==null;

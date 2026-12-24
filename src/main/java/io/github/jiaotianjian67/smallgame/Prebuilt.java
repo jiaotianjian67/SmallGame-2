@@ -43,7 +43,9 @@ final class Prebuilt {
         return cells;
     }
     static BlockPos seat(int index){
-        if(index<0||index>=24)throw new IllegalArgumentException("平台人数越界");
+        if(index<0||index>=32)throw new IllegalArgumentException("平台人数越界");
+        // Fill gaps inside the original footprint without relocating any existing deck.
+        if(index>=24)return new BlockPos((index%4)*2-4,0,index<28?-2:2);
         return new BlockPos((index%6)*2-5,0,(index/6)*2-3);
     }
     static SceneBlocks withDeck(SceneBlocks source)throws IOException{
@@ -92,7 +94,10 @@ final class Prebuilt {
     }
     static Plot lookup(Path world,String game,int dimension,int slot,MapLibrary.Copy map,boolean wet){
         Path dir=world.resolve("smallgame/prebuilt").resolve(game);
-        if(Files.notExists(dir,LinkOption.NOFOLLOW_LINKS))return null;
+        if(Files.notExists(dir,LinkOption.NOFOLLOW_LINKS)){
+            if(map.prebuilt()||map.search())throw new IllegalArgumentException("待预建，尚无索引目录");
+            return null;
+        }
         Path file=dir.resolve(map.entry().card().id()+".properties");
         try{
             if(Files.isSymbolicLink(dir)||!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>1024)

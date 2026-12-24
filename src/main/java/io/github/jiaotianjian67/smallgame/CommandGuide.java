@@ -15,11 +15,11 @@ final class CommandGuide {
         new Group("room","入房与准备",false,"join unlock room ready unready leave confirm cancel"),
         new Group("host","房主设置",false,"host mode species limits pvp"),
         new Group("social","好友与组队",false,"social friend party"),
-        new Group("watch","观战与战绩",false,"view report profile points history"),
+        new Group("watch","观战与战绩",false,"view report profile ranks points history"),
         new Group("gate","NPC 与出生点",true,"gate setspawn spawninfo resetspawn"),
-        new Group("scene","投影与地图",true,"scene"),
+        new Group("scene","投影与地图",true,"scene map"),
         new Group("edit","游戏包编辑",true,"edit"),
-        new Group("admin","服务器管理",true,"init status reload"));
+        new Group("admin","服务器管理",true,"init status reload maintenance fairreload audit assets gm"));
     static List<String> keys(boolean admin){
         return GROUPS.stream().filter(g->admin||!g.admin).map(Group::key).toList();
     }
@@ -34,6 +34,9 @@ final class CommandGuide {
             var rows=result.get(group);
             if(!route.path().contains("...")||root.equals("edit")){rows.add(route);continue;}
             switch(root){
+                case "map"->add(rows,true,"map list|投影与启用状态","map new <游戏ID> <地图ID> <投影>|新建独立编辑区",
+                    "map go|传送至编辑区","map set <字段> <值>|名称、作者、说明和人数","map device <类型>|passage / lift / drink",
+                    "map undo|撤销","map check|校验当前草稿","map enable|保存并启用","map drafts|我的草稿","map resume <地图ID>|继续编辑","map exit|自动保存并返回");
                 case "unlock"->add(rows,false,"unlock <游戏ID:房号> <数字口令>|进入私房");
                 case "host"->add(rows,false,
                     "host private|设为私房，生成新口令","host public|恢复公开",
@@ -45,11 +48,13 @@ final class CommandGuide {
                 case "party"->add(rows,false,"party create|创建队伍","party invite <玩家>|邀请队员","party accept <队长>|加入队伍",
                     "party reject <队长>|拒绝邀请","party transfer <队员>|转让队长","party kick <队员>|移除队员",
                     "party chat <消息>|队内聊天","party leave|离队","party disband|解散队伍");
-                case "gate"->add(rows,true,"gate distance [8–128]|查看或修改显示距离，默认 64 格",
-                    "gate <游戏ID> npc|站在雪城目标位置放置，右键进大厅","gate <游戏ID> skin <用户名/UUID/->|正版皮肤，- 恢复默认",
+                case "gate"->add(rows,true,"gate panel|主城现场管理、设置主题与本人预演","gate undo|撤销上次入口编辑",
+                    "gate festival <参数> <值>|theme auto/off/christmas/newyear，time real/cycle/0–23999，zone 时区，event HH:mm，effects 0–2，preview christmas/newyear，reload 重载",
+                    "gate <游戏ID> <name/slot/yaw> <值>|名称或 -、房号 0–4、朝向；0 打开详情","gate distance [8–128]|查看或修改显示距离，默认 64 格",
+                    "gate <游戏ID> npc|站在雪城目标位置放置，右键查看详情","gate <游戏ID> skin <用户名/UUID/->|正版皮肤，- 恢复默认",
                     "gate <游戏ID> pose <动作>|stand 站立、wave 挥手、crouch 蹲下、swim 游泳、glide 滑翔",
                     "gate <游戏ID> hand <auto/off>|手持游戏图标或空手","gate <游戏ID>|查看外观",
-                    "gate <游戏ID> <villager/snow>|村民或雪人，右键进大厅","gate <游戏ID> <item/block>|物品或准星所指方块，右键查看详情",
+                    "gate <游戏ID> <villager/snow/cat/fox/rabbit/chicken/board>|村民或雪人，右键查看详情","gate <游戏ID> <item/block>|物品或准星所指方块，右键查看详情",
                     "gate top rank|放置积分榜","gate <游戏ID/top> remove|移除入口或榜单");
                 case "scene"->add(rows,true,"scene list|查看场景、进度和冲突","scene scan|扫描 templates 目录","scene info <名称>|查看投影或场景",
                     "scene preview <名称> <模板> here|在脚边预览","scene preview <名称> <模板> <锚点> <游戏ID> <房号> <dx> <dy> <dz>|锚点 arena、wait、hall、hub 或 world",

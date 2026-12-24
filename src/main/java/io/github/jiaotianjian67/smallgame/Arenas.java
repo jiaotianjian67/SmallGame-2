@@ -17,6 +17,8 @@ import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.*;
@@ -45,7 +47,7 @@ public final class Arenas {
         }else if(prepared.contains(game)){
             if(kind.equals("hall")&&slot==0)return new Anchor(level(game),waitingFloor(Room.hall(game)));
             if(slot>=1&&slot<=4){
-                if(kind.equals("wait"))return new Anchor(level(game),new Room(game,slot).lobby());
+                if(kind.equals("wait"))return new Anchor(level(game),waitingFloor(new Room(game,slot)));
                 if(kind.equals("arena"))return new Anchor(level(game),center(slot));
             }
         }
@@ -56,7 +58,7 @@ public final class Arenas {
     private final Map<String,Integer> skyFloors=new HashMap<>();
     void catalog(Collection<Pack> packs){
         for(var pack:packs){
-            int height=pack.mapped()?0:pack.data().getAsJsonObject("arena").has("landing")?64:24;
+            int height=pack.arenaHas("landing")?64:24;
             if(!Objects.equals(skyFloors.put(pack.id(),height),height))prepared.remove(pack.id());
         }
     }
@@ -69,8 +71,29 @@ public final class Arenas {
     private final ArenaLeases<ResourceKey<net.minecraft.world.level.Level>> leases=new ArenaLeases<>();
     private final Map<Room,FieldState> games = new HashMap<>();
     private final Map<ServerLevel,Set<Long>> staticPlots=new IdentityHashMap<>();
+    // Exclusive construction plots stay static until their last cleanup batch.
+    private final Map<ServerLevel,it.unimi.dsi.fastutil.longs.LongOpenHashSet> contestChunks=new IdentityHashMap<>();
+    void contestChunk(ServerLevel level,net.minecraft.world.level.ChunkPos pos,boolean hold){
+        long key=plotKey(pos.getMinBlockX(),pos.getMinBlockZ());
+        if(hold)contestChunks.computeIfAbsent(level,k->new it.unimi.dsi.fastutil.longs.LongOpenHashSet()).add(key);
+        else{
+            var set=contestChunks.get(level);
+            if(set!=null&&set.remove(key)&&set.isEmpty())contestChunks.remove(level);
+        }
+    }
     private static long plotKey(int x,int z){return ((long)x<<32)|(z&0xffffffffL);}
+    void markStatic(ServerLevel world,BlockPos plot){
+        var plots=staticPlots.computeIfAbsent(world,k->new HashSet<>());
+        for(int dx=-1;dx<=0;dx++)for(int dz=-1;dz<=0;dz++)
+            plots.add(plotKey((plot.getX()>>9)+dx,(plot.getZ()>>9)+dz));
+    }
+    boolean frozenPlot(ServerLevel level,int x,int z){
+        var plots=staticPlots.get(level);
+        return plots!=null&&plots.contains(plotKey(x>>9,z>>9));
+    }
     boolean staticChunk(ServerLevel level,int x,int z){
+        var held=contestChunks.get(level);
+        if(held!=null&&held.contains(plotKey(x&~15,z&~15)))return true;
         var plots=staticPlots.get(level);
         if(plots!=null&&plots.contains(plotKey(x>>9,z>>9)))return true;
         for(var field:games.values())if(field.world==level&&field.copies!=null
@@ -87,7 +110,7 @@ public final class Arenas {
     private BlockPos waitingFloor(Room room){
         var layout=room.hall?layout(room.game):null;
         if(layout!=null)return layout.spawn();
-        return !room.hall&&skyFloors.getOrDefault(room.game,0)>0?lobby(room):scenes.rules.waiting(room.game,room.slot,room.lobby());
+        return scenes.rules.waiting(room.game,room.slot,lobby(room));
     }
     private boolean overworldRain;
     private String problem;
@@ -171,7 +194,8 @@ public final class Arenas {
     boolean matches(String game,String dimension){
         return ids.containsKey(game)&&dimension.equals("smallgame:arena_"+ids.get(game));
     }
-    private ServerLevel level(String id) {
+    int binding(String game){return ids.getOrDefault(game,0);}
+    ServerLevel level(String id) {
         return Objects.requireNonNull(dimension(ids.get(id)), "维度未加载");
     }
 
@@ -222,13 +246,29 @@ public final class Arenas {
     static void put(ServerLevel level, BlockPos b, BlockState state) {
         put(level,b,state,Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
-    private static void put(ServerLevel level, BlockPos b, BlockState state,int flags) {
+    static void put(ServerLevel level, BlockPos b, BlockState state,int flags) {
         if (level.getBlockState(b) == state) return;
         if (!level.setBlock(b, state, flags)
                 || level.getBlockState(b) != state) throw new IllegalStateException("写入失败 " + b);
     }
 
     // Preflight the shared hall and four waiting platforms before modifying any. Never replace foreign blocks.
+    private boolean retireDeck(ServerLevel world,Room room,int dimension){
+        var center=room.lobby();
+        if(world.players().stream().anyMatch(p->p.blockPosition().closerThan(center,12)))return false;
+        boolean current=true,old=true;
+        var occupied=new ArrayList<BlockPos>();
+        for(int x=-5;x<=5;x++)for(int z=-5;z<=5;z++)for(int h=0;h<=4;h++){
+            var pos=center.offset(x,h,z);
+            var state=world.getBlockState(pos);
+            current&=state==HallDesign.tile(dimension,room.slot,x,z,h).defaultBlockState();
+            old&=state==HallDesign.legacy(room.slot,x,z,h).defaultBlockState();
+            if(!current&&!old)return false;
+            if(!state.isAir())occupied.add(pos);
+        }
+        for(var pos:occupied)put(world,pos,Blocks.AIR.defaultBlockState());
+        return true;
+    }
     private void prepare(String game) {
         ServerLevel world = level(game);
         Map<BlockPos,BlockState> plan = new LinkedHashMap<>(), legacy = new HashMap<>();
@@ -237,12 +277,15 @@ public final class Arenas {
             Room room = slot==0?Room.hall(game):new Room(game,slot);
             check(world,room.center().offset(-12,-96,-12));
             check(world,room.center().offset(12,4,12));
-            for (int x=-5;x<=5;x++) for (int z=-5;z<=5;z++) {
+            boolean sky=!room.hall&&skyFloors.getOrDefault(game,0)>0;
+            int radius=sky?7:5;
+            for(int x=-radius;x<=radius;x++)for(int z=-radius;z<=radius;z++){
                 BlockPos floor = lobby(room).offset(x,0,z);
-                boolean sky=!room.hall&&skyFloors.getOrDefault(game,0)>0;
                 for(int h=0;h<=(sky?6:4);h++){
                     if(sky){
-                        plan.put(floor.above(h),HallDesign.deck(x,z,h).defaultBlockState());
+                        plan.put(floor.above(h),HallDesign.sky(ids.get(game),x,z,h).defaultBlockState());
+                        if(Math.max(Math.abs(x),Math.abs(z))<=5)
+                            legacy.put(floor.above(h),HallDesign.deck(x,z,h).defaultBlockState());
                         continue;
                     }
                     plan.put(floor.above(h),HallDesign.tile(ids.get(game),slot,x,z,h).defaultBlockState());
@@ -256,6 +299,13 @@ public final class Arenas {
             if (!existing.isAir() && existing != s && existing != legacy.get(p)) throw new IllegalStateException("准备区被占用 " + p);
         });
         plan.forEach((p,s) -> put(world,p,s));
+        int retired=0;
+        for(int slot=1;slot<=4;slot++){
+            Room room=new Room(game,slot);
+            if(!waitingFloor(room).equals(lobby(room))||lobby(room).equals(room.lobby()))continue;
+            if(retireDeck(world,room,ids.get(game)))retired++;
+        }
+        if(retired>0)SmallGame.LOG.info("Retired side platforms {} {}",game,retired);
         // Existing platforms may span chunks saved with incomplete sky or block lighting.
         var lighting=world.getChunkSource().getLightEngine();
         plan.keySet().stream().map(net.minecraft.world.level.ChunkPos::containing).distinct()
@@ -310,7 +360,7 @@ public final class Arenas {
         private void checkTrim(BlockPos pos){
             if(area!=null&&!SceneRules.contains(area,pos))throw new IllegalArgumentException("比赛区域未覆盖包边 "+pos.toShortString());
             check(world,pos);
-            if(Math.abs(pos.getX()-waitingFloor.getX())<=5&&Math.abs(pos.getZ()-waitingFloor.getZ())<=5
+            if(Math.abs(pos.getX()-waitingFloor.getX())<=7&&Math.abs(pos.getZ()-waitingFloor.getZ())<=7
                     &&pos.getY()>=waitingFloor.getY()&&pos.getY()<=waitingFloor.getY()+6)
                 throw new IllegalArgumentException("包边侵入等待区 "+pos.toShortString());
             if(before(pos)!=Blocks.AIR.defaultBlockState()||
@@ -469,6 +519,7 @@ public final class Arenas {
         }
         private CopyJournal copies;
         private boolean permanent;
+        private MapLibrary.Copy searchMap;
         private BlockPos deck;
         private BlockPos deckOffset;
         private boolean legacyDeck;
@@ -476,6 +527,7 @@ public final class Arenas {
         private int deckCursor;
         private boolean prepareDeck(int budget){
             if(deckChanges==null){
+                recoverDeck(world,center.offset(deckOffset));
                 deckChanges=Prebuilt.transition((SceneBlocks)border,deckOffset,legacyDeck,pos->before(center.offset(pos)));
             }
             while(deckCursor<deckChanges.size()&&budget-->0){
@@ -489,6 +541,34 @@ public final class Arenas {
             return deckCursor==deckChanges.size();
         }
         private int checkedStarts;
+        // A permanent plot may be entirely cold. Queue FULL loads ahead of validation,
+        // keeping the deck and spawns resident until player tickets take over.
+        private static final TicketType ARRIVAL=new TicketType(1200L,TicketType.FLAG_LOADING);
+        private List<net.minecraft.world.level.ChunkPos> arrivals;
+        private int requestedChunks,readyChunks,arrivalAge;
+        private boolean warmArrival(){
+            if(arrivals==null){
+                var keys=new LinkedHashSet<net.minecraft.world.level.ChunkPos>();
+                var base=center.offset(deckOffset);
+                for(int x:new int[]{-7,7})for(int z:new int[]{-7,7})
+                    keys.add(net.minecraft.world.level.ChunkPos.containing(base.offset(x,0,z)));
+                for(var p:board.starts())keys.add(net.minecraft.world.level.ChunkPos.containing(at(p)));
+                arrivals=List.copyOf(keys);
+            }
+            if(++arrivalAge>400)throw new IllegalArgumentException("预建区加载超时");
+            int end=Math.min(arrivals.size(),Math.min(requestedChunks+2,readyChunks+6));
+            while(requestedChunks<end)world.getChunkSource().addTicketWithRadius(ARRIVAL,arrivals.get(requestedChunks++),0);
+            while(readyChunks<requestedChunks){
+                var key=arrivals.get(readyChunks);
+                if(world.getChunkSource().getChunkNow(key.x(),key.z())==null)break;
+                readyChunks++;
+            }
+            return readyChunks==arrivals.size();
+        }
+        private void releaseArrival(){
+            while(requestedChunks>0)world.getChunkSource().removeTicketWithRadius(ARRIVAL,arrivals.get(--requestedChunks),0);
+            arrivals=null;
+        }
         private int scanned,written;
         private boolean largeStep(int budget){
             var map=(SceneBlocks)border;
@@ -534,7 +614,9 @@ public final class Arenas {
             if (built) return true;
             if(retiring)return built=drain(RoomSurface.Phase.RETIRE,budget);
             if(permanent){
-                if(checkedStarts<board.starts().size()){
+                if(!warmArrival())return false;
+                int end=Math.min(board.starts().size(),checkedStarts+Math.min(4,Math.max(1,budget/3)));
+                while(checkedStarts<end){
                     var p=board.starts().get(checkedStarts++);
                     if(!safeSpawn(p)||before(at(p))!=border.get(new BlockPos(p.x(),p.y(),p.z())))
                         throw new IllegalArgumentException("预建区出生点不匹配，请检查区域文件");
@@ -626,6 +708,10 @@ public final class Arenas {
                 return drain(RoomSurface.Phase.RELEASE,budget);
             }
             if(permanent){
+                for(var pin:List.copyOf(platforms)){
+                    if(budget--<=0)return false;
+                    erase(pin);platforms.remove(pin);altered.remove(pin);
+                }
                 live=false;
                 if(deckChanges!=null&&deckCursor<deckChanges.size()){
                     while(deckCursor>0&&budget-->0){
@@ -685,6 +771,7 @@ public final class Arenas {
                 BuiltInRegistries.SOUND_EVENT.wrapAsHolder(net.minecraft.sounds.SoundEvents.HOE_TILL),
                 net.minecraft.sounds.SoundSource.BLOCKS,b.getX()+.5,b.getY()+1,b.getZ()+.5,1f,1f,tick));
             heard.put(seat,tick);
+            Feel.personal(p,Feel.Event.SCORE,"§a✓ 已涂色");
         }
         @Override public void sound(Pos pos,String sound) {
             require(pos);
@@ -757,7 +844,15 @@ public final class Arenas {
         private final Set<Pos> altered=new HashSet<>();
         private final Set<Pos> platforms=new HashSet<>();
         @Override public boolean support(Pos p,boolean add){
-            if(!live||!built||expected==null||p.y()!=1||!board.cells().containsKey(new Pos(p.x(),0,p.z())))return false;
+            if(!live||!built||expected==null)return false;
+            if(searchMap==null){
+                if(p.y()!=1||!board.cells().containsKey(new Pos(p.x(),0,p.z())))return false;
+            }else if(add){
+                var floor=new BlockPos(p.x(),p.y()-1,p.z());
+                var state=searchMap.blocks().get(floor);
+                if(state==null||!searchMap.allowsFoot(floor)||!state.isCollisionShapeFullBlock(world,at(p).below())
+                    ||world.getBlockState(at(p).below())!=state)return false;
+            }
             BlockPos b=at(p);
             if(area!=null&&!SceneRules.contains(area,b))return false;
             if(!add){
@@ -1057,21 +1152,20 @@ public final class Arenas {
         var field=games.compute(room,(key,existing)->{
             if(existing!=null&&!existing.parked)return existing;
             var world=level(game);
-            var indexed=large?Prebuilt.lookup(file.getParent(),game,ids.get(game),slot,match.copy,match.waterHazard):null;
+            var indexed=match!=null&&match.copy!=null&&(large||match.copy.prebuilt())?Prebuilt.lookup(file.getParent(),game,ids.get(game),slot,match.copy,match.waterHazard):null;
             var plot=indexed==null?null:indexed.origin();
             var origin=plot!=null?plot:large?largeCenter(slot):scenes.rules.origin(game,slot,board);
             int x=key.center().getX(),z=key.center().getZ();
-            var limit=scenes.rules.area(game,slot,board,origin);
-            var region=large?new ArenaLeases.Region<>(world.dimension(),origin.getX()-384,origin.getZ()-384,origin.getX()+384,origin.getZ()+384):limit==null?new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128)
+            var limit=plot==null?scenes.rules.area(game,slot,board,origin):null;
+            var region=large||plot!=null?new ArenaLeases.Region<>(world.dimension(),origin.getX()-384,origin.getZ()-384,origin.getX()+384,origin.getZ()+384):limit==null?new ArenaLeases.Region<>(world.dimension(),x-128,z-128,x+128,z+128)
                     :new ArenaLeases.Region<>(world.dimension(),limit.min().getX(),limit.min().getZ(),limit.max().getX(),limit.max().getZ());
             var lease=existing==null?leases.acquire(region):leases.reuse(existing.lease,region);
             try{
                 var next=new FieldState(scenes.journal,world,origin,board,cover,variants,lease);
                 if(plot!=null){
+                    if(match.copy.search())next.searchMap=match.copy;
                     next.permanent=true;next.legacyDeck=indexed.legacy();
-                    var plots=staticPlots.computeIfAbsent(world,k->new HashSet<>());
-                    for(int dx=-1;dx<=0;dx++)for(int dz=-1;dz<=0;dz++)
-                        plots.add(plotKey((plot.getX()>>9)+dx,(plot.getZ()>>9)+dz));
+                    markStatic(world,plot);
                     SmallGame.LOG.info("Prebuilt {}:{} map={} origin={}",game,slot,match.copy.entry().card().id(),plot.toShortString());
                 }else if(large)next.copies=scenes.copies;
                 if(copy==null){
@@ -1143,6 +1237,11 @@ public final class Arenas {
         var field=games.get(new Room(game,slot));
         return field!=null&&field.permanent;
     }
+    BlockPos introFloor(String game,int slot){
+        var id=new Room(game,slot);
+        var field=games.get(id);
+        return field!=null&&field.deck!=null?field.deck:waitingFloor(id);
+    }
     void stage(String game,int slot,List<ServerPlayer> players){
         Room room=new Room(game,slot);
         var field=games.get(room);
@@ -1157,6 +1256,7 @@ public final class Arenas {
         for(int i=0;i<players.size();i++){
             var floor=deck.offset(Prebuilt.seat(i));
             teleport(players.get(i),field.world,floor.getX()+.5,floor.getY()+1,floor.getZ()+.5,0,45);
+            updateLobbySpeed(players.get(i));
         }
     }
     boolean stillWaiting(String game,int slot,Set<UUID> members){
@@ -1165,6 +1265,69 @@ public final class Arenas {
         if(field!=null&&field.deck!=null)return false;
         return !members.isEmpty()&&members.stream().allMatch(id->room.equals(waiting.get(id)));
     }
+    // Only retire an exact generated platform. Never clear a bounding box of map blocks.
+    private record RemovedDeck(ServerLevel world,Map<BlockPos,BlockState> blocks){}
+    private final Map<Room,RemovedDeck> playingDecks=new HashMap<>();
+    private static Path marker(ServerLevel level,BlockPos deck){
+        return level.getServer().getWorldPath(LevelResource.ROOT).resolve("smallgame")
+            .resolve("deck-"+level.dimension().identifier().toString().replace(':','-').replace('/','-')+"-"+deck.asLong()+".active");
+    }
+    private static void recoverDeck(ServerLevel level,BlockPos deck){
+        Path path=marker(level,deck);
+        if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))return;
+        var cells=Prebuilt.footprint(deck);
+        for(var pos:cells){
+            var state=level.getBlockState(pos);
+            if(!state.isAir()&&!state.is(Blocks.BARRIER))throw new IllegalStateException("准备平台恢复冲突");
+        }
+        for(var pos:cells)put(level,pos,Blocks.BARRIER.defaultBlockState(),COPY_FLAGS);
+        try{Files.delete(path);}catch(IOException ex){throw new UncheckedIOException(ex);}
+    }
+    void retireWaiting(String game,int slot){
+        var key=new Room(game,slot);
+        var world=level(game);
+        var sky=lobby(key);
+        var blocks=new LinkedHashMap<BlockPos,BlockState>();
+        if(skyFloors.getOrDefault(game,0)>0&&waitingFloor(key).equals(sky)){
+            for(int x=-7;x<=7;x++)for(int z=-7;z<=7;z++)for(int y=0;y<=4;y++){
+                var expected=HallDesign.sky(ids.get(game),x,z,y).defaultBlockState();
+                if(!expected.isAir())blocks.put(sky.offset(x,y,z),expected);
+            }
+            if(blocks.entrySet().stream().anyMatch(e->world.getBlockState(e.getKey())!=e.getValue()))blocks.clear();
+        }
+        var field=games.get(key);
+        if(field!=null&&field.deck!=null){
+            if(field.world!=world)throw new IllegalStateException("准备平台维度不符");
+            var deck=Prebuilt.footprint(field.deck);
+            for(var pos:deck)if(!world.getBlockState(pos).is(Blocks.BARRIER))
+                throw new IllegalStateException("准备平台发生变化，保留现场");
+            if(field.permanent){
+                var path=marker(world,field.deck);
+                try{
+                    if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))
+                        Files.writeString(path,"temporary",StandardOpenOption.CREATE_NEW);
+                }catch(IOException ex){throw new UncheckedIOException(ex);}
+            }
+            for(var pos:deck)blocks.put(pos,Blocks.BARRIER.defaultBlockState());
+        }
+        if(blocks.isEmpty())return;
+        if(playingDecks.putIfAbsent(key,new RemovedDeck(world,blocks))!=null)throw new IllegalStateException("平台已撤场");
+        for(var pos:blocks.keySet())put(world,pos,Blocks.AIR.defaultBlockState(),COPY_FLAGS);
+    }
+    void restoreWaiting(String game,int slot){
+        var key=new Room(game,slot);
+        var deck=playingDecks.remove(key);
+        if(deck==null)return;
+        for(var e:deck.blocks.entrySet()){
+            if(deck.world.getBlockState(e.getKey()).isAir())put(deck.world,e.getKey(),e.getValue(),COPY_FLAGS);
+        }
+        var field=games.get(key);
+        if(field!=null&&field.permanent&&field.deck!=null){
+            try{Files.deleteIfExists(marker(deck.world,field.deck));}
+            catch(IOException ex){SmallGame.LOG.warn("准备平台恢复标记未清理",ex);}
+        }
+    }
+
     public void start(String game,int slot,Board board,List<ServerPlayer> players) {
         Room room = new Room(game,slot);
         FieldState field = games.get(room);
@@ -1186,19 +1349,18 @@ public final class Arenas {
         for(ServerPlayer p:players) {
             clearLobbySpeed(p);
             BlockPos floor=field.at(starts.get(i++));
-            if(board.perimeter()){
-                var center=field.center;
-                float yaw=(float)Math.toDegrees(Math.atan2(floor.getX()-center.getX(),center.getZ()-floor.getZ()));
-                teleport(p,field.world,floor.getX()+.5,floor.getY()+1,floor.getZ()+.5,yaw,20);
-            }else if(field.cover==null)move(p,field.world,floor);
-            else {
-                // A single layer has no collision shape. Its full support ends at floor Y.
+            float yaw=spawnYaw(floor,field.center,p.getYRot());
+            double y=floor.getY()+1;
+            if(field.cover!=null&&!board.perimeter()){
+                // A single snow layer has no collision shape.
                 int layers=field.world.getBlockState(floor).getValue(SnowLayerBlock.LAYERS);
-                teleport(p,field.world,floor.getX()+.5,floor.getY()+(layers-1)/8.0,floor.getZ()+.5,0,0);
+                y=floor.getY()+(layers-1)/8.0;
             }
+            teleport(p,field.world,floor.getX()+.5,y,floor.getZ()+.5,yaw,board.perimeter()?20:0);
             field.participants.add(p.getUUID());
             waiting.remove(p.getUUID());
         }
+        field.releaseArrival();
     }
 
     public Effects effects(String game,int slot) {
@@ -1267,16 +1429,35 @@ public final class Arenas {
         Room room=new Room(game,slot);
         if(!games.containsKey(room)||!waiting.remove(p.getUUID(),room))
             throw new IllegalStateException("观战场地已失效");
+        clearLobbySpeed(p);
     }
 
-    public void resume(ServerPlayer p,String game,int slot,Foot f) {
+    void resume(ServerPlayer p,String game,int slot,Foot f,Game match) {
         Room room = new Room(game,slot);
         if (!room.equals(waiting.get(p.getUUID())) || !games.containsKey(room))
             throw new IllegalStateException("重连席位已失效");
         BlockPos c=origin(game,slot);
         int ceiling=games.get(room).board.pillars()?224:games.get(room).board.starts().stream().mapToInt(Pos::y).max().orElse(0)+12;
-        if (!(Math.abs(f.x()) < 64 && Math.abs(f.z()) < 64 && f.y() > -128 && f.y() < Math.max(12,ceiling)))
+        if(f==null||!Double.isFinite(f.x())||!Double.isFinite(f.y())||!Double.isFinite(f.z()))
+            throw new IllegalArgumentException("重连坐标无效");
+        if(match.copy!=null){
+            var copy=match.copy;
+            var floor=BlockPos.containing(f.x(),f.y(),f.z()).below();
+            var world=level(game);
+            var field=games.get(room);
+            if(field.board!=match.board()||!field.live||!field.built||field.world!=world
+                ||!copy.allowsFoot(floor)||!world.isInWorldBounds(c.offset(floor).above(2)))
+                throw new IllegalArgumentException("重连副本越界");
+            var box=p.getBoundingBox().move(c.getX()+f.x()-p.getX(),c.getY()+f.y()-p.getY(),c.getZ()+f.z()-p.getZ());
+            if(!world.getWorldBorder().isWithinBounds(box))throw new IllegalArgumentException("重连超出边界");
+            for(int x=net.minecraft.util.Mth.floor(box.minX)>>4;x<=net.minecraft.util.Mth.floor(box.maxX)>>4;x++)
+                for(int z=net.minecraft.util.Mth.floor(box.minZ)>>4;z<=net.minecraft.util.Mth.floor(box.maxZ)>>4;z++)
+                    world.getChunk(x,z);
+            if(!world.noCollision(box)||match.waterHazard&&MapWater.touches(world,box))
+                throw new IllegalArgumentException("重连落点不安全");
+        }else if (!(Math.abs(f.x()) < 64 && Math.abs(f.z()) < 64 && f.y() > -128 && f.y() < Math.max(12,ceiling)))
             throw new IllegalArgumentException("重连位置越界");
+        clearLobbySpeed(p);
         teleport(p,level(game),c.getX()+f.x(),c.getY()+f.y(),c.getZ()+f.z(),p.getYRot(),p.getXRot());
         games.get(room).participants.add(p.getUUID());
         waiting.remove(p.getUUID());
@@ -1308,6 +1489,7 @@ public final class Arenas {
         Room room = new Room(game,slot);
         FieldState field = games.get(room);
         if (field == null) return true;
+        field.releaseArrival();
         if(!field.clean(budget))return false;
         leases.release(field.lease);
         games.remove(room);
@@ -1363,9 +1545,21 @@ public final class Arenas {
         p.resetFallDistance();
     }
 
+    static float spawnYaw(BlockPos floor,BlockPos center,float current){
+        return floor.getX()==center.getX()&&floor.getZ()==center.getZ()?current:HallLayout.face(floor,center);
+    }
+    static BlockPos inset(BlockPos center,BlockPos pos,int limit){
+        return center.offset(Math.clamp(pos.getX()-center.getX(),-limit,limit),0,
+            Math.clamp(pos.getZ()-center.getZ(),-limit,limit));
+    }
+    private static void recover(ServerPlayer p,ServerLevel world,BlockPos center,int limit){
+        var near=p.level()==world?inset(center,p.blockPosition(),limit):center;
+        if(safe(world,near))move(p,world,near);
+        else if(safe(world,center))move(p,world,center);
+    }
     private static void move(ServerPlayer p, ServerLevel world,BlockPos floor) {
         if (!safe(world,floor)) throw new IllegalStateException("落点不安全");
-        teleport(p,world,floor.getX()+.5,floor.getY()+1,floor.getZ()+.5,0,0);
+        teleport(p,world,floor.getX()+.5,floor.getY()+1,floor.getZ()+.5,p.getYRot(),p.getXRot());
     }
 
     String hall(UUID id){
@@ -1399,7 +1593,9 @@ public final class Arenas {
                 || !p.inventoryMenu.getCraftSlots().isEmpty()) return "请先结束骑乘、使用物品、药效或合成操作";
         if (p.containerMenu != p.inventoryMenu && !(p.containerMenu instanceof Vanilla.Menu)) p.closeContainer();
         BlockPos spawn;
-        try{spawn=benchSpawn(p,room);}
+        // A running field retires its staging deck. Spectators and reconnects transfer directly.
+        boolean direct=!room.hall&&(playingDecks.containsKey(room)||games.containsKey(room)&&games.get(room).live);
+        try{spawn=direct?null:benchSpawn(p,room);}
         catch(IllegalStateException failure){return failure.getMessage();}
         saved.put(id,original==null?new Snapshot(p,room):original.at(room));
         if(original==null&&!backedUp(id)){
@@ -1410,7 +1606,8 @@ public final class Arenas {
             p.getInventory().clearContent();
             p.inventoryMenu.broadcastFullState();
             adventure(p);
-            bench(p,room,spawn);
+            if(direct){waiting.put(id,room);clearLobbySpeed(p);}
+            else bench(p,room,spawn);
             if(original!=null){
                 var field=games.get(original.room);
                 if(field!=null)field.participants.remove(id);
@@ -1446,11 +1643,12 @@ public final class Arenas {
         if(!center.equals(room.lobby())&&safe(world,center)&&world.players().stream().noneMatch(other->other!=p&&
                 other.distanceToSqr(center.getX()+.5,center.getY()+1,center.getZ()+.5)<2.25))return center;
         BlockPos spawn=center;
-        for(int i=0;i<24;i++){
-            // Legacy eight inner positions, then perimeter positions for larger groups.
+        for(int i=0;i<24+49;i++){
+            // Keep the legacy layout first, then scan the interior with one-block separation.
             double angle=(i*3+1)*Math.PI/4;
             BlockPos candidate;
             if(i<8)candidate=center.offset((int)Math.round(3*Math.cos(angle)),0,(int)Math.round(3*Math.sin(angle)));
+            else if(i>=24)candidate=center.offset((i-24)%7-3,0,(i-24)/7-3);
             else {
                 int offset=(i%4)*2-4;
                 candidate=switch((i-8)/4) {
@@ -1460,13 +1658,14 @@ public final class Arenas {
                     default -> center.offset(-4,0,-offset);
                 };
             }
+            double spacing=i<24?2.25:.81;
             if(safe(world,candidate)&&world.players().stream().noneMatch(other->other!=p &&
-                other.distanceToSqr(candidate.getX()+.5,candidate.getY()+1,candidate.getZ()+.5)<2.25)){
+                other.distanceToSqr(candidate.getX()+.5,candidate.getY()+1,candidate.getZ()+.5)<spacing)){
                 spawn=candidate;break;
             }
         }
         if(!safe(world,spawn)||spawn.equals(center)&&world.players().stream().anyMatch(other->other!=p&&
-                other.distanceToSqr(center.getX()+.5,center.getY()+1,center.getZ()+.5)<2.25))
+                other.distanceToSqr(center.getX()+.5,center.getY()+1,center.getZ()+.5)<.81))
             throw new IllegalStateException("准备区落点不安全或已满");
         return spawn;
     }
@@ -1479,6 +1678,7 @@ public final class Arenas {
         teleport(p,world,spawn.getX()+.5,spawn.getY()+1,spawn.getZ()+.5,yaw,15);
         clearSky(p);
         waiting.put(p.getUUID(),room);
+        updateLobbySpeed(p);
     }
 
     private static void clearSky(ServerPlayer p) {
@@ -1488,25 +1688,66 @@ public final class Arenas {
     }
 
     private static final Identifier LOBBY_SPEED=Identifier.parse("smallgame:lobby_speed");
-    static void lobbySpeed(net.minecraft.world.entity.ai.attributes.AttributeInstance speed,boolean enable){
-        MatchItems.modifier(speed,LOBBY_SPEED,enable?4.6:0);
-    }
-    // Vanilla jump arc sums v, then (v - 0.08) * 0.98 until the apex.
-    static void lobbyJump(net.minecraft.world.entity.ai.attributes.AttributeInstance jump,boolean enable){
-        MatchItems.modifier(jump,LOBBY_JUMP,enable?.8477864941857487:0);
-    }
     private static final Identifier LOBBY_JUMP=Identifier.parse("smallgame:lobby_jump");
-    static void clearLobbySpeed(ServerPlayer p){
-        lobbyJump(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH),false);
-        lobbySpeed(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED),false);
+    // Trial velocities for 1.5 / 2 blocks under vanilla gravity (v - .08) * .98.
+    enum Travel {
+        NORMAL(1,.42), HUB(1.5,.463413072), HALL(2.5,.544852177),
+        READY(1.25,.463413072), VIEW(1,.463413072);
+        private final double speedDelta,jumpDelta;
+        Travel(double speed,double initial){
+            speedDelta=speed-1;
+            jumpDelta=initial/.42-1;
+        }
+        void apply(AttributeInstance speed,AttributeInstance jump){
+            MatchItems.modifier(speed,LOBBY_SPEED,speedDelta);
+            MatchItems.modifier(jump,LOBBY_JUMP,jumpDelta);
+        }
+        void apply(ServerPlayer p){
+            apply(p.getAttribute(Attributes.MOVEMENT_SPEED),p.getAttribute(Attributes.JUMP_STRENGTH));
+        }
     }
-    void updateLobbySpeed(ServerPlayer p){
+    // Optional comparison on the same projection deck, without changing the world or game pack.
+    private static final boolean FAST_VIEW=Boolean.getBoolean("smallgame.trial.fastViewDeck");
+    static Travel travel(boolean walking,boolean hub,boolean waiting,boolean hall,boolean deck,boolean fastView){
+        if(!walking)return Travel.NORMAL;
+        if(!waiting)return hub?Travel.HUB:Travel.NORMAL;
+        if(hall)return Travel.HALL;
+        return deck&&!fastView?Travel.VIEW:Travel.READY;
+    }
+    // Optional server-side foot trajectory. Discard falls, transitions and incomplete jumps.
+    static final class JumpSample {
+        private Travel mode;
+        private double base,peak;
+        private int ticks;
+        private boolean grounded;
+        double sample(Travel next,boolean ground,double y){
+            if(mode!=next||next==Travel.NORMAL){
+                grounded=false;ticks=0;mode=next;
+            }
+            if(next==Travel.NORMAL)return 0;
+            if(ground){
+                double height=ticks>=4&&Math.abs(base-y)<.05?peak-base:0;
+                grounded=true;base=peak=y;ticks=0;
+                return height;
+            }
+            if(grounded){
+                if(++ticks>32||y<base-.05||y>base+3||ticks==1&&y<=base){
+                    grounded=false;ticks=0;
+                }else peak=Math.max(peak,y);
+            }
+            return 0;
+        }
+    }
+    static void clearLobbySpeed(ServerPlayer p){Travel.NORMAL.apply(p);}
+    void contestEnter(ServerPlayer p){waiting.remove(p.getUUID());clearLobbySpeed(p);}
+    Travel updateLobbySpeed(ServerPlayer p){
         var room=waiting.get(p.getUUID());
-        boolean grounded=!p.isSpectator()&&!p.getAbilities().flying;
-        boolean lobby=grounded&&room!=null&&level(room.game)==p.level();
-        MatchItems.modifier(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED),LOBBY_SPEED,
-            lobby?4.6:grounded&&hub.contains(p.level())?.4:0);
-        lobbyJump(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH),lobby);
+        boolean here=room!=null&&level(room.game)==p.level();
+        var field=here&&!room.hall?games.get(room):null;
+        var mode=travel(!p.isSpectator()&&!p.getAbilities().flying,room==null&&hub.contains(p.level()),
+            here,here&&room.hall,field!=null&&field.deck!=null,FAST_VIEW);
+        mode.apply(p);
+        return mode;
     }
 
     public void tick() {
@@ -1519,7 +1760,9 @@ public final class Arenas {
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null) continue;
             // A manual mode change must not carry building or flight into a managed area.
-            if(SmallGame.settling(p))SpectatorView.flight(p);
+            if(SmallGame.contest(p)!=null)continue;
+            if(SmallGame.pinned(p)){ /* Explicit personal override. */ }
+            else if(SmallGame.settling(p))SpectatorView.flight(p);
             else if(SmallGame.watching(p,false)&&!SmallGame.hovering(p)){
                 if(!p.isSpectator())p.setGameMode(GameType.SPECTATOR);
             }else if(SupplyRuntime.active(p)!=null && SupplyRuntime.active(p).build!=null){
@@ -1547,18 +1790,20 @@ public final class Arenas {
                 var deck=field.deck;
                 if(p.level()!=field.world||p.getY()<deck.getY()||p.getY()>deck.getY()+6
                         ||Math.abs(p.getX()-deck.getX()-.5)>6.5||Math.abs(p.getZ()-deck.getZ()-.5)>6.5)
-                    move(p,field.world,deck);
+                    recover(p,field.world,deck,5);
                 continue;
             }
             BlockPos b = waitingFloor(room);
             if(room.hall&&layout(room.game)!=null){
                 if(p.level()!=level(room.game)||!layout(room.game).contains(p.blockPosition()))
-                    bench(p,room);
+                    move(p,level(room.game),benchSpawn(p,room));
                 continue;
             }
+            boolean sky=!room.hall&&skyFloors.getOrDefault(room.game,0)>0;
+            double limit=sky?6.5:5;
             if (p.level()!=level(room.game) || p.getY()<b.getY() || p.getY()>b.getY()+6
-                    || Math.abs(p.getX()-b.getX()-.5)>5 || Math.abs(p.getZ()-b.getZ()-.5)>5) {
-                if (safe(level(room.game),b)) move(p,level(room.game),b);
+                    || Math.abs(p.getX()-b.getX()-.5)>limit || Math.abs(p.getZ()-b.getZ()-.5)>limit) {
+                recover(p,level(room.game),b,sky?5:3);
             }
         }
     }

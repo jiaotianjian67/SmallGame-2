@@ -37,7 +37,7 @@ arena:islands,42,独立柱群与出生点,,高台
 items:storage,42,比赛背包隔离与恢复,,
 items:supply,42,定时权重补给与单件保底 #103,,定时发放
 items:building,42,受控搭建与拆除,,
-rules:survival_curve,42,生存与加时曲线,,
+rules:survival_curve,42,生存与加时曲线（#106 固定底线仅缩圈开发中）,,
 items:rewards,42,有限奖励与能力,,主动道具
 arena:size_steps,43,按开局人数锁定方形边长及安全格密度,,场地扩容
 arena:large_cover,43,单层大半径采集与起伏,,场地扩容

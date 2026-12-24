@@ -280,6 +280,8 @@ final class TargetMatch {
         Template t=active.get(id);
         return t!=null && t.rare;
     }
+    int combo(UUID id){return peak[seats.indexOf(id)];}
+    int variety(UUID id){return categories.get(seats.indexOf(id)).size();}
     int points(UUID id){return scores.points(team(seats.indexOf(id)));}
     List<UUID> winners(Set<UUID> alive){
         var eligible=new HashSet<Integer>();

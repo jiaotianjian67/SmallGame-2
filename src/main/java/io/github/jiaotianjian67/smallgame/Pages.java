@@ -14,7 +14,7 @@ final class Pages {
     static String wording(String text){return text.replace("最后存活者获胜",WIN);}
     private static boolean captureMode(Room r){
         if(r.game!=null)return r.game.landing!=null&&r.game.landing.round.capture;
-        if(r.selectedMode()==null||!r.pack.data().getAsJsonObject("arena").has("landing"))return false;
+        if(r.selectedMode()==null||!r.pack.arenaHas("landing"))return false;
         for(var entry:r.pack.data().getAsJsonObject("rules").getAsJsonArray("modes")){
             var mode=entry.getAsJsonObject();
             if(mode.get("id").getAsString().equals(r.selectedMode().id())){
@@ -51,11 +51,12 @@ final class Pages {
         return victory(r.pack);
     }
     static String victory(Pack pack){
-        if(pack.mapped())return "杀手消灭守方获胜，守方需存活到时或消灭杀手";
-        if(pack.data().getAsJsonObject("rules").has("search"))return "全找到则寻找方胜，否则躲藏方胜";
-        var arena=pack.data().getAsJsonObject("arena");
-        if(arena.has("territory"))return "占领最多，并列同胜";
-        if(arena.has("landing"))return "按模式比存活或积分";
+        if(pack.ruleHas("guess"))return "累计得分最高者获胜，同分依次比较首猜、猜中次数与用时";
+        if(pack.arenaHas("plots"))return "按作品评审得分排名";
+        if(pack.mapped()&&!pack.searchPool())return "杀手消灭守方获胜，守方需存活到时或消灭杀手";
+        if(pack.ruleHas("search"))return "全找到则寻找方胜，否则躲藏方胜";
+        if(pack.arenaHas("territory"))return "占领最多，并列同胜";
+        if(pack.arenaHas("landing"))return "按模式比存活或积分";
         if(pack.capture())return "积分最高，同分先达者胜";
         int ticks=pack.soloTicks();
         if(ticks==0)return WIN;
@@ -80,21 +81,33 @@ final class Pages {
         return fields;
     }
     static View readySidebar(Room r,long now){
-        var fields=parameters(r,true);
-        fields.add(f("area","位置",r.slot+" 号房准备区"));
-        fields.add(f("hint","说明","准备后等待开局"));
-        return new View("","hud",r.pack.name(),fields,List.of(),now,r.countdown,0);
+        var fields=new ArrayList<>(hallSidebar(r.pack,now).fields());
+        fields.set(0,f("sg_ready","位置",r.slot+" 号房准备区"));
+        fields.set(2,f("win","获胜条件",victory(r)));
+        return new View("","hud",r.pack.name(),List.copyOf(fields),List.of(),now,0,0);
     }
     static View readyCard(Room r,long now){
-        return new View("","hud",r.pack.name()+" · "+r.slot+"号房",parameters(r,true),List.of(),now,r.countdown,0);
+        return readySidebar(r,now);
     }
     static Button hallButton(Pack pack){
         return b("进入大厅","hall "+pack.id(),"ender_pearl");
     }
+    static View hubSidebar(String player,int games,long now){
+        return new View("","hud","PWT 小游戏服",List.of(
+            f("sg_hub","欢迎回来",player),f("season",HubSeason.current().title,HubSeason.current().greeting),
+            f("games","可选游戏",games+" 款"),f("menu","游戏菜单","指南针或 /sg"),
+            f("quick","想马上开玩？","点击一键快配")),List.of(),now,0,0);
+    }
     static View hallSidebar(Pack pack,long now){
+        var rules=wording(pack.description()).replaceAll("\\s+"," ").strip();
+        if(rules.codePointCount(0,rules.length())>62){
+            int cut=rules.offsetByCodePoints(0,62);
+            int sentence=rules.lastIndexOf('。',cut-1);
+            rules=sentence>=18?rules.substring(0,sentence+1):rules.substring(0,cut)+"…";
+        }
         return new View("","hud",pack.name(),List.of(
-            f("sg_hall","位置","游戏大厅"),f("hint","选房","用指南针选房间"),
-            f("hub","返回主城","/hub")),List.of(),now,0,0);
+            f("sg_hall","位置","游戏大厅"),f("goal","目标",fullGoal(pack)),
+            f("win","获胜条件",victory(pack)),f("rules","规则",rules.isBlank()?fullGoal(pack):rules)),List.of(),now,0,0);
     }
     static Button currentRoom(Room room){
         return b("当前房间",room.game!=null&&!room.building?"controls":"room","ender_pearl");
@@ -128,63 +141,25 @@ final class Pages {
         if(index<last)buttons.add(b("下一组",page+" "+(index+1),"arrow"));
         return index*10;
     }
-    static View build(Platform platform,ServerPlayer p,Platform.Session s){
-        UUID id=p.getUUID();Room r=platform.seats.get(id);
-        String title;
-        long deadline=0,started=0;
-        List<Field> fields=new ArrayList<>();
-        List<Button> buttons=new ArrayList<>();
-        var exit=b("离开平台","exit","oak_door");
-        switch(s.page){
-            case "lobby"->{
-                for(var tab:Lobby.tabs)if(!tab.action().equals("social")||r==null||r.game==null&&!r.building)buttons.add(tab);
-                var packs=List.copyOf(platform.catalog.values());
-                boolean scroll=Wire.enhanced(p);
-                int count=scroll?Math.max(1,packs.size()):Lobby.GAMES_PER_PAGE;
-                int pages=scroll?1:Lobby.pages(packs.size());
-                s.offset=Math.clamp(s.offset,0,pages-1);
-                title="SmallGame · 游戏大厅"+(pages>1?" "+(s.offset+1)+"/"+pages:"");
-                if(packs.isEmpty())fields.add(f("empty","暂无可用游戏",p.permissions().hasPermission(Permissions.COMMANDS_ADMIN)?"放入 ZIP 后 /sg reload":"稍后刷新"));
-                for(Pack pack:packs.subList(s.offset*count,Math.min(s.offset*count+count,packs.size()))){
-                    int available=0,watchable=0,used=0,capacity=0;
-                    for(int i=1;i<=4;i++){
-                        Room existing=platform.rooms.get(pack.id()+":"+i);
-                        capacity+=existing==null?pack.max():existing.maximum();
-                        if(existing!=null)used+=existing.members.size();
-                        if(platform.reason(pack,i,p.getUUID()).isEmpty()){
-                            if(existing!=null&&existing.liveMatch())watchable++;else available++;
-                        }
-                    }
-                    fields.add(new Field("game_"+pack.id(),pack.name(),pack.mode()+" · "+used+"/"+capacity+" · "+available+" 间可加入"+(watchable>0?" · "+watchable+" 间可观战":""),pack.icon()));
-                    buttons.add(new Button("查看 "+pack.name(),"detail "+pack.id(),pack.icon()));
-                }
-                if(pages>1)buttons.add(b("下一页","page "+((s.offset+1)%pages),"arrow"));
-                if(r!=null)buttons.add(currentRoom(r));
-                if(scroll)buttons.add(b("返回主城","lobby","compass"));
-                if(r==null)buttons.add(exit);
-            }
-            case "social","people","contact"->{
-                if(r!=null&&(r.game!=null||r.building))return null;
-                title=SocialPanel.build(platform,id,s,fields,buttons);
-            }
-            case "profile"->{
-                title="个人信息";
-                fields.add(new Field("player","玩家",p.getName().getString(),"minecraft:player_head"));
-                fields.add(new Field("client","界面",Wire.enhanced(p)?"增强客户端":"原版菜单","minecraft:painting"));
-                fields.add(new Field("seat","当前位置",r==null?"游戏大厅":r.pack.name()+" · "+r.slot+" 号房","minecraft:compass"));
-                if(r!=null)fields.add(new Field("mode","当前模式",r.modeLabel(),"minecraft:repeater"));
-                var stats=platform.career.stats(id);
-                fields.add(f("total","累计参赛",summary(stats.total)+" · 提前退出 "+stats.total.exits+" 次"));
-                fields.add(f("rank","大厅积分",standing(platform.career,id)));
-                var games=new ArrayList<>(stats.games.values());
-                int start=window(buttons,"profile",s.profilePage,games.size());
-                for(int n=start;n<Math.min(start+10,games.size());n++){
-                    var t=games.get(n);
-                    fields.add(f("game"+n,t.title,summary(t)));
-                }
-            }
+    static void playtime(Career.PlayerStats stats,int page,List<Field> fields,List<Button> buttons){
+        var all=stats.total;
+        fields.add(new Field("duration","累计参赛",Career.time(all.ticks),"minecraft:clock"));
+        fields.add(f("average","场均时长",all.games==0?"—":Career.time(all.ticks/all.games)));
+        fields.add(f("played","计入场次",all.games+" 局"));
+        var games=new ArrayList<>(stats.games.values());
+        games.sort(Comparator.comparingLong((Career.Totals t)->t.ticks).reversed());
+        int start=window(buttons,"playtime",page,games.size());
+        for(int i=start;i<Math.min(games.size(),start+10);i++){
+            var t=games.get(i);
+            String share=all.ticks==0?"—":String.format(Locale.ROOT,"%.1f%%",100.0*t.ticks/all.ticks);
+            String avg=t.games==0?"—":Career.time(t.ticks/t.games);
+            fields.add(f("spent"+i,t.title,Career.time(t.ticks)+" · "+share+" · "+t.games+" 局 · 场均 "+avg));
+        }
+        fields.add(f("scope","统计范围","已记录对局中的在线存活时间，不含等待、旁观和练习"));
+    }
+    private static void profileSection(String part,Platform platform,UUID id,Platform.Session s,List<Field> fields,List<Button> buttons){
+        switch(part){
             case "points"->{
-                title="大厅积分榜";
                 var career=platform.career;
                 fields.add(new Field("total","我的积分",standing(career,id),"minecraft:gold_ingot"));
                 fields.add(f("scope","积分规则","每次胜利 +1，积分相同并列"));
@@ -197,7 +172,6 @@ final class Pages {
                 }
             }
             case "history"->{
-                title="历史战绩";
                 var recent=platform.career.stats(id).recent;
                 int start=window(buttons,"history",s.historyPage,recent.size());
                 if(recent.isEmpty())fields.add(f("empty","暂无战绩","参加比赛后可在此查看"));
@@ -208,13 +182,130 @@ final class Pages {
                         h.room()+" 号房 · "+h.mode()+" · "+Career.time(h.ticks())+" · "+date+" · "+h.detail(),"minecraft:written_book"));
                 }
             }
+            case "playtime"->playtime(platform.career.stats(id),s.playtimePage,fields,buttons);
+            default->throw new IllegalArgumentException();
+        }
+    }
+    // 只影响入口展示，不改变匹配和玩法规则。
+    private static final List<String> FEATURED=List.of("密室杀手","建筑大师","疯狂抓捕","方块躲猫猫");
+    static void popular(List<Pack> packs,Map<String,Career.Totals> played){
+        packs.removeIf(pack->!played.containsKey(pack.id())&&!FEATURED.contains(pack.name()));
+        packs.sort(Comparator.comparingLong((Pack pack)->played.containsKey(pack.id())?played.get(pack.id()).games:0).reversed()
+            .thenComparingInt(pack->FEATURED.contains(pack.name())?FEATURED.indexOf(pack.name()):FEATURED.size()));
+        if(packs.size()>5)packs.subList(5,packs.size()).clear();
+    }
+    static View build(Platform platform,ServerPlayer p,Platform.Session s){
+        UUID id=p.getUUID();Room r=platform.seats.get(id);
+        String title;
+        long deadline=0,started=0;
+        List<Field> fields=new ArrayList<>();
+        List<Button> buttons=new ArrayList<>();
+
+        switch(s.page){
+            case "lobby"->{
+                for(var tab:Lobby.tabs)if(!tab.action().equals("social")||r==null||r.game==null&&!r.building)buttons.add(tab);
+                var packs=new ArrayList<>(platform.catalog.values());
+                var recent=platform.career.stats(id).recent.stream().map(Career.History::title).distinct().toList();
+
+                if(s.filter.equals("recent")){
+                    packs.removeIf(pack->!recent.contains(pack.name()));
+                    packs.sort(Comparator.comparingInt(pack->recent.indexOf(pack.name())));
+                }
+                if(s.filter.equals("popular")){
+                    popular(packs,platform.career.stats(id).games);
+                }
+                int n=0;
+                if(!s.filter.equals("popular"))Lobby.pin(packs,s.stars,Pack::id);
+                for(var filter:List.of("all","recent","popular")){
+                    String label=List.of("全部","最近","热门").get(n++);
+                    buttons.add(b((filter.equals(s.filter)?"◆ ":"")+label,"filter "+filter,"paper"));
+                }
+                if(r==null)buttons.add(b("一键快配","fast","lime_dye"));
+                boolean scroll=Wire.enhanced(p);
+                int count=scroll?Math.max(1,packs.size()):Lobby.GAMES_PER_PAGE;
+                int pages=scroll?1:Lobby.pages(packs.size());
+                s.offset=Math.clamp(s.offset,0,pages-1);
+                title="SmallGame · 游戏中心"+(pages>1?" "+(s.offset+1)+"/"+pages:"");
+                if(packs.isEmpty()&&!s.filter.equals("all"))fields.add(f("empty","暂无记录","从全部游戏中选择"));
+                else if(packs.isEmpty())fields.add(f("empty","暂无可用游戏",p.permissions().hasPermission(Permissions.COMMANDS_ADMIN)?"放入 ZIP 后 /sg reload":"稍后刷新"));
+                for(Pack pack:packs.subList(s.offset*count,Math.min(s.offset*count+count,packs.size()))){
+                    int available=0,watchable=0,used=0,capacity=0;
+                    for(int i=1;i<=4;i++){
+                        Room existing=platform.rooms.get(pack.id()+":"+i);
+                        capacity+=existing==null?pack.max():existing.maximum();
+                        if(existing!=null)used+=existing.members.size();
+                        if(platform.reason(pack,i,p.getUUID()).isEmpty()){
+                            if(existing!=null&&existing.watchable())watchable++;else available++;
+                        }
+                    }
+                    fields.add(new Field("game_"+pack.id(),(s.stars.contains(pack.id())?"★ ":"")+pack.name(),pack.mode()+" · "+used+"/"+capacity+" · "+available+" 间可加入"+(watchable>0?" · "+watchable+" 间可观战":""),pack.icon().equals("minecraft:bricks")&&pack.ruleHas("guess")?"minecraft:book":pack.icon()));
+                    buttons.add(new Button("查看 "+pack.name(),"detail "+pack.id(),pack.icon()));
+                }
+                if(pages>1)buttons.add(b("下一页","page "+((s.offset+1)%pages),"arrow"));
+                if(r!=null)buttons.add(currentRoom(r));
+
+            }
+            case "gates"->{
+                if(r!=null||!platform.inHub(p)||!Routes.permitted(p.createCommandSourceStack(),"gate"))return null;
+                title=platform.gates.panel(platform,s,fields,buttons);
+            }
+            case "social","people","contact"->{
+                if(r!=null&&(r.game!=null||r.building))return null;
+                title=SocialPanel.build(platform,id,s,fields,buttons);
+            }
+            case "profile"->{
+                title="个人中心";
+                boolean integrated=Wire.integrated(p);
+                if(!integrated){
+                    buttons.add(b("积分榜","points","gold_ingot"));
+                    buttons.add(b("历史战绩","history","written_book"));
+                    buttons.add(b("时长统计","playtime","clock"));
+                }
+                fields.add(new Field("player","玩家",p.getName().getString(),"minecraft:player_head"));
+                fields.add(new Field("client","界面",Wire.enhanced(p)?"增强客户端":"原版菜单","minecraft:painting"));
+                var hallPack=platform.catalog.get(platform.arenas.hall(id));
+                String location=r!=null?r.pack.name()+" · "+r.slot+" 号房":hallPack!=null?hallPack.name()+" · 游戏大厅":
+                    platform.arenas.hub.contains(p.level())?"主城":"平台外";
+                fields.add(new Field("seat","当前位置",location,"minecraft:compass"));
+                if(r!=null)fields.add(new Field("mode","当前模式",r.modeLabel(),"minecraft:repeater"));
+                var stats=platform.career.stats(id);
+                fields.add(f("total","累计参赛",summary(stats.total)+" · 提前退出 "+stats.total.exits+" 次"));
+                fields.add(f("rank","大厅积分",standing(platform.career,id)));
+                var games=new ArrayList<>(stats.games.values());
+                int start=window(buttons,"profile",s.profilePage,games.size());
+                for(int n=start;n<Math.min(start+10,games.size());n++){
+                    var t=games.get(n);
+                    fields.add(f("game"+n,t.title,summary(t)));
+                }
+                if(integrated){
+                    for(var part:List.of("history","playtime","points")){
+                        var group=new ArrayList<Field>();
+                        profileSection(part,platform,id,s,group,buttons);
+                        fields.add(f("section_"+part,switch(part){case "points"->"积分榜";case "history"->"历史战绩";default->"时长统计";},""));
+                        for(var row:group)fields.add(new Field(part+"_"+row.id(),row.label(),row.value(),row.icon()));
+                    }
+                    buttons.replaceAll(btn->new Button(btn.label(),"inline "+btn.action(),btn.icon()));
+                }
+            }
+            case "playtime"->{
+                title="对局时长统计";
+                playtime(platform.career.stats(id),s.playtimePage,fields,buttons);
+            }
+            case "points"->{
+                title="大厅积分榜";
+                profileSection("points",platform,id,s,fields,buttons);
+            }
+            case "history"->{
+                title="历史战绩";
+                profileSection("history",platform,id,s,fields,buttons);
+            }
             case "occupied"->{
                 var rooms=Lobby.occupied(platform.rooms.values());
                 boolean list=Wire.enhanced(p);
                 int last=list?Lobby.lastWindow(rooms.size()):Math.max(0,(rooms.size()-1)/4);
                 int page=s.occupiedOffset=Math.clamp(s.occupiedOffset,0,last);
                 int start=page*(list?Lobby.STEP:4);
-                title=list?"有人的房间":"有人的房间 "+(page+1)+"/"+(last+1);
+                title=list?"房间中心":"房间中心 "+(page+1)+"/"+(last+1);
                 if(list&&last>0){
                     fields.add(f("window",Integer.toString(start),Integer.toString(rooms.size())));
                     for(int n=0;n<=last;n++)buttons.add(b("加载房间","occupied "+n,"clock"));
@@ -229,6 +320,45 @@ final class Pages {
                 if(!list&&page>0)buttons.add(b("上一组","occupied "+(page-1),"arrow"));
                 if(!list&&page<last)buttons.add(b("下一组","occupied "+(page+1),"arrow"));
             }
+            case "settings"->{
+                title="设置中心";
+                if(SuperAccess.op(p)||SuperAccess.owner(p)){
+                    buttons.add(b("设置","settings","repeater"));
+                    if(s.access.active(p))fields.add(f("super_mode","超级管理","已开启 · /sg gm"));
+                }
+                fields.add(f("audio","个人提示音",s.quiet?"已关闭":"已开启"));
+                fields.add(f("help","操作帮助","指南针打开面板 · /hub 回主城 · /sg leave 退出房间"));
+                fields.add(f("scope","提示音与收藏","本次连接有效 · 关键预警保留"));
+                boolean film=platform.social.allows(id,Social.Option.INTRO);
+                fields.add(f("intro","开场镜头",film?"开启":"关闭"));
+                buttons.add(b(film?"关闭开场镜头":"开启开场镜头","intro","spyglass"));
+                buttons.add(b(s.quiet?"开启提示音":"关闭提示音","sound","note_block"));
+                if(Wire.integrated(p)){
+                    fields.add(f("online","在线玩家",platform.online()+" / "+platform.capacity()));
+                    fields.add(f("games","可用游戏",platform.catalog.size()+" 款"));
+                    fields.add(f("occupied","活跃房间",Lobby.occupied(platform.rooms.values()).size()+" 间"));
+                    fields.add(f("version","核心版本",version()));
+                    if(Wire.audio(p))for(var pack:platform.catalog.values())
+                        fields.add(f("audio_"+pack.id(),pack.name(),""));
+                }else buttons.add(b("服务器信息","server","nether_star"));
+            }
+            case "modes"->{
+                var pack=platform.catalog.get(s.detail);if(pack==null||r!=null)return null;
+                title=pack.name()+" · 选择模式";
+                fields.add(f("goal","玩法目标",fullGoal(pack)));
+                fields.add(f("win","获胜条件",victory(pack)));
+                fields.add(f("how","快速开始","整队匹配，入房自动准备"));
+                var modes=Room.modes(pack);
+                if(modes.isEmpty())buttons.add(b("快速开始","match default","lime_dye"));
+                for(var mode:modes)buttons.add(b(mode.label(),"match "+mode.id(),"lime_dye"));
+                buttons.add(b("自定义选房","detail "+pack.id(),"oak_sign"));
+            }
+            case "queued"->{
+                title="等待匹配";
+                fields.add(f("wait","正在排队","暂时没有可用房间，每秒自动重试"));
+                fields.add(f("choice","选择",s.queueLabel));
+                buttons.add(b("取消匹配","dequeue","barrier"));
+            }
             case "server"->{
                 title="服务器信息";
                 fields.add(new Field("online","在线玩家",platform.online()+" / "+platform.capacity(),"minecraft:player_head"));
@@ -238,7 +368,7 @@ final class Pages {
             }
             case "detail"->{
                 Pack pack=platform.catalog.get(s.detail);if(pack==null)return null;
-                title=pack.name()+" · 游戏大厅";
+                title=pack.name()+" · 自定义选房";
                 boolean vanilla=!Wire.enhanced(p);
                 fields.add(vanilla?new Field("rules",goal(pack),victory(pack),pack.icon()):new Field("rules","玩法",wording(pack.description()),pack.icon()));
                 if(vanilla){
@@ -246,7 +376,7 @@ final class Pages {
                     fields.add(new Field("min","至少",pack.min()+" 人","minecraft:player_head"));
                     fields.add(new Field("max","上限",pack.max()+" 人","minecraft:armor_stand"));
                     fields.add(new Field("ready","开局要求","全员在线并准备","minecraft:emerald"));
-                    fields.add(new Field("countdown","开局倒计时",Arenas.PREPARE/20+" 秒","minecraft:clock"));
+                    fields.add(new Field("countdown","开局流程",pack.mapped()?"选图后平台准备 5 秒":"公共房 7 秒 · 满员 3 秒","minecraft:clock"));
                 }else fields.add(f("players","开局条件",pack.min()+"–"+pack.max()+" 人，全员准备"));
                 for(int i=1;i<=4;i++){
                     String key=pack.id()+":"+i;
@@ -258,15 +388,19 @@ final class Pages {
                     }
                     Lobby.roomRow(fields,buttons,pack,i,other,r,reason,false);
                 }
+                if(r==null){
+                    buttons.add(b("快速开始","modes "+pack.id(),"lime_dye"));
+
+                }
                 buttons.add(hallButton(pack));
-                if(r==null)buttons.add(b("返回主城","lobby","compass"));
+
             }
             case "vote"->{
                 if(r==null||r.ballot==null||r.game!=null)return null;
-                title=r.rolePlan.field()!=null?"请选择地图 · 无人投票则随机":"地图投票 · 可改票";
+                title=r.rolePlan==null||r.rolePlan.field()!=null?"请选择地图 · 无人投票则随机":"地图投票 · 可改票";
                 for(var card:r.ballot.cards()){
-                    fields.add(f("map_"+card.id(),card.title(),card.author()+" · "+card.description()));
-                    buttons.add(b("选择 "+card.title(),"vote "+card.id(),"map"));
+                    fields.add(f("map_"+card.id(),card.title(),r.ballot.status(id,card.id())));
+                    if(r.ballot.eligible(card.id()))buttons.add(b("选择 "+card.title(),"vote "+card.id(),"map"));
                 }
                 deadline=r.ballot.deadline;
             }
@@ -291,6 +425,10 @@ final class Pages {
                 title="控制中心 · "+r.pack.name()+" "+r.slot+" 号房";
                 fields.add(f("mode","模式",r.modeLabel()));
                 if(r.spectators.containsKey(id)){
+                    if(r.observerBar(id)&&r.liveMatch()&&r.game.roles!=null){
+                        buttons.add(b("切换玩家","view cycle","repeater"));
+                        buttons.add(b("自由视角 / 返回跟拍","view toggle","ender_eye"));
+                    }
                     if(SpectatorView.switchable(r)){
                         buttons.add(b("上一位","view prev","arrow"));
                         buttons.add(b("下一位","view next","spectral_arrow"));
@@ -312,16 +450,16 @@ final class Pages {
             case "hud"->{
                 if(r==null){
                     Pack pack=platform.catalog.get(platform.arenas.hall(id));
-                    return pack==null?null:hallSidebar(pack,platform.now);
+                    if(pack!=null)return hallSidebar(pack,platform.now);
+                    return platform.inHub(p)?hubSidebar(p.getScoreboardName(),platform.catalog.size(),platform.now):null;
                 }
-                if(r.building)return null;
-                if(r.game==null)return Wire.enhanced(p)?readyCard(r,platform.now):readySidebar(r,platform.now);
+                if(r.building||r.game==null)return readySidebar(r,platform.now);
                 if(r.returnAt!=0&&s.report!=null){
                     title="本局结束 · "+s.report.result().label;
                     fields.add(f("rank","排名",s.report.place()));
                     fields.add(f("score","成绩",s.report.personal()));
                     fields.add(f("next","回准备区",Math.max(0,(r.returnAt-platform.now+19)/20)+" 秒 · 人数足够自动开局"));
-                    fields.add(f("bar","快捷栏","1 面板 · 5 视角 · 9 退出"));
+                    fields.add(f("bar","快捷栏",r.game.roles!=null?"1 面板 · 5 换人 · 7 自由 · 9 退出":"1 面板 · 5 视角 · 9 退出"));
                     break;
                 }
                 if(r.spectators.containsKey(id)){
@@ -375,6 +513,21 @@ final class Pages {
                 }
             }
             case "confirm"->{
+                if(s.pending.startsWith("fast ")){
+                    String key=s.pending.substring(5);
+                    var pack=platform.catalog.get(key.split(":")[0]);
+                    if(pack==null)return null;
+                    var target=platform.rooms.get(key);
+                    if(target==null)target=Room.publicRoom(pack,Lobby.targetSlot(key),"",platform.now);
+                    title="一键快配 · 确认进入";
+                    fields.add(f("target","游戏",pack.name()+" · "+target.slot+" 号房"));
+                    fields.add(f("mode","模式",s.previewMode));
+                    fields.add(f("size","当前人数",target.members.size()+"/"+target.maximum()+" · 本队 "+s.previewTeam.size()+" 人"));
+                    fields.add(f("ready","进入后",(target.autoReady()?"自动准备":"手动准备")+" · "+target.minimum()+" 人起"));
+                    buttons.add(b("确认进入","confirm","lime_dye"));
+                    buttons.add(b("取消","cancel","red_dye"));deadline=s.expires;
+                    break;
+                }
                 boolean switching=s.pending.startsWith("join ");
                 title="确认切换房间";
                 if(switching){
@@ -389,12 +542,13 @@ final class Pages {
             }
             default->{return null;}
         }
-        if(!platform.career.healthy()&&Set.of("profile","history","points").contains(s.page))
+        if(!platform.career.healthy()&&Set.of("profile","history","points","playtime").contains(s.page))
             fields.add(f("warning","战绩存储异常","记录可能不完整，请联系管理员"));
-        if(!s.page.equals("lobby")&&!s.page.equals("hud")&&!(s.page.equals("result")&&r!=null&&r.returnAt!=0))
+        if(!s.page.equals("queued")&&!s.page.equals("lobby")&&!s.page.equals("hud")&&!(s.page.equals("result")&&r!=null&&r.returnAt!=0))
             buttons.add(b("返回上一层","back","arrow"));
         if(r!=null&&Wire.enhanced(p)&&!s.page.equals("confirm")&&!r.building&&!r.finished&&deadline==0)
             deadline=r.game==null?r.countdown:r.game.alive(id)?r.game.deadline():0;
+        if(!s.page.equals("hud"))buttons.add(b("返回主城","lobby","compass"));
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
     }
     static void scoreBoard(Room r,UUID viewer,List<Field> fields){
@@ -425,6 +579,11 @@ final class Pages {
                 buttons.add(b("当前人数","limits "+r.minimum()+" "+r.maximum(),"paper"));
         }
         if(id.equals(r.leader())&&r.countdown==0&&!r.building&&r.game==null&&!r.finished){
+            if(r.pack.arenaHas("pillars")){
+                buttons.add(b("底部 · "+(r.platformFloor?"可破坏平台":"虚空"),"host platform "+(r.platformFloor?"off":"on"),"glass"));
+                buttons.add(b("物品 · "+r.supplySeconds+" 秒 −","host interval "+(r.supplySeconds==1?60:r.supplySeconds-1),"red_dye"));
+                buttons.add(b("物品 · "+r.supplySeconds+" 秒 +","host interval "+(r.supplySeconds%60+1),"lime_dye"));
+            }
             int nextCount=r.nextTeamCount();
             if(nextCount>=0)buttons.add(b("分队 · "+(r.teamCount==0?"关":r.teamCount+" 队")+" → "+(nextCount==0?"关":nextCount+" 队"),
                 "host teams "+(nextCount==0?"off":nextCount),"blue_banner"));
@@ -474,7 +633,7 @@ final class Pages {
         int count=other==null?0:other.members.size();
         boolean mine=current!=null&&current==other;
         String icon=mine?"minecraft:cyan_dye":reason.isEmpty()?"minecraft:lime_dye":"minecraft:gray_dye";
-        boolean watch=other!=null&&other.liveMatch();
+        boolean watch=other!=null&&other.watchable();
         String status=reason.isEmpty()?watch?"比赛中 · 可观战":other!=null&&other.countdown>0?"开局倒计时中":"可加入":reason;
         String label=slot+" 号房  "+count+"/"+(other==null?pinned.max():other.maximum())+" 人 · "+status;
         String lore="模式  "+(other==null?pinned.mode():other.modeLabel())+"\n版本  "+pinned.version()+"\n开局  "+(other==null?pinned.min():other.minimum())+"–"+(other==null?pinned.max():other.maximum())+" 人";

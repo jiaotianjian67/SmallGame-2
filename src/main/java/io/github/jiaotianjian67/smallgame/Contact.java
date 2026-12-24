@@ -15,7 +15,7 @@ final class Contact {
 
     private final Deque<Frame> history=new ArrayDeque<>();
     private final Map<UUID,Long> muted=new HashMap<>();
-    private final Set<UUID> pending=new LinkedHashSet<>();
+    private final Map<UUID,Long> pending=new LinkedHashMap<>();
     private final Map<UUID,Notice> notices=new HashMap<>();
     private final Map<String,Integer> counts=new TreeMap<>();
     private record Notice(String text,long end){}
@@ -34,6 +34,7 @@ final class Contact {
     void close(){
         if(!counts.isEmpty())SmallGame.LOG.info("Transfer totals {}",counts);
         history.clear();
+        attempts.clear();nextPush.clear();overlap.clear();recipient=-1;
         muted.clear();
         pending.clear();
         notices.clear();
@@ -55,11 +56,24 @@ final class Contact {
     }
     void swing(UUID id,long tick){
         count("swing");
-        if(tick<=muted.getOrDefault(id,Long.MIN_VALUE)||!pending.add(id))count("suppressed");
+        if(tick<=muted.getOrDefault(id,Long.MIN_VALUE)||pending.getOrDefault(id,Long.MIN_VALUE)>=tick){
+            count("suppressed");return;
+        }
+        pending.put(id,tick);
     }
+    // Compatibility for the existing single-frame offline checks.
     List<UUID> drain(){
-        var inputs=List.copyOf(pending);
+        var inputs=List.copyOf(pending.keySet());
         pending.clear();
+        return inputs;
+    }
+    List<UUID> drain(long tick){
+        // A delayed swing must not target a different player after a pause or transition.
+        var inputs=new ArrayList<UUID>();
+        pending.entrySet().removeIf(e->{
+            if(e.getValue()==tick)inputs.add(e.getKey());
+            return e.getValue()<=tick;
+        });
         return inputs;
     }
 

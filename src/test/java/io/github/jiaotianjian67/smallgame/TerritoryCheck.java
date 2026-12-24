@@ -59,6 +59,10 @@ public final class TerritoryCheck {
             var a0=pair.getFirst();var b0=pair.getLast();
             var game=new Game(pack,pair,0,1,mode,null,(i,p)->new Pos(i*4,0,0));
             var area=game.territory;
+            var origin=new net.minecraft.core.BlockPos(1024,160,2048);
+            assert area.localHit(origin,1024,2048).equals(cell);
+            assert area.localHit(origin.above(),1024,2048)==null;
+            assert area.localHit(origin,512,2048)==null;
             assert area.expansion&&area.owners.size()==2&&area.points(a0)==1&&area.points(b0)==1;
             assert game.board().cells().get(cell).equals(area.colors.getFirst());
             int step=0;

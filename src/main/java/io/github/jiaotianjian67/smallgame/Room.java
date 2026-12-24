@@ -17,8 +17,10 @@ final class Room {
     }
     final List<Mode> modes;
     final RolePlan rolePlan;
+    final MapVote.Policy mapPolicy;
     Map<UUID,RoleRound.Weight> weights=Map.of();
     RoleRuntime roleRuntime;
+    ContestHost contest;
     final Map<UUID,Long> probabilitySince=new HashMap<>();
     net.minecraft.core.BlockPos mapOrigin(){return Arenas.center(slot).offset(shiftX,0,shiftZ);}
     MapVote ballot;
@@ -28,7 +30,7 @@ final class Room {
     private String votingMode;
     private Set<UUID> voters;
     boolean poll(MapLibrary.Catalog maps,String previous,long now){
-        if(rolePlan==null)return true;
+        if(mapPolicy==null)return true;
         String mode=selected.id();
         if(retryMap!=null){
             var kept=retryMap;retryMap=null;
@@ -39,10 +41,10 @@ final class Room {
             }
         }
         if(ballot==null||!members.keySet().equals(voters)||!mode.equals(votingMode)){
-            var candidates=maps.copies().values().stream().filter(c->c.entry().pool().equals(rolePlan.maps().pool())&&c.large()==(rolePlan.field()!=null)).toList();
+            var candidates=maps.copies().values().stream().filter(c->c.entry().pool().equals(mapPolicy.pool())&&c.search()==pack.searchPool()&&c.large()==(rolePlan==null||rolePlan.field()!=null)).toList();
             var locked=candidates.stream().filter(MapLibrary.Copy::locked).toList();
             if(locked.size()>1)throw new IllegalArgumentException("地图池存在多个锁定项");
-            ballot=new MapVote(rolePlan.maps(),candidates.stream().map(MapLibrary.Copy::entry).toList(),members.keySet(),
+            ballot=new MapVote(mapPolicy,candidates.stream().map(MapLibrary.Copy::entry).toList(),members.keySet(),
                 previous,locked.isEmpty()?null:locked.getFirst().entry().card().id(),now,new Random(match.getMostSignificantBits()));
             votingMaps=maps;votingMode=mode;voters=Set.copyOf(members.keySet());
         }
@@ -90,12 +92,35 @@ final class Room {
     final String key;
     final Map<UUID,String> members=new LinkedHashMap<>();
     private boolean continuation;
+    boolean autoReady(){return continuation||automatic;}
+    boolean automatic;
+    long waitingSince;
+    static Room publicRoom(Pack pack,int slot,String mode,long now){
+        var room=new Room(pack,slot);
+        if(!mode.isEmpty()&&!(mode.equals("default")&&room.selected==null)){
+            room.selected=room.modes.stream().filter(m->m.id().equals(mode)).findFirst()
+                .orElseThrow(()->new IllegalArgumentException("模式已更新，请重新选择"));
+        }
+        room.automatic=true;room.waitingSince=now;
+        return room;
+    }
+    boolean accepts(Room desired,int count){
+        return accepts(desired,count,false);
+    }
+    boolean accepts(Room desired,int count,boolean openMatch){
+        return contest==null&&!restricted()&&!practice&&!finished&&!building&&game==null&&countdown==0
+            &&offline.isEmpty()&&members.size()+count<=maximum()&&pack.hash().equals(desired.pack.hash())
+            &&(openMatch||automatic&&members.size()==ready.size()&&Objects.equals(selected,desired.selected));
+    }
     final Set<UUID> ready=new HashSet<>();
     final Map<UUID,Long> offline=new HashMap<>();
     final Map<UUID,Foot> suspended=new HashMap<>();
     final Map<UUID,SpectatorView> spectators=new HashMap<>();
     // Guest observers have a location and a camera, never a seat or a result.
     final Set<UUID> guests=new LinkedHashSet<>();
+    boolean observing(UUID id){return returnAt==0&&!finished&&(guests.contains(id)||observerBar(id));}
+    boolean competitor(UUID id){return watchable()&&members.containsKey(id)&&!observing(id)&&!offline.containsKey(id)
+        &&(contest!=null||game.alive(id));}
     boolean observerBar(UUID id){return members.containsKey(id)&&spectators.containsKey(id);}
     boolean out(UUID id){
         if(!game.alive(id)||game.roles!=null&&!game.roles.alive(id))return true;
@@ -104,8 +129,11 @@ final class Room {
         return seat>=0&&game.search.round.seats[seat].role==SearchRound.Role.WATCH;
     }
     boolean liveMatch(){return game!=null&&!building&&opening==null&&!finished&&returnAt==0&&!game.done()&&!members.isEmpty();}
+    boolean watchable(){
+        return liveMatch()||contest!=null&&!finished&&awards==null&&!members.isEmpty()&&!contest.completed();
+    }
     void admitGuest(UUID id){
-        if(!liveMatch()||members.containsKey(id)||!guests.add(id))throw new IllegalStateException("本局当前无法观战");
+        if(!watchable()||members.containsKey(id)||!guests.add(id))throw new IllegalStateException("本局当前无法观战");
     }
     Collection<UUID> viewers(){
         if(guests.isEmpty())return members.keySet();
@@ -115,6 +143,8 @@ final class Room {
     }
     OpeningCamera opening;
     long countdown,start,returnAt;
+    AwardShow awards;
+    int finaleThreshold=-1;
     boolean sceneReady,skyWait,restoreLayout;
     Game game;
     String lockedWinnerName;
@@ -122,6 +152,8 @@ final class Room {
     boolean finished,building;
     final UUID match=UUID.randomUUID();
     final Map<UUID,Long> playTicks=new HashMap<>();
+    final MatchSounds sounds=new MatchSounds();
+    final Map<UUID,Honors.Motion> motion=new HashMap<>();
     private int minimum,maximum;
     private boolean pvp;
     boolean pvp(){return pvp;}
@@ -168,7 +200,7 @@ final class Room {
     }
     void format(UUID id,int count,boolean training){
         requireHost(id);
-        Social.require(count==0||count>=2&&count<=4&&count<=maximum()&&customTeams(selected),
+        Social.require(count==0||!pack.arenaHas("plots")&&count>=2&&count<=4&&count<=maximum()&&customTeams(selected),
             "请选择 2–4 队或 off，须符合人数上限且不可覆盖独立阵营、单人或原生分队");
         if(count!=teamCount||practice!=training){
             teamCount=count;practice=training;ready.clear();
@@ -186,12 +218,13 @@ final class Room {
             throw new IllegalStateException("仅首位在线成员可在建场前调整人数");
         if(rolePlan!=null&&(min<modeMin(selected)||max>pack.max()))throw new IllegalArgumentException("身份模式人数越界");
         if(max<teamCount)throw new IllegalArgumentException("上限不能小于队伍数");
+        if(pack.arenaHas("plots")&&(min<pack.min()||max>pack.max()))throw new IllegalArgumentException("建筑赛人数超出玩法范围");
         if(min<1||max>128||min>max||max<members.size())
             throw new IllegalArgumentException("人数须在 1–128 内，上限不能低于最低人数或已占席位");
         var arena=pack.data().getAsJsonObject("arena");
         if(arena.has("territory")&&(min<2||max>arena.getAsJsonObject("territory").getAsJsonArray("colors").size()))
             throw new IllegalArgumentException("领地模式至少两人且不能超出色板");
-        if(pack.data().getAsJsonObject("rules").has("search")&&min<2)throw new IllegalArgumentException("阵营至少需两人");
+        if(pack.ruleHas("search")&&min<2)throw new IllegalArgumentException("阵营至少需两人");
         if(arena.has("landing")&&arena.getAsJsonObject("landing").has("seatSeals")
                 &&max>arena.getAsJsonObject("landing").getAsJsonArray("seatSeals").size())
             throw new IllegalArgumentException("人数超过封格材质数量");
@@ -210,7 +243,8 @@ final class Room {
     }
     Room(Pack pack,int slot){
         this.pack=pack;targetRules=pack.data().getAsJsonObject("rules");minimum=pack.min();maximum=pack.max();this.slot=slot;key=pack.id()+":"+slot;
-        rolePlan=pack.mapped()?RolePlan.read(pack):null;
+        rolePlan=pack.mapped()&&!pack.searchPool()?RolePlan.read(pack):null;
+        mapPolicy=pack.searchPool()?SearchMatch.policy(pack):rolePlan==null?null:rolePlan.maps();
         profiles=TargetProfiles.read(targetRules);
         if(profiles!=null)profile=profiles.choices().get(profiles.initial());
         modes=modes(pack);
@@ -219,12 +253,12 @@ final class Room {
     Room nextRound(Pack current){
         if(current==null||!pack.hash().equals(current.hash()))return null;
         Room next=new Room(current,slot);
-        next.continuation=true;
+        next.continuation=true;next.automatic=automatic;next.waitingSince=waitingSince;
         next.minimum=minimum;
         next.maximum=maximum;
         next.pvp=pvp;
         next.teamCount=teamCount;next.practice=practice;
-        next.audience=audience;next.late=late;next.prepareTicks=prepareTicks;
+        next.audience=audience;next.late=late;next.prepareTicks=prepareTicks;next.hostClock=hostClock;next.supplySeconds=supplySeconds;next.platformFloor=platformFloor;
         next.excluded.addAll(excluded);
         if(restricted())next.door=newCode();
         if(profile!=null)next.profile=next.profiles.choices().get(profile.id());
@@ -233,6 +267,16 @@ final class Room {
     }
 
     static List<Mode> modes(Pack pack){
+        var rules=pack.data().getAsJsonObject("rules");
+        if(rules.has("guess")){
+            var list=new ArrayList<Mode>();
+            for(var raw:rules.getAsJsonObject("guess").getAsJsonArray("modes")){
+                var m=raw.getAsJsonObject();
+                list.add(new Mode("guess"+list.size(),m.get("name").getAsString(),
+                    "每轮建造 "+m.get("seconds").getAsInt()+" 秒 · 聊天输入答案",0,1,0,List.of(),0,List.of(),null,null));
+            }
+            return List.copyOf(list);
+        }
         var array=pack.data().getAsJsonObject("rules").getAsJsonArray("modes");
         if(array==null)return List.of();
         var result=new ArrayList<Mode>();
@@ -263,12 +307,27 @@ final class Room {
     private final Map<UUID,Long> invites=new HashMap<>(),attempts=new HashMap<>();
     private final Set<UUID> excluded=new HashSet<>();
     boolean audience=true,late=true;
-    int prepareTicks=Arenas.PREPARE;
+    static final int PUBLIC_WAIT=140,FULL_WAIT=60;
+    int prepareTicks=PUBLIC_WAIT;
+    boolean hostClock;
+    int supplySeconds=5;
+    boolean platformFloor;
+    int preparation(){
+        if(rolePlan!=null)return rolePlan.clock().prepare();
+        if(hostClock||prepareTicks!=PUBLIC_WAIT)return prepareTicks;
+        if(restricted()||practice)return Arenas.PREPARE;
+        return members.size()==maximum()?FULL_WAIT:PUBLIC_WAIT;
+    }
+    void fieldReady(long now){
+        sceneReady=true;
+        // Never count down the last three seconds before the arena is safe.
+        if(rolePlan==null)countdown=Math.max(countdown,now+FULL_WAIT);
+    }
     boolean restricted(){return !door.isEmpty();}
     // Only the server's reconnect index can prove prior admission to this exact round.
     boolean resumeWatch(UUID id){return liveMatch()&&audience&&late&&!excluded.contains(id);}
     boolean permits(UUID id,long now,boolean watch){
-        return !excluded.contains(id)&&(!watch||audience&&late)
+        return (contest==null||watch&&watchable())&&!excluded.contains(id)&&(!watch||audience&&late)
             &&(!restricted()||members.containsKey(id)||invites.getOrDefault(id,-1L)>now);
     }
     void requireHost(UUID id){
@@ -375,6 +434,7 @@ final class Room {
     }
     int grantInterval(UUID id){
         if(game!=null&&game.retained!=null)return game.retained.plan.grant();
+        if(supplies!=null&&game.board().pillars())return supplySeconds*20;
         if(supplies!=null)return game.supply.phase(supplies.clock(id).last).interval();
         return selected.intervalTicks();
     }
@@ -437,7 +497,7 @@ final class Room {
         if(opening!=null)return opening.hovering()?"等待释放":"地图预览中";
         if(skyWait)return "地图上方准备中";
         if(building)return "赛前准备中";
-        if(game!=null)return "比赛中";
+        if(game!=null||contest!=null)return "比赛中";
         if(members.size()>=maximum())return "已满";
         return "";
     }
@@ -446,19 +506,24 @@ final class Room {
         if(!reason.isEmpty())throw new IllegalStateException(reason);
         if(members.putIfAbsent(id,name)!=null)throw new IllegalStateException("已占座");
         countdown=0;ballot=null;votingMaps=null;
-        if(continuation)ready.add(id);
+        if(autoReady())ready.add(id);
     }
     void resumeReady(UUID id,long now){
-        if(continuation&&game==null&&members.containsKey(id))ready(id,true,now);
+        if(autoReady()&&game==null&&members.containsKey(id))ready(id,true,now);
+    }
+    boolean needsReady(UUID id){
+        return game==null&&contest==null&&!building&&!finished&&returnAt==0&&countdown==0&&ballot==null
+            &&members.containsKey(id)&&!offline.containsKey(id)&&!ready.contains(id);
     }
     void ready(UUID id,boolean yes,long now){
         if(game!=null||!members.containsKey(id))throw new IllegalStateException("当前阶段无法准备");
-        if(yes)ready.add(id);else ready.remove(id);
+        if(yes)ready.add(id);else {ready.remove(id);automatic=false;}
         evaluate(now);
     }
     void evaluate(long now){
         if(members.size()<minimum()||members.size()>maximum()||ready.size()!=members.size()||!offline.isEmpty())countdown=0;
-        else if(countdown==0)countdown=now+prepareTicks;
+        else if(countdown==0)countdown=now+preparation();
+        else if(mapPolicy==null)countdown=Math.min(countdown,now+preparation());
         if(countdown==0){ballot=null;votingMaps=null;}
     }
     void remove(UUID id,long now){
@@ -479,9 +544,10 @@ final class Room {
     void begin(long now,SceneRules rules,java.util.function.Function<UUID,List<UUID>> parties){
         evaluate(now);
         if(countdown==0||game!=null)throw new IllegalStateException("开局条件变化");
-        if(rolePlan!=null&&copy==null)throw new IllegalStateException("未锁定地图副本");
+        if(mapPolicy!=null&&copy==null)throw new IllegalStateException("未锁定地图副本");
         start=now;game=rolePlan!=null?new Game(this,now):new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile,
-            (i,p)->rules==null?p:rules.spawn(pack.id(),slot,i,p),previousFootprint);
+            (i,p)->rules==null?p:rules.spawn(pack.id(),slot,i,p),previousFootprint,copy);
+        if(game.board().pillars()&&!platformFloor)game.voidFloor();
         if(teamCount>0){
             teams=new TeamRound(members.keySet(),teamCount,parties,match.getMostSignificantBits());
             game.teams=teams;

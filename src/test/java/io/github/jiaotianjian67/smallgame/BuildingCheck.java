@@ -12,6 +12,17 @@ public final class BuildingCheck {
         };
     }
     public static void main(String[] args){
+        var block=new Pos(0,2,0);
+        var original=new BuildLedger.Cell(UUID.randomUUID(),0);
+        var tool=new MatchStorage.Stack("stone_pickaxe",1);
+        var dig=SupplyRuntime.Dig.start(null,block,1,0,tool,original);
+        assert SupplyRuntime.Dig.start(dig,block,7,0,tool,original)==dig;
+        assert SupplyRuntime.Dig.start(dig,block,7,1,tool,original).since()==7;
+        assert SupplyRuntime.Dig.start(dig,block,7,0,null,original).since()==7;
+        assert SupplyRuntime.Dig.start(dig,block,7,0,tool,new BuildLedger.Cell(original.owner(),0)).since()==7;
+        assert SupplyRuntime.Dig.start(dig,new Pos(1,2,0),7,0,tool,original).since()==7;
+        assert SupplyRuntime.Dig.start(dig,block,7,8,tool,original)==null;
+        assert SupplyRuntime.Dig.start(dig,block,7,0,tool,null)==null;
         var columns=new BuildLedger(30,Set.of(new Pos(0,-25,0),new Pos(9,0,0)),bWorld(),true);
         assert columns.legal(new Pos(30,159,0))&&!columns.legal(new Pos(30,159,1));
         assert !columns.legal(new Pos(0,160,0))&&!columns.legal(new Pos(9,0,0));

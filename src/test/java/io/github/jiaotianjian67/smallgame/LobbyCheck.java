@@ -6,9 +6,39 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 
 public final class LobbyCheck {
     public static void main(String[] args) throws Exception {
-        assert Lobby.tabs.stream().map(b->Lobby.slot(b.action())).toList().equals(List.of(0,1,2,3,7,8));
-        assert Lobby.tabs.stream().map(Button::icon).distinct().count()==6;
+        var visit=new Platform.Session();
+        visit.visit(true);assert visit.welcome&&visit.arrivalPanel;
+        visit.welcome=visit.arrivalPanel=false;
+        visit.visit(true);assert !visit.welcome&&!visit.arrivalPanel;
+        visit.visit(false);visit.page="hud";visit.visit(true);assert visit.welcome&&visit.arrivalPanel;
+        visit.visit(false);visit.page="lobby";visit.visit(true);assert visit.welcome&&!visit.arrivalPanel;
+        visit.visit(false);assert !visit.welcome&&!visit.arrivalPanel;
+        assert Lobby.tabs.stream().map(b->Lobby.slot(b.action())).toList().equals(List.of(0,1,3,6,8));
+        assert Lobby.tabs.stream().map(Button::icon).distinct().count()==5;
         assert Lobby.slot("occupied 1")==-1;
+        var favorites=new LinkedHashSet<>(List.of("c","a"));
+        var ordering=new ArrayList<>(List.of("a","b","c","d"));
+        Lobby.pin(ordering,favorites,item->item);
+        assert ordering.equals(List.of("c","a","b","d"));
+        favorites.remove("c");favorites.add("c");
+        Lobby.pin(ordering,favorites,item->item);
+        assert ordering.equals(List.of("a","c","b","d"));
+        var homeView=new View("hello","lobby","游戏",List.of(new Field("game_a","A","简介","minecraft:stone")),
+            List.of(new Button("查看 A","detail a","minecraft:stone")),0,0,0);
+        assert Frames.permits(homeView,"star a")&&!Frames.permits(homeView,"star b");
+        assert !Frames.permits(new View("key","detail","详情",homeView.fields(),homeView.buttons(),0,0,0),"star a");
+        assert InventoryLock.favoriteClick(homeView,19,1,net.minecraft.world.inventory.ContainerInput.PICKUP,"detail a");
+        assert !InventoryLock.favoriteClick(homeView,19,1,net.minecraft.world.inventory.ContainerInput.PICKUP,"detail b");
+        assert !InventoryLock.favoriteClick(homeView,19,1,net.minecraft.world.inventory.ContainerInput.PICKUP,"lobby");
+        for(var zone:Arenas.Travel.values()){
+            var jump=new Platform.AirJump();
+            assert !jump.step(zone,true,false,0)&&!jump.step(zone,false,true,1);
+            assert !jump.step(zone,false,true,2)&&!jump.step(zone,false,false,3);
+            assert jump.step(zone,false,true,4)==(zone==Arenas.Travel.HALL||zone==Arenas.Travel.HUB);
+            assert !jump.step(zone,false,false,5)&&!jump.step(zone,false,true,6);
+        }
+        for(double speed:new double[]{.463413072,.544852177})
+            assert Math.abs(Platform.AirJump.height(Platform.AirJump.impulse(speed))/Platform.AirJump.height(speed)-2.5)<.001;
         var loader=new Packs(Path.of("build"));
         loader.reload();
         var packs=List.copyOf(loader.all().values());
@@ -18,6 +48,14 @@ public final class LobbyCheck {
         var id=UUID.randomUUID();
         a.add(id,"A",a.pack);b.add(UUID.randomUUID(),"B",b.pack);
         assert Lobby.occupied(List.of(a,empty,b)).size()==2;
+        var open=new Room(packs.stream().filter(p->new Room(p,1).maximum()>1).findFirst().orElseThrow(),1);
+        open.add(id,"A",open.pack);
+        var desired=Room.publicRoom(open.pack,1,"",0);
+        assert !open.accepts(desired,1)&&open.accepts(desired,1,true);
+        assert !open.accepts(desired,open.maximum(),true);
+        open.practice=true;assert !open.accepts(desired,1,true);open.practice=false;
+        open.countdown=50;assert !open.accepts(desired,1,true);open.countdown=0;
+        open.offline.put(id,1L);assert !open.accepts(desired,1,true);
         assert Pages.currentRoom(a).action().equals("room");
         assert Pages.shortcut(8,false,true).isEmpty();
         assert Pages.shortcut(0,false,false).equals("open");
@@ -65,7 +103,7 @@ public final class LobbyCheck {
             try{Lobby.targetSlot(invalid);throw new AssertionError(invalid);}
             catch(IllegalArgumentException expected){}
         }
-        assert Lobby.enterHallOnSelection(false,"");
+        assert !Lobby.enterHallOnSelection(false,"");
         assert !Lobby.enterHallOnSelection(false,"existing");
         assert !Lobby.enterHallOnSelection(true,"");
         assert !Lobby.enterHallOnSelection(true,"existing");
@@ -120,7 +158,12 @@ public final class LobbyCheck {
         assert initial.size()==2&&initial.getFirst().id().equals("rules");
         assert initial.getFirst().value().equals(Pages.WIN);
         assert before.stream().noneMatch(btn->Set.of("ready","unready").contains(btn.action()));
+        assert a.needsReady(id)&&!a.needsReady(UUID.randomUUID());
+        a.offline.put(id,5L);
+        assert !a.needsReady(id);
+        a.offline.remove(id);
         a.ready(id,true,1);
+        assert !a.needsReady(id);
         var after=new ArrayList<Button>();
         var changed=new ArrayList<Field>();
         Pages.preparation(a,id,changed,after,false);
@@ -129,8 +172,8 @@ public final class LobbyCheck {
         assert Pages.parameters(a,false).stream().map(Field::label).toList()
             .equals(List.of("开局条件","人数","模式","PvP","规则","获胜条件"));
         var compact=Pages.readyCard(a,10);
-        assert compact.title().endsWith(a.slot+"号房");
-        assert compact.fields().size()==5&&compact.fields().stream().noneMatch(f->Set.of("area","hint").contains(f.id()));
+        assert compact.title().equals(a.pack.name());
+        assert compact.fields().size()==4&&compact.fields().stream().noneMatch(f->Set.of("area","hint").contains(f.id()));
         for(int[] screen:new int[][]{{1280,720},{1920,1080},{2560,1440},{3440,1440},{3840,2160},{1080,1920},{854,480}}){
             float previous=0;
             for(int scale=1;scale<=screen[1]/240&&scale<=screen[0]/320;scale++){
@@ -160,15 +203,14 @@ public final class LobbyCheck {
         var side=Pages.readySidebar(a,10);
         assert side.page().equals("hud")&&side.buttons().isEmpty();
         assert side.fields().stream().map(Field::label).toList()
-            .equals(List.of("开局条件","实时人数","人数","模式","PvP","位置","说明"));
-        assert side.fields().get(5).value().equals(a.slot+" 号房准备区");
+            .equals(List.of("位置","目标","获胜条件","规则"));
+        assert side.fields().getFirst().value().equals(a.slot+" 号房准备区");
         assert Pages.hallSidebar(a.pack,10).fields().getFirst().value().equals("游戏大厅");
-        for(var view:List.of(compact,side,Pages.hallSidebar(a.pack,10)))
-            assert view.fields().stream().noneMatch(f->Set.of("rules","win").contains(f.id()));
+        assert Pages.hallSidebar(a.pack,10).fields().stream().map(Field::label).toList()
+            .equals(List.of("位置","目标","获胜条件","规则"));
+        assert compact.equals(side);
         assert !Pages.headline(a).isBlank()&&!Pages.objective(a).isBlank()&&!Pages.victory(a).isBlank();
-        assert side.fields().get(1).value().equals("1 人");
-        assert side.fields().get(2).value().equals(a.pack.min()+"–"+a.pack.max()+" 人");
-        assert side.fields().getFirst().value().equals("全员准备 1/1");
+        assert TabSummary.round(a,id,10).contains("准备 1/1");
         var roster=new ArrayList<Field>();
         var actions=new ArrayList<Button>();
         Pages.preparation(a,id,roster,actions,true);
@@ -179,6 +221,7 @@ public final class LobbyCheck {
         var readyView=new View("k","room","ready",List.copyOf(roster),List.copyOf(actions),1,0,0);
         var state=Frames.decode(null,Frames.encode(null,readyView,true));
         a.ready(id,false,2);
+        assert a.needsReady(id);
         roster.clear();actions.clear();
         Pages.preparation(a,id,roster,actions,true);
         assert roster.getLast().icon().equals("minecraft:gray_dye");
@@ -187,8 +230,8 @@ public final class LobbyCheck {
         assert Frames.decode(state,Frames.encode(state,waitingView,false)).view().equals(waitingView);
         var previousSide=Frames.decode(null,Frames.encode(null,side,true));
         var nextSide=Pages.readySidebar(a,11);
-        assert Frames.decode(previousSide,Frames.encode(previousSide,nextSide,false)).view().equals(nextSide);
-        assert nextSide.fields().getFirst().value().equals("全员准备 0/1");
+        assert Frames.encode(previousSide,nextSide,false)==null; // Ready changes belong to Tab, no sidebar refresh.
+        assert nextSide.fields().equals(side.fields())&&TabSummary.round(a,id,11).contains("准备 0/1");
         a.offline.put(id,100L);
         assert Lobby.occupied(List.of(a,empty,b)).equals(List.of(b));
         a.offline.clear();

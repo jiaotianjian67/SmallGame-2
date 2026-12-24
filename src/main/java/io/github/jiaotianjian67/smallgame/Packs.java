@@ -20,7 +20,13 @@ public final class Packs {
     private volatile Map<String,Pack> catalog=Map.of();
     private static final int MAX_BYTES=131072;
 
-    public Packs(Path root) {dir=root.resolve("packs");}
+    private final boolean contestHost;
+    public Packs(Path root) {this(root,false);}
+    private final boolean guessHost;
+    public Packs(Path root,boolean contestHost) {this(root,contestHost,false);}
+    public Packs(Path root,boolean contestHost,boolean guessHost) {
+        dir=root.resolve("packs");this.contestHost=contestHost;this.guessHost=guessHost;
+    }
     public Map<String,Pack> all() {return catalog;}
 
     private static String hash(byte[] bytes) throws NoSuchAlgorithmException {
@@ -62,7 +68,7 @@ public final class Packs {
         check(cursor==end && remaining.isEmpty(),"ZIP 目录未完整解析");
     }
 
-    private static Pack decode(byte[] content) throws Exception {
+    private Pack decode(byte[] content) throws Exception {
         int end=content.length-22;
         check(end>=0 && ByteBuffer.wrap(content).order(ByteOrder.LITTLE_ENDIAN).getInt(end)==0x06054b50,
             "ZIP 目录损坏或含注释");
@@ -75,14 +81,19 @@ public final class Packs {
                 check(path.matches("(manifest|arena|rules|views)\\.json"),"非法条目 "+path);
                 String key=path.substring(0,path.length()-5);
                 check(!data.has(key),"重复 "+path);
-                byte[] text=zip.readNBytes(32769);
-                check(text.length<=32768,path+" 超过 32 KiB");
+                int limit=key.equals("rules")?262144:32768;
+                byte[] text=zip.readNBytes(limit+1);
+                check(text.length<=limit,path+" 超过 "+limit/1024+" KiB");
                 entries.put(path,entry);
                 data.add(key,parse(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(text)).toString()).getAsJsonObject());
             }
         }
         check(PARTS.equals(data.keySet()),"需包含 manifest、arena、rules、views 四个 JSON");
         checkDirectory(content,entries);
+        boolean plots=data.getAsJsonObject("arena").has("plots");
+        check(!plots||!data.getAsJsonObject("rules").has("guess")||guessHost,"宿主未启用轮换猜题");
+        check(!plots||contestHost,"宿主未启用建筑赛");
+        check(plots||entries.get("rules.json").getSize()<=32768,"rules.json 超过 32 KiB");
         return validate(data,hash(content));
     }
 
@@ -117,6 +128,8 @@ public final class Packs {
             check(ids.add(p.id()),"重复 ID "+p.id());
             check(aliases.add(p.alias()),"重复别名 "+p.alias());
         }
+        for(Pack p:entries)if(p.arenaHas("plots")&&p.data().getAsJsonObject("rules").has("guess"))
+            GuessPlan.read(p,entries);
         for(Pack p:entries)
             for(var dep:p.data().getAsJsonObject("manifest").getAsJsonArray("depends"))
                 check(ids.contains(dep.getAsString()),"缺依赖 "+dep.getAsString());
@@ -147,6 +160,20 @@ public final class Packs {
                     try {candidates.put(file,decode(bytes(file)));}
                     catch(Exception e) {failed.put(file,file.getFileName()+" "+reason(e));}
                 }
+            }
+            // A new consumer has no published dependency group to roll back.
+            // Reject invalid references before linking it to a healthy provider.
+            if(guessHost){
+                var snapshot=List.copyOf(candidates.values());
+                candidates.entrySet().removeIf(entry->{
+                    var p=entry.getValue();
+                    if(files.containsKey(entry.getKey())||!p.arenaHas("plots")||!p.data().getAsJsonObject("rules").has("guess"))return false;
+                    try{GuessPlan.read(p,snapshot);return false;}
+                    catch(RuntimeException invalid){
+                        failed.put(entry.getKey(),entry.getKey().getFileName()+" "+reason(invalid));
+                        return true;
+                    }
+                });
             }
             var pending=new TreeMap<Path,Set<String>>();
             files.forEach((path,p)->pending.put(path,links(p)));

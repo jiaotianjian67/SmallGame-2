@@ -16,6 +16,11 @@ final class SearchMatch {
     final EnclosedLayout town;
     Runnable input;
     String reveal="";
+    static MapVote.Policy policy(Pack pack){
+        var o=pack.data().getAsJsonObject("arena").getAsJsonObject("searchPool");
+        keys(o,"pool voteTicks");
+        return MapVote.Policy.full(str(o,"pool"),exact(o,"voteTicks",20,1200),List.of());
+    }
     static boolean small(JsonObject o,int n){
         return o.has("compact")&&n<=exact(o.getAsJsonObject("compact"),"max",2,15);
     }
@@ -41,7 +46,7 @@ final class SearchMatch {
     static Plan parse(JsonObject o,EnclosedLayout layout,boolean compact){
         var pool=new ArrayList<Shape>();
         var blocks=new LinkedHashMap<Pos,Shape>();
-        var domain=new HashSet<>(layout.blocks);
+        var domain=layout==null?Set.<Pos>of():new HashSet<>(layout.blocks);
         for(var item:o.getAsJsonArray("pool")){
             var m=item.getAsJsonObject();
             keys(m,"block facing");
@@ -51,6 +56,7 @@ final class SearchMatch {
             pool.add(s);
         }
         check(!pool.isEmpty(),"缺少外观");
+        if(layout==null)return new Plan(List.copyOf(pool),Map.of());
         var decor=(compact?o.getAsJsonObject("compact"):o).getAsJsonArray("decor");
         check(decor.size()<=(layout.expanded?192:64),"装饰数量超限");
         int edge=layout.edge;
@@ -73,8 +79,8 @@ final class SearchMatch {
         var spec=rules.getAsJsonObject("search");
         extendedShapes=spec.has("extendedShapes")&&spec.get("extendedShapes").getAsBoolean();
         freeLook=spec.has("freeLook")&&spec.get("freeLook").getAsBoolean();
-        var plan=parse(spec,layout,small(spec,players.size()));
-        decor=plan.blocks;
+        var plan=parse(spec,layout,layout!=null&&small(spec,players.size()));
+        decor=layout==null?Map.of():plan.blocks;
         pool=plan.pool;
         var row=rules.getAsJsonArray("modes").asList().stream().map(JsonElement::getAsJsonObject)
             .filter(m->str(m,"id").equals(mode)).findFirst().orElseThrow();
@@ -93,7 +99,7 @@ final class SearchMatch {
                 default -> "观战";
             };
             case "status" -> s.role==Role.SEEK?"能量 "+s.energy+" · "+Math.max(0,s.nextCheck-round.tick)+" 刻":
-                s.shape==null?"—":s.shape.block()+(s.fixed==null?"":" · 固定");
+                s.shape==null?"—":"生命 "+(int)Math.ceil(s.health)+"/20 · "+s.shape.block()+(s.fixed==null?"":" · 固定");
             case "clock" -> (round.tick<700?"躲藏 ":"寻找 ")+((round.tick<700?700:5500)-round.tick+19)/20+" 秒";
             case "hidden" -> ""+Arrays.stream(round.seats).filter(p->p.role==Role.HIDE).count();
             case "found" -> ""+s.found;

@@ -20,8 +20,18 @@ import net.minecraft.world.item.*;
 
 /** Virtual items never enter inventory, saves, drops or the room snapshot. */
 public final class Hotbar {
+    static final Identifier BLADE_GROUP=Identifier.parse("smallgame:role_blade");
+    // Client projection only. Vanilla starts continuous use and sends RELEASE_USE_ITEM on key-up.
+    static void bladeInput(ItemStack sword){
+        sword.set(DataComponents.CONSUMABLE,net.minecraft.world.item.component.Consumable.builder()
+            .consumeSeconds(3600f).animation(net.minecraft.world.item.ItemUseAnimation.BOW)
+            .sound(net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.EMPTY))
+            .hasConsumeParticles(false).build());
+        sword.set(DataComponents.USE_COOLDOWN,new net.minecraft.world.item.component.UseCooldown(15,Optional.of(BLADE_GROUP)));
+    }
     private final ItemStack[] overlay=new ItemStack[9];
     private boolean locked, playing, spectating, preparing, ready;
+    private boolean shownCivilian;
     private net.minecraft.core.BlockPos pursuitTarget;
     private String target="";
     private ServerPlayer owner;
@@ -82,6 +92,9 @@ public final class Hotbar {
 
     static void startTracking(net.minecraft.world.entity.Entity entity,ServerPlayer viewer){
         if(!(entity instanceof ServerPlayer p) || SmallGame.live==null || p==viewer)return;
+        var watching=SmallGame.live.sessions.get(viewer.getUUID());
+        if(watching!=null&&watching.intro.active()&&SmallGame.live.seats.get(p.getUUID())==SmallGame.live.seats.get(viewer.getUUID()))
+            watching.intro.mask(viewer,p);
         var session=SmallGame.live.sessions.get(p.getUUID());
         if(session==null || session.bar.owner!=p || !session.bar.locked)return;
         var bar=session.bar;
@@ -167,7 +180,8 @@ public final class Hotbar {
         boolean hovering=room!=null&&room.opening!=null&&room.opening.hovering();
         boolean watching=room!=null && ((room.opening!=null&&!hovering)||room.spectators.containsKey(p.getUUID()));
         boolean match=!watching && room!=null && room.game!=null && !room.building;
-        String next=match?room.game.hotbarTarget():"";
+        boolean editor=room==null&&SmallGame.live!=null&&SmallGame.live.arenas.scenes.studio.editing(p);
+        String next=editor?"studio":match?room.game.hotbarTarget():"";
         CaptureTools.Item reward=null;
         if(active&&match&&room.game.targets!=null){
             var targets=room.game.targets;
@@ -184,20 +198,25 @@ public final class Hotbar {
         var seat=index<0?null:search.round.seats[index];
         var role=seat==null?null:seat.role;
         boolean boosted=area!=null&&area.fast(p.getUUID())||seat!=null&&seat.boostUntil>search.round.tick;
-        MatchItems.modifier(speed,AREA_SPEED,!boosted?0:role==SearchRound.Role.SEEK?.2:.3);
-        int spent=seat==null?0:(seat.sprint?1:0)|(seat.detected?2:0)|(seat.silenced?4:0)|(seat.smoked?8:0);
+        MatchItems.modifier(speed,AREA_SPEED,role==SearchRound.Role.SEEK?(boosted?.4:.2):boosted?.3:0);
+        int spent=seat==null?0:(seat.silenced?4:0)|(seat.smoked?8:0);
         boolean hidden=role==SearchRound.Role.HIDE;
-        int maskSlot=hidden&&!Wire.enhanced(p)?p.getInventory().getSelectedSlot():-1;
+        // Local adventure controls during detached observation need the entire vanilla belt visible.
+        int maskSlot=hidden&&!Wire.enhanced(p)?
+            (room.search!=null&&room.search.flying(p.getUUID())?-2:p.getInventory().getSelectedSlot()):-1;
         var bag=active&&match&&room.game.retained!=null&&MatchItems.present(room,p.getUUID())?room.game.retained.bags.get(p.getUUID()):null;
         boolean sameBelt=spent==spentTools&&bag==shownBag&&(bag==null||bag.revision==bagRevision)&&maskSlot==maskedSlot&&role==shownRole&&shownArea==rewardArea&&reward==shownReward && nextBelt==belt && (belt==null || belt.revision()==revision);
         String kind=active&&match?room.item(p.getUUID()):"";
         int gold=0,arrows=0;
         List<RoleShop.Good> goods=List.of();
+        boolean civilian=false;
         net.minecraft.core.BlockPos destination=null;
         if(match&&room.game.roles!=null&&!watching){
             var roles=room.game.roles;
             if(roles.alive(p.getUUID())){gold=roles.gold(p.getUUID());arrows=roles.arrows(p.getUUID());goods=roles.bag(p.getUUID());}
-            kind=roles.sword(p.getUUID())?"blade":roles.bow(p.getUUID())?"bow":"civilian";
+            kind=roles.sword(p.getUUID())?(roles.unlocked(p.getUUID())?"blade_ready":"blade"):roles.bow(p.getUUID())?"bow":"civilian";
+            civilian=roles.alive(p.getUUID())&&roles.role(p.getUUID())==RoleRound.Role.CIVILIAN;
+            if(civilian&&room.roleRuntime!=null)destination=room.roleRuntime.fallenBow(p);
             if(room.roleRuntime!=null&&roles.tracking(p.getUUID()))destination=room.roleRuntime.pursuitTarget(p);
         }
         if(match&&room.game.ownership()!=null&&room.game.ownership().holds(p.getUUID()))kind=room.game.ownership().item();
@@ -205,8 +224,9 @@ public final class Hotbar {
         boolean ending=active&&watching&&room.observerBar(p.getUUID());
         boolean marked=waiting&&room.ready.contains(p.getUUID());
         if(!refreshStorage&&!fresh && settlement==ending && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item)
-            && currentGoods(goods) && gold==shownGold && arrows==shownArrows && Objects.equals(destination,pursuitTarget))return;
+            && civilian==shownCivilian && currentGoods(goods) && gold==shownGold && arrows==shownArrows && Objects.equals(destination,pursuitTarget))return;
         shownGold=gold;shownArrows=arrows;shownGoods=goods;
+        shownCivilian=civilian;
         pursuitTarget=destination;
         boolean changeVisibility=(hidden||ending)!=(shownRole==SearchRound.Role.HIDE||settlement)||fresh&&(hidden||ending);
         spentTools=spent;
@@ -238,7 +258,7 @@ public final class Hotbar {
         if(storage!=null)offhand=storage.show(p.getUUID(),36);
         ItemStack compass=new ItemStack(Items.COMPASS);
         compass.set(DataComponents.CUSTOM_NAME,Component.literal("§b控制面板 §7· 右键打开"));
-        ItemStack preview=next.isEmpty()?null:new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(next)));
+        ItemStack preview=editor||next.isEmpty()?null:new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(next)));
         for(int slot=0;slot<9;slot++){
             ItemStack before=overlay[slot];
             ItemStack after=ending?(slot==0?compass:ItemStack.EMPTY):!active||watching?null:slot==((match||hovering)?8:0)?compass:preview;
@@ -253,25 +273,25 @@ public final class Hotbar {
             if(role!=null&&slot<8){
                 after=ItemStack.EMPTY;
                 String label=switch(role){
-                    case HIDE -> switch(slot){case 1->"诱饵";case 2->"加速";case 3->"响铃";default->"";};
+                    case HIDE -> switch(slot){case 7->search.freeLook?"固定 / 自由视角":"";case 1->"诱饵";case 2->"加速";case 3->"响铃";default->"";};
                     case SEEK -> slot==1?"罗盘":slot==2?"末段探测":"";
                     default -> "";
                 };
-                if(search.round.scored&&role==SearchRound.Role.SEEK&&slot==0){
-                    after=new ItemStack(Items.GOLDEN_SWORD);
-                    after.set(DataComponents.CUSTOM_NAME,Component.literal("§6捕捉 · 3 格左键 · +5 / −2"));
+                if(role==SearchRound.Role.SEEK&&slot==0){
+                    after=new ItemStack(Items.NETHERITE_AXE);
+                    after.set(DataComponents.CUSTOM_NAME,Component.literal("§6猎人斧 · 蓄力攻击 · 3 格"));
                 }
                 if(search.round.extra){
                     if(role==SearchRound.Role.SEEK){
-                        if(slot==3&&!seat.sprint)label="冲刺 ×1";
-                        if(slot==4&&!seat.detected)label="定向探测 ×1";
+                        if(slot==3)label="冲刺";
+                        if(slot==4)label="定向探测";
                     }else if(role==SearchRound.Role.HIDE){
                         if(slot==4&&!seat.silenced)label="消音铃 ×1";
                         if(slot==5&&!seat.smoked)label="烟雾弹 ×1";
                     }
                 }
                 if(!label.isEmpty()){
-                    after=new ItemStack(slot==1?Items.COMPASS:slot==2?Items.FEATHER:
+                    after=new ItemStack(slot==7?Items.ENDER_EYE:slot==1?Items.COMPASS:slot==2?Items.FEATHER:
                         slot==3&&role==SearchRound.Role.SEEK?Items.SUGAR:
                         slot==4?(hidden?Items.AMETHYST_SHARD:Items.SPYGLASS):slot==5?Items.GUNPOWDER:Items.BELL);
                     after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+label+" · 右键使用"));
@@ -295,6 +315,10 @@ public final class Hotbar {
             if(reward!=null&&slot==7){
                 after=new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(reward.icon)));
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+reward.label+" · 右键使用"));
+            }
+            if(ending&&slot==6&&room.liveMatch()&&room.game.roles!=null){
+                after=new ItemStack(Items.ENDER_EYE);
+                after.set(DataComponents.CUSTOM_NAME,Component.literal("§b自由视角 / 返回跟拍 · 右键"));
             }
             if((waiting||ending)&&(slot==4||slot==8)){
                 after=new ItemStack(slot==8?Items.BARRIER:ending?Items.REPEATER:marked?Items.ORANGE_DYE:Items.LIME_DYE);
@@ -320,14 +344,17 @@ public final class Hotbar {
                     after=new ItemStack(Items.GOLD_INGOT,Math.min(64,gold));
                     after.set(DataComponents.CUSTOM_NAME,Component.literal("§6金锭 · 余额 "+gold));
                 }
-                if(slot==7&&destination!=null){
+                if(slot==7&&(civilian||destination!=null)){
                     after=new ItemStack(Items.COMPASS);
-                    after.set(DataComponents.CUSTOM_NAME,Component.literal("§c追踪指南针 · 最近目标"));
+                    after.set(DataComponents.CUSTOM_NAME,Component.literal(civilian?(destination==null?"§9侦探指南针 · 暂无遗落弓":"§9侦探指南针 · 最近的侦探弓"):"§c追踪指南针 · 最近目标"));
                     after.set(DataComponents.LODESTONE_TRACKER,new net.minecraft.world.item.component.LodestoneTracker(
-                        Optional.of(net.minecraft.core.GlobalPos.of(p.level().dimension(),destination)),false));
+                        destination==null?Optional.empty():Optional.of(net.minecraft.core.GlobalPos.of(p.level().dimension(),destination)),false));
                     after.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE,false);
                 }
-                if(slot==0&&kind.equals("blade"))after=new ItemStack(Items.IRON_SWORD);
+                if(slot==0&&(kind.equals("blade")||kind.equals("blade_ready"))){
+                    after=new ItemStack(Items.IRON_SWORD);
+                    if(kind.equals("blade_ready"))bladeInput(after);
+                }
                 if(kind.equals("bow")&&slot==0)after=new ItemStack(Items.BOW);
                 if(kind.equals("bow")&&slot==1){
                     after=arrows==0?ItemStack.EMPTY:new ItemStack(Items.ARROW,Math.min(64,arrows));
@@ -338,9 +365,10 @@ public final class Hotbar {
             // GUI-only models on enhanced clients. Vanilla has one model for both
             // hand and GUI, so mask only the selected item and keep it usable.
             if(hidden&&after!=null&&!after.isEmpty()){
-                if(slot==maskedSlot)after.set(DataComponents.ITEM_MODEL,Identifier.withDefaultNamespace("air"));
-                else if(maskedSlot<0)after.set(DataComponents.ITEM_MODEL,Identifier.parse("smallgame:tool_"+slot));
+                if(slot==maskedSlot&&slot!=7)after.set(DataComponents.ITEM_MODEL,Identifier.withDefaultNamespace("air"));
+                else if(maskedSlot==-1)after.set(DataComponents.ITEM_MODEL,Identifier.parse("smallgame:tool_"+slot));
             }
+            if(editor)after=MapStudio.tool(slot);
             overlay[slot]=after;
             if(refreshStorage)continue;
             if(before==null && after==null)continue;
@@ -351,6 +379,45 @@ public final class Hotbar {
 
     // Vanilla resends all slots after menu interaction, teleport and rejected inventory actions.
     public static Packet<?> project(ServerPlayer p,Packet<?> packet){
+        if((packet instanceof ClientboundSetEntityDataPacket||packet instanceof ClientboundSetEquipmentPacket
+                ||packet instanceof ClientboundSetPlayerInventoryPacket||packet instanceof ClientboundContainerSetContentPacket
+                ||packet instanceof ClientboundContainerSetSlotPacket)&&SmallGame.live!=null&&p.level().getServer().isSameThread()){
+            var viewer=SmallGame.live.sessions.get(p.getUUID());
+            if(viewer!=null&&viewer.intro.active()){
+                var shot=viewer.intro;
+                if(packet instanceof ClientboundSetEntityDataPacket data&&shot.hidden(data.id())){
+                    var flags=EntityFlags.smallgameFlags();
+                    for(int i=0;i<data.packedItems().size();i++){
+                        var value=data.packedItems().get(i);
+                        if(value.id()!=flags.id()||!(value.value() instanceof Byte bits))continue;
+                        var copy=new ArrayList<>(data.packedItems());
+                        copy.set(i,DataValue.create(flags,(byte)((bits|32)&~64)));
+                        return new ClientboundSetEntityDataPacket(data.id(),copy);
+                    }
+                }
+                if(packet instanceof ClientboundSetEquipmentPacket gear&&shot.hidden(gear.getEntity())){
+                    if(gear.getSlots().stream().allMatch(e->e.getSecond().isEmpty()))return packet;
+                    return new ClientboundSetEquipmentPacket(gear.getEntity(),gear.getSlots().stream()
+                        .map(e->Pair.of(e.getFirst(),ItemStack.EMPTY)).toList());
+                }
+                if(packet instanceof ClientboundSetPlayerInventoryPacket one&&(one.slot()==40||one.slot()>=0&&one.slot()<9))
+                    return new ClientboundSetPlayerInventoryPacket(one.slot(),ItemStack.EMPTY);
+                if(packet instanceof ClientboundContainerSetSlotPacket one&&one.getContainerId()==0&&one.getSlot()>=36&&one.getSlot()<=45)
+                    return new ClientboundContainerSetSlotPacket(0,one.getStateId(),one.getSlot(),ItemStack.EMPTY);
+                if(packet instanceof ClientboundContainerSetContentPacket all&&all.containerId()==0&&all.items().size()==46){
+                    var items=new ArrayList<>(all.items());
+                    for(int i=36;i<=45;i++)items.set(i,ItemStack.EMPTY);
+                    return new ClientboundContainerSetContentPacket(0,all.stateId(),items,ItemStack.EMPTY);
+                }
+            }
+        }
+        if(packet instanceof net.minecraft.network.protocol.game.ClientboundSetTimePacket sun&&SmallGame.live!=null&&p.level().getServer().isSameThread()){
+            var room=SmallGame.live.seats.get(p.getUUID());
+            if(room!=null&&room.copy!=null&&room.rolePlan!=null)return HubShow.noon(sun);
+        }
+        if(packet instanceof net.minecraft.network.protocol.game.ClientboundSetTimePacket time&&SmallGame.live!=null
+                &&p.level().getServer().isSameThread()&&SmallGame.live.arenas!=null&&SmallGame.live.arenas.hub!=null
+                &&SmallGame.live.arenas.hub.contains(p.level()))return SmallGame.live.festival.clock(time,SmallGame.live.now);
         if(packet instanceof ClientboundSetEntityDataPacket data&&data.id()!=p.getId()
                 &&SmallGame.live!=null&&p.level().getServer().isSameThread()){
             var room=SmallGame.live.seats.get(p.getUUID());
@@ -374,7 +441,7 @@ public final class Hotbar {
         if(packet instanceof ClientboundSetEntityDataPacket data&&data.id()==p.getId()
                 &&SmallGame.live!=null&&p.level().getServer().isSameThread()){
             var session=SmallGame.live.sessions.get(p.getUUID());
-            if(session!=null&&session.bar.owner==p&&(session.bar.settlement||session.bar.shownRole==SearchRound.Role.HIDE)){
+            if(session!=null&&(session.hideGuessHand||session.bar.owner==p&&(session.bar.settlement||session.bar.shownRole==SearchRound.Role.HIDE))){
                 var flags=EntityFlags.smallgameFlags();
                 for(int i=0;i<data.packedItems().size();i++){
                     var value=data.packedItems().get(i);

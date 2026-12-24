@@ -82,9 +82,40 @@ public final class RelayCheck {
         assert r.selectedMode()==last;
         try{r.selectMode(a,r.modes.getFirst().id());throw new AssertionError();}catch(IllegalStateException expected){}
     }
+    static void checkTravel(Arenas.Travel mode,AttributeInstance speed,AttributeInstance jump,double value,double apex){
+        mode.apply(speed,jump);
+        mode.apply(speed,jump);
+        assert Math.abs(speed.getValue()-value)<1e-8:mode;
+        double height=0;
+        for(double v=jump.getValue();v>0;v=(v-.08)*.98)height+=v;
+        assert Math.abs(height-apex)<.0001:height;
+        assert jump.getPermanentModifiers().isEmpty()&&speed.getPermanentModifiers().isEmpty();
+    }
     public static void main(String[] args)throws Exception{
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        var sample=new Arenas.JumpSample();
+        var hall=Arenas.Travel.HALL;
+        assert sample.sample(hall,true,64)==0;
+        for(double h:new double[]{.54,1.0,1.36,1.66,1.85,1.96,2,1.92,1.21,.3})
+            assert sample.sample(hall,false,64+h)==0;
+        assert sample.sample(hall,true,64)==2;
+        for(int n=0;n<6;n++)assert sample.sample(hall,false,65)==0;
+        assert sample.sample(Arenas.Travel.READY,true,64)==0;
+        assert sample.sample(hall,false,60)==0&&sample.sample(hall,true,64)==0;
+        var session=new Platform.Session();
+        assert session.acceptUse(10)&&session.supplyUse(1,0);
+        assert !session.acceptUse(10)&&session.acceptUse(11)&&!session.supplyUse(1,0);
+        assert session.supplyUse(1,1)&&!session.supplyUse(1,0)&&!session.supplyUse(1,8);
+        assert session.supplyUse(2,0);
+        session.resetUse();
+        assert session.acceptUse(0)&&session.supplyUse(2,0);
+        var center=new net.minecraft.core.BlockPos(512,160,0);
+        assert Arenas.spawnYaw(center.above(),center,117)==117;
+        assert Arenas.spawnYaw(center.east(3),center,0)==90;
+        assert Arenas.spawnYaw(center.west(2),center,0)==-90;
+        assert Arenas.inset(center,center.offset(12,-7,2),3).equals(center.offset(3,0,2));
+        assert Arenas.inset(center,center.offset(-8,7,9),5).equals(center.offset(-5,0,5));
         var speed=new AttributeInstance(Attributes.MOVEMENT_SPEED,attr->{});
         var reach=new AttributeInstance(Attributes.ENTITY_INTERACTION_RANGE,attr->{});
         reach.setBaseValue(3);
@@ -95,19 +126,18 @@ public final class RelayCheck {
             assert reach.getValue()==Math.nextUp(4.0)&&reach.getPermanentModifiers().isEmpty();
             HolderDisplay.reach(reach,0);
             assert reach.getValue()==3;
-            Arenas.lobbySpeed(speed,true);
-            Arenas.lobbySpeed(speed,true);
-            assert Math.abs(speed.getValue()-.56)<1e-8;
             var jump=new AttributeInstance(Attributes.JUMP_STRENGTH,attr->{});
             jump.setBaseValue(.42);
-            Arenas.lobbyJump(jump,true);Arenas.lobbyJump(jump,true);
-            double height=0;
-            for(double v=jump.getValue();v>0;v=(v-.08)*.98)height+=v;
-            assert Math.abs(height-3.75661)<.00001&&jump.getPermanentModifiers().isEmpty();
-            Arenas.lobbyJump(jump,false);assert jump.getValue()==.42;
-            assert speed.getPermanentModifiers().isEmpty();
+            checkTravel(Arenas.travel(true,true,false,false,false,false),speed,jump,.15,1.5);
+            checkTravel(Arenas.travel(true,false,true,true,false,false),speed,jump,.25,2);
+            checkTravel(Arenas.travel(true,false,true,false,false,false),speed,jump,.125,1.5);
+            checkTravel(Arenas.travel(true,false,true,false,true,false),speed,jump,.10,1.5);
+            checkTravel(Arenas.travel(true,false,true,false,true,true),speed,jump,.125,1.5);
+            checkTravel(Arenas.travel(false,true,true,true,false,false),speed,jump,.10,1.2522);
+            Arenas.Travel.HALL.apply(speed,jump);
             HolderDisplay.speed(speed,10);
-            Arenas.lobbySpeed(speed,false);
+            Arenas.travel(true,false,false,false,false,false).apply(speed,jump);
+            assert jump.getValue()==.42;
             assert Math.abs(speed.getValue()-.11)<1e-8;
             HolderDisplay.speed(speed,10);
             HolderDisplay.speed(speed,10);

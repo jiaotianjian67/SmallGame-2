@@ -15,6 +15,7 @@ final class LandingMatch {
     final String seal;
     final List<String> seatSeals;
     private final Set<Pos> decks=new HashSet<>();
+    final Set<UUID> splashes=new LinkedHashSet<>();
     final Set<UUID> resets=new LinkedHashSet<>();
     private final Map<UUID,Feet> previous=new HashMap<>();
     private final Map<UUID,LandingArena.Side> turns=new HashMap<>();
@@ -132,12 +133,14 @@ final class LandingMatch {
             if(event!=null)inputs.add(new Input(i,p.attempt,event));
         }
         turns.clear();
+        splashes.clear();
         var results=round.step(tick,inputs);
         for(int cell:changed)effects.block(new Pos(cell%size-half,0,cell/size-half),
             seatSeals.isEmpty()?seal:seatSeals.get(round.owners.get(cell)));
         changed.clear();
         for(int i:results.keySet()){
             var id=seats.get(i);
+            if(results.get(i)==LandingRound.Reason.SUCCESS)splashes.add(id);
             previous.remove(id);
             if(round.player(i).lives!=0)resets.add(id);
         }

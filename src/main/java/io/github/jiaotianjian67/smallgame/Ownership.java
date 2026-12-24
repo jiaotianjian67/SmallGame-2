@@ -107,10 +107,13 @@ final class Ownership {
         return tick<until?"保护剩余 "+(until-tick)+" 刻":"";
     }
     boolean transferable(UUID from,long tick){return refusal(from,null,tick).isEmpty();}
+    final Map<UUID,Integer> passes=new HashMap<>(),clutch=new HashMap<>();
     boolean transfer(UUID from,UUID to,long tick){
         if(to==null||!refusal(from,to,tick).isEmpty())return false;
         tokens.remove(from);
         tokens.put(to,tick+Math.max(1,cooldown));
+        passes.merge(from,1,Integer::sum);
+        if(deadline-tick<=20)clutch.merge(from,1,Integer::sum);
         protectedUntil.put(from,tick+(active.size()==2?duelImmunity:immunity));
         return true;
     }

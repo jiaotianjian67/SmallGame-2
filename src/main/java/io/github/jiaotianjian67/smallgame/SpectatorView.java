@@ -13,15 +13,55 @@ import net.minecraft.world.phys.Vec3;
 /** One viewer, one room. The empty display is sent only to the viewer and never added to a level. */
 final class SpectatorView {
     static final int DURATION=60;
-    static final int SETTLEMENT=15*20;
+    static final int SETTLEMENT=12*20;
 
     record Shot(Vec3 eye,float yaw,float pitch){}
-    private final long release;
+    private long release;
+    private StageDisplay podium;
+    private IntroShot mask;
+    private boolean skip;
     private final Shot shot;
     private int camera;
-    private java.util.UUID following,focus;
+    private net.minecraft.world.entity.Display.BlockDisplay railCamera;
+    void awardPath(ServerPlayer p,AwardShow show,long age){
+        if(railCamera==null||age%5!=0||show.layout.from().equals(show.layout.to())&&age!=0)return;
+        double t=Math.clamp(age/95.0,0,1);
+        var eye=shot.eye.add(show.layout.from().lerp(show.layout.to(),t*t*(3-2*t)));
+        var at=shot.eye.add(0,-.75,6).add(show.layout.podium()).subtract(eye);
+        float yaw=(float)Math.toDegrees(Math.atan2(-at.x,at.z));
+        float pitch=(float)Math.toDegrees(Math.atan2(-at.y,Math.max(.01,at.horizontalDistance())));
+        railCamera.snapTo(eye.x,eye.y,eye.z,yaw,pitch);
+        p.connection.send(net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket.of(railCamera));
+    }
+    private java.util.UUID following,focus,remembered;
+    private boolean free;
+    static <T> T resumeTarget(java.util.List<T> order,T previous,java.util.function.Predicate<T> eligible){
+        if(previous!=null&&eligible.test(previous))return previous;
+        int at=order.indexOf(previous);
+        for(int n=1;n<=order.size();n++){
+            T candidate=order.get((at+n)%order.size());
+            if(eligible.test(candidate))return candidate;
+        }
+        return null;
+    }
+    void toggle(ServerPlayer p,Room r){
+        Social.require(r.liveMatch()&&r.game.roles!=null&&r.observerBar(p.getUUID())&&!locked()&&p.level()==r.matchLevel,"当前不能切换自由视角");
+        if(!free){
+            remembered=focus;
+            var feet=p.position();
+            detach(p);focus=null;autoFocus=false;free=true;
+            move(p,r,feet,p.getYRot(),p.getXRot());
+            FollowRail.controls(p);
+        }else{
+            focus=resumeTarget(new java.util.ArrayList<>(r.members.keySet()),remembered,id->eligible(r,id));
+            if(focus==null){p.sendOverlayMessage(net.minecraft.network.chat.Component.literal("暂无可跟随的玩家"));return;}
+            free=false;autoFocus=true;track(p,r);
+        }
+        p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(free?"自由观察 · 再次右键返回跟拍":"旁观 · "+r.members.get(focus)));
+    }
     private int angle;
     private boolean autoFocus;
+    private final FollowRail rail=new FollowRail();
     static <T> T nearest(Iterable<T> ids,Vec3 origin,java.util.function.Function<T,Vec3> position){
         T result=null;
         double best=Double.POSITIVE_INFINITY;
@@ -34,6 +74,7 @@ final class SpectatorView {
         return result;
     }
     private void reacquire(ServerPlayer p,Room r){
+        rail.clear(p);
         focus=nearest(r.members.keySet(),p.position(),id->eligible(r,id)?r.matchLevel.getPlayerByUUID(id).position():null);
         if(focus!=null)track(p,r);
         else if(p.getEyePosition().distanceToSqr(shot.eye)>.01)move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
@@ -48,6 +89,7 @@ final class SpectatorView {
     private static boolean eligible(Room r,java.util.UUID id){
         if(!MatchItems.present(r,id)||!(r.matchLevel.getPlayerByUUID(id) instanceof ServerPlayer q)
                 ||q.hasDisconnected()||q.level()!=r.matchLevel)return false;
+        if(r.game.roles!=null&&!r.game.roles.alive(id))return false;
         return r.search==null||r.search.round.seeking(r.search.match.index(id));
     }
     void rotate(ServerPlayer p,Room r){
@@ -61,7 +103,8 @@ final class SpectatorView {
             return;
         }
         var targets=r.members.keySet().stream().filter(id->eligible(r,id)).toList();
-        focus=nextFocus(targets,focus,r.search==null);
+        focus=nextFocus(targets,free?remembered:focus,r.search==null&&r.game.roles==null);
+        free=false;remembered=null;
         if(focus==null){
             move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
         }else track(p,r);
@@ -69,14 +112,7 @@ final class SpectatorView {
     }
     private void track(ServerPlayer p,Room r){
         var q=(ServerPlayer)r.matchLevel.getPlayerByUUID(focus);
-        var aim=q.getEyePosition();
-        double yaw=Math.toRadians(q.getYRot());
-        var eye=aim.add(Math.sin(yaw)*3.5,1.3,-Math.cos(yaw)*3.5);
-        var hit=r.matchLevel.clip(new net.minecraft.world.level.ClipContext(aim,eye,
-            net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,q));
-        if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)eye=hit.getLocation().lerp(aim,.12);
-        if(p.getEyePosition().distanceToSqr(eye)>.01||Math.abs(p.getYRot()-q.getYRot())>1)
-            move(p,r,eye.subtract(0,p.getEyeHeight(),0),q.getYRot(),20);
+        rail.follow(p,q);
     }
 
     static boolean switchable(Room r){
@@ -93,6 +129,14 @@ final class SpectatorView {
 
     void select(ServerPlayer p,Room r,String direction){
         Social.require(!locked()&&p.isSpectator()&&p.level()==r.matchLevel&&switchable(r),"当前不能切换视角");
+        if(r.observerBar(p.getUUID())){
+            var targets=r.members.keySet().stream().filter(id->eligible(r,id)).toList();
+            var next=direction.equals("free")?null:cycle(targets,focus,direction);
+            detach(p);
+            autoFocus=false;focus=next;
+            if(focus!=null)track(p,r);
+            return;
+        }
         autoFocus=false;focus=null;
         if(direction.equals("free")){
             following=null;p.setCamera(p);return;
@@ -109,6 +153,8 @@ final class SpectatorView {
     }
     boolean held(long now){return now<release;}
     boolean locked(){return camera!=0;}
+    boolean skipped(){return skip;}
+    boolean tracking(){return rail.attached();}
 
     static Shot overview(Room r,double focusHeight){
         var board=r.game.board();
@@ -148,6 +194,9 @@ final class SpectatorView {
             }
             move(p,r,feet,shot.yaw,shot.pitch);
             r.matchLevel.getChunkSource().move(p);
+            if(r.awards!=null&&r.awards.hasWinners&&feet.y+p.getEyeHeight()<=shot.eye.y+.01){
+                lockAward(p,r);
+            }
             return;
         }
         p.setGameMode(GameType.SPECTATOR);
@@ -156,10 +205,7 @@ final class SpectatorView {
         if(autoFocus)reacquire(p,r);
         else move(p,r,shot.eye.subtract(0,p.getEyeHeight(),0),shot.yaw,shot.pitch);
         if(r.observerBar(p.getUUID())){
-            // Keep actual spectator permissions. Vanilla hides the entire hotbar in its spectator HUD.
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundGameEventPacket(
-                net.minecraft.network.protocol.game.ClientboundGameEventPacket.CHANGE_GAME_MODE,GameType.ADVENTURE.getId()));
-            p.onUpdateAbilities();
+            FollowRail.controls(p);
             if(r.search!=null)rotate(p,r);
         }
     }
@@ -174,21 +220,36 @@ final class SpectatorView {
         p.onUpdateAbilities();
     }
 
+    void showStage(ServerPlayer p,StageDisplay stage){podium=stage;podium.show(p);}
+    void lockAward(ServerPlayer p,Room r){
+        mask=SmallGame.live.session(p).intro;
+        mask.podium(p,r);
+        release+=40;
+        attach(p);
+        awardPath(p,r.awards,0);
+    }
     void attach(ServerPlayer p){
         var anchor=EntityType.BLOCK_DISPLAY.create(p.level(),EntitySpawnReason.COMMAND);
         if(anchor==null)throw new IllegalStateException("无法创建观战视角");
         camera=anchor.getId();
+        railCamera=anchor;anchor.setPosRotInterpolationDuration(5);
+        anchor.snapTo(shot.eye.x,shot.eye.y,shot.eye.z,shot.yaw,shot.pitch);
         var eye=shot.eye;
         p.connection.send(new ClientboundAddEntityPacket(camera,anchor.getUUID(),eye.x,eye.y,eye.z,
             shot.pitch,shot.yaw,anchor.getType(),0,Vec3.ZERO,shot.yaw));
+        var data=anchor.getEntityData().getNonDefaultValues();
+        if(data!=null)p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket(camera,data));
         p.connection.send(new ClientboundSetCameraPacket(anchor));
     }
 
     void detach(ServerPlayer p){
+        if(podium!=null){podium.clear(p);podium=null;}
+        if(mask!=null){mask.unmask(p);mask=null;}
+        rail.clear(p);
         if(following!=null&&p!=null&&!p.hasDisconnected())p.setCamera(p);
         following=null;
         if(camera==0)return;
-        int old=camera;
+        int old=camera;railCamera=null;
         camera=0;
         if(p==null||p.hasDisconnected())return;
         p.connection.send(new ClientboundSetCameraPacket(p));
@@ -196,13 +257,18 @@ final class SpectatorView {
     }
 
     boolean tick(ServerPlayer p,Room r,long now){
-        if(autoFocus&&r.liveMatch()&&(focus==null?now%20==0:!eligible(r,focus))){
-            reacquire(p,r);
-            return false;
-        }
-        if(focus!=null){
-            if(!eligible(r,focus)||p.level()!=r.matchLevel){focus=null;}
-            else{if(now%3==0)track(p,r);return false;}
+        if(focus!=null||autoFocus&&r.liveMatch()&&now%20==0){
+            if(p.level()!=r.matchLevel||!r.liveMatch()){
+                rail.clear(p);focus=null;
+            }else if(focus==null||!eligible(r,focus)){
+                if(focus!=null&&r.game.roles!=null){
+                    rail.clear(p);
+                    focus=resumeTarget(new java.util.ArrayList<>(r.members.keySet()),focus,id->eligible(r,id));
+                    if(focus!=null){track(p,r);return false;}
+                }
+                reacquire(p,r);
+                return false;
+            }else{track(p,r);return false;}
         }
         if(following!=null){
             if(switchable(r)&&p.getCamera() instanceof ServerPlayer other&&following.equals(other.getUUID())
@@ -223,13 +289,23 @@ final class SpectatorView {
             var feet=shot.eye.subtract(0,p.getEyeHeight(),0);
             if(p.level()!=r.matchLevel||p.position().distanceToSqr(feet)>.001)
                 move(p,r,feet,shot.yaw,shot.pitch);
+            if(r.awards!=null&&p.getLastClientInput().shift()){
+                skip=true;
+                detach(p);
+                return true;
+            }
+            if(r.awards!=null)awardPath(p,r.awards,now-release+100);
+            if(r.awards!=null&&now==release-60){
+                podium=r.awards.stage;
+                podium.show(p);
+            }
             if(held(now))return false;
             detach(p);
             return true;
         }
         var here=p.position();
         Vec3 bounded;
-        if(r.copy!=null&&r.copy.large()){
+        if(r.copy!=null&&(r.copy.large()||r.copy.prebuilt())){
             var base=r.mapOrigin();
             var at=new Vec3(Math.clamp(here.x,base.getX()-384,base.getX()+384),Math.clamp(here.y,-32,318),
                 Math.clamp(here.z,base.getZ()-384,base.getZ()+384));

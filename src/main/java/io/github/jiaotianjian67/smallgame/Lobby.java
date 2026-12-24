@@ -7,13 +7,18 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 final class Lobby {
     static final int GAMES_PER_PAGE=21;
     static int pages(int games){return Math.max(1,Math.ceilDiv(games,GAMES_PER_PAGE));}
+    static <T> void pin(List<T> items,java.util.Set<String> stars,java.util.function.Function<T,String> key){
+        if(stars.isEmpty())return;
+        var order=new java.util.HashMap<String,Integer>();
+        for(String id:stars)order.put(id,order.size());
+        items.sort(java.util.Comparator.comparingInt(t->order.getOrDefault(key.apply(t),Integer.MAX_VALUE)));
+    }
     static final List<Button> tabs=List.of(
-        new Button("个人信息","profile","minecraft:player_head"),
-        new Button("总积分","points","minecraft:gold_ingot"),
-        new Button("历史战绩","history","minecraft:written_book"),
-        new Button("好友与队伍","social","minecraft:campfire"),
-        new Button("有人的房间","occupied","minecraft:ender_eye"),
-        new Button("服务器信息","server","minecraft:nether_star"));
+        new Button("游戏中心","directory","minecraft:compass"),
+        new Button("个人中心","profile","minecraft:player_head"),
+        new Button("社交中心","social","minecraft:campfire"),
+        new Button("房间中心","occupied","minecraft:ender_eye"),
+        new Button("设置中心","settings","minecraft:repeater"));
 
     static int targetSlot(String key){
         int colon=key.indexOf(':');
@@ -22,7 +27,7 @@ final class Lobby {
         return key.charAt(colon+1)-'0';
     }
     static boolean enterHallOnSelection(boolean seated,String hall){
-        return !seated&&hall.isEmpty();
+        return false;
     }
     static String roomParent(String source){
         return switch(source){case "lobby","occupied"->source;default->"detail";};
@@ -34,7 +39,9 @@ final class Lobby {
                 case "detail","occupied","room","controls","hud"->confirmParent;
                 default->"lobby";
             };
-            case "result"->"detail";
+            case "result","modes"->"detail";
+            case "points","history","playtime"->"profile";
+            case "server"->"settings";
             case "people"->"social";
             case "contact"->"people";
             default->"lobby";
@@ -42,16 +49,16 @@ final class Lobby {
     }
     static int slot(String action){
         return switch(action){
-            case "profile"->0;
-            case "points"->1;
-            case "history"->2;
+            case "directory"->0;
+            case "profile"->1;
             case "social"->3;
-            case "occupied"->7;
-            case "server"->8;
+            case "occupied"->6;
+            case "settings"->8;
             default->-1;
         };
     }
-    static boolean directory(String page){return socialPage(page)||page.equals("lobby")||page.equals("occupied");}
+    static boolean directory(String page){return tiles(page)||page.equals("lobby")||page.equals("occupied");}
+    static boolean tiles(String page){return socialPage(page)||page.equals("gates");}
     static boolean socialPage(String page){return page.equals("social")||page.equals("people")||page.equals("contact");}
     static String action(Field field){
         if(field.id().startsWith("do:"))return field.id().substring(3);
@@ -73,7 +80,7 @@ final class Lobby {
         boolean mine=other!=null&&other==current;
         int count=other==null?0:other.members.size();
         int online=other==null?0:count-other.offline.size();
-        boolean watch=other!=null&&other.liveMatch();
+        boolean watch=other!=null&&other.watchable();
         String status=mine?"当前房间":!reason.isEmpty()?reason:watch?"比赛中 · 可观战":other!=null&&other.countdown>0?"倒计时中":"可加入";
         String label=(occupied?pinned.name()+" · ":"")+slot+" 号房";
         String mode=other==null?pinned.mode():other.modeLabel();
@@ -88,13 +95,13 @@ final class Lobby {
     static void room(List<Field> fields,List<Button> buttons,Room r,Room current,String reason){
         boolean mine=r==current;
         int count=r.members.size(), online=count-r.offline.size();
-        String status=reason.isEmpty()?(r.liveMatch()?"比赛中 · 可观战":r.countdown>0?"倒计时中":"可加入"):reason;
+        String status=reason.isEmpty()?(r.watchable()?"比赛中 · 可观战":r.countdown>0?"倒计时中":"可加入"):reason;
         String label=r.pack.name()+" · "+r.slot+" 号房";
         String value=r.modeLabel()+" · "+count+"/"+r.maximum()+" 人"
             +(online<count?"（在线 "+online+"）":"")+" · "+status;
         Field tile=new Field("seat_"+r.key,label,value,r.pack.icon());
         fields.add(tile);
-        if(mine||reason.isEmpty())buttons.add(new Button((mine?"返回 ":r.liveMatch()?"观战 ":current==null?"加入 ":"切换至 ")+label,action(tile),tile.icon()));
+        if(mine||reason.isEmpty())buttons.add(new Button((mine?"返回 ":r.watchable()?"观战 ":current==null?"加入 ":"切换至 ")+label,action(tile),tile.icon()));
     }
 
 }

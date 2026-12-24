@@ -7,17 +7,15 @@ import io.github.jiaotianjian67.smallgame.Api.Field;
 final class Standings {
     private static final String TITLE="sg:ranks", ROW="sg:place:", SELF="sg:self:";
     private record Entry(UUID id,int rank,Field field){}
-    private static final int LIMIT=5;
+    static final int DEFAULT_ROWS=8;
     private final List<Entry> entries;
     private final Map<UUID,Entry> byPlayer=new HashMap<>();
     private final Field title;
     final TeamRound.Score scores;
     private final TeamRound teams;
-    private final boolean anonymous;
 
     Standings(Game game,Map<UUID,String> members){
         teams=game.teams;
-        anonymous=game.roles!=null;
         scores=teams==null?null:teams.score(members.keySet(),game::rankingPoints);
         title=new Field(TITLE,teams==null?"实时排名":"队伍排名",game.metric(),"");
         entries=new ArrayList<>();
@@ -44,25 +42,22 @@ final class Standings {
     void append(List<Field> fields,UUID viewer){
         fields.add(title);
         var me=byPlayer.get(viewer);
-        boolean shown=false;
-        for(int i=0;i<Math.min(LIMIT,entries.size());i++){
-            var entry=entries.get(i);
-            if(i==LIMIT-1&&!shown&&me!=null)entry=me;
+        for(var entry:entries){
             var f=entry.field();
-            if(anonymous){
-                if(entry==me)shown=true;
-                fields.add(new Field((entry==me?SELF:ROW)+"anon"+i,"#"+entry.rank()+" "+(entry==me?"自己":"玩家"),f.value(),""));
-            }else if(entry==me){
-                shown=true;
-                fields.add(new Field(SELF+viewer,f.label(),f.value(),""));
+            if(entry==me){
+                fields.add(new Field(SELF+f.id().substring(ROW.length()),f.label(),f.value(),""));
             }else fields.add(f);
         }
     }
 
     static UUID player(Field f){
-        if(f.id().startsWith(ROW+"team"))return null;
+        if(f.id().startsWith(ROW+"team")||f.id().startsWith(SELF+"team"))return null;
         try{return UUID.fromString(f.id().substring(f.id().lastIndexOf(':')+1));}
         catch(IllegalArgumentException invalid){return null;}
+    }
+    static Field title(String metric){return new Field(TITLE,"实时排名",metric,"");}
+    static Field playerRow(UUID viewer,UUID id,int rank,String name,int score){
+        return new Field((viewer.equals(id)?SELF:ROW)+id,"#"+rank+" "+name,score+" 分","");
     }
     static boolean self(Field f){return f.id().startsWith(SELF);}
     static boolean header(Field f){return TITLE.equals(f.id());}
@@ -72,7 +67,7 @@ final class Standings {
         var rows=new ArrayList<Field>();
         for(var f:fields)if(contains(f)){
             if(rows.size()<slots)rows.add(f);
-            else if(self(f))rows.set(slots-1,f);
+            else if(slots<=DEFAULT_ROWS&&self(f))rows.set(slots-1,f);
         }
         return rows;
     }

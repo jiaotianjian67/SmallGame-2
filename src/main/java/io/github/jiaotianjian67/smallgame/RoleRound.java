@@ -16,8 +16,8 @@ final class RoleRound {
     static final Weight DEFAULT=new Weight(1,1);
     private static final class Seat {
         Role role;
-        boolean inherited;
-        int gold,arrows;
+        boolean inherited,bladeUnlocked;
+        int gold,arrows,collected,hitsLanded;
         boolean bow,dead,left;
         long melee,throwAt,charge=-1;
         Seat(Role role){this.role=role;if(role==Role.INVESTIGATOR)arrows=1;}
@@ -47,13 +47,15 @@ final class RoleRound {
         else if(good==RoleShop.Good.CHARM||!action.test(good))return false;
         bags.put(id,List.copyOf(items));return true;
     }
-    private void strike(UUID id){
+    int collected(UUID id){return roster.get(id).collected;}
+    int landed(UUID id){return roster.get(id).hitsLanded;}
+    private void strike(UUID from,UUID id){
         var items=bag(id);
         if(!hits.contains(id)&&items.contains(RoleShop.Good.CHARM)){
             var rest=new ArrayList<>(items);rest.remove(RoleShop.Good.CHARM);
             bags.put(id,List.copyOf(rest));return;
         }
-        hits.add(id);
+        if(hits.add(id))roster.get(from).hitsLanded++;
     }
     Outcome outcome=Outcome.OPEN;
     long tick;
@@ -61,7 +63,7 @@ final class RoleRound {
         clock=plan.clock();pursuit=plan.pursuit();
         counts=plan.counts(mode,ids.size());
         shop=plan.shops().get(mode);
-        check(counts!=null&&ids.size()>=counts.minimum()&&ids.size()<=24&&Set.copyOf(ids).size()==ids.size(),"身份席位不符");
+        check(counts!=null&&ids.size()>=counts.minimum()&&ids.size()<=32&&Set.copyOf(ids).size()==ids.size(),"身份席位不符");
         var pool=new ArrayList<>(ids);
         for(var role:List.of(Role.ATTACKER,Role.INVESTIGATOR)){
             int count=role==Role.ATTACKER?counts.attackers():counts.investigators();
@@ -95,7 +97,9 @@ final class RoleRound {
         return outcome==Outcome.OPEN&&alive(id)&&role(id)==Role.ATTACKER&&tick>=pursuit.swordDelay();
     }
     boolean tracking(UUID id){
-        return active()&&sword(id)&&tick<end()&&end()-tick<=pursuit.compassTicks();
+        // 身份揭晓为第 0 刻；追踪窗口不授予使用武器的权限。
+        return outcome==Outcome.OPEN&&alive(id)&&role(id)==Role.ATTACKER
+            &&tick>=0&&tick<end()&&end()-tick<=pursuit.compassTicks();
     }
     UUID nearest(UUID id,java.util.function.ToDoubleFunction<UUID> distanceSquared){
         if(!tracking(id))return null;
@@ -129,7 +133,11 @@ final class RoleRound {
     boolean collect(UUID id){
         if(!canCollect(id))return false;
         var s=roster.get(id);
-        s.gold++;exchange(s);return true;
+        s.collected++;s.gold++;exchange(s);
+        if(pursuit.bladeUnlock()&&s.role==Role.ATTACKER&&!s.bladeUnlocked&&s.gold>=pursuit.bladeCost()){
+            s.gold-=pursuit.bladeCost();s.bladeUnlocked=true;
+        }
+        return true;
     }
     boolean spend(UUID id,int cost,java.util.function.BooleanSupplier activate){
         if(!alive(id)||outcome!=Outcome.OPEN||tick<clock.reveal()||cost<0||cost>99||gold(id)<cost)return false;
@@ -160,28 +168,35 @@ final class RoleRound {
     boolean melee(UUID from,UUID to,double distance,int delay){
         if(delay<1||delay>200)return false;
         if(!active()||!alive(from)||!alive(to)||role(from)!=Role.ATTACKER||role(to)==Role.ATTACKER
-            ||flying.contains(from)||!(distance>=0&&distance<=3))return false;
+            ||!pursuit.bladeUnlock()&&flying.contains(from)||!(distance>=0&&distance<=3))return false;
         var s=roster.get(from);
         if(s.melee>tick)return false;
-        s.melee=tick+delay;s.charge=-1;strike(to);return true;
+        s.melee=tick+delay;s.charge=-1;strike(from,to);return true;
     }
+    boolean unlockMode(){return pursuit.bladeUnlock();}
+    boolean unlocked(UUID id){return roster.containsKey(id)&&roster.get(id).bladeUnlocked;}
+    long bladeRemaining(UUID id){return Math.max(0,roster.get(id).throwAt-tick);}
+    private boolean canPay(Seat s){return unlockMode()?s.bladeUnlocked:s.gold>=pursuit.bladeCost();}
     boolean charge(UUID id){
         if(!active()||!alive(id)||role(id)!=Role.ATTACKER||flying.contains(id))return false;
         var s=roster.get(id);
-        if(tick<s.throwAt||s.charge>=0||s.gold<pursuit.bladeCost())return false;
+        if(!sword(id)||tick<s.throwAt||s.charge>=0||!canPay(s))return false;
         s.charge=tick;return true;
     }
     boolean launch(UUID id){
         if(!active()||!alive(id)||projectiles.contains(id))return false;
         var s=roster.get(id);
         if(s.role==Role.ATTACKER){
-            if(s.charge<0||tick-s.charge<20||s.gold<pursuit.bladeCost()||!flying.add(id))return false;
-            s.gold-=pursuit.bladeCost();
-            s.charge=-1;s.throwAt=tick+160;projectiles.add(id);return true;
+            if(s.charge<0||tick-s.charge<20||!canPay(s)||!flying.add(id))return false;
+            if(!unlockMode())s.gold-=pursuit.bladeCost();
+            s.charge=-1;s.throwAt=tick+(unlockMode()?300:160);projectiles.add(id);return true;
         }
         if(!bow(id)||s.arrows<=0)return false;
         s.arrows--;
         projectiles.add(id);return true;
+    }
+    void failedArrow(UUID id){
+        if(role(id)!=Role.ATTACKER&&projectiles.remove(id))roster.get(id).arrows++;
     }
     void impact(UUID from,UUID to){
         if(!projectiles.remove(from))return;
@@ -190,7 +205,7 @@ final class RoleRound {
         boolean attacker=role(from)==Role.ATTACKER;
         if(attacker&&role(to)==Role.ATTACKER)return;
         if(!attacker&&role(to)!=Role.ATTACKER){hits.add(to);hits.add(from);}
-        else strike(to);
+        else strike(from,to);
     }
     void cancelCharge(UUID id){if(roster.containsKey(id))roster.get(id).charge=-1;}
     boolean drown(UUID id){
@@ -202,6 +217,10 @@ final class RoleRound {
         if(s==null||outcome!=Outcome.OPEN)return;
         if(alive(id))hits.add(id);
         s.left=true;
+        clearBlade(s);
+    }
+    private void clearBlade(Seat seat){
+        seat.bladeUnlocked=false;seat.charge=-1;seat.throwAt=0;
     }
     void begin(long elapsed){
         check(elapsed>=tick&&outcome==Outcome.OPEN,"时钟倒退或已结算");
@@ -212,7 +231,7 @@ final class RoleRound {
         for(var id:hits){
             var s=roster.get(id);
             if(s.dead)continue;
-            s.dead=true;bags.remove(id);down.add(id);
+            s.dead=true;clearBlade(s);bags.remove(id);down.add(id);
             if(s.role==Role.INVESTIGATOR)tokens.add(id);
         }
         hits.clear();

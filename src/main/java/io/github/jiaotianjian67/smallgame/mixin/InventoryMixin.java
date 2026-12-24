@@ -20,9 +20,14 @@ abstract class InventoryMixin {
     // Clear only that stale sample. Vanilla resets its own counter on the same tick.
     @Inject(method="tickPlayer",at=@At("HEAD"))
     private void smallgame$lockedCamera(CallbackInfoReturnable<Boolean> ci){
-        if(clientIsFloating&&SmallGame.watching(player,true))clientIsFloating=false;
+        if(clientIsFloating&&SmallGame.holdMovement(player))clientIsFloating=false;
     }
 
+    @Inject(method="handleSetCarriedItem",at=@At("TAIL"))
+    private void smallgame$bladeSlot(ServerboundSetCarriedItemPacket packet,CallbackInfo ci){
+        SmallGame.input(player);
+        if(player.getInventory().getSelectedSlot()!=0)SmallGame.cancelBlade(player);
+    }
     private static final String THREAD="Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
 
     @Inject(method="handleAcceptPlayerLoad",at=@At("RETURN"))
@@ -40,7 +45,8 @@ abstract class InventoryMixin {
 
     @Inject(method="handleMovePlayer",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$scene(ServerboundMovePlayerPacket packet,CallbackInfo ci){
-        if(SmallGame.watching(player,true)||SmallGame.outsideCamera(player,packet))ci.cancel();
+        if(packet.hasRotation()&&(packet.getYRot(player.getYRot())!=player.getYRot()||packet.getXRot(player.getXRot())!=player.getXRot()))SmallGame.input(player);
+        if(SmallGame.holdMovement(player)||SmallGame.outsideCamera(player,packet))ci.cancel();
     }
 
     @Inject(method="handleTeleportToEntityPacket",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
@@ -50,6 +56,7 @@ abstract class InventoryMixin {
 
     @Inject(method="handleContainerClick",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$click(ServerboundContainerClickPacket packet,CallbackInfo ci){
+        SmallGame.input(player);
         if(InventoryLock.intercept(player,packet))ci.cancel();
     }
 
@@ -60,9 +67,18 @@ abstract class InventoryMixin {
         ci.cancel();
     }
 
-    @Inject(method={"handleSetCreativeModeSlot","handlePlaceRecipe","handleContainerButtonClick",
+    @Inject(method="handleSetCreativeModeSlot",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
+    private void smallgame$contestSlot(ServerboundSetCreativeModeSlotPacket packet,CallbackInfo ci){
+        SmallGame.input(player);
+        if(SmallGame.contestSlot(player,packet)){ci.cancel();return;}
+        if(SmallGame.locked(player)){
+            player.containerMenu.sendAllDataToRemote();ci.cancel();
+        }
+    }
+
+    @Inject(method={"handlePlaceRecipe","handleContainerButtonClick",
         "handleBundleItemSelectedPacket","handlePickItemFromEntity",
-        "handleContainerSlotStateChanged"},require=6,
+        "handleContainerSlotStateChanged"},require=5,
         at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$edit(CallbackInfo ci){
         if(SmallGame.locked(player)){
@@ -73,6 +89,7 @@ abstract class InventoryMixin {
 
     @Inject(method="handlePlayerAction",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$action(ServerboundPlayerActionPacket packet,CallbackInfo ci){
+        SmallGame.input(player);
         if(!SmallGame.locked(player))return;
         SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
@@ -92,6 +109,7 @@ abstract class InventoryMixin {
 
     @Inject(method="handleUseItem",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$use(ServerboundUseItemPacket packet,CallbackInfo ci){
+        SmallGame.input(player);
         if(!SmallGame.locked(player))return;
         SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
@@ -101,21 +119,25 @@ abstract class InventoryMixin {
 
     @Inject(method="handleUseItemOn",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$useOn(ServerboundUseItemOnPacket packet,CallbackInfo ci){
+        SmallGame.input(player);
         if(!SmallGame.locked(player))return;
         SmallGame.suppressSwing(player);
         player.connection.ackBlockChangesUpTo(packet.getSequence());
+        if(SmallGame.studioTool(player,packet.getHitResult().getBlockPos(),packet.getHand())){ci.cancel();return;}
         if(SmallGame.observerBar(player)){
             SmallGame.use(player,packet.getHand(),packet.getSequence());
             ci.cancel();return;
         }
+        if(SmallGame.facility(player,packet.getHitResult().getBlockPos())){ci.cancel();return;}
         if(SmallGame.denyBlock(player,packet.getHitResult().getBlockPos(),packet.getHitResult().getDirection())){ci.cancel();return;}
-        if(SmallGame.gate(player,-1,packet.getHitResult().getBlockPos())||SmallGame.facility(player,packet.getHitResult().getBlockPos())){ci.cancel();return;}
+        if(SmallGame.gate(player,-1,packet.getHitResult().getBlockPos())){ci.cancel();return;}
         if(!SmallGame.floorTool(player,packet)&&!SmallGame.build(player,packet))SmallGame.use(player,packet.getHand(),packet.getSequence());
         ci.cancel();
     }
 
     @Inject(method="handleInteract",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$interact(ServerboundInteractPacket packet,CallbackInfo ci){
+        SmallGame.input(player);
         if(!SmallGame.locked(player))return;
         SmallGame.suppressSwing(player);
         if(SmallGame.gate(player,packet.entityId(),null)){ci.cancel();return;}
@@ -126,11 +148,13 @@ abstract class InventoryMixin {
 
     @Inject(method="handleAnimate",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER))
     private void smallgame$inspect(ServerboundSwingPacket packet,CallbackInfo ci){
+        SmallGame.input(player);
         if(packet.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND)SmallGame.inspect(player);
     }
 
     @Inject(method="handleAttack",at=@At(value="INVOKE",target=THREAD,shift=At.Shift.AFTER),cancellable=true)
     private void smallgame$attack(ServerboundAttackPacket packet,CallbackInfo ci){
+        SmallGame.input(player);
         if(!SmallGame.locked(player)||SmallGame.vanillaAttack(player,packet.entityId()))return;
         ci.cancel();
         if(!SmallGame.capture(player,packet.entityId(),true,true))SmallGame.attack(player,packet.entityId());
@@ -139,6 +163,7 @@ abstract class InventoryMixin {
     // Edit requests are filtered asynchronously. Check at commit time on the server thread.
     @Inject(method={"updateBookContents","signBook"},require=2,at=@At("HEAD"),cancellable=true)
     private void smallgame$book(CallbackInfo ci){
+        SmallGame.input(player);
         if(SmallGame.locked(player))ci.cancel();
     }
 }

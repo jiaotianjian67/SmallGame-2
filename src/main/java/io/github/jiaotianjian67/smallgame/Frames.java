@@ -9,8 +9,9 @@ final class Frames {
     static final int FULL=1, DELTA=2, CLEAR=3, ACK=4;
     static final int HELLO=5, ACTION=6, CLOSED=7, RESYNC=8;
     static final int MAX=60_000, MAX_UP=1024, LIMIT=134;
-    static final int ROOM_PVP=4;
-    static final byte[] OFFER={HELLO,1,0,3|ROOM_PVP}; // optional sixth room setting
+    static final int ROOM_PVP=4, INTEGRATED=8, AUDIO=16;
+    static final int AUDIO_CONTEXT=9;
+    static final byte[] OFFER={HELLO,1,0,3|ROOM_PVP|INTEGRATED|AUDIO}; // optional sixth room setting
     static final byte[] ACCEPT={ACK,1,0,3};
     static final byte[] ERASE={CLEAR};
     static final byte[] RESET={RESYNC};
@@ -30,6 +31,11 @@ final class Frames {
     // The leader gets one current pair. Permit one edit at a time against that exact view.
     static boolean permits(View v,String action){
         if(v.buttons().stream().anyMatch(b->b.action().equals(action)))return true;
+        if(v.page().equals("lobby")&&action.startsWith("star ")){
+            String id=action.substring(5);
+            return v.fields().stream().anyMatch(f->f.id().equals("game_"+id))
+                &&v.buttons().stream().anyMatch(b->b.action().equals("detail "+id));
+        }
         if(!v.page().equals("room")||!action.matches("limits [0-9]{1,3} [0-9]{1,3}"))return false;
         String[] next=action.split(" ");
         int min=Integer.parseInt(next[1]),max=Integer.parseInt(next[2]);

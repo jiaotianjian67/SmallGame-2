@@ -32,12 +32,19 @@ public final class ContactCheck {
         assert state.refusal(to,from,15).equals("保护剩余 1 刻");
         assert c.handoff(state,to,from,16,true);
         c.swing(a,5);c.block(a,5);c.swing(a,6);
-        assert c.drain().isEmpty();
+        assert c.drain(6).isEmpty();
         c.swing(a,7);c.swing(a,7);
-        assert c.drain().equals(List.of(a))&&c.drain().isEmpty();
+        assert c.drain(7).equals(List.of(a))&&c.drain(7).isEmpty();
+        c.swing(a,8);c.swing(b,9);
+        assert c.drain(9).equals(List.of(b));
         c.swing(a,10);
         c.remove(a);
-        assert c.drain().isEmpty();
+        assert c.drain(10).isEmpty();
+        c.block(b,11);c.swing(b,11);c.swing(b,12);
+        assert c.drain(12).isEmpty();
+        c.swing(b,13);assert c.first(b,13);
+        c.close();
+        assert c.drain(13).isEmpty()&&c.first(b,13);
         assert TransferAim.window(0,3)==0&&TransferAim.window(50,3)==1&&TransferAim.window(100,3)==2
             &&TransferAim.window(500,3)==3&&TransferAim.window(150,0)==0;
         var source=new TransferAim.Body(1,eye,direction,edge.move(0,0,-2.8));

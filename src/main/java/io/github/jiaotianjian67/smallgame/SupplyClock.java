@@ -18,6 +18,7 @@ final class SupplyClock {
     private final Map<UUID,SupplyPlan.Deck> decks=new LinkedHashMap<>();
     private final Map<SupplyPlan.Deck,SupplyPlan.Award> locked=new HashMap<>();
     long due,last=-1;
+    int interval;
     SupplyClock(SupplyPlan plan,Collection<UUID> seats,long seed){
         this.plan=plan;order=List.copyOf(seats);
         events=new Random(seed^0xD7A127L);
@@ -41,7 +42,7 @@ final class SupplyClock {
                 sink.issue(id,List.of(award.stack()),award.tier());
             });
             locked.clear();
-            due=elapsed+plan.phase(elapsed).interval();
+            due=elapsed+(interval>0?interval:plan.phase(elapsed).interval());
         }
         if(elapsed>=due-40&&locked.isEmpty()){
             lock();

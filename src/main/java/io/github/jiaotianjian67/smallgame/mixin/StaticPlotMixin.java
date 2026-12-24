@@ -10,6 +10,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Do not grow grass, decay leaves or place snow in static projection chunks. */
 @Mixin(ServerLevel.class)
 abstract class StaticPlotMixin {
+    @Inject(method="tickFluid",at=@At("HEAD"),cancellable=true)
+    private void smallgame$fluid(net.minecraft.core.BlockPos pos,net.minecraft.world.level.material.Fluid fluid,CallbackInfo ci){
+        if(SmallGame.frozenPlot((ServerLevel)(Object)this,pos))ci.cancel();
+    }
+    @Inject(method="tickBlock",at=@At("HEAD"),cancellable=true)
+    private void smallgame$scheduled(net.minecraft.core.BlockPos pos,net.minecraft.world.level.block.Block block,CallbackInfo ci){
+        if(SmallGame.frozenPlot((ServerLevel)(Object)this,pos))ci.cancel();
+    }
     @Inject(method="tickChunk",at=@At("HEAD"),cancellable=true)
     private void smallgame$staticPlot(LevelChunk chunk,int speed,CallbackInfo ci){
         var pos=chunk.getPos();

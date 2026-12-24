@@ -5,6 +5,29 @@ import java.util.UUID;
 
 public final class OverlayCheck {
     private static void countdown(){
+        // A vanilla boss bar interpolates for two ticks. Even and odd deadlines must end at zero.
+        for(int length:new int[]{1,2,3,19,20,119,120,121,400}){
+            var wire=new Timers.Progress();
+            int updates=0;
+            float last=wire.outbound(0,length,length,true);
+            for(int tick=1;tick<length;tick++){
+                float next=wire.outbound(tick,length,length,false);
+                if(next>=0){
+                    assert next<last;
+                    last=next;
+                    updates++;
+                }
+                assert wire.outbound(tick,length,length,false)<0;
+            }
+            if(length>1)assert last==0;
+            if(length<=120)assert updates<=length/2+1;
+        }
+        var weather=new WinterHub.Weather();
+        assert weather.due(null,1,true,1,0);
+        for(int t=2;t<=200;t++)assert !weather.due(null,t,true,1,0);
+        assert weather.due(null,201,true,1,0);
+        assert !weather.due(null,202,false,0,0);
+        assert weather.due(null,241,false,0,0);
         var samples=new Timers.Progress();
         assert samples.sample(0,400,400,true)==1f;
         for(int t=1;t<280;t++)

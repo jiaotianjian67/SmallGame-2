@@ -38,7 +38,7 @@ public class PrebuildMaps {
         tag.put("block_states",states);
         return tag;
     }
-    static void chunk(RandomAccessFile file,int x,int z,ListTag sections)throws IOException{
+    static void chunk(RandomAccessFile file,int x,int z,ListTag sections,ListTag tiles)throws IOException{
         var tag=NbtUtils.addCurrentDataVersion(new CompoundTag());
         tag.putInt("xPos",x);tag.putInt("zPos",z);tag.putInt("yPos",-4);
         tag.putString("Status","minecraft:full");
@@ -48,6 +48,7 @@ public class PrebuildMaps {
         structures.put("starts",new CompoundTag());structures.put("References",new CompoundTag());
         tag.put("structures",structures);
         for(String key:List.of("block_entities","block_ticks","fluid_ticks","PostProcessing"))tag.put(key,new ListTag());
+        tag.put("block_entities",tiles);
         var bytes=new ByteArrayOutputStream();
         try(var stream=new DataOutputStream(new DeflaterOutputStream(bytes))){NbtIo.write(tag,stream);}
         int count=(bytes.size()+5+4095)/4096;
@@ -58,7 +59,27 @@ public class PrebuildMaps {
         file.seek(start);file.writeInt(bytes.size()+1);file.writeByte(2);file.write(bytes.toByteArray());
         file.setLength(start+4096L*count);
     }
-    static void write(Path dir,int plot,SceneBlocks blocks)throws IOException{
+    // Operator-only offline input. Never import command payloads, scheduled ticks or world UUIDs.
+    static Map<Long,List<CompoundTag>> tiles(Path src,Properties props)throws IOException{
+        var root=NbtIo.readCompressed(src,NbtAccounter.create(256L<<20));
+        var regions=root.getCompoundOrEmpty("Regions");
+        if(regions.size()!=1)throw new IOException("完整预建要求单区域");
+        var r=regions.getCompoundOrEmpty(regions.keySet().iterator().next());
+        if(!r.getListOrEmpty("Entities").isEmpty())throw new IOException("源含独立实体，需要单独验证");
+        var off=Arrays.stream(props.getProperty("offset").split(" +")).mapToInt(Integer::parseInt).toArray();
+        var result=new HashMap<Long,List<CompoundTag>>();
+        for(var item:r.getListOrEmpty("TileEntities")){
+            var t=(CompoundTag)item;
+            int x=t.getInt("x").orElseThrow()+off[0],y=t.getInt("y").orElseThrow()+off[1]+160,z=t.getInt("z").orElseThrow()+off[2];
+            if(t.getString("id").orElse("").equals("minecraft:command_block")){
+                t.remove("Command");t.remove("LastOutput");t.remove("auto");t.remove("powered");
+            }
+            t.putInt("x",x);t.putInt("y",y);t.putInt("z",z);
+            result.computeIfAbsent((long)(x>>4)<<32|((z>>4)&0xffffffffL),k->new ArrayList<>()).add(t);
+        }
+        return result;
+    }
+    static void write(Path dir,int plot,SceneBlocks blocks,Map<Long,List<CompoundTag>> data)throws IOException{
         var chunks=new TreeMap<Long,Map<Integer,BlockState[]>>();
         for(int i=0;i<blocks.size();i++){
             var p=blocks.pos(i);
@@ -84,7 +105,14 @@ public class PrebuildMaps {
                     var center=Prebuilt.center(plot,slot);
                     int x=(center.getX()>>4)+(int)(entry.getKey()>>32);
                     int z=(center.getZ()>>4)+entry.getKey().intValue();
-                    chunk(files.get(Prebuilt.region(x>>5,z>>5)),x,z,sections);
+                    var tiles=new ListTag();
+                    for(var original:data.getOrDefault(entry.getKey(),List.of())){
+                        var tile=original.copy();
+                        tile.putInt("x",original.getInt("x").orElseThrow()+center.getX());
+                        tile.putInt("z",original.getInt("z").orElseThrow()+center.getZ());
+                        tiles.add(tile);
+                    }
+                    chunk(files.get(Prebuilt.region(x>>5,z>>5)),x,z,sections,tiles);
                 }
             }
         }finally{for(var f:files.values())f.close();}
@@ -107,7 +135,7 @@ public class PrebuildMaps {
             var model=Projection.read(root.resolve("templates/"+template+".litematic"));
             var copy=MapLibrary.compile(id,text,model,MapWater.read(root.resolve("maps"),id));
             if(!copy.large())throw new IllegalArgumentException("仅支持大型副本");
-            write(dir,plot,Prebuilt.withDeck(copy.wet()));
+            write(dir,plot,Prebuilt.withDeck(copy.wet()),model.exact()?tiles(root.resolve("templates/"+template+".litematic"),props):Map.of());
             Files.writeString(idx.resolve(id+".properties"),"deck=2\ndimension="+dim+"\nplot="+plot+"\ngeometry="+copy.geometry()+"\n",StandardOpenOption.CREATE_NEW);
             int walls=0;
             for(int j=0;j<copy.wet().size();j++)if(copy.wet().state(j).is(Blocks.BARRIER))walls++;

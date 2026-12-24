@@ -65,6 +65,16 @@ public final class MapVoteCheck {
             assert result.zones().getFirst().contains(result.points().getFirst().at());
             reject(()->data.place(rotation,origin.above(2),bound));
         }
+        var full=Policy.full("test",200,List.of("c","b","a"));
+        var all=new MapVote(full,catalog,seats,"c",null,5,r);
+        assert all.cards().stream().map(Card::id).toList().equals(List.of("c","b","a","large"));
+        assert all.cast(p,"c",5)&&all.cast(p,"b",6)&&!all.cast(p,"large",7);
+        assert all.status(p,"b").startsWith("已选择")&&!all.eligible("large");
+        assert all.finish(seats,205)==b;
+        for(int i=0;i<200;i++)assert new MapVote(full,catalog,seats,"b",null,0,r).finish(seats,200).accepts(seats.size());
+        assert new MapVote(full,catalog,seats,"a","a",5,r).deadline==5;
+        reject(()->Policy.full("test",200,List.of("c","c")));
+        reject(()->new MapVote(full,catalog,seats,null,"large",0,r));
         System.out.println("MapVoteCheck PASS "+counts);
     }
 }

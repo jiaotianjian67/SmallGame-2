@@ -44,7 +44,7 @@ public final class Game {
         views=room.pack.data().getAsJsonObject("views");
         buttons=views.getAsJsonArray("buttons").asList().stream().map(JsonElement::getAsJsonObject)
             .map(o->new Button(str(o,"label"),str(o,"action"),str(o,"icon"))).toList();
-        var starts=copy.starts().stream().map(p->new Pos(p.getX(),p.getY(),p.getZ())).toList();
+        var starts=copy.assignment(ids.size(),random).stream().map(p->new Pos(p.getX(),p.getY(),p.getZ())).toList();
         board=new Board(253,1,4,Map.of(),"",0,0,0,starts,0,false,"template");
         cover=null;reference=0;materials=null;targets=null;landing=null;territory=null;search=null;
         pickups=null;retained=null;supply=null;supplySeed=0;ownership=null;zones=null;mask=null;
@@ -128,6 +128,15 @@ public final class Game {
     }
     Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode,TargetProfiles.Profile profile,
          java.util.function.BiFunction<Integer,Pos,Pos> resolveSpawn,String previous) {
+        this(pack,players,start,seed,mode,profile,resolveSpawn,previous,null);
+    }
+    Game(Pack pack,List<UUID> players,long start,long seed,Room.Mode mode,TargetProfiles.Profile profile,
+         java.util.function.BiFunction<Integer,Pos,Pos> resolveSpawn,String previous,MapLibrary.Copy template) {
+        check(pack.searchPool()==(template!=null),"寻找地图未就绪");
+        if(template!=null){
+            check(template.search()&&template.entry().pool().equals(pack.mapPool())&&template.entry().accepts(players.size()),"寻找地图不匹配");
+            copy=template;
+        }
         stages=mode==null?List.of():mode.sparseStages();
         distanceOrder=stages.stream().anyMatch(s->s.minDistanceTenths()>0)?List.copyOf(players):List.of();
         distanceRandom=distanceOrder.isEmpty()?null:new Random(~seed);
@@ -152,7 +161,7 @@ public final class Game {
         }
         rules.getAsJsonObject("variables").entrySet().forEach(e -> variables.put(e.getKey(),e.getValue().getAsInt()));
         for(var e:rules.getAsJsonArray("events")) events.put(str(e.getAsJsonObject(),"on"),e.getAsJsonObject());
-        boolean compact=rules.has("search")&&SearchMatch.small(rules.getAsJsonObject("search"),players.size());
+        boolean compact=template==null&&rules.has("search")&&SearchMatch.small(rules.getAsJsonObject("search"),players.size());
         var baseArena=data.getAsJsonObject("arena");
         var arena=compact?SearchMatch.smaller(baseArena,rules.getAsJsonObject("search")):baseArena;
         reference=arena.has("sizeSteps")?arena.get("size").getAsInt():0;
@@ -172,13 +181,14 @@ public final class Game {
         var floor=new LinkedHashMap<Pos,String>();
         var colors=new ArrayList<>(names.keySet());
         var starts=List.<Pos>of();
-        var layout=arena.has("enclosure")?Schema.enclosure(arena,compact?players.size():pack.max(),
+        var layout=template==null&&arena.has("enclosure")?Schema.enclosure(arena,compact?players.size():pack.max(),
             rules.has("search")&&data.getAsJsonObject("manifest").getAsJsonArray("requires").asList().stream()
                 .anyMatch(v->v.getAsString().equals("arena:expanded_enclosure"))):null;
-        supply=rules.has("supply")?SupplyPlan.read(rules,mode==null?"":mode.id()):null;
+        supply=rules.has("supply")?SupplyPlan.read(rules,mode==null?"":mode.id(),arena.has("pillars")):null;
         supplySeed=seed;
         if(supply!=null&&supply.survival!=null)
             limit=start+supply.survival.duration()+(soloGoal()?0:supply.survival.overtime());
+        if(template!=null&&rules.has("targets"))layout=new EnclosedLayout(template);
         targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
         if(targets!=null&&rules.has("targetProfiles")){
             if(profile==null){
@@ -208,6 +218,8 @@ public final class Game {
         }else if(islands!=null){
             floor.putAll(islands.blocks(arena));
             starts=islands.seats;
+        }else if(template!=null){
+            starts=template.starts().stream().map(q->new Pos(q.getX(),q.getY(),q.getZ())).toList();
         }else if(arena.has("enclosure")){
             var town=layout;
             starts=town.spawns;
@@ -224,7 +236,8 @@ public final class Game {
                     floor.put(new Pos(x,-spacing*l,z),layer.get(index++));
             }
         }
-        board=new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
+        board=template!=null?new Board(253,1,4,Map.of(),"",0,0,0,starts,0,false,"template"):
+            new Board(size,depth,spacing,Collections.unmodifiableMap(floor),
                 arena.has("underlay")?str(arena,"underlay"):"",circle,margin,
                 arena.has("innerMargin")?arena.get("innerMargin").getAsInt():0,starts,islands==null?0:islands.boundary,territory!=null,plan!=null?footprint:circle>0||islands!=null?"circle":footprint);
         retained=RetainedPool.create(rules,mode,seed);
@@ -237,6 +250,12 @@ public final class Game {
         emit("start",null,null,null,Map.of());
     }
 
+    void voidFloor(){
+        var cells=new LinkedHashMap<>(board.cells());
+        cells.keySet().removeIf(q->q.y()==-25);
+        board=new Board(board.size(),board.layers(),board.spacing(),Collections.unmodifiableMap(cells),board.underlay(),board.radius(),
+            board.outerMargin(),board.innerMargin(),board.starts(),board.islandBoundary(),board.perimeter(),board.footprint());
+    }
     public Board board() {return board;}
     public void rebase(long tick) {
         check(now==start && tick>=start && !done && eliminated.isEmpty(),"仅开局前可校时");
@@ -255,6 +274,7 @@ public final class Game {
     public boolean alive(UUID id) {return roster.contains(id) && !eliminated.containsKey(id);}
     public boolean done() {return done;}
     public UUID winner() {return winner;}
+    long roundEnd(){return limit;}
     public long deadline() {
         if(roles!=null&&!done){
             if(roles.tick<roles.clock.reveal())return start+roles.clock.reveal();
@@ -528,7 +548,9 @@ public final class Game {
             while(round.finish<0&&round.tick<now-start){
                 round.begin(round.tick+1);
                 if(search.input!=null)search.input.run();
-                for(var e:feet.entrySet())if(e.getValue().y()<-2)eliminate(e.getKey(),now,"越界");
+                // Projected maps can have floors below the plot origin. SearchDisplay handles
+                // their bounds and recovery before settlement, using live rather than stale feet.
+                if(copy==null)for(var e:feet.entrySet())if(e.getValue().y()<-2)eliminate(e.getKey(),now,"越界");
                 round.settle();
             }
             done=round.finish>=0;
@@ -570,7 +592,7 @@ public final class Game {
             Foot f=feet.get(id);
             if(!alive(id)||f==null) continue;
             if(supply!=null&&supply.survival!=null){
-                if(supply.survival.risingLava()){
+                if(supply.survival.gradualBorder()){
                     if(f.y()<-24)eliminate(id,now,"跌出底板");
                     continue;
                 }
@@ -655,6 +677,8 @@ public final class Game {
                     "阶段 "+(1+supply.phases.indexOf(supply.phase(now-start)));
                 case "center" -> supply==null?Integer.toString(variables.get(id)):nextCenter<0?"已结束":
                     Math.max(0,(nextCenter-now+start+19)/20)+" 秒";
+                case "safe_radius" -> variables.containsKey(id)?Integer.toString(variables.get(id)):
+                    String.format(Locale.ROOT,"%.1f",supply.survival.radius(now-start,board.islandBoundary()));
                 case "void_line" -> supply==null?Integer.toString(variables.get(id)):supply.survival==null?"—":
                     String.format(Locale.ROOT,"%.1f",supply.survival.bottom(now-start));
                 case "preview" -> supply==null?Integer.toString(variables.get(id)):previewTier.getOrDefault(player,"待定");

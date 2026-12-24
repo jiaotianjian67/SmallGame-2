@@ -81,6 +81,18 @@ public final class ModesCheck {
         reject(legacy,A,"duel");start(legacy);assert !legacy.hasItem(A);
         var pack=pack(true);
         delayedGrants(pack);
+        var pace=room(pack,4);
+        pace.remove(C,0);
+        pace.ready(A,true,5);pace.ready(B,true,5);
+        assert pace.countdown==145;
+        pace.ready(B,true,130);assert pace.countdown==145;
+        pace.remove(B,131);assert pace.countdown==0&&pace.members.containsKey(A);
+        pace.add(B,"B",pack);pace.add(C,"C",pack);
+        pace.ready(B,true,140);pace.ready(C,true,140);assert pace.countdown==200;
+        pace.fieldReady(170);assert pace.countdown==230;
+        pace.hostClock=true;assert pace.preparation()==140;
+        pace.prepareTicks=240;pace.ready(C,false,141);pace.ready(C,true,142);
+        assert pace.countdown==382;
         var r=room(pack,1);
         var other=room(pack,2);
         var limits=room(pack,3);
@@ -89,7 +101,7 @@ public final class ModesCheck {
         limits.limits(A,3,3,2);
         assert limits.countdown==0&&limits.ready.size()==2;
         limits.limits(A,2,2,3);
-        assert limits.countdown==103&&limits.unavailable(pack).equals("已满");
+        assert limits.countdown==63&&limits.unavailable(pack).equals("已满");
         for(int[] invalid:new int[][]{{0,2},{3,2},{2,129},{1,1}}){
             try{limits.limits(A,invalid[0],invalid[1],4);throw new AssertionError();}
             catch(IllegalArgumentException expected){}
@@ -106,7 +118,7 @@ public final class ModesCheck {
         var view=new Api.View("k","room","",Pages.parameters(limits,false),List.copyOf(options),0,0,0);
         assert Frames.permits(view,"limits 2 128")&&Frames.permits(view,"limits 1 2");
         assert !Frames.permits(view,"limits 1 128")&&!Frames.permits(view,"limits 2 129");
-        assert Pages.readySidebar(limits,5).fields().get(2).value().equals("2–2 人");
+        assert Pages.parameters(limits,false).get(1).value().equals("2–2 人");
         options.clear();
         Pages.preparation(limits,B,new ArrayList<>(),options,true);
         assert options.stream().noneMatch(o->o.action().matches("(mode|limits) .*"));
@@ -119,7 +131,7 @@ public final class ModesCheck {
         assert options.stream().noneMatch(o->o.action().startsWith("pvp "));
         try{limits.pvp(B,true);throw new AssertionError();}catch(IllegalStateException expected){}
         limits.pvp(A,true);
-        assert limits.pvp()&&!other.pvp()&&limits.countdown==103&&limits.ready.size()==2;
+        assert limits.pvp()&&!other.pvp()&&limits.countdown==63&&limits.ready.size()==2;
         options.clear();
         Pages.preparation(limits,A,new ArrayList<>(),options,true);
         assert options.stream().anyMatch(o->o.action().equals("pvp off"));
@@ -145,9 +157,9 @@ public final class ModesCheck {
         r.offline.put(A,150L);reject(r,A,"duel");
         r.selectMode(B,"slow");r.offline.remove(A);
         for(UUID id:r.members.keySet())r.ready(id,true,50);
-        r.selectMode(A,"slow");assert r.countdown==150;
+        r.selectMode(A,"slow");assert r.countdown==110;
         r.selectMode(A,"duel");
-        assert r.countdown==150&&r.ready.equals(r.members.keySet())&&other.modeLabel().equals("经典");
+        assert r.countdown==110&&r.ready.equals(r.members.keySet())&&other.modeLabel().equals("经典");
         start(r);reject(r,A,"plain");
         for(int i=1;i<=10;i++){assert !r.hasItem(A);if(i<10)next(r);}
         r.offline.put(B,500L);next(r);

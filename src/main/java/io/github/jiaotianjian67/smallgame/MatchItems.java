@@ -131,24 +131,11 @@ final class MatchItems {
                 p.setDeltaMovement(v.x,FEATHER_SPEED,v.z);
                 p.hurtMarked=true;
             }
-            case wind_charge -> {
-                var direction=p.getLookAngle();
-                Vec3 offset=Vec3.ZERO;
-                for(int i=1;i<=20;i++){
-                    var delta=direction.scale(.25*i);
-                    var box=p.getBoundingBox().move(delta);
-                    if(!inside(r,bounds(r),p.position().add(delta))||!r.matchLevel.noCollision(p,box))break;
-                    offset=delta;
-                }
-                if(offset.lengthSqr()<.01)return false;
-                var to=p.position().add(offset);
-                p.connection.teleport(to.x,to.y,to.z,p.getYRot(),p.getXRot());
-            }
             case repair_block -> {
                 int y=(int)Math.floor(p.getY()-160+.01)-1;
                 if(!r.game.patch(new Api.Pos(p.getBlockX()-r.centerX(),y,p.getBlockZ()-r.shiftZ),false))return false;
             }
-            case blast_charge,freeze_snowball,knockback_snowball -> {
+            case wind_charge,blast_charge,freeze_snowball,knockback_snowball -> {
                 var eye=p.getEyePosition();
                 if(!inside(r,bounds(r),eye)||active.size()>=16||active.stream().anyMatch(f->f.owner.equals(id)))return false;
                 active.add(new Flight(id,eye,p.getLookAngle().scale(1.3),now,new FlightDisplay(r,eye,k.icon()),false,k));
@@ -283,6 +270,21 @@ final class MatchItems {
                 ClipContext.Fluid.NONE,source));
             boolean stopped=leaving||block.getType()!=HitResult.Type.MISS;
             end=block.getLocation();
+            if(f.kind==Kind.wind_charge){
+                if(stopped){
+                    if(block.getType()==HitResult.Type.BLOCK){
+                        var face=new Vec3(block.getDirection().getStepX(),block.getDirection().getStepY(),block.getDirection().getStepZ());
+                        var to=end.add(face.scale(.33));
+                        if(face.y<0)to=to.add(0,-source.getBbHeight(),0);
+                        if(inside(r,area,to)&&r.matchLevel.noCollision(source,source.getBoundingBox().move(to.subtract(source.position())))){
+                            source.connection.teleport(to.x,to.y,to.z,source.getYRot(),source.getXRot());
+                            source.resetFallDistance();
+                        }
+                    }
+                    f.clear();it.remove();
+                }else{if(f.display!=null)f.display.move(r,next.pos);it.set(next);}
+                continue;
+            }
             ServerPlayer hit=null;
             double nearest=Double.POSITIVE_INFINITY;
             for(var player:players){
@@ -302,6 +304,7 @@ final class MatchItems {
                     hit.push(impulse(f.velocity).scale((f.impact?1.5:1)*shield));
                     hit.hurtMarked=true;
                     animateHit(r,hit,f.velocity);
+                    Feel.personal(source,Feel.Event.HIT,"§a✓ 命中");
                 }
                 end=f.pos.add(f.velocity.normalize().scale(Math.sqrt(nearest)));
                 stopped=true;

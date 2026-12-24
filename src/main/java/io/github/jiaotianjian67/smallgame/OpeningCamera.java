@@ -36,7 +36,7 @@ final class OpeningCamera {
     private final List<ServerPlayer> viewers;
 
     OpeningCamera(Room r,List<ServerPlayer> players,long start){
-        local=r.copy!=null&&r.copy.large();
+        local=r.copy!=null&&(r.copy.large()||r.copy.prebuilt());
         this.start=start;
         this.end=start+ORBIT+HOLD;
         viewers=List.copyOf(players);

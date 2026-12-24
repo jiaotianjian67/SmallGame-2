@@ -19,6 +19,16 @@ public final class WireCheck {
     }
     static void check(boolean ok) {if(!ok) throw new AssertionError();}
     public static void main(String[] args) throws IOException {
+        check(FairPlay.conflict(Set.of("minecraft","malilib","entityculling","xaerominimap","voxelmap","sodium")::contains).isEmpty());
+        for(String id:List.of("litematica","pwt-litematica-printer-wrapper","tweakeroo","minihud","freecam","xaeroworldmap","journeymap","entityglow"))
+            check(FairPlay.conflict(id::equals).contains(id));
+        check(FairPlay.blockedChannel("xaeroworldmap")&&FairPlay.blockedChannel("journeymap"));
+        for(String namespace:List.of("fabric","minecraft","voxelmap","xaerominimap","xaeroworldmap_extra"))
+            check(!FairPlay.blockedChannel(namespace));
+        check(FairPlay.XAERO.replace("§","").equals("nominimapfairxaero"));
+        var settings=com.google.gson.JsonParser.parseString(FairPlay.VOXEL).getAsJsonObject();
+        for(String key:List.of("minimapAllowed","worldmapAllowed","radarAllowed","radarPlayersAllowed","map3dAllowed"))
+            check(!settings.get(key).getAsBoolean());
         var first=sample(1,"1/8");
         byte[] full=Frames.encode(null,first,false);
         var base=Frames.decode(null,full);

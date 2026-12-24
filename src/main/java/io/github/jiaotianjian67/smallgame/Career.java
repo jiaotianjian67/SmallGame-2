@@ -13,14 +13,16 @@ import static java.nio.file.StandardOpenOption.*;
 
 /** Server-thread index. The single disk worker receives immutable records only. */
 final class Career implements AutoCloseable {
-    record Entry(UUID player,String name,String result,long ticks,String detail){}
+    record Entry(UUID player,String name,String result,long ticks,String detail,int points){
+        Entry(UUID player,String name,String result,long ticks,String detail){this(player,name,result,ticks,detail,0);}
+    }
     record Batch(UUID match,long date,String game,String title,String mode,int room,List<Entry> entries){}
     record History(long date,String title,String mode,int room,String result,long ticks,String detail){}
     static final class Totals {
-        long games,wins,ticks,exits;
+        long games,wins,ticks,exits,points;
         String title;
         void add(String label,Entry e){
-            title=label;games++;ticks+=e.ticks;
+            title=label;games++;ticks+=e.ticks;points+=e.points;
             if(e.result.equals("胜利"))wins++;
             if(e.result.equals("退出"))exits++;
         }
@@ -42,6 +44,7 @@ final class Career implements AutoCloseable {
     }
     private static final Gson JSON=new Gson();
     private final Map<UUID,PlayerStats> players=new HashMap<>();
+    List<String> recordedNames(){return players.values().stream().map(p->p.name).filter(Objects::nonNull).sorted().toList();}
     private final Path path;
     private final ExecutorService writer=Executors.newSingleThreadExecutor();
     private volatile Exception failure;

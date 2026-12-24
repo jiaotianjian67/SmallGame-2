@@ -86,7 +86,7 @@ final class RoleMarket {
     }
     private boolean place(BlockPos q){
         var block=run.center.offset(q);
-        if(!run.world.getBlockState(block).is(Blocks.GOLD_BLOCK))return false;
+        if(run.world.getBlockState(block)!=run.room.copy.blocks().get(q))return false;
         Collections.shuffle(dirs,random);
         for(var dir:dirs){
             var floor=block.relative(dir,2);
@@ -162,6 +162,7 @@ final class RoleMarket {
             used=true;
             var item=seller.offers.get(slot/2-1);
             boolean paid=round.buy(p.getUUID(),item);
+            Feel.personal(p,paid?Feel.Event.PURCHASE:Feel.Event.FAILED);
             p.closeContainer();
             p.sendSystemMessage(Component.literal(paid?"已购买"+item.label+" · 余额 "+round.gold(p.getUUID()):"购买失败，请检查余额和三个道具槽"));
             SmallGame.live.display(p);

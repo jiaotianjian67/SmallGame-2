@@ -5,7 +5,10 @@ import com.google.gson.*;
 import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** Bounded contract for hidden factions on administrator-provided maps. */
-record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Map<String,List<Step>> steps,Map<String,RoleShop> shops,Clock clock,Drops drops,String waterDeath,boolean blockUse,Pursuit pursuit,Field field) {
+record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Map<String,List<Step>> steps,Map<String,RoleShop> shops,Clock clock,Drops drops,String waterDeath,boolean blockUse,Pursuit pursuit,Field field,boolean retainFigure) {
+    long disconnectUntil(long now,int grace,boolean livingInMatch){
+        return retainFigure&&livingInMatch?Long.MAX_VALUE:now+20L*grace;
+    }
     record Field(int interval,int chance,boolean swordSpeed){
         static Field read(JsonObject o){
             keys(o,"interval chance swordSpeed");
@@ -13,9 +16,13 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Map<String,List<Ste
             return new Field(exact(o,"interval",100,2400),exact(o,"chance",1,100),o.get("swordSpeed").getAsBoolean());
         }
     }
-    record Pursuit(int swordDelay,int compassTicks,int bladeCost,Map<String,String> sourceTitles){
+    record Pursuit(int swordDelay,int compassTicks,int bladeCost,boolean bladeUnlock,Map<String,String> sourceTitles){
         static Pursuit read(JsonObject o,Clock clock){
-            keys(o,"swordDelay compassTicks bladeCost sourceTitles");
+            keys(o,"swordDelay compassTicks bladeCost bladeUnlock sourceTitles");
+            boolean unlock=o.has("bladeUnlock");
+            if(unlock)check(o.get("bladeUnlock") instanceof JsonPrimitive f&&f.isBoolean()&&f.getAsBoolean()
+                &&exact(o,"bladeCost",1,99)==10&&exact(o,"swordDelay",0,clock.reveal()+clock.protect())==200,
+                "bladeUnlock 须为 true，bladeCost=10 且 swordDelay=200");
             var titles=new HashMap<String,String>();
             if(o.has("sourceTitles")){
                 var map=o.getAsJsonObject("sourceTitles");
@@ -26,7 +33,7 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Map<String,List<Ste
                 }
             }
             return new Pursuit(exact(o,"swordDelay",0,clock.reveal()+clock.protect()),
-                exact(o,"compassTicks",0,clock.play()),o.has("bladeCost")?exact(o,"bladeCost",1,99):0,Map.copyOf(titles));
+                exact(o,"compassTicks",0,clock.reveal()+clock.protect()+clock.play()),o.has("bladeCost")?exact(o,"bladeCost",1,99):0,unlock,Map.copyOf(titles));
         }
         String title(MapVote.Card card){return sourceTitles.getOrDefault(card.id(),card.title());}
     }
@@ -53,7 +60,9 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Map<String,List<Ste
         keys(arena,"mapPool");
         var policy=MapVote.Policy.parse(arena.getAsJsonObject("mapPool"));
         var rules=data.getAsJsonObject("rules");
-        keys(rules,"modes roundTicks groundDrops environment pursuit field");
+        keys(rules,"modes roundTicks groundDrops environment pursuit field retainFigure");
+        if(rules.has("retainFigure"))
+            check(rules.get("retainFigure") instanceof JsonPrimitive flag&&flag.isBoolean(),"retainFigure 须为布尔值");
         String waterDeath="";
         boolean blockUse=true;
         if(rules.has("environment")){
@@ -98,7 +107,7 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Map<String,List<Ste
             check(modes.putIfAbsent(id,count)==null&&count.minimum()<=pack.max(),"身份人数越界或模式重复");
         }
         check(!modes.isEmpty()&&modes.size()<=8&&pack.min()>=modes.firstEntry().getValue().minimum()
-            &&pack.max()<=24,"默认身份人数不符");
+            &&pack.max()<=32,"默认身份人数不符");
         var t=rules.getAsJsonObject("roundTicks");
         keys(t,"prepare reveal protect play result");
         var clock=new Clock(exact(t,"prepare",20,1200),exact(t,"reveal",20,400),exact(t,"protect",0,1200),
@@ -110,14 +119,15 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Map<String,List<Ste
         for(var raw:g.getAsJsonArray("steps")){
             var step=raw.getAsJsonObject();
             keys(step,"min initial batch cap");
-            var b=new Band(exact(step,"min",1,24),exact(step,"initial",1,64),exact(step,"batch",1,8),exact(step,"cap",1,64));
+            var b=new Band(exact(step,"min",1,32),exact(step,"initial",1,64),exact(step,"batch",1,8),exact(step,"cap",1,64));
             check((bands.isEmpty()?b.min==1:b.min>bands.getLast().min)&&b.initial<=b.cap&&b.batch<=b.cap,"掉落档位无效");
             bands.add(b);
         }
         check(!bands.isEmpty(),"缺少掉落档位");
         return new RolePlan(policy,Map.copyOf(modes),Map.copyOf(steps),Map.copyOf(shops),clock,new Drops(exact(g,"interval",20,1200),
             exact(g,"pointCooldown",0,1200),exact(g,"lifetime",20,6000),exact(g,"spacing",1,32),List.copyOf(bands)),waterDeath,blockUse,
-            rules.has("pursuit")?Pursuit.read(rules.getAsJsonObject("pursuit"),clock):new Pursuit(0,0,0,Map.of()),
-            rules.has("field")?Field.read(rules.getAsJsonObject("field")):null);
+            rules.has("pursuit")?Pursuit.read(rules.getAsJsonObject("pursuit"),clock):new Pursuit(0,0,0,false,Map.of()),
+            rules.has("field")?Field.read(rules.getAsJsonObject("field")):null,
+            rules.has("retainFigure")&&rules.get("retainFigure").getAsBoolean());
     }
 }

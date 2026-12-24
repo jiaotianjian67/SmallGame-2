@@ -20,6 +20,7 @@ record Loadout(int toolSlot,int firstSlot,int lastSlot,int initial,int yieldPerL
         }
         int revision(){return revision;}
         int total(){return total;}
+        long cooldown(long now){return Math.max(0,nextThrow-now);}
         int count(int slot){return slot<0||slot>=slots.length?0:slots[slot];}
         private void add(int amount){
             for(int i=spec.firstSlot-1;i<spec.lastSlot&&amount>0;i++){
