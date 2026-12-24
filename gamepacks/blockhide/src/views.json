@@ -19,8 +19,8 @@
       "label": "躲藏者"
     },
     {
-      "id": "found",
-      "label": "发现"
+      "id": "captureScore",
+      "label": "捕捉分"
     },
     {
       "id": "target",

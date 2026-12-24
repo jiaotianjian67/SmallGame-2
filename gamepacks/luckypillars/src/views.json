@@ -1,6 +1,6 @@
 {
   "title": "幸运之柱",
-  "goal": "每 5 秒一件，躲开岩浆和边境",
+  "goal": "每 5 秒一件，缩圈时向中心移动",
   "fields": [
     {
       "id": "target",
@@ -19,8 +19,8 @@
       "label": "阶段"
     },
     {
-      "id": "void_line",
-      "label": "岩浆高度"
+      "id": "safe_radius",
+      "label": "安全半径"
     },
     {
       "id": "preview",

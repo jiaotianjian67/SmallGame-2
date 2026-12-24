@@ -6,7 +6,7 @@
   "version": "1.0.1",
   "name": "幸运之柱",
   "mode": "经典",
-  "description": "每 5 秒随机获得 1 件物品。搭桥抢位，躲开岩浆和边境伤害，活到最后。",
+  "description": "每 5 秒随机获得 1 件物品。搭桥抢位，留在安全区内，活到最后。",
   "icon": "minecraft:gold_block",
   "min": 2,
   "max": 16,
@@ -24,7 +24,6 @@
     "rules:survival_curve",
     "items:rewards",
     "arena:pillars",
-    "rules:rising_lava",
     "items:supply_events"
   ],
   "optional": [],

@@ -1,7 +1,7 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.16.3'
 }
-version = '0.4.0-dev.1'
+version = '0.4.0-dev.2'
 group = 'io.github.jiaotianjian67'
 loom {
     splitEnvironmentSourceSets()
@@ -32,6 +32,22 @@ processResources {
     }
     assemble.dependsOn zipTask
 }
+// 示例保持独立，完整目录只从每个玩法的当前 src 构建。
+def catalog = tasks.register('gameCatalog')
+file('gamepacks').listFiles().findAll { it.isDirectory() && new File(it,'src').isDirectory() }.sort { it.name }.each { dir ->
+    def id = dir.name
+    def output = [tntrun:'TNTRun',colorparty:'ColorParty'].getOrDefault(id,id)
+    def gameZip = tasks.register("catalog_${id}", Zip) {
+        archiveFileName = output+'.zip'
+        from new File(dir,'src')
+        include 'manifest.json','rules.json','arena.json','views.json'
+        destinationDirectory = layout.buildDirectory.dir('gamepacks')
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+    catalog.configure { dependsOn gameZip }
+}
+assemble.dependsOn catalog
 def checks=['PolicyCheck','RosterCheck','SocialCheck','BuildMaterialCheck','ArenaBorderCheck','SceneRecoveryCheck','SceneCheck','MapVoteCheck','RoleRoundCheck','MapRoomCheck','CareerCheck','ArenaLeaseCheck','MaterialsCheck','ZonesCheck','HandsCheck','LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
             'ArenaGeometryCheck','TimedItemsCheck','GrantDisplayCheck','TimedArenaCheck','RoundOptionsCheck','LobbyCheck','DimensionCheck','StandingsCheck','ReportCheck','FootCheck','OverlayCheck','ShapeCheck','OwnershipCheck','InsetCheck','ContactCheck','RelayCheck','EnclosedLayoutCheck','CaptureCheck','EnclosedPackCheck','MatchFoundationCheck','IslandPackCheck','SupplyCheck','BuildingCheck','LandingCheck','LandingPackCheck','TerritoryCheck','SearchCheck']
 checks.each { name ->

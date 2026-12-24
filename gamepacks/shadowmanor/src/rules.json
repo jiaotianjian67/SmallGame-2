@@ -1,30 +1,110 @@
 {
   "modes": [
-    {"id":"classic","label":"经典","roles":{"attackers":1,"investigators":1}},
-    {"id":"double","label":"双重危机","roles":{"attackers":2,"investigators":2}},
     {
-      "id":"party","label":"派对",
-      "description":"杀手和侦探各一名，十二人起各两名。右键村民，用金锭购买道具，每人最多持有三件。平民无弓时攒满十金自动换弓。",
-      "roles":{"attackers":1,"investigators":1,"steps":[{"from":12,"attackers":2,"investigators":2}]},
-      "shop":{
-        "min":6,"max":10,
-        "prices":{"speed":2,"invisible":4,"smoke":3,"flash":4,"pearl":5,"radar":6,"charm":8,"box":2}
+      "id": "classic",
+      "label": "经典",
+      "roles": {
+        "attackers": 1,
+        "investigators": 1
+      }
+    },
+    {
+      "id": "double",
+      "label": "双重危机",
+      "roles": {
+        "attackers": 2,
+        "investigators": 2
+      }
+    },
+    {
+      "id": "party",
+      "label": "派对",
+      "description": "杀手和侦探各一名，十二人起各两名。右键村民，用金锭购买道具，每人最多持有三件。平民无弓时攒满十金自动换弓。",
+      "roles": {
+        "attackers": 1,
+        "investigators": 1,
+        "steps": [
+          {
+            "from": 12,
+            "attackers": 2,
+            "investigators": 2
+          }
+        ]
+      },
+      "shop": {
+        "min": 6,
+        "max": 10,
+        "prices": {
+          "speed": 2,
+          "invisible": 4,
+          "smoke": 3,
+          "flash": 4,
+          "radar": 6,
+          "charm": 8,
+          "box": 2
+        }
       }
     }
   ],
-  "retainFigure":true,
-  "environment":{"waterDeath":"你被神秘黑魔法杀死","blockUse":false},
-  "roundTicks":{"prepare":200,"reveal":100,"protect":100,"play":8200,"result":200},
-  "pursuit":{"swordDelay":200,"compassTicks":1200,"bladeCost":10,"bladeUnlock":true},
-  "field":{"interval":600,"chance":50,"swordSpeed":true},
-  "groundDrops":{
-    "interval":40,"pointCooldown":240,"lifetime":1200,"spacing":3,
-    "steps":[
-      {"min":1,"initial":6,"batch":1,"cap":12},
-      {"min":5,"initial":10,"batch":2,"cap":20},
-      {"min":9,"initial":14,"batch":3,"cap":28},
-      {"min":13,"initial":18,"batch":4,"cap":36},
-      {"min":17,"initial":24,"batch":5,"cap":48}
+  "retainFigure": true,
+  "environment": {
+    "waterDeath": "你被神秘黑魔法杀死",
+    "blockUse": false
+  },
+  "roundTicks": {
+    "prepare": 200,
+    "reveal": 100,
+    "protect": 100,
+    "play": 8200,
+    "result": 200
+  },
+  "pursuit": {
+    "swordDelay": 200,
+    "compassTicks": 8400,
+    "bladeCost": 10,
+    "bladeUnlock": true
+  },
+  "field": {
+    "interval": 600,
+    "chance": 50,
+    "swordSpeed": true
+  },
+  "groundDrops": {
+    "interval": 40,
+    "pointCooldown": 240,
+    "lifetime": 1200,
+    "spacing": 3,
+    "steps": [
+      {
+        "min": 1,
+        "initial": 6,
+        "batch": 1,
+        "cap": 12
+      },
+      {
+        "min": 5,
+        "initial": 10,
+        "batch": 2,
+        "cap": 20
+      },
+      {
+        "min": 9,
+        "initial": 14,
+        "batch": 3,
+        "cap": 28
+      },
+      {
+        "min": 13,
+        "initial": 18,
+        "batch": 4,
+        "cap": 36
+      },
+      {
+        "min": 17,
+        "initial": 24,
+        "batch": 5,
+        "cap": 48
+      }
     ]
   }
 }

@@ -2,9 +2,9 @@
   "format": 1,
   "id": "blockhide",
   "name": "方块躲猫猫",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "mode": "经典",
-  "description": "在圣诞小镇化身方块，蹲下固定。寻找者空手左键检查，时间结束前找出全部躲藏者。",
+  "description": "36 种伪装。两端均按 Shift 固定并自由观察。再按 Shift 回本体，按住 5 秒解锁。捕捉者用下界合金斧攻击。",
   "icon": "minecraft:spruce_planks",
   "alias": "blockhide",
   "min": 2,
@@ -19,7 +19,13 @@
     "arena:enclosure",
     "arena:large_enclosure",
     "rules:search",
-    "views:disguise"
+    "views:disguise",
+    "arena:expanded_enclosure",
+    "rules:scored_capture",
+    "items:role_tools",
+    "views:extended_shapes",
+    "rules:free_look",
+    "arena:search_pool"
   ],
   "optional": [],
   "depends": []

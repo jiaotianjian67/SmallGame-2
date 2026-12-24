@@ -43,7 +43,7 @@ class VerifyGamepacks {
                 var entry = new ZipEntry(name);
                 entry.setTimeLocal(LocalDateTime.of(2000,1,1,0,0));
                 out.putNextEntry(entry);
-                out.write(read(file,32768));
+                out.write(read(file,name.equals("rules.json")?262144:32768));
                 out.closeEntry();
             }
         }
@@ -61,7 +61,7 @@ class VerifyGamepacks {
             System.out.println(target.getFileName()+" <- "+source.path()+" SHA-256 "+source.hash());
         }
         // A fresh loader cannot mask rejection by retaining a valid earlier revision.
-        var loader = new Packs(root);
+        var loader = new Packs(root,true,true);
         String result = loader.reload();
         System.out.println(result);
         if (loader.all().size()!=sources.size()) throw new IllegalStateException("Incomplete catalog: "+result);

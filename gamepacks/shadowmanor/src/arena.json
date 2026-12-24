@@ -1,3 +1,14 @@
 {
-  "mapPool": {"pool":"manor_full","voteTicks":200,"choices":3,"avoidRepeat":true}
+  "mapPool": {
+    "pool": "manor_full",
+    "voteTicks": 200,
+    "order": [
+      "sm_market",
+      "sm_homes",
+      "sm_frost",
+      "sm_surf",
+      "sm_wave",
+      "sm_gull"
+    ]
+  }
 }

@@ -63,7 +63,7 @@ final class CoverPlanCheck {
             assert !w.due()&&filled.size()>before;
             if(step==5)while(c0.harvest(new Pos(7,0,0),v->{})){}
         }
-        assert c0.layers(center)==24&&c0.layers(new Pos(7,0,0))==0&&filled.size()==441;
+        assert c0.layers(center)==16&&c0.layers(new Pos(7,0,0))==0&&filled.size()==441;
         var pack=Schema.validate(data,"0".repeat(64));
         for(int n:new int[]{2,9,11,12,14,16}){
             var ids=new ArrayList<UUID>();

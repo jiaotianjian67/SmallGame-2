@@ -1,10 +1,29 @@
 {
-  "format": 1, "level": "L1",
-  "id": "shadowmanor", "alias": "shadowmanor",
-  "name": "密室杀手", "version": "1.2.0", "mode": "经典",
+  "format": 1,
+  "level": "L1",
+  "id": "shadowmanor",
+  "alias": "shadowmanor",
+  "name": "密室杀手",
+  "version": "1.2.0",
+  "mode": "经典",
   "icon": "minecraft:iron_sword",
-  "description": "投票选图，限时七分钟。杀手十秒后发剑，首次攒满十金自动兑换本局飞刀技能。持剑长按右键一秒投掷，冷却十五秒，之后不再扣金。最后一分钟获得追踪指南针。金块每三十秒随机刷金。平民十金换弓，可继承侦探弓。有弓后每十金补一箭。误射无辜者双方出局。碰水出局，禁止方块交互。派对可向村民购物。",
-  "min": 4, "max": 24, "countdown": 10, "grace": 15,
-  "requires": ["core:1", "room:modes", "room:large", "arena:map_pool", "rules:private_roles", "items:ground_drops", "rules:role_environment", "rules:role_pursuit", "rules:blade_unlock", "rules:role_field"],
-  "optional": [], "depends": []
+  "description": "投票选图，限时七分钟。杀手十秒后发剑，首次攒满十金自动兑换本局飞刀技能。持剑长按右键一秒投掷，冷却十五秒，之后不再扣金。身份揭晓起，杀手指南针追踪最近的存活对手。金块每三十秒随机刷金。平民十金换弓，可继承侦探弓。有弓后每十金补一箭。误射无辜者双方出局。碰水出局，禁止方块交互。派对可向村民购物。",
+  "min": 4,
+  "max": 32,
+  "countdown": 10,
+  "grace": 15,
+  "requires": [
+    "core:1",
+    "room:modes",
+    "room:large",
+    "arena:map_pool",
+    "rules:private_roles",
+    "items:ground_drops",
+    "rules:role_environment",
+    "rules:role_pursuit",
+    "rules:blade_unlock",
+    "rules:role_field"
+  ],
+  "optional": [],
+  "depends": []
 }
