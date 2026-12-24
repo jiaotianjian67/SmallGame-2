@@ -1,5 +1,15 @@
 # 当前接口和能力清单
 
+## 挂件名册
+
+世界 smallgame/player-roster.txt 保存有效 Java 名，按大小写无关去重。首次从世界玩家数据与 usercache 交集及现有战绩补录。仅向已握手且声明 smallgame:players_v1 的增强端单向发送，每连接每 4 刻最多一批 64 个名字，携带起始偏移及后续批次标记。断开时清空接收缓存，新连接从头同步。不接受客户端上报名单。
+
+## #264 轮换猜题开发接口
+
+显式 Packs(root,true,true) 验证，线上两参入口关闭。新增 rules:rotation、rules:answers、chat:room_guess，完整依赖见 GuessPlan.REQUIRED。沿用四文件和 plots 预算，依赖唯一的主题提供包，按共享 topics 的 revision 和 Gson 紧凑 JSON SHA-256 锁定，引用启用题 ID 或 local 增补。GuessPlan.read 在依赖组件校验时检查答案冲突、五段提示和各池最少 17 个不同组。字段样例见 GuessCheck.fixture。最多 1024 题，别名、近似、排除上限分别 32、16、16。
+
+每局在服务端线程创建独立 GuessRound，注入历史建造顺序及上局首位。轮次与私选 token 绑定当前实例。先 advance，再检查 canBuild。只向本人展示 prompt，board 用于公开信息。宿主必须取消原始聊天事件，仅向 chat 返回的接收者发送系统消息，空列表也禁止回落到公共聊天。每 15 刻一次，最多 96 码点。CLEAN 阶段由宿主撤权、复原完成后以当前轮号调用 cleaned，取消时 cancel。results 的 elapsed 为累计有效耗时，按命中数相同时比较。
+
 0.3.0-dev.6 #234 #205 #207 新增 [rules:role_field](docs/server/world.md#大型身份副本)。
 
 0.3.0-dev.5 #207 #209。开发核新增 [rules:role_pursuit](docs/server/world.md#身份赛追踪)，支持延迟发剑、末段追踪、飞刀扣金和原投影标题。已随 rc.14 接入。
@@ -81,7 +91,7 @@
 |items:storage|比赛背包隔离与恢复|rc.42|已实现|1|luckypillars|—|
 |items:supply|定时权重补给与单件保底 #103|rc.42|已实现|1|luckypillars|—|
 |items:building|受控搭建与拆除|rc.42|已实现|1|luckypillars|—|
-|rules:survival_curve|生存与加时曲线|rc.42|已实现|1|luckypillars|—|
+|rules:survival_curve|生存与加时曲线（#106 固定底线仅缩圈开发中）|rc.42|已实现|1|luckypillars|—|
 |items:rewards|有限奖励与能力|rc.42|已实现|1|luckypillars|—|
 |arena:size_steps|按开局人数锁定方形边长及安全格密度|rc.43|已实现|1|colorparty|—|
 |arena:large_cover|单层大半径采集与起伏|rc.43|已实现|1|snowfight|—|

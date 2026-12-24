@@ -1,5 +1,20 @@
 # ZIP 格式与兼容
 
+## 建筑赛接口 #263（宿主显式开启）
+
+离线用 `new Packs(root,true)`、`reload()`、`BuildPlan.read(packs.all().get(id))`。Platform 显式启用 ContestHost。未启用的独立加载器拒载并保留旧修订。仅供可信核心调用，不运行包内代码。四文件示例见 gamepacks/buildmaster/src，测试入口 scripts/BuildContestCheck.java 直接读取源码。测试版本号仅供临时校验。
+
+- manifest.json 继续使用格式 1、L1、4～32 席、grace 30 秒。requires 为 core:1、room:large、arena:plots、items:creative、actors:floor、rules:topics、rules:jury、rules:podium、views:plot_screen、storage:exhibits。views.json 使用 target、alive、time 和 leave。
+- arena.json 形如 `{"plots":{"stride":64,"template":"generated"}}`。间距 48～128，模板为小写字母开头的字母数字下划线标识，最多 32 位。每席 27×27 底板，上层 32 格。锚点相对各席原点，原点相对房间，宿主验证只读模板、保护区、落点和复租状态。
+- rules.json 仅含 topics 与 contest。topics 包含 revision 字符串、mode（普通、生电、节日）、level（1～3）、可选 categories 数组（默认全部）和 rows。每题为 [id,分类,题面,难度,权重,启用,近义组,提示]，例如 `["mob_001","生物","苦力怕",1,1,1,"苦力怕","突出轮廓"]`。id 为小写字母、下划线与三位数字，题面最多 32 字符，提示最多 96，难度 1～3、权重 1～100、启用 0 或 1 均为整数。题库快照按本局固定，近期候选降到四分之一权重，排除传入历史最后三次获胜题。五个不同近义组不足则拒绝开局。
+- contest 推荐 `{"voteTicks":600,"buildTicks":4800,"reviewTicks":200,"statsTicks":100,"revealTicks":160,"minimumBlocks":5,"archiveDays":30}`。依次允许 100～1200、200～12000、100～600、20～400、20～400、1～23328、1～90。
+- BuildRound 每刻 tick 一次。vote 槽号 0～4，rate 作品编号从 1 开始、评分档 0～4。screen 仅给指定玩家，pollDisplay 仅限本房，最多每 5 刻更新且合并重复内容。PlotField.edit 每房每刻 128 次，floor 每席每刻最多 32 格，菜单和手持均走同一入口。剩余不足 24 刻拒绝新选择并通过 floorNotice 反馈，保留前次任务。写入失败在原预算内重试，截止仍未完成则撤权取消、要求恢复，不进入评审。menu 接收宿主白名单，按分类、最近、常用或名称搜索，每页 27。冻结后拒绝编辑。settle 的 award 由宿主按局与账号持久化去重。结束或取消后反复调用 restore 至成功才能复租。
+- ExhibitStore 独占本地目录，结束后由宿主调度 save，作品独立于原地皮。expire 清过期，gallery、pin、export 校验管理员。导出匿名投影，危险和重力方块用石头替代，不含实体及方块实体。总容量最多 1 GiB，单件 8 MiB。宿主须单独处理写入失败和重试。
+- ContestHost 在游戏绑定的独立维度预检各席空间，按席位写入底板、外圈、屏幕及村民，仅清理本局仍匹配的写入。其他模板使用 templates 内的只读投影，最多 4096 个方块，仅在距原点水平切比雪夫距离 17～18、Y=2～32 的外圈布景，避开正北和正南锚点。遇外来方块拒绝覆盖。异常停机会丢失未落盘的本局改动清单，复用时检测占位并停止，须管理员核对场地。
+- 主题与评分阶段自动弹窗。原版为容器菜单，增强端为专用界面，/sgbuild 重开。右键自己的村民换底，空手选材，/sgbuild find oak 按材质英文名或 ID 筛选。创造栏仅接受经筛选后重新构造的物品，含数据的方块、真实水和岩浆不开放。按游戏内实际方块数判断作品是否有效。
+- /sgbuild points 查询建筑累计积分，比赛外管理员使用 /sgbuild gallery 管理作品，导出到存档 smallgame/exports。作品馆面板最近 12 件。大屏与倒计时只展示主题和公开阶段，投票只返回本人选择及汇总，评审结束后逆序揭晓。
+
+
 [模块索引](INDEX.md) · [源码示例](../../examples/TNTRun) · [执行语义](../game/rules.md)
 
 格式 1 使用无注释 ZIP，根目录只放四个小写文件，UTF-8 无 BOM，标准 JSON。拒绝重复键、额外目录和未知字段。修改文件内容即更换 SHA-256 修订，与作者指定的 version 分开判断。
@@ -371,7 +386,7 @@ rules.json 示例
 - items:building 配 building=true。服务端复核 4.5 格命中面和占用，受控搭拆期间向玩家显示生存模式，服务端继续拦截合成、外部拾取、容器及未授权编辑。临时格相对高度 −8 至 16，半径为柱环半径加 8，个人 512、房间 4096，每 tick 共 128 写。水流沿用原版流体计划刻与选路，限本局允许写入的空气格或本局水格，每房 128 格。空桶只能收回本场水源，冰转换为浮冰。临时格按工具和原版掉落表结算，挖掘产物 10 tick 后、玩家丢弃物 40 tick 后可在同局拾取，满包不消耗。
 - rules:survival_curve 配 survival 和 survivalGoal。damage 控制比赛武器和跌落伤害，push 可显式开启独立击退，普通 PvP 继续沿用房间设置。protection、duration、overtime 使用 tick，finalRadius 为加时最终半径。curve 为 2–8 个 tick 和 height 节点，首点 (0,−24)，末点在加时结束，高度单调且不超过 16。先合并危险再结算，挂起位置随虚空判定。
 - items:rewards 配 rewards=true。能力和效果 ID 见 SupplyPlan.powers、effects，必须带 label。额外奖励不触发连抽，救援在加时禁用。骰子重抽副手，主手右键使用道具。恢复物资按局内生命结算，弓弩即时消耗箭，弹道每房最多 32 条、最长 40 tick，珍珠只接受安全顶面。装饰品不开放原版交互。
-- 视图可声明 stage、center、void_line、preview，含原字段最多 8 项。局内计时和短卡复用已有通道，个人战报保留五档物资和搭拆、使用、中央、遗物与救援次数。
+- 视图可声明 stage、center、void_line、preview，单格柱生存模式还可声明 safe_radius，含原字段最多 8 项。局内计时和短卡复用已有通道，个人战报保留五档物资和搭拆、使用、中央、遗物与救援次数。
 
 ### rc.43 可选能力
 
@@ -446,6 +461,12 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 
 在 arena:pillars 上声明 rules:rising_lava，在基础和需要的模式 survival 各设 risingLava=true。沿用 curve（局部高度，Y160 为零），从常规半程线性缩至加时末 finalRadius。保护期后每 20 tick 圈外扣 2、脚低于熔岩面扣 4，重叠取高，独立于 PvP 和 damage。跌出玻璃底仍淘汰。房间私有岩浆块展示，不改世界流体。
 
+#### 仅缩圈（#106，开发中）
+
+单格柱场地沿用 `arena:pillars` 和 `rules:survival_curve`。基础及各模式实际使用的 survival 省略 `risingLava`，curve 的全部 height 固定为 -24。所有模式都不启用熔岩时移除 `rules:rising_lava`。不需要新能力。常规赛半程前 100 tick 预警，自半程线性缩至加时末的 finalRadius。保护结束后按比赛时钟每 20 tick 在圈外扣 2 点，边界上安全，低于 -24 直接淘汰。建造使用同一半径。每 10 tick 向场内存活者显示附近边界粒子，不生成岩浆展示实体。非柱体及原上涨曲线沿用旧逻辑。已有满足这三个条件的自定义配置也会改为半程缩圈、圈外持续扣血、跌穿不救援。
+
+在 views.fields 中以 `{"id":"safe_radius","label":"安全半径"}` 替换 void_line，按格显示一位小数。仅单格柱且有生存曲线时提供，已有同名变量优先。旧核心不支持该新显示字段，回退须同时恢复旧包。
+
 ### 单轮随机补给事件（0.2.0-dev.5）
 
 声明 items:supply_events，基础 supply.eventInterval 为 300–72000 的整百 tick，模式 supply 可覆盖。空初始、全池单件、每阶段间隔 100，不含 hourglass。随机事件不连重，建筑和同物只覆盖本轮低档抽取，保底优先，预告锁定。低重力持续 100 tick，重力减半。同步模式不抽同物。
@@ -492,6 +513,8 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 启用寻找阵营并声明 arena:large_enclosure 与 arena:expanded_enclosure 时，沿用主场与 search.compact 结构。奇数边长至 63、内部半径至 30，各档至多 96 个矩形、6144 个实体方块、192 个装饰。坐标受对应场地和实际障碍格约束，仍要求 3×3 净宽可达、出生可用。仅两个障碍数组和两个装饰数组放宽，单文件 32 KiB 不变。不声明新能力时沿用原限制。
 
 ## 地图私密阵营组合
+
+身份玩法可在 rules.json 顶层设布尔值 `retainFigure`，默认 false，其他类型拒载。启用后仅正式比赛中存活者意外断线保留原位替身，每人最多一个站立替身，仅同房可见，不执行自主动作，替身可受击。重连校验原局副本、排除区和落点安全后接管，越界或不安全时拒绝回到场内。被淘汰后不可复活，局末清除。准备期仍按 grace，主动退出不保留。旧核不认识该字段，回退需用不含此字段的原包。
 
 L1 需要 core:1、room:modes、room:large、arena:map_pool、rules:private_roles、items:ground_drops。arena.json 仅含 mapPool，字段 pool、voteTicks、choices、avoidRepeat。rules.json 的 modes 每项含 id、label、roles，roles 用 attackers 和 investigators 配席数。roundTicks 含 prepare、reveal、protect、play、result。groundDrops 含 interval、pointCooldown、lifetime、spacing、steps，人数档按 min 递增定义 initial、batch、cap。精确边界和互斥检查见 RolePlan、RoleRoundCheck。地图归管理员维护，字段见[场景](../server/world.md)。按实际席位不放回抽取，未抽中相应身份提升权重至多 10，抽中重置 1，仍有连续抽中可能。身份历史位于 world/smallgame/role-history，按包 ID 和 UUID 隔离。仅本人的等待页显示估算。房内投射由服务端计算首碰，客户端显示物品，不能等同于原版箭实体。
 
