@@ -53,3 +53,23 @@ export function eventRevision(){
   draft.rules.modes.find(mode=>mode.id==='speed').supply.eventInterval=300
   return draft
 }
+
+// Keep the historical lava fixtures intact for loader compatibility checks.
+export function currentRevision(){
+  const draft=eventRevision()
+  draft.manifest.description='房主可调整补给间隔。搭桥抢位，边界逐渐收缩，跌入虚空即淘汰。'
+  draft.manifest.requires=draft.manifest.requires.filter(k=>k!=='rules:rising_lava')
+  draft.views.goal='随机补给，缩圈时向中心移动'
+  Object.assign(draft.views.fields.find(x=>x.id==='void_line'),{id:'safe_radius',label:'安全半径'})
+  const {supply,modes}=draft.rules
+  modes.find(m=>m.id==='speed').description='按房间间隔补给，缩圈更快，两分钟进入加时。'
+  modes.find(m=>m.id==='build').description='免直接伤害，允许击退和拆桥，注意缩圈。'
+  for(const plan of [supply,...modes.map(m=>m.supply)]){
+    if(!plan?.survival)continue
+    const s=plan.survival
+    delete s.risingLava
+    s.curve=[{tick:0,height:-24},{tick:s.duration+s.overtime,height:-24}]
+  }
+  supply.pool.find(i=>i.id==='kit').label='建筑礼包（16 个方块）'
+  return draft
+}

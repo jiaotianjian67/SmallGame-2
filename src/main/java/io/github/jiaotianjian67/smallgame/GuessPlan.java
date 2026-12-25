@@ -23,6 +23,8 @@ public final class GuessPlan {
     private final Map<String,Card> cards=new LinkedHashMap<>();
     private final Map<String,String> answers=new HashMap<>();
     private static final Pattern CLEAN=Pattern.compile("(?U)[\\s\\p{P}\\p{Cf}\\p{S}]+");
+    private static final Pattern INTRO=Pattern.compile("^(?:我觉得是|我猜是|我猜|我认为是|应该是|是不是|看起来像|好像是|这是|答案是|是)?(?:一个|一只|一辆|一把|一座|一张|一台|一条|一棵)?");
+    private static final Pattern END=Pattern.compile("[吧吗呢呀啊]$");
     static String norm(String s){
         return CLEAN.matcher(Normalizer.normalize(s,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)).replaceAll("");
     }
@@ -119,7 +121,7 @@ public final class GuessPlan {
         String s=norm(raw);
         if(s.isEmpty())return Verdict.PRIVATE;
         if(c.answers.contains(s))return Verdict.HIT;
-        String clean=s.replaceFirst("^(我猜是|应该是|是不是|看起来像|这是|是)(一个)?","").replaceFirst("[吧吗呢]$","");
+        String clean=END.matcher(INTRO.matcher(s).replaceFirst("")).replaceFirst("");
         if(c.answers.contains(clean))return Verdict.HIT;
         if(c.near.contains(clean))return Verdict.NEAR;
         for(var a:c.answers)if(s.contains(a))return Verdict.PRIVATE;
@@ -127,17 +129,7 @@ public final class GuessPlan {
         for(var a:c.answers)if(a.length()>=3&&a.length()==clean.length()){
             int diff=0;
             for(int i=0;i<a.length()&&diff<2;i++)if(a.charAt(i)!=clean.charAt(i))diff++;
-            if(diff==1){
-                if(a.length()<4||a.length()>12||!clean.matches("[一-龥]+"))return Verdict.NEAR;
-                for(var e:answers.entrySet()){
-                    String other=e.getKey();
-                    if(e.getValue().equals(key)||other.length()!=clean.length())continue;
-                    int delta=0;
-                    for(int i=0;i<other.length()&&delta<2;i++)if(other.charAt(i)!=clean.charAt(i))delta++;
-                    if(delta<=1)return Verdict.NEAR;
-                }
-                return Verdict.HIT;
-            }
+            if(diff==1)return Verdict.NEAR;
         }
         return Verdict.WRONG;
     }

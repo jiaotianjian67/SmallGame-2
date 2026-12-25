@@ -6,7 +6,7 @@
   "version": "1.0.1",
   "name": "幸运之柱",
   "mode": "经典",
-  "description": "房主可调整补给间隔和底部地板。搭桥抢位，留在安全区内，活到最后。",
+  "description": "房主可调整补给间隔。搭桥抢位，边界逐渐收缩，跌入虚空即淘汰。",
   "icon": "minecraft:gold_block",
   "min": 2,
   "max": 16,

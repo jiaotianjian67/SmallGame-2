@@ -92,20 +92,11 @@ public final class IslandPackCheck {
             roster.add(UUID.randomUUID());
             var board=new Game(packs.all().values().iterator().next(),roster,0,0).board();
             ArenaGeometry.validate(board);
-            assert board.pillars()&&board.cells().size()==2821+20*n;
+            assert board.pillars()&&board.cells().size()==20*n;
             assert board.cells().entrySet().stream().allMatch(e->ArenaGeometry.contains(board,e.getKey())
-                &&e.getValue().equals(e.getKey().y()==-25?"minecraft:glass":"minecraft:bedrock"));
+                &&e.getValue().equals("minecraft:bedrock"));
             assert !board.cells().containsKey(new Pos(0,0,0));
-            for(var floor:Room.Floor.values()){
-                assert Room.Floor.parse(floor.name().toLowerCase(Locale.ROOT))==floor;
-                var game=new Game(packs.all().values().iterator().next(),roster,0,0);
-                game.floor(floor);
-                var layout=game.board();
-                ArenaGeometry.validate(layout);
-                assert layout.cells().size()==20*n+(floor==Room.Floor.VOID?0:2821);
-                assert layout.cells().entrySet().stream().allMatch(e->e.getKey().y()!=-25
-                    ||e.getValue().equals(floor==Room.Floor.LAVA?"minecraft:lava":"minecraft:glass"));
-            }
+            assert board.cells().keySet().stream().noneMatch(pos->pos.y()<=-20);
             for(int i=0;i<n;i++)assert board.cells().get(ArenaGeometry.spawn(board,i,n)).equals("minecraft:bedrock");
         }
         write(path,arena());

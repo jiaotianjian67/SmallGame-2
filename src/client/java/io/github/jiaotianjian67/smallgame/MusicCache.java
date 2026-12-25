@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 /** Client thread owns transfer state. Only verified catalog entries are opened as audio. */
 final class MusicCache {
     private static final Path ROOT=FabricLoader.getInstance().getGameDir().resolve("cache/smallgame-music");
-    private static final Set<String> ready=new HashSet<>();
+    private static final Set<String> ready=java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final Map<String,Long> retry=new HashMap<>();
     private static MusicFiles.Track active;
     private static byte[] data;
@@ -28,7 +28,7 @@ final class MusicCache {
     private static Path file(MusicFiles.Track t){return ROOT.resolve(t.hash()+".ogg");}
     static InputStream open(String name)throws IOException{
         var t=MusicFiles.files.get(name);
-        if(t==null)throw new IOException("Unknown track");
+        if(!has(t))throw new IOException("Unverified track");
         return Files.newInputStream(file(t));
     }
     static boolean prepare(Identifier id){

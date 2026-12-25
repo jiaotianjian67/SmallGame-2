@@ -261,7 +261,8 @@ final class ContestHost implements BuildRound.Host {
         game=rotation!=null?null:new BuildRound(room.match,plan,players,new Random(room.match.getMostSignificantBits()),this,
             owner.recentTopics.getOrDefault(room.pack.id(),Set.of()),owner.winningTopics.getOrDefault(room.pack.id(),List.of()));
         guess=rotation==null?null:new GuessRound(rotation,room.modes.indexOf(room.selectedMode()),players,
-            owner.guessHistory,owner.guessFirst.get(room.key),room.match.getLeastSignificantBits(),started);
+            owner.guessHistory,owner.guessFirst.get(room.key),room.match.getLeastSignificantBits(),started,
+            owner.cycle(room.pack.id(),room.modes.indexOf(room.selectedMode())));
         field=guess==null?game.field:new PlotField(rotation.stride,rotation.template,List.of(guess.board().builder()),this);
         wide=field.side==64;EDGE=wide?60:21;ceiling=wide?103:36;
         initialPlot=guess==null?null:field.plot(guess.board().builder());
@@ -676,7 +677,7 @@ final class ContestHost implements BuildRound.Host {
                 if(a[1].equals("choose")){
                     int slot=Integer.parseInt(a[3]);
                     if(!host.guess.pick(p.getUUID(),Long.parseLong(a[2]),slot,platform.now))return 0;
-                    if(slot==-1)host.guessPrompt(p);else platform.close(p);
+                    if(host.guess.board().phase()==GuessRound.Phase.PICK)host.guessPrompt(p);else platform.close(p);
                     return 1;
                 }
                 if(a[1].equals("vote")||a[1].equals("rate"))return 0;

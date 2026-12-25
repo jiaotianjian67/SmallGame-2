@@ -1,5 +1,16 @@
 # 低消耗开发与交付
 
+## 跨版本组件
+
+使用 PowerShell 7。缓存目录放入 [ViaFabric 0.4.22+207-26.x](https://modrinth.com/mod/viafabric/version/8NaOQVJH) 和 [ViaBackwards 5.13.2](https://modrinth.com/plugin/viabackwards/version/nNseUa6j) 原始 JAR。ViaFabric 为 Alpha，已内嵌 ViaVersion。
+
+```powershell
+./scripts/CrossVersion.ps1 -Cache .local/via-cache -Output .local/via-out
+./scripts/CrossVersion.ps1 -CheckServer .local/server
+```
+
+前者离线校验 SHA-256 后生成新目录，拒绝覆盖。后者只读检查 mods 顶层 Fabric ID、重复组件和摘要，无法检查代理或其他模组内嵌的转换器。变更锁定版本后需复测不同版本同房、准备、结算和离场。
+
 ## 每次任务
 
 1. 先读 AGENTS、AI_CONTEXT 和当前 HANDOFF。运行 `node scripts/Context.mjs brief` 看分支、脏文件、磁盘包对照、待办及上次检查。默认只列最新交接首节，超过 650 字提示读原文。历史待验行用 brief --history，按主题查原记录用 rg 关键词 HANDOFF.md。测试和旁路验证只回传修订、结果、失败项与日志位置，完整输出保留在本地。结果不能证明运行服状态。需要详情用 `status`、`changed`。专题查对应功能页，历史查 HANDOFF_HISTORY、CHANGELOG，原始验证留 .local。不得以摘要覆盖原记录。

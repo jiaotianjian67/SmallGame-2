@@ -24,7 +24,9 @@ final class MusicFiles {
             for(String line;(line=in.readLine())!=null;){
                 String[] f=line.split("\t",-1);
                 Track t=new Track(f[1],f[2],Integer.parseInt(f[3]),f[4]);
-                events.put(f[0],t);files.put(t.name,t);
+                var existing=files.putIfAbsent(t.name,t);
+                if(existing!=null&&!existing.equals(t))throw new IOException("同名音乐摘要冲突");
+                if(events.putIfAbsent(f[0],existing==null?t:existing)!=null)throw new IOException("音乐事件重复");
             }
         }catch(IOException ex){throw new UncheckedIOException(ex);}
     }

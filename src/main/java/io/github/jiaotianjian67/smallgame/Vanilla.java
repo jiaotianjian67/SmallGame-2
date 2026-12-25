@@ -211,7 +211,7 @@ final class Vanilla {
                     continue;
                 }
                 int slot=button.action().startsWith("host interval ")?(button.label().endsWith("−")?10:11):
-                    button.action().startsWith("host platform ")?15:preparationSlot(button.action());
+                    preparationSlot(button.action());
                 String[] text=button.label().split("\n",2);
                 box.setItem(slot,item(button.icon(),"§a"+text[0],text.length==2?text[1]:"点击执行"));
                 actions.put(slot,button.action());

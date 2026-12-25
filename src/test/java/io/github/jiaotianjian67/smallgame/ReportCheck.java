@@ -40,6 +40,18 @@ public final class ReportCheck {
         mix.toggle("ready",0);assert !mix.allowed("ready.a")&&mix.allowed("play.a");
         var prefs=new Properties();mix.write(prefs);var again=new Playlist();again.read(prefs);
         assert !again.allowed("ready.a")&&!Playlist.valid("play../oops");
+        var old=new Properties();old.setProperty("mix.play.old","322");
+        var migrated=new Playlist();migrated.read(old);
+        assert migrated.pinned("play.old")==5&&!migrated.on("play.old",1)&&migrated.on("play.old",6);
+        migrated.pin("play.old",20);migrated.toggle("play.old",12);
+        var saved=new Properties();migrated.write(saved);again.read(saved);
+        assert again.pinned("play.old")==20&&!again.on("play.old",12);
+        assert again.pick("play.old",(1<<20)|2,1)==20;
+        again.toggle("play.old",20);assert again.pinned("play.old")==0;
+        assert again.pick("play.old",(1<<20)|(1<<12)|4,19)==2;
+        assert MusicFiles.files.size()==311;
+        for(var entry:MusicFiles.files.entrySet())assert entry.getKey().length()<=24;
+        assert MusicFiles.events.get("music.hall.hub.20")==MusicFiles.events.get("music.hall.buildguess.20");
         var feel=new Feel();
         var firstMatch=UUID.randomUUID();var secondMatch=UUID.randomUUID();
         feel.offer(firstMatch,1,Feel.Event.CLICK,"");

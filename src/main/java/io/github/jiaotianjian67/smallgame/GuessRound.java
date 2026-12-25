@@ -31,7 +31,8 @@ public final class GuessRound {
     private final List<UUID> order;
     private final Map<UUID,Stats> stats=new LinkedHashMap<>();
     private final Set<UUID> online=new LinkedHashSet<>(),left=new HashSet<>(),eligible=new HashSet<>(),hits=new HashSet<>();
-    private final Set<String> used=new HashSet<>();
+    private final GuessCycle cycle;
+    private final List<GuessPlan.Card> pool;
     private final Map<UUID,Long> nextChat=new HashMap<>();
     private Phase phase;
     private int round,index,rank;
@@ -40,10 +41,14 @@ public final class GuessRound {
     private UUID builder;
     private GuessPlan.Card topic;
     private List<GuessPlan.Card> options=List.of();
-    private boolean rerolled;
+    private boolean rerolled,canReroll;
     /** lastBuild contains historical sequence numbers (older first). */
     public GuessRound(GuessPlan plan,int modeIndex,Collection<UUID> seats,Map<UUID,Long> lastBuild,UUID previousFirst,long seed,long tick){
+        this(plan,modeIndex,seats,lastBuild,previousFirst,seed,tick,new GuessCycle(null));
+    }
+    GuessRound(GuessPlan plan,int modeIndex,Collection<UUID> seats,Map<UUID,Long> lastBuild,UUID previousFirst,long seed,long tick,GuessCycle cycle){
         this.plan=plan;mode=plan.modes.get(modeIndex);random=new Random(seed);
+        this.cycle=cycle;pool=plan.pool(mode);
         check(tick>=0&&seats.size()>=3&&seats.size()<=32,"参赛人数或时间无效");
         for(var id:seats){check(id!=null&&online.add(id),"重复席位");stats.put(id,new Stats());}
         order=new ArrayList<>(online);Collections.shuffle(order,random);
@@ -58,11 +63,15 @@ public final class GuessRound {
         phase=Phase.PICK;end=now+300;rerolled=false;draw();
     }
     private void draw(){
-        var blocked=new HashSet<>(used);
+        var blocked=new HashSet<String>();
         for(var c:options)blocked.add(c.group());
-        var pool=new ArrayList<>(plan.pool(mode));Collections.shuffle(pool,random);
-        options=pool.stream().filter(c->blocked.add(c.group())).limit(5).toList();
-        check(options.size()==5,"题库余量不足");token++;
+        var left=new ArrayList<>(cycle.remaining(pool));
+        Collections.shuffle(left,random);
+        var fresh=left.stream().filter(c->blocked.add(c.group())).limit(6).toList();
+        canReroll=!rerolled&&fresh.size()>5;
+        // A competing room can consume the last alternative during a reroll.
+        options=fresh.isEmpty()?List.of(left.getFirst()):fresh.subList(0,Math.min(5,fresh.size()));
+        token++;
     }
     boolean isAnswerItem(UUID id,String item){
         return topic!=null&&phase==Phase.BUILD&&id.equals(builder)&&
@@ -70,17 +79,25 @@ public final class GuessRound {
     }
     public Prompt prompt(UUID id){
         if(!online.contains(id)||!id.equals(builder)||frozen>=0)return null;
-        if(phase==Phase.PICK)return new Prompt(token,options.stream().map(GuessPlan.Card::title).toList(),!rerolled,"");
+        if(phase==Phase.PICK)return new Prompt(token,options.stream().map(GuessPlan.Card::title).toList(),canReroll,"");
         return phase==Phase.BUILD?new Prompt(token,List.of(),false,topic.title()):null;
     }
     public boolean pick(UUID id,long expected,int slot,long tick){
         advance(tick);
-        if(phase!=Phase.PICK||prompt(id)==null||expected!=token||slot< -1||slot>=5)return false;
-        if(slot==-1){if(rerolled)return false;rerolled=true;draw();return true;}
+        if(phase!=Phase.PICK||prompt(id)==null||expected!=token||slot< -1||slot>=options.size())return false;
+        if(slot==-1){if(!canReroll)return false;rerolled=true;draw();return true;}
         begin(slot);return true;
     }
     private void begin(int slot){
-        topic=options.get(slot);used.add(topic.group());options=List.of();token++;
+        var selection=options.get(slot);
+        if(!cycle.mark(pool,selection)){
+            // Another room picked it while this menu was open.
+            options=List.of();draw();
+            if(now<end)return;
+            selection=options.get(random.nextInt(options.size()));
+            check(cycle.mark(pool,selection),"自动出题冲突");
+        }
+        topic=selection;options=List.of();token++;
         eligible.addAll(online);eligible.remove(builder);
         started=now;end=now+mode.seconds()*20L;phase=Phase.BUILD;
         if(eligible.isEmpty())reveal();
@@ -110,7 +127,7 @@ public final class GuessRound {
         }
         if(now<end)return;
         switch(phase){
-            case PICK -> begin(random.nextInt(5));
+            case PICK -> begin(random.nextInt(options.size()));
             case BUILD,LOCK -> reveal();
             case REVEAL -> {phase=Phase.CLEAN;topic=null;builder=null;token++;}
             case READY -> next();

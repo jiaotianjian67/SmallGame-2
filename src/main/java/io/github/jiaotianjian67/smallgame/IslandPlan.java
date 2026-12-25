@@ -23,8 +23,6 @@ final class IslandPlan {
         var occupied = new HashSet<Pos>();
         var result = new ArrayList<Cell>();
         int h = pillars?-1:width / 2;
-        if(pillars)for(int x=-30;x<=30;x++)for(int z=-30;z<=30;z++)
-            if(x*x+z*z<=900)result.add(new Cell(new Pos(x,-25,z),-1));
         int half=pillars?0:1;
         for (int x=-h; x<=h; x++) for (int z=-h; z<=h; z++) {
             var p = new Pos(x,0,z);
@@ -61,7 +59,7 @@ final class IslandPlan {
         var result=new LinkedHashMap<Pos,String>();
         var tops=arena.getAsJsonArray("tops");
         for(Cell cell:cells){
-            String key=arena.has("pillars")?(cell.marker<0?"glass":"bedrock"):cell.marker==0?Schema.str(arena,"center"):cell.pos.y()<0?Schema.str(arena,"body"):
+            String key=arena.has("pillars")?"bedrock":cell.marker==0?Schema.str(arena,"center"):cell.pos.y()<0?Schema.str(arena,"body"):
                     tops.get(cell.marker-1).getAsString();
             result.put(cell.pos,"minecraft:"+key);
         }

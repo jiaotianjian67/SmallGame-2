@@ -257,14 +257,6 @@ public final class Game {
         emit("start",null,null,null,Map.of());
     }
 
-    void floor(Room.Floor floor){
-        if(floor==Room.Floor.GLASS)return;
-        var cells=new LinkedHashMap<>(board.cells());
-        if(floor==Room.Floor.VOID)cells.keySet().removeIf(q->q.y()==-25);
-        else cells.replaceAll((q,key)->q.y()==-25?"minecraft:lava":key);
-        board=new Board(board.size(),board.layers(),board.spacing(),Collections.unmodifiableMap(cells),board.underlay(),board.radius(),
-            board.outerMargin(),board.innerMargin(),board.starts(),board.islandBoundary(),board.perimeter(),board.footprint());
-    }
     public Board board() {return board;}
     public void rebase(long tick) {
         check(now==start && tick>=start && !done && eliminated.isEmpty(),"仅开局前可校时");
@@ -607,10 +599,7 @@ public final class Game {
             if(!alive(id)||f==null) continue;
             if(supply!=null&&supply.survival!=null){
                 if(supply.survival.gradualBorder()){
-                    if(f.y()<-24){
-                        var below=new Pos((int)Math.floor(f.x()),-25,(int)Math.floor(f.z()));
-                        eliminate(id,now,"minecraft:lava".equals(board.cells().get(below))?"落入岩浆":"跌出底板");
-                    }
+                    if(f.y()<-24)eliminate(id,now,"跌入虚空");
                     continue;
                 }
                 var reason=supply.survival.danger(now-start,f,board.islandBoundary());

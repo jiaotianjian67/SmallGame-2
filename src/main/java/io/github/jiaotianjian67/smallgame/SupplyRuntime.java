@@ -134,8 +134,6 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(r.game.board().pillars()){
             clock.interval=r.supplySeconds*20;
             for(var c:clocks.values())c.interval=clock.interval;
-            if(build!=null&&r.platformFloor==Room.Floor.GLASS)for(var pos:r.game.board().cells().keySet())
-                if(pos.y()==-25)build.platform(pos);
         }
         rewards=plan.rewards?new SupplyRewards(this):null;
         var allowed=new HashMap<>(plan.allowed);
@@ -325,7 +323,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
             }
         }
         room.suspended.forEach((id,foot)->{if(room.game.alive(id))feet.putIfAbsent(id,foot);});
-        if(survival.gradualBorder()&&tick>pulse&&time%20==0){
+        if(survival.risingLava()&&tick>pulse&&time%20==0){
             pulse=tick;
             for(var e:feet.entrySet()){
                 UUID id=e.getKey();
@@ -542,7 +540,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(survival!=null)for(var p:present.values()){
             int hp=health.getOrDefault(p.getUUID(),20);
             if(pillars==null&&!room.pvp()&&p.getHealth()!=hp)p.setHealth(hp);
-            if(pillars!=null&&now-room.start==survival.duration()/2)Platform.tell(p,"§e世界边界开始持续缩小，圈外每秒扣 2 点生命");
+            if(pillars!=null&&now-room.start==survival.duration()/2)Platform.tell(p,"§e边界开始收缩，请向中心移动");
             if(survival.warning(now-room.start))Platform.tell(p,survival.warningText());
         }
         if(gravityEnd>=0&&now-room.start>=gravityEnd){

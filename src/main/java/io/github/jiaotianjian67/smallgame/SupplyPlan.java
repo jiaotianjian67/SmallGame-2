@@ -161,6 +161,10 @@ final class SupplyPlan {
         for(var p:phases.reversed())if(t>=p.from)return p;
         throw new IllegalArgumentException("补给时钟非法");
     }
+    Stack kit(Random rng,long tick){
+        var selected=extra(rng,tick,-1,true,"");
+        return selected==null?null:new Stack(selected.key(),Math.min(16,allowed.get(selected.key()).limit()));
+    }
     Stack extra(Random rng,long tick,int tier,boolean build,String exclude){
         int requested=tier;
         var candidates=entries.stream().filter(x->!chain.contains(x.key)&&!x.key.equals(exclude)

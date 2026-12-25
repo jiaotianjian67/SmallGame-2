@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {eventRevision} from '../model/revision.mjs'
-const draft=eventRevision()
+import {currentRevision} from '../model/revision.mjs'
+const draft=currentRevision()
 for(const [name,body] of Object.entries(draft)){
   const file=new URL('../src/'+name+'.json',import.meta.url)
   if(process.argv.includes('--generate')){
@@ -14,4 +14,4 @@ for(const [name,body] of Object.entries(draft)){
   assert(data.length<=32768)
   assert.deepEqual(JSON.parse(data),body)
 }
-console.log('PASS 1.0.1 source matches event revision')
+console.log('PASS 1.0.1 source matches current revision')

@@ -42,7 +42,7 @@ record SurvivalPlan(boolean risingLava,boolean shrinkOnly,boolean damage,boolean
         return outer-(outer-finalRadius)*Math.clamp((tick-start)/(double)(duration+overtime-start),0,1);
     }
     int exposure(long tick,Api.Foot f,int outer){
-        if(!gradualBorder()||tick<protection||tick%20!=0||f.y()<-24)return 0;
+        if(!risingLava||tick<protection||tick%20!=0||f.y()<-24)return 0;
         if(risingLava&&f.y()<bottom(tick))return 4;
         return distance(f)>radius(tick,outer)+1e-6?2:0;
     }

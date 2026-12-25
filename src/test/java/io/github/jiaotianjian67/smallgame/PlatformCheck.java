@@ -70,6 +70,11 @@ public final class PlatformCheck {
             assert calendar.until(at,calendar.season(at.toLocalDate()))==left;
         }
         assert calendar.until(midnight.minusDays(7),HubSeason.CHRISTMAS)==0;
+        assert Sleigh.offset(0).x==-15&&Sleigh.offset(Sleigh.FRAMES).x==15;
+        for(int i=1;i<=Sleigh.FRAMES;i++){
+            var prev=Sleigh.offset(i-1);var step=Sleigh.offset(i);
+            assert step.x>prev.x&&step.y>1.5&&step.y<8&&prev.distanceTo(step)<4;
+        }
         assert calendar.sky(0,0,61)==6000&&calendar.sky(0,0,60)==18000;
         props.setProperty("time","real");
         assert HubShow.Config.read(props).sky(1,43200,1000)==6000;

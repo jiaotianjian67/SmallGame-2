@@ -75,7 +75,7 @@ final class HubShow {
             if(a[2].equals("reload"))reload();
             else if(a[2].equals("preview")){
                 Social.require(p!=null&&a.length==4&&Set.of("christmas","newyear").contains(a[3]),"在主城预演 preview christmas/newyear");
-                preview=p.getUUID();previewStart=Instant.now().getEpochSecond();
+                preview=p.getUUID();nextFlyby.remove(preview);previewStart=Instant.now().getEpochSecond();
                 previewTheme=a[3].equals("christmas")?HubSeason.CHRISTMAS:HubSeason.NEW_YEAR;
                 return "仅本人预演 · 10 秒后庆典";
             }else{
@@ -104,7 +104,40 @@ final class HubShow {
         }
         return source;
     }
+    private final Map<UUID,Long> nextFlyby=new HashMap<>();
+    private final Map<UUID,Sleigh> flights=new HashMap<>();
+    private void flybys(Platform app,List<ServerPlayer> players){
+        if(nextFlyby.isEmpty()&&flights.isEmpty()&&(cfg.effect==0||HubSeason.current()!=HubSeason.CHRISTMAS&&preview==null))return;
+        if(players.isEmpty())nextFlyby.clear();
+        else if(app.now%20==0){
+            var list=players.getFirst().level().getServer().getPlayerList();
+            nextFlyby.keySet().removeIf(id->list.getPlayer(id)==null);
+        }
+        flights.entrySet().removeIf(e->{
+            if(nextFlyby.containsKey(e.getKey()))return false;
+            e.getValue().clear();return true;
+        });
+        for(var p:players){
+            var id=p.getUUID();
+            boolean demo=id.equals(preview);
+            var old=flights.get(id);
+            if(cfg.effect==0||(demo?previewTheme:HubSeason.current())!=HubSeason.CHRISTMAS
+                    ||!app.inHub(p)||p.isChangingDimension()||p.hasDisconnected()||!p.connection.hasClientLoaded()){
+                nextFlyby.remove(id);
+                if(old!=null)flights.remove(id).clear();
+            }else if(old!=null){
+                if(!old.advance(p,app.now,cfg.effect))flights.remove(id).clear();
+            }else{
+                long due=nextFlyby.computeIfAbsent(id,k->app.now+(demo?5:120+Math.floorMod(id.hashCode(),40)));
+                if(app.now>=due&&p.containerMenu==p.inventoryMenu){
+                    nextFlyby.put(id,app.now+2400);
+                    flights.put(id,new Sleigh(p,app.now));
+                }
+            }
+        }
+    }
     void tick(Platform app,List<ServerPlayer> players){
+        flybys(app,players);
         long epoch=System.currentTimeMillis()/1000;
         if(last==epoch)return;
         long before=last;last=epoch;

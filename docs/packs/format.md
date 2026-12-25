@@ -7,6 +7,7 @@
 - manifest.json 继续使用格式 1、L1、4～32 席、grace 30 秒。requires 为 core:1、room:large、arena:plots、items:creative、actors:floor、rules:topics、rules:jury、rules:podium、views:plot_screen、storage:exhibits。views.json 使用 target、alive、time 和 leave。
 - arena.json 形如 `{"plots":{"stride":64,"template":"generated"}}`。间距 48～128，模板为小写字母开头的字母数字下划线标识，最多 32 位。每席 27×27 底板，上层 32 格。锚点相对各席原点，原点相对房间，宿主验证只读模板、保护区、落点和复租状态。
 - rules.json 仅含 topics 与 contest。topics 包含 revision 字符串、mode（普通、生电、节日）、level（1～3）、可选 categories 数组（默认全部）和 rows。每题为 [id,分类,题面,难度,权重,启用,近义组,提示]，例如 `["mob_001","生物","苦力怕",1,1,1,"苦力怕","突出轮廓"]`。id 为小写字母、下划线与三位数字，题面最多 32 字符，提示最多 96，难度 1～3、权重 1～100、启用 0 或 1 均为整数。题库快照按本局固定，近期候选降到四分之一权重，排除传入历史最后三次获胜题。五个不同近义组不足则拒绝开局。
+- 轮换猜题按玩法和模式分别记入世界下的 smallgame/guess-history。同模式多房间共用进度。手选与超时自动选题均在开始建造时记一次，换题和未选候选不计入。剩余不足五题时只显示未用题，全部出完再开始下一轮。题键应跨修订保持稳定。标准答案及别名命中计分，接近词和三字以上单字偏差只私下提示。
 - contest 推荐 `{"voteTicks":600,"buildTicks":4800,"reviewTicks":200,"statsTicks":100,"revealTicks":160,"minimumBlocks":5,"archiveDays":30}`。依次允许 100～1200、200～12000、100～600、20～400、20～400、1～23328、1～90。
 - BuildRound 每刻 tick 一次。vote 槽号 0～4，rate 作品编号从 1 开始、评分档 0～4。screen 仅给指定玩家，pollDisplay 仅限本房，最多每 5 刻更新且合并重复内容。PlotField.edit 每房每刻 128 次，floor 每席每刻最多 32 格，菜单和手持均走同一入口。剩余不足 24 刻拒绝新选择并通过 floorNotice 反馈，保留前次任务。写入失败在原预算内重试，截止仍未完成则撤权取消、要求恢复，不进入评审。menu 接收宿主白名单，按分类、最近、常用或名称搜索，每页 27。冻结后拒绝编辑。settle 的 award 由宿主按局与账号持久化去重。结束或取消后反复调用 restore 至成功才能复租。
 - ExhibitStore 独占本地目录，结束后由宿主调度 save，作品独立于原地皮。expire 清过期，gallery、pin、export 校验管理员。导出匿名投影，危险和重力方块用石头替代，不含实体及方块实体。总容量最多 1 GiB，单件 8 MiB。宿主须单独处理写入失败和重试。
@@ -463,7 +464,7 @@ arena.cover.terrain 需 arena:cover_terrain、半径档位 36–51、分段采�
 
 #### 仅缩圈（#106，开发中）
 
-单格柱场地沿用 `arena:pillars` 和 `rules:survival_curve`。基础及各模式实际使用的 survival 省略 `risingLava`，curve 的全部 height 固定为 -24。所有模式都不启用熔岩时移除 `rules:rising_lava`。不需要新能力。常规赛半程前 100 tick 预警，自半程线性缩至加时末的 finalRadius。保护结束后按比赛时钟每 20 tick 在圈外扣 2 点，边界上安全，低于 -24 直接淘汰。建造使用同一半径。每 10 tick 向场内存活者显示附近边界粒子，不生成岩浆展示实体。非柱体及原上涨曲线沿用旧逻辑。已有满足这三个条件的自定义配置也会改为半程缩圈、圈外持续扣血、跌穿不救援。
+单格柱场地沿用 `arena:pillars` 和 `rules:survival_curve`。基础及各模式实际使用的 survival 省略 `risingLava`，curve 的全部 height 固定为 -24。所有模式都不启用熔岩时移除 `rules:rising_lava`。不需要新能力。常规赛半程前 100 tick 预警，自半程线性缩至加时末的 finalRadius。只保留水平边界，每 10 tick 更新边界显示。圈外不扣血，不生成底板或岩浆。低于 -24 时先判救援，未获救则直接淘汰。非柱体及原上涨曲线沿用旧逻辑。
 
 在 views.fields 中以 `{"id":"safe_radius","label":"安全半径"}` 替换 void_line，按格显示一位小数。仅单格柱且有生存曲线时提供，已有同名变量优先。旧核心不支持该新显示字段，回退须同时恢复旧包。
 

@@ -230,7 +230,10 @@ public final class SupplyCheck {
             assert !speedDeck.draw(i).stack().key().equals("rescue");
             assert !speedPlan.extra(extra,i,-1,false,"").key().equals("rescue");
         }
-        for(int i=0;i<2000;i++)assert !SupplyPlan.chain.contains(solo.supply.extra(extra,i,-1,false,"").key());
+        for(int i=0;i<2000;i++){
+            assert !SupplyPlan.chain.contains(solo.supply.extra(extra,i,-1,false,"").key());
+            assert solo.supply.kit(extra,i).count()==16;
+        }
         assert !clock.boost(id)&&!clock.advance(5000,5400);
         var personal=new SupplyClock(solo.supply,List.of(id),123);
         personal.tick(0,Set.of(),sink);
@@ -255,7 +258,7 @@ public final class SupplyCheck {
         assert flat.shrinkOnly()&&!flat.risingLava()&&flat.gradualBorder();
         assert flat.warning(2300)&&!flat.warning(4700)&&flat.bottom(5400)==-24;
         assert flat.radius(2400,30)==30&&flat.radius(3900,30)==16&&flat.radius(5400,30)==2;
-        assert flat.exposure(3900,edge,30)==2&&flat.exposure(3901,edge,30)==0;
+        assert flat.exposure(3900,edge,30)==0&&flat.exposure(3901,edge,30)==0;
         assert flat.exposure(3900,new Api.Foot(16.5,-24,.5,true),30)==0;
         assert flat.exposure(3900,new Api.Foot(30.5,-24.01,.5,false),30)==0;
         assert flat.exposure(180,new Api.Foot(31,.1,.5,true),30)==0;

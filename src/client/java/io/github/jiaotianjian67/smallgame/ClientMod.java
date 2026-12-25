@@ -1456,18 +1456,20 @@ public final class ClientMod implements ClientModInitializer {
                 channel=c;audioPage=0;musicGroup=playlist="";tabAt=System.nanoTime();rebuildWidgets();
             });
         }
+        private int scenePage;
         private String musicGroup="",playlist="",sceneLabel="";
         private static final String[] GROUPS={"hall","play","ready","event"};
         private static final String[] GROUP_NAMES={"大厅","游戏","准备","特殊活动"};
         private static final String[] EVENTS={"christmas","newyear","awards"};
         private static final String[] EVENT_NAMES={"圣诞节","元旦","颁奖"};
         private int mixPages(){
-            return musicGroup.isEmpty()||!playlist.isEmpty()||musicGroup.equals("event")?1:
+            if(!playlist.isEmpty())return Math.ceilDiv(MusicPlayer.slots(playlist),5);
+            return musicGroup.isEmpty()||musicGroup.equals("event")?1:
                 Math.max(1,Math.ceilDiv(audioGames.size()+(musicGroup.equals("hall")?1:0),5));
         }
         private String musicHeader(){
             if(musicGroup.isEmpty())return "音乐 · 分区设置";
-            if(!playlist.isEmpty())return sceneLabel+" · 曲目选择";
+            if(!playlist.isEmpty())return sceneLabel+" · "+(audioPage+1)+" / "+mixPages();
             return GROUP_NAMES[java.util.Arrays.asList(GROUPS).indexOf(musicGroup)]+" · "+(audioPage+1)+" / "+mixPages();
         }
         private void refreshMix(){
@@ -1479,7 +1481,7 @@ public final class ClientMod implements ClientModInitializer {
             });
             button(musicGroup.isEmpty()?"场景 ›":"曲目 ›",left+span-83,top,83,()->{
                 if(musicGroup.isEmpty()){musicGroup=key;audioPage=0;}
-                else {playlist=key;sceneLabel=title;}
+                else {scenePage=audioPage;audioPage=0;playlist=key;sceneLabel=title;}
                 rebuildWidgets();
             });
         }
@@ -1496,11 +1498,11 @@ public final class ClientMod implements ClientModInitializer {
                     String id=event?EVENTS[i]:f==null?"hub":f.id().substring(6);
                     mixButton(musicGroup+"."+id,event?EVENT_NAMES[i]:f==null?"主城":f.label(),left,y+57+i%5*23,span);
                 }
-                if(audioPage>0)button("‹",left+span-62,y+175,28,()->{audioPage--;rebuildWidgets();});
-                if(audioPage+1<mixPages())button("›",left+span-30,y+175,28,()->{audioPage++;rebuildWidgets();});
             }else{
-                for(int i=1;i<=Playlist.SIZE;i++){
-                    int slot=i,top=y+57+(i-1)*23;
+                int n=MusicPlayer.slots(playlist);
+                audioPage=Math.clamp(audioPage,0,Math.ceilDiv(n,5)-1);
+                for(int i=audioPage*5+1;i<=Math.min(n,audioPage*5+5);i++){
+                    int slot=i,top=y+57+(i-1)%5*23;
                     var event=MusicPlayer.id(playlist,i);
                     boolean fixed=PanelPrefs.mix.pinned(playlist)==i;
                     String label=MusicPlayer.title(event,i);
@@ -1512,8 +1514,10 @@ public final class ClientMod implements ClientModInitializer {
                     });
                 }
             }
+            if(audioPage>0)button("‹",left+span-62,y+175,28,()->{audioPage--;rebuildWidgets();});
+            if(audioPage+1<mixPages())button("›",left+span-30,y+175,28,()->{audioPage++;rebuildWidgets();});
             button("‹ 返回",left,y+175,70,()->{
-                if(!playlist.isEmpty())playlist="";
+                if(!playlist.isEmpty()){playlist="";audioPage=scenePage;}
                 else if(!musicGroup.isEmpty()){musicGroup="";audioPage=0;}
                 else channel=null;
                 rebuildWidgets();

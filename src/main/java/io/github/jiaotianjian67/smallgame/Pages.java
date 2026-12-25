@@ -25,7 +25,7 @@ final class Pages {
         return false;
     }
     static String goal(Room r){
-        if(r.pack.arenaHas("pillars"))return "每 "+r.supplySeconds+" 秒一件 · "+r.platformFloor.label;
+        if(r.pack.arenaHas("pillars"))return "每 "+r.supplySeconds+" 秒一件 · 脚下虚空";
         return captureMode(r)?"落点中心抢格，满池可互抢":goal(r.pack);}
     static String objective(Room r){
         if(captureMode(r))return goal(r);
@@ -87,7 +87,7 @@ final class Pages {
         var fields=new ArrayList<>(hallSidebar(r.pack,now).fields());
         fields.add(new Field("sg:config","房间设置",r.modeLabel()+" · "+r.minimum()+"–"+r.maximum()+" 人 · PvP "+r.pvpLabel()
             +(r.teamCount>0?" · "+r.teamCount+" 队":"")+(r.practice?" · 练习":"")
-            +(r.pack.arenaHas("pillars")?" · "+r.supplySeconds+" 秒 · "+r.platformFloor.label:""),"","left"));
+            +(r.pack.arenaHas("pillars")?" · "+r.supplySeconds+" 秒 · 脚下虚空":""),"","left"));
         fields.add(1,f("room_rules","房间规则",fields.getLast().value()
             +" · 准备 "+r.preparation()/20+" 秒 · "+(r.audience&&r.late?"可观战":"禁止中途观战")));
         fields.set(0,f("sg_ready","位置",r.slot+" 号房准备区"));
@@ -631,7 +631,6 @@ final class Pages {
             buttons.add(b(r.ballot==null?"预选地图":"切换地图","maps","map"));
         if(id.equals(r.leader())&&r.countdown==0&&!r.building&&r.game==null&&!r.finished){
             if(r.pack.arenaHas("pillars")){
-                buttons.add(b("底部 · "+r.platformFloor.label+" → "+r.platformFloor.next().label,"host platform "+r.platformFloor.next().name().toLowerCase(Locale.ROOT),"glass"));
                 buttons.add(b("物品 · "+r.supplySeconds+" 秒 −","host interval "+(r.supplySeconds==1?60:r.supplySeconds-1),"red_dye"));
                 buttons.add(b("物品 · "+r.supplySeconds+" 秒 +","host interval "+(r.supplySeconds%60+1),"lime_dye"));
             }

@@ -121,7 +121,7 @@ final class SupplyRewards {
         var groups=new ArrayList<Stack>();
         switch(key){
             case "coin" -> groups.add(plan.extra(rng,time,rng.nextInt(2),false,""));
-            case "kit" -> groups.add(plan.extra(rng,time,-1,true,""));
+            case "kit" -> groups.add(plan.kit(rng,time));
             case "box" -> {for(int i=0;i<3;i++)groups.add(plan.extra(rng,time,-1,false,""));}
             case "dice" -> {
                 var old=run.token(p,36);

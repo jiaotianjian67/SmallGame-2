@@ -159,7 +159,7 @@ final class ArenaGeometry {
         if(board.islandBoundary()!=0){
             if(board.islandBoundary()<19 || board.islandBoundary()>37 || (!board.pillars()&&board.size()!=2*(board.islandBoundary()-11)+1)
                     || board.radius()!=0 || board.layers()!=1 || !board.underlay().isEmpty()
-                    || board.starts().isEmpty() || board.starts().size()>16 || board.cells().size()>(board.pillars()?3141:2961)
+                    || board.starts().isEmpty() || board.starts().size()>16 || board.cells().size()>(board.pillars()?320:2961)
                     || !board.cells().keySet().containsAll(board.starts()))
                 throw new IllegalArgumentException("柱体场地越界");
             return;
@@ -208,7 +208,7 @@ final class ArenaGeometry {
     }
     static boolean perimeter(Board board){return board.perimeter();}
     static boolean contains(Board board,Pos p) {
-        if(board.pillars())return (p.y()==-25||p.y()>=-19&&p.y()<=0)
+        if(board.pillars())return (p.y()>=-19&&p.y()<=0)
             &&Math.hypot(p.x(),p.z())<=30&&board.cells().containsKey(p);
         if(board.masked()||board.radius()>0&&CoverPlan.special(board.footprint()))return board.cells().containsKey(p);
         int half=board.size()/2;

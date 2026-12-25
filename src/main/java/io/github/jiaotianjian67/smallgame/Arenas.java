@@ -329,14 +329,6 @@ public final class Arenas {
         if(name.endsWith("_leaves"))state=state.setValue(LeavesBlock.PERSISTENT,true);
         return state.is(Blocks.COBWEB)||state.is(Blocks.HONEY_BLOCK)||state.isCollisionShapeFullBlock(world,b)?state:null;
     }
-    boolean lavaFloor(ServerLevel world,BlockPos pos){
-        for(var f:games.values()){
-            if(f.world!=world||!f.board.pillars()||pos.getY()!=f.center.getY()-25)continue;
-            var cell=new Pos(pos.getX()-f.center.getX(),-25,pos.getZ()-f.center.getZ());
-            if("minecraft:lava".equals(f.board.cells().get(cell)))return true;
-        }
-        return false;
-    }
     boolean fluid(ServerLevel w,BlockPos origin,BlockPos target,BlockState next,long now){
         for(var f:games.values()){
             if(f.world==w&&f.board.footprint().equals("template")){
@@ -505,7 +497,6 @@ public final class Arenas {
                 }
             }
             palette.computeIfAbsent(cell.getValue(), name -> {
-                if(board.pillars()&&p.y()==-25&&name.equals("minecraft:lava"))return Blocks.LAVA.defaultBlockState();
                 if(cover!=null && name.equals("minecraft:snow"))return Blocks.SNOW.defaultBlockState();
                 var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(name));
                 if (block == null || block == Blocks.AIR || block.defaultBlockState().hasBlockEntity()

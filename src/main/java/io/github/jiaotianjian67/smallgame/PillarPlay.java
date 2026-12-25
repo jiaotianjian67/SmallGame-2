@@ -64,7 +64,8 @@ final class PillarPlay {
         p.getAbilities().invulnerable=false;p.onUpdateAbilities();
         var items=saved.remove(p.getUUID());
         if(items!=null)for(int i=0;i<items.size();i++)p.getInventory().setItem(i,items.get(i));
-        else {p.getFoodData().setFoodLevel(20);p.getFoodData().setSaturation(5);}
+        else p.getFoodData().setFoodLevel(20);
+        p.getFoodData().setSaturation(0);
         InventoryLock.sync(p,false);
         p.inventoryMenu.broadcastFullState();
         if(now-room.start>=COUNT)return;
@@ -92,6 +93,7 @@ final class PillarPlay {
         if(time>=COUNT&&!glass.isEmpty())open();
         for(var p:players){
             enter(p,room.start+time);
+            if(p.getFoodData().getSaturationLevel()>0)p.getFoodData().setSaturation(0);
             if(time<=COUNT&&time%20==0)RoleRuntime.title(p,time==COUNT?"§a开始！":"§e"+(COUNT-time)/20,
                 time==COUNT?"玻璃已移除":"倒计时结束后玻璃消失");
         }
@@ -141,7 +143,7 @@ final class PillarPlay {
     }
     static String help(String key){
         return switch(key){
-            case "coin"->"右键再抽一份普通或优秀物资";case "kit"->"右键领取建材";
+            case "coin"->"右键再抽一份普通或优秀物资";case "kit"->"右键领取 16 个同种方块";
             case "box"->"右键抽取三件物品";case "dice"->"副手放入物品，主手右键重抽";
             case "star"->"右键提升下次抽取品质";case "hourglass"->"右键提前补给";
             case "guard"->"右键获得 3 秒保护";case "rewind"->"右键回到 5 秒前的位置";

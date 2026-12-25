@@ -74,7 +74,7 @@ export function use(s,id,slot,{dir,safe=()=>false,blocked=()=>true,automatic=fal
   let groups=[]
   switch(key){
     case 'coin':groups=[extra(s,{tier:s.draw(2)})];break
-    case 'kit':groups=[extra(s,{building:true})];break
+    case 'kit':groups=[{...extra(s,{building:true}),amount:16}];break
     case 'box':groups=Array.from({length:3},()=>extra(s));break
     case 'hourglass':
       if(p.due<=s.tick+1||p.due>=(s.players.length===1?s.state.soloEnd:s.state.end))return false

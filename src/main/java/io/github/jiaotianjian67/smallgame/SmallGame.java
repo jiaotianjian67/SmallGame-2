@@ -24,9 +24,6 @@ import static io.github.jiaotianjian67.smallgame.Api.*;
 public final class SmallGame implements ModInitializer {
     static final Logger LOG=LoggerFactory.getLogger("smallgame");
     static Platform live;
-    public static boolean lavaFloor(ServerLevel world,BlockPos pos){
-        return live!=null&&live.arenas!=null&&world.getServer().isSameThread()&&live.arenas.lavaFloor(world,pos);
-    }
     public static boolean managedWater(ServerLevel w,BlockPos from,BlockPos to,net.minecraft.world.level.block.state.BlockState next){
         return live!=null&&live.arenas!=null&&w.getServer().isSameThread()
             &&(next.isAir()||next.is(net.minecraft.world.level.block.Blocks.WATER))&&live.arenas.fluid(w,from,to,next,live.now);
@@ -131,7 +128,7 @@ public final class SmallGame implements ModInitializer {
         return host!=null&&host.merchant(p,target);
     }
     public static boolean fireProtected(ServerLevel level,BlockPos pos){
-        return ContestHost.fireProtected(level,pos)||lavaFloor(level,pos);
+        return ContestHost.fireProtected(level,pos);
     }
     public static boolean contestSlot(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket packet){
         var host=contest(p);if(host==null)return false;host.slot(p,packet);return true;
@@ -460,6 +457,11 @@ final class Platform {
             if(src!=null)answer(src,msg);
             if(error!=null)SmallGame.LOG.warn("{}",msg);
         }));
+    }
+    private final Map<String,GuessCycle> guessCycles=new HashMap<>();
+    GuessCycle cycle(String pack,int mode){
+        String key=pack+"-"+mode;
+        return guessCycles.computeIfAbsent(key,k->new GuessCycle(root.resolve("guess-history").resolve(k+".txt")));
     }
     final Map<UUID,Long> guessHistory=new HashMap<>();
     final Map<String,UUID> guessFirst=new HashMap<>();
@@ -1108,16 +1110,12 @@ final class Platform {
                 Social.require(value.equals("on")||value.equals("off"),"使用 on 或 off");
                 if(a[1].equals("watch"))r.audience=value.equals("on");else r.late=value.equals("on");
             }
-            case "interval","platform"->{
+            case "interval"->{
                 Social.require(r.pack.arenaHas("pillars")&&r.game==null&&!r.building&&r.countdown==0,"仅限独立柱体准备阶段");
-                if(a[1].equals("interval")){
-                    int seconds=Integer.parseInt(value);
-                    Social.require(seconds>=1&&seconds<=60,"刷新间隔限 1–60 秒");
-                    r.supplySeconds=seconds;
-                }else{
-                    r.platformFloor=Room.Floor.parse(value);
-                }
-                announce(r,"物品刷新 "+r.supplySeconds+" 秒 · "+r.platformFloor.label);
+                int seconds=Integer.parseInt(value);
+                Social.require(seconds>=1&&seconds<=60,"刷新间隔限 1–60 秒");
+                r.supplySeconds=seconds;
+                announce(r,"物品刷新 "+r.supplySeconds+" 秒");
             }
             case "countdown"->{
                 int seconds=Integer.parseInt(value);
@@ -1527,7 +1525,7 @@ final class Platform {
             if(Lobby.socialPage(s.page))open(p,seats.containsKey(p.getUUID())&&op.startsWith("quick")?"room":"social");
             return;
         }
-        if(action.matches("host (teams (2|3|4|off)|practice (on|off)|interval ([1-9]|[1-5][0-9]|60)|platform (on|off|void|glass|lava))")){
+        if(action.matches("host (teams (2|3|4|off)|practice (on|off)|interval ([1-9]|[1-5][0-9]|60))")){
             Social.require(session(p).page.equals("room"),"请重新打开房间面板");
             hostCommand(p,action.split(" "));
             return;

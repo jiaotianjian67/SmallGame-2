@@ -285,7 +285,7 @@ final class Room {
         next.maximum=maximum;
         next.pvp=pvp;
         next.teamCount=teamCount;next.practice=practice;
-        next.audience=audience;next.late=late;next.prepareTicks=prepareTicks;next.hostClock=hostClock;next.supplySeconds=supplySeconds;next.platformFloor=platformFloor;
+        next.audience=audience;next.late=late;next.prepareTicks=prepareTicks;next.hostClock=hostClock;next.supplySeconds=supplySeconds;
         next.excluded.addAll(excluded);
         if(restricted())next.door=newCode();
         if(profile!=null)next.profile=next.profiles.choices().get(profile.id());
@@ -338,21 +338,6 @@ final class Room {
     int prepareTicks=PUBLIC_WAIT;
     boolean hostClock;
     int supplySeconds=5;
-    enum Floor {
-        VOID("无平台"), GLASS("玻璃地板"), LAVA("岩浆");
-        final String label;
-        Floor(String label){this.label=label;}
-        Floor next(){return switch(this){case VOID->GLASS;case GLASS->LAVA;case LAVA->VOID;};}
-        static Floor parse(String value){
-            return switch(value){
-                case "off","void"->VOID;
-                case "on","glass"->GLASS;
-                case "lava"->LAVA;
-                default->throw new IllegalArgumentException("底部选项 void、glass、lava");
-            };
-        }
-    }
-    Floor platformFloor=Floor.VOID;
     long waitingDeadline(long now){
         if(finished||returnAt!=0||contest!=null)return 0;
         if(bufferUntil>now)return bufferUntil;
@@ -602,7 +587,6 @@ final class Room {
         if(mapPolicy!=null&&copy==null)throw new IllegalStateException("未锁定地图副本");
         start=now;game=rolePlan!=null?new Game(this,now):new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile,
             (i,p)->rules==null?p:rules.spawn(pack.id(),slot,i,p),previousFootprint,copy);
-        if(game.board().pillars())game.floor(platformFloor);
         if(teamCount>0){
             teams=new TeamRound(members.keySet(),teamCount,parties,match.getMostSignificantBits());
             game.teams=teams;
