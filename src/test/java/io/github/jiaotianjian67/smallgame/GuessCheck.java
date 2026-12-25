@@ -107,6 +107,7 @@ public final class GuessCheck {
             for(var id:seats)if(!id.equals(b)){
                 assert g.prompt(id)==null;
                 var mail=g.chat(id,g.board().round(),answer,t+i/2);
+                assert g.results().stream().filter(row->row.id().equals(b)).findFirst().orElseThrow().buildPoints()==i+1;
                 assert mail.size()==2&&!mail.getLast().message().contains(answer);
                 assert mail.getLast().message().startsWith("第 "+(i/2*2+1)+" 名");i++;
             }
@@ -116,8 +117,8 @@ public final class GuessCheck {
             assert !g.cleaned(0,t)&&g.cleaned(g.board().round(),t);
             g.advance(t+=100);
         }
-        assert g.board().phase()==Phase.DONE&&seen.size()==Math.min(8,n);
-        assert g.results().stream().mapToInt(Result::buildPoints).sum()==12*seen.size();
+        assert g.board().phase()==Phase.DONE&&seen.size()==n;
+        assert g.results().stream().mapToInt(Result::buildPoints).sum()==(n-1)*seen.size();
     }
     // 选题及建造分别掉线。重连不刷新换题次数、已猜中名单、分数或阶段倒计时。
     static void reconnect(GuessPlan plan){
@@ -153,7 +154,7 @@ public final class GuessCheck {
             assert g.resume(b,609)&&!g.canBuild(b);
             g.advance(667);
             assert g.board().revealed().equals(answer);
-            assert g.results().stream().mapToInt(Result::buildPoints).sum()==12;
+            assert g.results().stream().mapToInt(Result::buildPoints).sum()==n-1;
             g.advance(787);
             assert g.cleaned(1,787)&&!g.cleaned(1,787);
             g.advance(887);
@@ -163,7 +164,7 @@ public final class GuessCheck {
             g.disconnect(next,false,889);
             g.disconnect(next,false,899);
             assert !g.resume(next,1189)&&g.board().phase()==Phase.REVEAL;
-            assert g.board().revealed().isEmpty()&&g.results().stream().mapToInt(Result::buildPoints).sum()==12;
+            assert g.board().revealed().isEmpty()&&g.results().stream().mapToInt(Result::buildPoints).sum()==n-1;
         }
     }
 
@@ -181,7 +182,7 @@ public final class GuessCheck {
         g.disconnect(rest.getLast(),true,350);assert g.board().eligible()==3;
         g.advance(2698);assert g.board().hints().size()>=4;
         assert g.chat(rest.get(1),1,answer,2699).isEmpty()&&g.board().phase()==Phase.REVEAL;
-        assert g.results().stream().mapToInt(Result::buildPoints).sum()==5;
+        assert g.results().stream().mapToInt(Result::buildPoints).sum()==1;
         var h=new GuessRound(p,0,ids,Map.of(),null,1,0);b=h.board().builder();h.disconnect(b,false,1);
         assert !h.resume(b,301)&&h.board().phase()==Phase.REVEAL&&h.board().revealed().isEmpty();
         h.cancel();assert h.board().phase()==Phase.CANCELLED;
@@ -195,7 +196,7 @@ public final class GuessCheck {
         assert q.chat(peers.get(2),1,answer,1199).size()==2;
         assert q.chat(peers.get(0),1,answer,1200).isEmpty();
         assert q.results().stream().mapToInt(Result::guessPoints).sum()==10;
-        assert q.results().stream().mapToInt(Result::buildPoints).sum()==5;
+        assert q.results().stream().mapToInt(Result::buildPoints).sum()==1;
         var r=new GuessRound(p,2,ids,Map.of(),null,3,0);b=r.board().builder();
         var old=r.prompt(b);assert !r.pick(b,old.token(),0,300);
         r.disconnect(b,false,301);assert !r.canBuild(b)&&!r.resume(b,601);

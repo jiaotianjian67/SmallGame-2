@@ -257,9 +257,11 @@ public final class Game {
         emit("start",null,null,null,Map.of());
     }
 
-    void voidFloor(){
+    void floor(Room.Floor floor){
+        if(floor==Room.Floor.GLASS)return;
         var cells=new LinkedHashMap<>(board.cells());
-        cells.keySet().removeIf(q->q.y()==-25);
+        if(floor==Room.Floor.VOID)cells.keySet().removeIf(q->q.y()==-25);
+        else cells.replaceAll((q,key)->q.y()==-25?"minecraft:lava":key);
         board=new Board(board.size(),board.layers(),board.spacing(),Collections.unmodifiableMap(cells),board.underlay(),board.radius(),
             board.outerMargin(),board.innerMargin(),board.starts(),board.islandBoundary(),board.perimeter(),board.footprint());
     }
@@ -282,7 +284,9 @@ public final class Game {
     public boolean done() {return done;}
     public UUID winner() {return winner;}
     long roundEnd(){return limit;}
+    boolean releasing(){return search!=null&&!done&&search.round.tick<SearchRound.RELEASE;}
     public long deadline() {
+        if(releasing())return start+SearchRound.RELEASE;
         if(roles!=null&&!done){
             if(roles.tick<roles.clock.reveal())return start+roles.clock.reveal();
             if(roles.tick<roles.combatStart())return start+roles.combatStart();
@@ -299,6 +303,7 @@ public final class Game {
         return standings;
     }
     String metric(){
+        if(roles!=null)return "本局积分";
         if(territory!=null)return "占领格数";
         if(landing!=null)return landing.round.capture?"持有格数":"落点积分";
         if(targets!=null)return targets.teams()?"团队积分":"捕捉积分";
@@ -306,6 +311,7 @@ public final class Game {
         return "生存 · 2秒+1";
     }
     long rankingPoints(UUID id){
+        if(roles!=null)return roles.role(id)==RoleRound.Role.ATTACKER?10L*roles.landed(id):score(id)/200*2;
         if(territory!=null)return territory.points(id);
         if(landing!=null)return landing.player(id).points;
         if(targets!=null)return targets.points(id);
@@ -317,7 +323,7 @@ public final class Game {
     }
     // Survival ties use raw elapsed ticks, including eliminated players who left the room.
     java.util.function.ToIntFunction<UUID> snapshotRanks(){
-        if(search!=null){
+        if(search!=null||roles!=null){
             var scores=new HashMap<UUID,Long>();
             var values=new long[roster.size()];
             int at=0;
@@ -601,7 +607,10 @@ public final class Game {
             if(!alive(id)||f==null) continue;
             if(supply!=null&&supply.survival!=null){
                 if(supply.survival.gradualBorder()){
-                    if(f.y()<-24)eliminate(id,now,"跌出底板");
+                    if(f.y()<-24){
+                        var below=new Pos((int)Math.floor(f.x()),-25,(int)Math.floor(f.z()));
+                        eliminate(id,now,"minecraft:lava".equals(board.cells().get(below))?"落入岩浆":"跌出底板");
+                    }
                     continue;
                 }
                 var reason=supply.survival.danger(now-start,f,board.islandBoundary());

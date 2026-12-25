@@ -36,6 +36,8 @@ final class Frames {
             return v.fields().stream().anyMatch(f->f.id().equals("game_"+id))
                 &&v.buttons().stream().anyMatch(b->b.action().equals("detail "+id));
         }
+        if(v.page().equals("room")&&action.matches("host interval ([1-9]|[1-5][0-9]|60)"))
+            return v.buttons().stream().anyMatch(b->b.action().startsWith("host interval "));
         if(!v.page().equals("room")||!action.matches("limits [0-9]{1,3} [0-9]{1,3}"))return false;
         String[] next=action.split(" ");
         int min=Integer.parseInt(next[1]),max=Integer.parseInt(next[2]);

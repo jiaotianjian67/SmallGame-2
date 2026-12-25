@@ -72,7 +72,7 @@ final class Sidebar {
         if(!live&&title.size()>1)groups.add(title.subList(1,title.size()));
         for(var f:fields){
             if(live&&!f.id().equals("alive"))continue;
-            if(f.id().equals("time")||Standings.contains(f))continue;
+            if(f.id().equals("time")||f.id().equals("sg:config")||Standings.contains(f))continue;
             if(groups.size()==(ranked?12:ROWS))break;
             groups.add(wrap("§7"+f.label()+" §f"+f.value()));
         }

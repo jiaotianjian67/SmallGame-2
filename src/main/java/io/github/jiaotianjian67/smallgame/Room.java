@@ -24,6 +24,23 @@ final class Room {
     final Map<UUID,Long> probabilitySince=new HashMap<>();
     net.minecraft.core.BlockPos mapOrigin(){return Arenas.center(slot).offset(shiftX,0,shiftZ);}
     MapVote ballot;
+    final Map<UUID,String> preferences=new HashMap<>();
+    List<MapLibrary.Copy> candidates(MapLibrary.Catalog maps){
+        return maps.copies().values().stream().filter(c->c.entry().pool().equals(mapPolicy.pool())&&c.search()==pack.searchPool()
+            &&c.large()==(rolePlan==null||rolePlan.field()!=null)).toList();
+    }
+    boolean mapMenu(){
+        return mapPolicy!=null&&mapPolicy.all()&&rolePlan!=null&&game==null&&!building&&!finished&&returnAt==0;
+    }
+    List<MapVote.Entry> selection(MapLibrary.Catalog maps){
+        if(!mapMenu())return List.of();
+        var choices=candidates(maps);
+        boolean lock=choices.stream().anyMatch(MapLibrary.Copy::locked);
+        return choices.stream().filter(c->!lock||c.locked()).map(MapLibrary.Copy::entry).filter(MapVote.Entry::enabled)
+            .sorted(Comparator.<MapVote.Entry>comparingInt(e->{
+                int i=mapPolicy.order().indexOf(e.card().id());return i<0?32:i;
+            }).thenComparing(e->e.card().id())).limit(32).toList();
+    }
     MapLibrary.Catalog votingMaps;
     MapLibrary.Copy copy;
     private MapLibrary.Copy retryMap;
@@ -41,11 +58,12 @@ final class Room {
             }
         }
         if(ballot==null||!members.keySet().equals(voters)||!mode.equals(votingMode)){
-            var candidates=maps.copies().values().stream().filter(c->c.entry().pool().equals(mapPolicy.pool())&&c.search()==pack.searchPool()&&c.large()==(rolePlan==null||rolePlan.field()!=null)).toList();
+            var candidates=candidates(maps);
             var locked=candidates.stream().filter(MapLibrary.Copy::locked).toList();
             if(locked.size()>1)throw new IllegalArgumentException("地图池存在多个锁定项");
             ballot=new MapVote(mapPolicy,candidates.stream().map(MapLibrary.Copy::entry).toList(),members.keySet(),
                 previous,locked.isEmpty()?null:locked.getFirst().entry().card().id(),now,new Random(match.getMostSignificantBits()));
+            preferences.forEach((id,map)->ballot.cast(id,map,now));
             votingMaps=maps;votingMode=mode;voters=Set.copyOf(members.keySet());
         }
         if(now<ballot.deadline)return false;
@@ -128,6 +146,7 @@ final class Room {
         int seat=game.search.index(id);
         return seat>=0&&game.search.round.seats[seat].role==SearchRound.Role.WATCH;
     }
+    boolean freeCamera(){return game!=null&&(game.roles!=null||game.search!=null);}
     boolean liveMatch(){return game!=null&&!building&&opening==null&&!finished&&returnAt==0&&!game.done()&&!members.isEmpty();}
     boolean watchable(){
         return liveMatch()||contest!=null&&!finished&&awards==null&&!members.isEmpty()&&!contest.completed();
@@ -158,8 +177,16 @@ final class Room {
     private boolean pvp;
     boolean pvp(){return pvp;}
     String pvpLabel(){return pvp?"允许":"禁止";}
+    int side(UUID id){
+        if(game==null||!members.containsKey(id))return -1;
+        if(teams!=null)return teams.index(id);
+        if(game.territory!=null&&game.territory.teams>0)return game.territory.owner(id);
+        if(game.targets!=null&&game.targets.teams())return game.targets.team(game.targets.seats.indexOf(id));
+        return -1;
+    }
+    boolean allied(UUID a,UUID b){int n=side(a);return n>=0&&n==side(b);}
     boolean canFight(UUID from,UUID target){
-        return pvp&&(teams==null||!teams.allies(from,target))&&(game==null||game.search==null)&&opening==null&&!from.equals(target)
+        return pvp&&!allied(from,target)&&(game==null||game.search==null)&&opening==null&&!from.equals(target)
             &&(game==null||game.ownership()==null||!game.ownership().holds(from))
             &&MatchItems.present(this,from)&&MatchItems.present(this,target);
     }
@@ -311,7 +338,28 @@ final class Room {
     int prepareTicks=PUBLIC_WAIT;
     boolean hostClock;
     int supplySeconds=5;
-    boolean platformFloor;
+    enum Floor {
+        VOID("无平台"), GLASS("玻璃地板"), LAVA("岩浆");
+        final String label;
+        Floor(String label){this.label=label;}
+        Floor next(){return switch(this){case VOID->GLASS;case GLASS->LAVA;case LAVA->VOID;};}
+        static Floor parse(String value){
+            return switch(value){
+                case "off","void"->VOID;
+                case "on","glass"->GLASS;
+                case "lava"->LAVA;
+                default->throw new IllegalArgumentException("底部选项 void、glass、lava");
+            };
+        }
+    }
+    Floor platformFloor=Floor.VOID;
+    long waitingDeadline(long now){
+        if(finished||returnAt!=0||contest!=null)return 0;
+        if(bufferUntil>now)return bufferUntil;
+        if(game==null&&ballot!=null)return Math.max(0,ballot.deadline);
+        if(building&&copy!=null&&!skyWait)return 0;
+        return countdown>now?countdown:0;
+    }
     int preparation(){
         if(rolePlan!=null)return rolePlan.clock().prepare();
         if(hostClock||prepareTicks!=PUBLIC_WAIT)return prepareTicks;
@@ -533,6 +581,7 @@ final class Room {
         if(countdown==0){ballot=null;votingMaps=null;}
     }
     void remove(UUID id,long now){
+        preferences.remove(id);
         if(projection!=null)projection.detach(id);
         if(game!=null&&game.pickups!=null)game.pickups.remove(id);
         belts.remove(id);charges.remove(id);consumed.remove(id);notices.remove(id);
@@ -553,7 +602,7 @@ final class Room {
         if(mapPolicy!=null&&copy==null)throw new IllegalStateException("未锁定地图副本");
         start=now;game=rolePlan!=null?new Game(this,now):new Game(pack,List.copyOf(members.keySet()),now,match.getLeastSignificantBits(),selected,profile,
             (i,p)->rules==null?p:rules.spawn(pack.id(),slot,i,p),previousFootprint,copy);
-        if(game.board().pillars()&&!platformFloor)game.voidFloor();
+        if(game.board().pillars())game.floor(platformFloor);
         if(teamCount>0){
             teams=new TeamRound(members.keySet(),teamCount,parties,match.getMostSignificantBits());
             game.teams=teams;

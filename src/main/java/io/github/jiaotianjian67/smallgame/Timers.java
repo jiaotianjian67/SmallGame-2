@@ -131,6 +131,7 @@ final class Timers {
         if(r!=null&&(r.opening!=null?r.opening.hovering():r.building&&r.countdown>now)){
             clearOverlay(p);
             remove(grants,id);
+            // The enhanced HUD owns this clock. Keep server timing cues, without a duplicate bar.
             countdown(p,r,now,true,r.countdown);
             return;
         }
@@ -158,7 +159,7 @@ final class Timers {
         }
         if(showing&&Wire.enhanced(p)){remove(bars,id);remove(grants,id);return;}
         if(r==null||r.building||r.finished||r.offline.containsKey(id)||Wire.enhanced(p)
-                ||(r.game==null?r.countdown<=now:r.game.done()||!r.game.alive(id))){
+                ||(r.game==null?r.countdown<=now:r.game.done()||!r.game.alive(id)&&!r.game.releasing())){
             clear(p);return;
         }
         boolean preparing=r.game==null;
@@ -199,13 +200,13 @@ final class Timers {
             if(preparing&&Feel.count(safe,voting,seconds))Feel.count(p,seconds);
             if(!preparing&&end==r.game.roundEnd()&&seconds>=1&&seconds<=10&&!changed)
                 Feel.pulse(p,seconds);
-            String title=(voting?"地图投票  ":preparing?"开局倒计时  ":"剩余  ")+seconds+" 秒";
+            String title=(voting?"地图投票  ":preparing?"开局倒计时  ":r.game.releasing()?"猎人放行  ":"剩余  ")+seconds+" 秒";
             if(preparing&&!safe&&!voting&&r.building&&seconds<=3)title="正在确认场地";
             bar.event.setName(Component.literal(title));
             bar.event.setColor(seconds<=3?BossBarColor.RED:preparing?BossBarColor.GREEN:
                 end==r.game.roundEnd()&&seconds<=30?(seconds<=10?BossBarColor.RED:BossBarColor.YELLOW):BossBarColor.BLUE);
         }
-        bar.refresh(p,now,changed);
+        if(!Wire.enhanced(p))bar.refresh(p,now,changed);
     }
     private void clearOverlay(ServerPlayer p){
         if(overlays.remove(p.getUUID())!=null)p.sendOverlayMessage(Component.empty());

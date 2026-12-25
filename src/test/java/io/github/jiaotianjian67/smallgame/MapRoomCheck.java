@@ -94,6 +94,10 @@ public final class MapRoomCheck {
     }
     public static void main(String[] args)throws Exception{
         SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
+        for(int x:new int[]{-33,-32,31,32})for(int z:new int[]{-33,-32,31,32})
+            for(int y:new int[]{-1,0,102,103})
+                assert ContestHost.inside(new net.minecraft.core.BlockPos(x,y,z),32,64,102)
+                    ==(x>=-32&&x<=31&&z>=-32&&z<=31&&y>=0&&y<=102);
         for(var type:List.of(net.minecraft.world.entity.ai.attributes.Attributes.WAYPOINT_RECEIVE_RANGE,
                 net.minecraft.world.entity.ai.attributes.Attributes.WAYPOINT_TRANSMIT_RANGE)){
             var range=new net.minecraft.world.entity.ai.attributes.AttributeInstance(type,ignored->{});

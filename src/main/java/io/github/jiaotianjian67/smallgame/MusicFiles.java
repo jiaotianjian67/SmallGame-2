@@ -71,9 +71,10 @@ final class MusicFiles {
     }
     private static final ArrayDeque<Transfer> pending=new ArrayDeque<>();
     private static final Map<UUID,Long> next=new HashMap<>();
-    static void register(){
+    static void register(boolean dedicated){
         PayloadTypeRegistry.serverboundPlay().register(Ask.TYPE,Ask.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Data.TYPE,Data.CODEC);
+        if(!dedicated)return;
         ServerPlayNetworking.registerGlobalReceiver(Ask.TYPE,(req,ctx)->{
             var p=ctx.player();var t=files.get(req.name);var app=SmallGame.live;
             if(app==null||t==null||!Wire.enhanced(p)||!ServerPlayNetworking.canSend(p,Data.TYPE)

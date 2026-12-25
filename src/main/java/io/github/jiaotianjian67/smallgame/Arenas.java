@@ -329,6 +329,14 @@ public final class Arenas {
         if(name.endsWith("_leaves"))state=state.setValue(LeavesBlock.PERSISTENT,true);
         return state.is(Blocks.COBWEB)||state.is(Blocks.HONEY_BLOCK)||state.isCollisionShapeFullBlock(world,b)?state:null;
     }
+    boolean lavaFloor(ServerLevel world,BlockPos pos){
+        for(var f:games.values()){
+            if(f.world!=world||!f.board.pillars()||pos.getY()!=f.center.getY()-25)continue;
+            var cell=new Pos(pos.getX()-f.center.getX(),-25,pos.getZ()-f.center.getZ());
+            if("minecraft:lava".equals(f.board.cells().get(cell)))return true;
+        }
+        return false;
+    }
     boolean fluid(ServerLevel w,BlockPos origin,BlockPos target,BlockState next,long now){
         for(var f:games.values()){
             if(f.world==w&&f.board.footprint().equals("template")){
@@ -497,6 +505,7 @@ public final class Arenas {
                 }
             }
             palette.computeIfAbsent(cell.getValue(), name -> {
+                if(board.pillars()&&p.y()==-25&&name.equals("minecraft:lava"))return Blocks.LAVA.defaultBlockState();
                 if(cover!=null && name.equals("minecraft:snow"))return Blocks.SNOW.defaultBlockState();
                 var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(name));
                 if (block == null || block == Blocks.AIR || block.defaultBlockState().hasBlockEntity()
@@ -1067,7 +1076,7 @@ public final class Arenas {
 
     // A primed support or a falling surface must never become an explosive or a dropped item.
     boolean allowEntity(net.minecraft.world.entity.Entity entity, ServerLevel world) {
-        if(!ContestHost.allowEntity(world,entity))return false;
+        if(!ContestHost.allowEntity(world,entity)||!PillarPlay.track(world,entity))return false;
         boolean primed = entity instanceof net.minecraft.world.entity.item.PrimedTnt;
         if (!primed && !(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return true;
         for (FieldState field : games.values()) {
@@ -1402,7 +1411,7 @@ public final class Arenas {
         BlockPos c=origin(game,slot);
         if (p.level()!=level(game)) return new Foot(0,-200,0,false);
         var field=games.get(room);
-        if(field!=null && field.live && field.built && field.board.islandBoundary()>0 && field.participants.contains(p.getUUID())){
+        if(field!=null && field.live && field.built && !field.board.pillars() && field.board.islandBoundary()>0 && field.participants.contains(p.getUUID())){
             double dx=p.getX()-c.getX()-.5,dz=p.getZ()-c.getZ()-.5;
             double distance=Math.hypot(dx,dz);
             if(distance>field.board.islandBoundary()+1){
@@ -1470,7 +1479,7 @@ public final class Arenas {
 
     boolean resetStep(String game,int slot,int budget){
         var f=games.get(new Room(game,slot));
-        if(f==null||f.surface==null||!f.built)return clearStep(game,slot,budget);
+        if(f==null||f.surface==null||!f.built||f.palette.containsKey("minecraft:lava"))return clearStep(game,slot,budget);
         f.live=false;
         f.ledger=null;
         f.participants.clear();
@@ -1762,8 +1771,12 @@ public final class Arenas {
             if (p == null) continue;
             // A manual mode change must not carry building or flight into a managed area.
             if(SmallGame.contest(p)!=null)continue;
+            if(SupplyRuntime.nativePlay(p)){
+                if(!SmallGame.pinned(p)&&p.gameMode()!=GameType.SURVIVAL)p.setGameMode(GameType.SURVIVAL);
+                continue;
+            }
             if(SmallGame.pinned(p)){ /* Explicit personal override. */ }
-            else if(SmallGame.settling(p))SpectatorView.flight(p);
+            else if(SmallGame.settling(p)){if(!p.isSpectator())p.setGameMode(GameType.SPECTATOR);}
             else if(SmallGame.watching(p,false)&&!SmallGame.hovering(p)){
                 if(!p.isSpectator())p.setGameMode(GameType.SPECTATOR);
             }else if(SupplyRuntime.active(p)!=null && SupplyRuntime.active(p).build!=null){

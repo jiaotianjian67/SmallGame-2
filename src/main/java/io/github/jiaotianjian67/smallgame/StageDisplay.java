@@ -41,7 +41,8 @@ final class StageDisplay {
         if(text==null)return;
         text.setBillboardConstraints(Display.BillboardConstraints.CENTER);
         text.setText(Component.literal(value));
-        text.setTransformation(new Transformation(null,null,new Vector3f(1.65f),null));
+        text.setFlags((byte)(Display.TextDisplay.FLAG_SHADOW|Display.TextDisplay.FLAG_SEE_THROUGH));
+        text.setTransformation(new Transformation(null,null,new Vector3f(1.24f),null));
         add(text,at);
     }
     void show(ServerPlayer viewer){

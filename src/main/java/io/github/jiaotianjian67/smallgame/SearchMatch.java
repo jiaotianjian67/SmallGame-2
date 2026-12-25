@@ -100,7 +100,7 @@ final class SearchMatch {
             };
             case "status" -> s.role==Role.SEEK?"能量 "+s.energy+" · "+Math.max(0,s.nextCheck-round.tick)+" 刻":
                 s.shape==null?"—":"生命 "+(int)Math.ceil(s.health)+"/20 · "+s.shape.block()+(s.fixed==null?"":" · 固定");
-            case "clock" -> (round.tick<700?"躲藏 ":"寻找 ")+((round.tick<700?700:5500)-round.tick+19)/20+" 秒";
+            case "clock" -> (round.tick<SearchRound.RELEASE?"躲藏 ":"寻找 ")+((round.tick<SearchRound.RELEASE?SearchRound.RELEASE:5500)-round.tick+19)/20+" 秒";
             case "hidden" -> ""+Arrays.stream(round.seats).filter(p->p.role==Role.HIDE).count();
             case "found" -> ""+s.found;
             case "captureScore" -> ""+s.points;

@@ -38,7 +38,7 @@ assert(restarted.restore('A',1,state=>{assert.deepEqual(state,original);return t
 assert(!restarted.restore('A',1,ok))
 
 const lucky=[...definitions.values()].filter(d=>d.category==='幸运')
-assert.equal(lucky.length,15)
+assert.equal(lucky.length,13)
 for(const {key} of lucky){
   const s=new Session('a','classic',3,128)
   advance(s,260)
@@ -48,15 +48,10 @@ for(const {key} of lucky){
   if(key==='cloud'||key==='miracle')p.position=[0,4,0]
   if(key==='rewind')p.position=[2,1,0]
   if(key==='wand')p.position=[s.board.radius+1,0,0]
-  if(key==='magnet'){q.position=[p.position[0]+3,0,0];s.drop(1,0)}
   p.pack.put(6,item(key))
   if(['rewind','swap','wand','cloud','miracle'].includes(key)){
     assert(!use(s,0,6,{target:0,dir:[1,0]}))
     assert.equal(p.pack.at(6).key,key)
-  }
-  if(key==='dice'){
-    assert(!use(s,0,6,options))
-    assert(p.pack.move('a',p.pack.revision,0,'offhand',p.pack.at(0).amount))
   }
   if(key==='rescue'){
     assert(!use(s,0,6,options))
@@ -71,9 +66,7 @@ for(const {key} of lucky){
     case 'rescue':assert(p.rescued&&p.stats.rescues===1);break
     case 'swap':assert.notEqual(p.position[0],7);break
     case 'hourglass':assert.equal(p.due,280);break
-    case 'dice':assert(!p.pack.at('offhand'));assert(!p.pack.groups().some(x=>x.key==='white_concrete'));break
     case 'guard':assert(!s.damage(0,5,1));advance(s,320);assert(s.damage(0,5,1));break
-    case 'magnet':assert.equal(s.drops.size,0);break
     case 'feather':assert(p.effects.has('feather'));break
     case 'star':assert.equal(p.lucky,3);advance(s,560);assert.equal(p.lucky,0);break
     case 'cloud':case 'miracle':case 'wand':
@@ -125,4 +118,4 @@ const b=new Session('b','build',2,3)
 advance(b,201)
 assert(!b.damage(0,99,1))
 assert(!b.players[0].pack.move('b',0,0,'helmet',1))
-console.log('actions PASS 15 lucky items, escrow retry, slot conservation, held mining, expiry, reports')
+console.log('actions PASS 13 lucky items, escrow retry, slot conservation, held mining, expiry, reports')

@@ -20,8 +20,9 @@ public final class InventoryLock {
         public Type<State> type(){return TYPE;}
     }
     private static final Set<ServerGamePacketListenerImpl> notified=Collections.newSetFromMap(new IdentityHashMap<>());
-    static void register(){
+    static void register(boolean dedicated){
         PayloadTypeRegistry.clientboundPlay().register(State.TYPE,State.CODEC);
+        if(!dedicated)return;
         ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->notified.remove(handler));
     }
     static void sync(ServerPlayer p,boolean locked){
@@ -35,7 +36,7 @@ public final class InventoryLock {
         if(menu instanceof RoleMarket.Menu shop){shop.buy(p,packet);return true;}
         boolean platform=menu instanceof Vanilla.Menu;
         int base=platform?menu.slots.size()-9:36;
-        if(!platform&&!SmallGame.locked(p))return false;
+        if(!platform&&(SmallGame.plotCreative(p)||!SmallGame.locked(p)))return false;
         var storage=SupplyRuntime.active(p);
         if(storage!=null&&menu==p.inventoryMenu){
             try{storage.click(p,packet,SmallGame.live.now);}

@@ -32,9 +32,8 @@ final class RoomHud {
         if(!r.competitor(p.getUUID())||!Routes.admin(p.createCommandSourceStack()))return v;
         var fields=new ArrayList<Field>();
         var ids=new ArrayList<>(r.members.keySet());
-        int pages=(ids.size()+5)/6,page=(int)((owner.now/100)%pages);
-        fields.add(new Field("sg:audit","公平监测","信号仅供核实 "+(page+1)+"/"+pages,"","left"));
-        for(int i=page*6;i<Math.min(ids.size(),page*6+6);i++){
+        fields.add(new Field("sg:audit","公平监测","信号仅供核实","","left"));
+        for(int i=0;i<ids.size();i++){
             var id=ids.get(i);
             var other=owner.player(id);
             fields.add(new Field("sg:audit:"+i,r.members.get(id),other==null?"离线":owner.session(other).fair.summary(owner.now),"","left"));

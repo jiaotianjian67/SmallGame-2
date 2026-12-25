@@ -30,7 +30,16 @@ public final class StandingsCheck {
             }
         }
     }
+    private static void auditFrame()throws Exception{
+        var fields=new ArrayList<Field>();
+        fields.add(new Field("sg:audit","公平监测","信号仅供核实","","left"));
+        for(int i=0;i<32;i++)fields.add(new Field("sg:audit:"+i,"Player_1234567"+i,
+            "模组 · 小地图、世界地图、自由视角、实体描边","","left"));
+        var v=new View("match","hud","test",fields,List.of(),1,0,0);
+        assert Frames.decode(null,Frames.encode(null,v,true)).view().fields().equals(fields);
+    }
     public static void main(String[] args)throws Exception{
+        auditFrame();
         layout();
         assert Sidebar.wrap("§7欢迎回来 §fjiao_tianjian").size()==1;
         assert Sidebar.wrap("§7想马上开玩？ §f点击一键快配").size()==1;

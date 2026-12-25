@@ -50,9 +50,9 @@ final class SupplyRewards {
         var id=p.getUUID();var last=safe.get(id);
         if(now-run.room.start>=plan.survival.duration()||rescued.contains(id)||!valid(p,last,now)||used.getOrDefault(id,-1L)>=now)return false;
         for(int i=0;i<=36;i++){
-            var s=run.bags.get(id,i);
+            var s=run.token(p,i);
             if(s==null||!s.key().equals("rescue"))continue;
-            if(!run.bags.spend(id,i,s,()->{warp(p,last);return true;}))return false;
+            if(!run.spend(p,i,s,()->{warp(p,last);return true;}))return false;
             used.put(id,now);rescued.add(id);run.count(id,10);return true;
         }
         return false;
@@ -111,8 +111,8 @@ final class SupplyRewards {
     }
     boolean use(ServerPlayer p,long now){
         var id=p.getUUID();long time=now-run.room.start;
-        int slot=p.getInventory().getSelectedSlot();var token=run.bags.get(id,slot);
-        if(token==null||slot==8||p.containerMenu!=p.inventoryMenu||used.getOrDefault(id,-1L)>=now)return false;
+        int slot=p.getInventory().getSelectedSlot();var token=run.token(p,slot);
+        if(token==null||slot==8&&run.pillars==null||p.containerMenu!=p.inventoryMenu||used.getOrDefault(id,-1L)>=now)return false;
         String key=token.key();
         if(!SupplyPlan.powers.contains(key)&&!SupplyPlan.effects.contains(key)){
             if(!run.actions.use(p,slot,token,now))return false;
@@ -124,11 +124,11 @@ final class SupplyRewards {
             case "kit" -> groups.add(plan.extra(rng,time,-1,true,""));
             case "box" -> {for(int i=0;i<3;i++)groups.add(plan.extra(rng,time,-1,false,""));}
             case "dice" -> {
-                var old=run.bags.get(id,36);
+                var old=run.token(p,36);
                 if(old==null||SupplyPlan.chain.contains(old.key()))return false;
                 groups.add(plan.extra(rng,time,-1,false,old.key()));
                 if(groups.contains(null))return false;
-                run.bags.take(id,36);
+                if(run.pillars==null)run.bags.take(id,36);else p.getInventory().setItem(40,net.minecraft.world.item.ItemStack.EMPTY);
             }
             case "star" -> {if(!run.clock(id).boost(id))return false;}
             case "hourglass" -> {
@@ -146,7 +146,7 @@ final class SupplyRewards {
             }
             case "swap" -> {
                 if(!valid(p,p.position(),now)||run.protectedAt(id,now))return false;
-                var others=run.present.values().stream().filter(q->q!=p&&!run.protectedAt(q.getUUID(),now)
+                var others=run.present.values().stream().filter(q->q!=p&&!run.room.allied(id,q.getUUID())&&!run.protectedAt(q.getUUID(),now)
                     &&run.room.game.alive(q.getUUID())&&valid(q,q.position(),now)).toList();
                 if(others.isEmpty())return false;
                 var other=others.get(rng.nextInt(others.size()));
@@ -164,7 +164,7 @@ final class SupplyRewards {
             }
             case "slow","repel" -> {
                 if(run.protectedAt(id,now))return false;
-                var other=run.present.values().stream().filter(q->q!=p&&run.room.game.alive(q.getUUID())&&p.distanceToSqr(q)<36
+                var other=run.present.values().stream().filter(q->q!=p&&!run.room.allied(id,q.getUUID())&&run.room.game.alive(q.getUUID())&&p.distanceToSqr(q)<36
                     &&p.hasLineOfSight(q)&&!run.protectedAt(q.getUUID(),now)).min(Comparator.comparingDouble(q->p.distanceToSqr(q))).orElse(null);
                 if(other==null)return false;
                 other.setDeltaMovement(key.equals("slow")?other.getDeltaMovement().multiply(.1,1,.1):
@@ -186,7 +186,7 @@ final class SupplyRewards {
             default -> {return false;}
         }
         if(groups.contains(null))return false;
-        if(!run.bags.spend(id,slot,token,()->true))throw new IllegalStateException("能力扣除失败");
+        if(!run.spend(p,slot,token,()->true))throw new IllegalStateException("能力扣除失败");
         used.put(id,now);run.count(id,7);
         if(!groups.isEmpty())run.issue(id,groups,-2);
         return true;

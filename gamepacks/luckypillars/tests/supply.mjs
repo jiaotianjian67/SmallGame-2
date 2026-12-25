@@ -46,7 +46,7 @@ if(process.argv.includes('--generate')){
 }
 assert.deepEqual(rules.supply,supply)
 for(const m of rules.modes)assert.deepEqual(m.supply,overrides[m.id])
-assert.equal(entries.length,122)
+assert.equal(entries.length,120)
 const manifest=JSON.parse(readFileSync(new URL('manifest.json',root),'utf8'))
 for(const cap of ['items:storage','items:supply','items:building','rules:survival_curve','items:rewards'])assert(manifest.requires.includes(cap))
 console.log('PASS supply pool by mode',modes.map(m=>entries.filter(e=>!e.modes||e.modes.includes(m)).length))

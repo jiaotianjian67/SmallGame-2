@@ -39,7 +39,21 @@ final class RoleRuntime {
     private final List<BlockPos> points;
     private int cursor;
     private long nextBatch;
-    private record Drop(RoomDrop entity,UUID token,long expires,Set<UUID> glow){}
+    private record Drop(RoomDrop entity,UUID token,long expires,Set<UUID> glow,UUID owner,long unlock){}
+    void toss(ServerPlayer p,boolean all){
+        var id=p.getUUID();
+        if(!MatchItems.present(room,id)||p.level()!=world||drops.size()>=512)return;
+        int count=Math.min(round.gold(id),all?64:1);
+        if(count==0)return;
+        round.spend(id,count,()->{
+            var dir=p.getLookAngle();
+            var at=p.getEyePosition().add(0,-.3,0);
+            var item=new RoomDrop(world,at,new net.minecraft.world.item.ItemStack(Items.GOLD_INGOT,count),dir.scale(.3).add(0,.1,0));
+            if(!world.addFreshEntity(item))return false;
+            drops.add(new Drop(item,null,round.tick+1200,new HashSet<>(),id,round.tick+30));
+            return true;
+        });
+    }
     private record Shot(UUID owner,Vec3 pos,Vec3 velocity,int age,FlightDisplay display){}
     private final Map<UUID,String> names;
     private final Set<UUID> drowned=new HashSet<>();
@@ -397,7 +411,7 @@ final class RoleRuntime {
     private void spawn(Vec3 at,UUID token){
         var drop=new RoomDrop(world,at,token==null?Items.GOLD_INGOT:Items.BOW);
         if(!world.addFreshEntity(drop))throw new IllegalStateException("掉落物创建失败");
-        drops.add(new Drop(drop,token,token==null&&room.rolePlan.field()==null?round.tick+room.rolePlan.drops().lifetime():Long.MAX_VALUE,new HashSet<>()));
+        drops.add(new Drop(drop,token,token==null&&room.rolePlan.field()==null?round.tick+room.rolePlan.drops().lifetime():Long.MAX_VALUE,new HashSet<>(),null,0));
     }
     private final Set<BlockPos> pendingGold=new HashSet<>();
     private final Map<BlockPos,RoomDrop> visibleGold=new HashMap<>();
@@ -456,6 +470,7 @@ final class RoleRuntime {
                 var p=player(id);
                 if(p==null)continue;
                 boolean eligible=round.alive(id)&&!drowned.contains(id)&&MatchItems.present(room,id);
+                if(id.equals(d.owner)&&round.tick<d.unlock)continue;
                 if(d.token==null&&(!eligible||!round.canCollect(id)))continue;
                 double distance=p.position().distanceToSqr(item.position());
                 if(d.token!=null){
@@ -476,7 +491,10 @@ final class RoleRuntime {
             if(winner!=null&&(d.token==null?round.collect(winner):round.inherit(winner,d.token))){
                 visibleGold.remove(item.blockPosition().below().subtract(center),item);
                 if(d.token!=null)bowChanged=true;
-                item.discard();it.remove();
+                int remaining=item.getItem().getCount()-1;
+                while(remaining>0&&d.token==null&&round.collect(winner))remaining--;
+                if(remaining==0){item.discard();it.remove();}
+                else item.setItem(item.getItem().copyWithCount(remaining));
                 var p=player(winner);
                 if(!hadBlade&&round.unlocked(winner)){
                     note(p,"§a已用 10 金解锁飞刀 · 本局免费使用 · 持剑长按右键 1 秒");

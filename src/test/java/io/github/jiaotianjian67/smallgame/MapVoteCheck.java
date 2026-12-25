@@ -65,6 +65,12 @@ public final class MapVoteCheck {
             assert result.zones().getFirst().contains(result.points().getFirst().at());
             reject(()->data.place(rotation,origin.above(2),bound));
         }
+        var sixIds=List.of("f","a","b","c","d","e");
+        var six=new MapVote(Policy.full("test",200,sixIds),
+            List.of(a,b,c,map("d",4,true),map("e",4,true),map("f",4,true)),seats,"f",null,40,r);
+        assert six.cards().stream().map(Card::id).toList().equals(sixIds);
+        assert six.deadline==240&&six.cast(p,"f",40)&&six.cast(p,"e",239)&&!six.cast(p,"a",240);
+        assert six.finish(seats,240).card().id().equals("e");
         var full=Policy.full("test",200,List.of("c","b","a"));
         var all=new MapVote(full,catalog,seats,"c",null,5,r);
         assert all.cards().stream().map(Card::id).toList().equals(List.of("c","b","a","large"));

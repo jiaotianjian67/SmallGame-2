@@ -2,7 +2,7 @@
   "required": true,
   "package": "io.github.jiaotianjian67.smallgame.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["InteractionSize", "EntityFlags", "PreviewMixin", "ManualModeMixin", "InventoryMixin", "ProjectionMixin", "CoverMixin", "HubSnowMixin", "MatchPickupMixin", "RoomHopperMixin", "RoomWater", "RoleInfo", "BlockTriggerMixin", "StaticPlotMixin", "StaticTileMixin", "PlotGuard"],
-  "client": ["InventoryScreenMixin", "WinterCountdown", "GameAudioMixin", "SuiteMixin", "GuessHandMixin"],
+  "mixins": ["InteractionSize", "EntityFlags", "PreviewMixin", "ManualModeMixin", "InventoryMixin", "ProjectionMixin", "CoverMixin", "HubSnowMixin", "MatchPickupMixin", "RoomHopperMixin", "RoomWater", "RoleInfo", "BlockTriggerMixin", "StaticPlotMixin", "StaticTileMixin", "PlotGuard", "PlotLava"],
+  "client": ["InventoryScreenMixin", "WinterCountdown", "GameAudioMixin", "SuiteMixin", "GuessHandMixin", "AuditScroll"],
   "injectors": { "defaultRequire": 1 }
 }

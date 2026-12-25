@@ -61,14 +61,20 @@ public final class SearchCheck {
     }
     static void combat(boolean infection){
         var r=new SearchRound(6,infection,124,List.of(wood),true,true);
-        advance(r,700);
+        for(int tick=0;tick<=700;tick++){
+            advance(r,tick);
+            assert r.releaseCue()==(tick>=600&&tick%20==0?(700-tick)/20:-1);
+        }
         int h=0,a=0;
         while(!r.hiding(h))h++;
         while(!r.seeking(a))a++;
         assert r.strike(a,h,false,3.1,1,true)==Hit.REJECT;
         assert r.strike(a,h,false,3,1,true)==Hit.DAMAGED;
+        assert r.flashing(a,h)&&!r.flashing(-1,h)&&!r.flashing(h,h);
         assert r.seats[h].health==5&&r.hiding(h)&&r.seats[a].points==0;
         assert r.strike(a,h,false,2,1,false)==Hit.REJECT;
+        advance(r,706);
+        assert !r.flashing(a,h)&&r.releaseCue()==-1;
         advance(r,720);
         assert r.strike(a,h,false,2,1,false)==Hit.FOUND;
         assert !r.hiding(h)&&r.seats[a].points==5&&r.seats[a].found==1;
@@ -92,14 +98,14 @@ public final class SearchCheck {
             var c=new SearchCamera(i%2==0);
             if(!c.armed)for(int t=0;t<110;t++)assert !c.update(true)&&c.flying;
             assert !c.update(false)&&c.flying;
-            for(int t=1;t<=99;t++){
+            for(int t=1;t<=59;t++){
                 assert !c.update(true)&&!c.flying;
-                assert c.progress().endsWith(t+"%");
+                assert c.progress().endsWith(t*100/60+"%");
             }
             assert !c.update(false)&&c.progress().isEmpty();
             assert !c.flying&&!c.update(true)&&!c.update(false)&&c.flying;
             assert !c.update(true)&&!c.update(false)&&!c.flying;
-            for(int t=1;t<=100;t++)assert c.update(true)==(t==100);
+            for(int t=1;t<=60;t++)assert c.update(true)==(t==60);
             assert c.progress().endsWith("100%");
             var landing=new SearchCamera.Landing();
             assert !landing.consume(false,false);
@@ -135,7 +141,7 @@ public final class SearchCheck {
             if(hidden.size()>1){
                 int c=hidden.get(1);
                 r.pose(c,true,false,p,true);
-                assert r.view(b,c).fixed()==null;
+                assert infection?r.view(b,c)==null:r.view(b,c).fixed()==null;
             }
             r.pose(b,true,false,p,true);
             assert r.free(p);
@@ -147,7 +153,7 @@ public final class SearchCheck {
                 r.seats[b].fixed=location;
                 assert !r.free(location);
                 var camera=new SearchCamera(false);
-                for(int tick=1;tick<=100;tick++)assert camera.update(true)==(tick==100);
+                for(int tick=1;tick<=60;tick++)assert camera.update(true)==(tick==60);
                 r.seats[b].fixed=null;
                 assert r.free(location);
             }

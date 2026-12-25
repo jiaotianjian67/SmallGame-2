@@ -12,6 +12,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(FlowingFluid.class)
 abstract class RoomWater {
+    @Inject(method="tick",at=@At("HEAD"),cancellable=true)
+    private void smallgame$floor(ServerLevel level,BlockPos pos,BlockState block,FluidState fluid,CallbackInfo ci){
+        if(fluid.getType() instanceof LavaFluid&&SmallGame.lavaFloor(level,pos))ci.cancel();
+    }
     @Inject(method="spreadTo",at=@At("HEAD"),cancellable=true)
     private void smallgame$spread(LevelAccessor level,BlockPos pos,BlockState state,Direction dir,FluidState fluid,CallbackInfo ci){
         if(level instanceof ServerLevel w&&SmallGame.managedWater(w,pos.relative(dir.getOpposite()),pos,fluid.createLegacyBlock()))ci.cancel();

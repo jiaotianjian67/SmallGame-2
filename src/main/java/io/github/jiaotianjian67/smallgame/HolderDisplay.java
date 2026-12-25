@@ -33,6 +33,24 @@ final class HolderDisplay {
         double extra=Math.nextUp(tenths/10.0)-attribute.getValue();
         if(extra>0)attribute.addTransientModifier(new AttributeModifier(REACH,extra,AttributeModifier.Operation.ADD_VALUE));
     }
+    boolean active(){return !last.isEmpty();}
+    boolean marked(UUID id){return last.contains(id);}
+    private void outlines(Room r,Set<UUID> owners){
+        if(last.equals(owners))return;
+        var changed=new HashSet<>(last);
+        for(var id:owners)if(!changed.add(id))changed.remove(id);
+        last=Set.copyOf(owners);
+        var players=r.matchLevel.getServer().getPlayerList();
+        for(var id:changed){
+            var target=players.getPlayer(id);
+            if(target==null)continue;
+            for(var viewerId:r.viewers()){
+                var viewer=players.getPlayer(viewerId);
+                if(viewer!=null&&viewer!=target&&!viewer.hasDisconnected()&&viewer.level()==r.matchLevel)
+                    Hotbar.holderFlags(target,viewer);
+            }
+        }
+    }
     void remove(UUID id){
         var player=boosted.remove(id);
         if(player!=null){
@@ -40,7 +58,8 @@ final class HolderDisplay {
             reach(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE),0);
         }
     }
-    void clear(){
+    void clear(Room r){
+        outlines(r,Set.of());
         for(var id:List.copyOf(boosted.keySet()))remove(id);
     }
     static String status(Ownership state,UUID id,long now){
@@ -131,7 +150,7 @@ final class HolderDisplay {
                 p.getX(),p.getY(),p.getZ(),.65f,expired?.6f:1f,p.getRandom().nextLong()));
         }
         if(changed){
-            last=Set.copyOf(owners);
+            outlines(r,owners);
             danger=level;
             round=state.round();
         }

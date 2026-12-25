@@ -296,12 +296,13 @@ final class MatchItems {
                 }
             }
             if(hit!=null){
+                if(SmallGame.friendly(r,source,hit)){f.clear();it.remove();continue;}
                 double shield=r.game.pickups==null?1:r.game.pickups.scale(hit.getUUID(),now);
                 var bag=r.game.retained==null?null:r.game.retained.bags.get(hit.getUUID());
                 if(f.kind==Kind.freeze_snowball){
                     if(bag!=null)bag.slow=now+60;
                 }else if(f.kind!=Kind.blast_charge&&(bag==null||now>=bag.guard)){
-                    hit.push(impulse(f.velocity).scale((f.impact?1.5:1)*shield));
+                    hit.push(impulse(f.velocity).scale((f.impact?1.5:1)*shield*(r.game.cover()!=null?.8:1)));
                     hit.hurtMarked=true;
                     animateHit(r,hit,f.velocity);
                     Feel.personal(source,Feel.Event.HIT,"§a✓ 命中");

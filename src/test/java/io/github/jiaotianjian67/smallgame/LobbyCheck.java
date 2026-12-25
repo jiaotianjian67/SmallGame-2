@@ -171,9 +171,21 @@ public final class LobbyCheck {
         assert initial.getLast().icon().equals("minecraft:gray_dye")&&changed.getLast().icon().equals("minecraft:lime_dye");
         assert Pages.parameters(a,false).stream().map(Field::label).toList()
             .equals(List.of("开局条件","人数","模式","PvP","规则","获胜条件"));
+        long savedEnd=a.countdown,savedBuffer=a.bufferUntil;
+        a.countdown=150;
+        var timed=Pages.readySidebar(a,10);
+        assert timed.deadline()==150&&Timers.seconds(10,0,timed.deadline())==7;
+        var timedFrame=Frames.decode(null,Frames.encode(null,timed,true));
+        assert Frames.encode(timedFrame,Pages.readySidebar(a,11),false)==null;
+        a.countdown=0;
+        var cancelFrame=Frames.decode(timedFrame,Frames.encode(timedFrame,Pages.readySidebar(a,12),false));
+        assert cancelFrame.view().deadline()==0;
+        a.bufferUntil=312;
+        assert Pages.readySidebar(a,12).deadline()==312&&a.waitingDeadline(312)==0;
+        a.countdown=savedEnd;a.bufferUntil=savedBuffer;
         var compact=Pages.readyCard(a,10);
         assert compact.title().equals(a.pack.name());
-        assert compact.fields().size()==4&&compact.fields().stream().noneMatch(f->Set.of("area","hint").contains(f.id()));
+        assert compact.fields().size()==6&&compact.fields().getLast().id().equals("sg:config")&&compact.fields().stream().noneMatch(f->Set.of("area","hint").contains(f.id()));
         for(int[] screen:new int[][]{{1280,720},{1920,1080},{2560,1440},{3440,1440},{3840,2160},{1080,1920},{854,480}}){
             float previous=0;
             for(int scale=1;scale<=screen[1]/240&&scale<=screen[0]/320;scale++){
@@ -203,7 +215,7 @@ public final class LobbyCheck {
         var side=Pages.readySidebar(a,10);
         assert side.page().equals("hud")&&side.buttons().isEmpty();
         assert side.fields().stream().map(Field::label).toList()
-            .equals(List.of("位置","目标","获胜条件","规则"));
+            .equals(List.of("位置","房间规则","目标","获胜条件","规则","房间设置"));
         assert side.fields().getFirst().value().equals(a.slot+" 号房准备区");
         assert Pages.hallSidebar(a.pack,10).fields().getFirst().value().equals("游戏大厅");
         assert Pages.hallSidebar(a.pack,10).fields().stream().map(Field::label).toList()
@@ -229,7 +241,12 @@ public final class LobbyCheck {
         var waitingView=new View("l","room","ready",roster,actions,2,0,0);
         assert Frames.decode(state,Frames.encode(state,waitingView,false)).view().equals(waitingView);
         var previousSide=Frames.decode(null,Frames.encode(null,side,true));
-        var nextSide=Pages.readySidebar(a,11);
+        a.audience=false;
+        var changedRules=Pages.readySidebar(a,11);
+        assert changedRules.fields().get(1).value().contains("禁止中途观战");
+        assert Frames.encode(previousSide,changedRules,false)!=null;
+        a.audience=true;
+                var nextSide=Pages.readySidebar(a,11);
         assert Frames.encode(previousSide,nextSide,false)==null; // Ready changes belong to Tab, no sidebar refresh.
         assert nextSide.fields().equals(side.fields())&&TabSummary.round(a,id,11).contains("准备 0/1");
         a.offline.put(id,100L);

@@ -51,12 +51,12 @@ final class SearchRound {
                 +(now>=RAGE?" §f探测 "+cooldown(nextScan,now):"");
         }
         float health=20,lastDamage;
-        int protectedUntil,lastSwing=-20;
+        int protectedUntil,lastSwing=-20,striker=-1,flashUntil;
         int release,nextCheck,energy=5,found,misses,bells,nextBell,nextCompass,boostUntil,caught=-1;
         Seat(boolean seeker,Shape initial){
             initialSeeker=seeker;
             role=seeker?Role.WAIT:Role.HIDE;
-            release=700;
+            release=RELEASE;
             shape=seeker?null:initial;
         }
         void clear(){
@@ -69,6 +69,14 @@ final class SearchRound {
     }
     final Seat[] seats;
     final boolean infection,scored,extra;
+    static final int RELEASE=35*20;
+    int releaseCue(){
+        int left=RELEASE-tick;
+        return finish<0&&left>=0&&left<=100&&left%20==0?left/20:-1;
+    }
+    boolean flashing(int viewer,int target){
+        return seeking(viewer)&&hiding(target)&&tick<seats[target].flashUntil&&seats[target].striker==viewer;
+    }
     static final int RAGE=5500-30*20;
     private int due(int normal){return tick+(tick>=RAGE?60:normal);}
     int tick;
@@ -113,6 +121,7 @@ final class SearchRound {
         seats[i].clear();
         seats[i].role=Role.LEFT;
     }
+    final Map<Integer,View> finalHides=new LinkedHashMap<>();
     void settle(){
         if(finish>=0)return;
         boolean hidden=false,pursuit=false;
@@ -121,6 +130,7 @@ final class SearchRound {
             pursuit|=s.role==Role.WAIT||s.role==Role.SEEK;
         }
         if(hidden&&pursuit&&tick<5500)return;
+        for(int i=0;i<seats.length;i++)if(hiding(i))finalHides.put(i,new View(seats[i].shape,seats[i].fixed,true));
         finish=tick;
         seekersWon=!hidden;
         for(Seat s:seats)s.clear();
@@ -141,6 +151,7 @@ final class SearchRound {
     View view(int viewer,int target){
         if(finish>=0||!hiding(target)||viewer<0||viewer>=seats.length||
                 seats[viewer].role==Role.WAIT||seats[viewer].role==Role.LEFT)return null;
+        if(infection&&viewer!=target&&hiding(viewer))return null;
         Seat s=seats[target];
         return new View(s.shape,s.fixed,hiding(viewer));
     }
@@ -156,7 +167,7 @@ final class SearchRound {
         if(!copyError(i,source).isEmpty())return false;
         Seat s=seats[i];
         s.shape=source;
-        s.copied=tick>=700;
+        s.copied=tick>=RELEASE;
         return true;
     }
     boolean free(Cell p){
@@ -185,7 +196,11 @@ final class SearchRound {
         }else victim.protectedUntil=tick+10;
         victim.lastDamage=raw;
         victim.health=Math.max(0,victim.health-damage);
-        if(victim.health>0)return Hit.DAMAGED;
+        if(victim.health>0){
+            victim.striker=i;
+            victim.flashUntil=tick+6;
+            return Hit.DAMAGED;
+        }
         var hunter=seats[i];
         hunter.nextCheck=tick+(scored?20:10);
         if(scored)hunter.points+=5;
@@ -214,7 +229,7 @@ final class SearchRound {
         s.energy=Math.min(5,s.energy+2);
         return Hit.FOUND;
     }
-    boolean tools(int i){return hiding(i)&&finish<0&&tick>=700;}
+    boolean tools(int i){return hiding(i)&&finish<0&&tick>=RELEASE;}
     boolean decoy(int i,Cell neighbor,boolean legal){
         if(!tools(i)||seats[i].placed||!legal||!free(neighbor))return false;
         Seat s=seats[i];
@@ -235,7 +250,7 @@ final class SearchRound {
         return true;
     }
     boolean scheduled(int i,boolean reminder){
-        int elapsed=tick-700+(reminder?60:0);
+        int elapsed=tick-RELEASE+(reminder?60:0);
         return tools(i)&&elapsed>0&&elapsed<=3600&&elapsed%1200==0;
     }
     boolean autoBell(int i){
@@ -245,7 +260,7 @@ final class SearchRound {
         return false;
     }
     boolean activate(int i,int slot,boolean target){
-        if(!extra||finish>=0||tick<700||(!hiding(i)&&!seeking(i)))return false;
+        if(!extra||finish>=0||tick<RELEASE||(!hiding(i)&&!seeking(i)))return false;
         var s=seats[i];
         if(seeking(i)){
             if(slot==3&&tick>=s.nextSprint){s.nextSprint=due(240);s.boostUntil=tick+60;return true;}

@@ -15,17 +15,6 @@ import io.github.jiaotianjian67.smallgame.Api.*;
 
 /** All session state belongs to the server thread. No reference to client classes. */
 public final class Wire {
-    record Tab(UUID player,String text) implements CustomPacketPayload {
-        static final Type<Tab> TYPE=new Type<>(Identifier.parse("smallgame:tab_v1"));
-        static final StreamCodec<RegistryFriendlyByteBuf,Tab> CODEC=StreamCodec.of(
-            (b,v)->{b.writeUUID(v.player());b.writeUtf(v.text(),512);},
-            b->new Tab(b.readUUID(),b.readUtf(512)));
-        public Type<Tab> type(){return TYPE;}
-        static void send(ServerPlayer p,UUID id,String value){
-            if(enhanced(p)&&ServerPlayNetworking.canSend(p,TYPE)&&value.length()<=512)
-                ServerPlayNetworking.send(p,new Tab(id,value));
-        }
-    }
     record Roster(int offset,boolean more,List<String> names) implements CustomPacketPayload {
         static final Type<Roster> TYPE=new Type<>(Identifier.parse("smallgame:players_v1"));
         static final StreamCodec<RegistryFriendlyByteBuf,Roster> CODEC=StreamCodec.of(
@@ -133,7 +122,17 @@ public final class Wire {
 
     private static final Map<ServerGamePacketListenerImpl,Session> sessions=new IdentityHashMap<>();
     private static final Map<Integer,long[]> traffic=new TreeMap<>();
+    record Hat(UUID id,int style) implements CustomPacketPayload {
+        static final Type<Hat> TYPE=new Type<>(Identifier.parse("smallgame:hat"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Hat> CODEC=StreamCodec.of(
+            (b,v)->b.writeUUID(v.id).writeByte(v.style),b->new Hat(b.readUUID(),b.readUnsignedByte()));
+        public Type<Hat> type(){return TYPE;}
+        static void show(ServerPlayer viewer,UUID id,int style){
+            if(ServerPlayNetworking.canSend(viewer,TYPE))ServerPlayNetworking.send(viewer,new Hat(id,style));
+        }
+    }
     private static final class Session {
+        int hat,hatTick=-10;
         Frames.State base;
         Object source,catalog;
         final Map<String,String> galleryIds=new HashMap<>();
@@ -165,12 +164,20 @@ public final class Wire {
         count(message);
     }
 
-    public static void register() {
-        MusicFiles.register();
+    public static void register(boolean dedicated) {
+        MusicFiles.register(dedicated);
+        PayloadTypeRegistry.clientboundPlay().register(Hat.TYPE,Hat.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Hat.TYPE,Hat.CODEC);
+        if(dedicated)ServerPlayNetworking.registerGlobalReceiver(Hat.TYPE,(msg,ctx)->{
+            var p=ctx.player();var s=sessions.get(p.connection);int now=ctx.server().getTickCount();
+            if(s==null||msg.style>2||!msg.id.equals(p.getUUID())||now-s.hatTick<2||s.hat==msg.style)return;
+            s.hatTick=now;s.hat=msg.style;
+            for(var viewer:ctx.server().getPlayerList().getPlayers())if(viewer!=p)Hat.show(viewer,p.getUUID(),s.hat);
+        });
         PayloadTypeRegistry.clientboundPlay().register(Music.TYPE,Music.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Gallery.TYPE,Gallery.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Browse.TYPE,Browse.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(Browse.TYPE,(req,ctx)->{
+        if(dedicated)ServerPlayNetworking.registerGlobalReceiver(Browse.TYPE,(req,ctx)->{
             var p=ctx.player();var s=sessions.get(p.connection);var app=SmallGame.live;
             if(app==null||s==null||s.hidden||s.base==null||!s.base.view().page().equals("lobby")
                 ||app.now<s.browseAfter||!s.allowed.contains(req.id)||s.source!=app.arenas.scenes.previews
@@ -183,7 +190,7 @@ public final class Wire {
             }
         });
         PayloadTypeRegistry.serverboundPlay().register(Notice.TYPE,Notice.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(Notice.TYPE,(msg,ctx)->{
+        if(dedicated)ServerPlayNetworking.registerGlobalReceiver(Notice.TYPE,(msg,ctx)->{
             var live=SmallGame.live;
             if(live!=null&&enhanced(ctx.player())&&msg.flags()!=0)
                 live.session(ctx.player()).fair.report(ctx.player(),msg.flags(),live);
@@ -191,9 +198,8 @@ public final class Wire {
         PayloadTypeRegistry.serverboundPlay().register(Up.TYPE,Up.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Preview.TYPE,Preview.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Roster.TYPE,Roster.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(Tab.TYPE,Tab.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Down.TYPE,Down.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(Up.TYPE,(payload,ctx)->{
+        if(dedicated)ServerPlayNetworking.registerGlobalReceiver(Up.TYPE,(payload,ctx)->{
             ServerPlayer p=ctx.player();
             receive(p,ctx.server().getTickCount(),payload.data);
         });
@@ -206,6 +212,10 @@ public final class Wire {
             if(!Frames.hello(data))return;
             sessions.put(p.connection,new Session(data));
             send(p,Frames.ACCEPT);
+            for(var peer:p.level().getServer().getPlayerList().getPlayers()){
+                var state=sessions.get(peer.connection);
+                if(state!=null&&state.hat!=0)Hat.show(p,peer.getUUID(),state.hat);
+            }
             SmallGame.refresh(p);
             return;
         }
@@ -315,6 +325,8 @@ public final class Wire {
         }
     }
     public static void disconnect(ServerPlayer p) {
-        MusicFiles.leave(p);sessions.remove(p.connection);
+        MusicFiles.leave(p);var old=sessions.remove(p.connection);
+        if(old!=null&&old.hat!=0)for(var peer:p.level().getServer().getPlayerList().getPlayers())
+            if(peer!=p)Hat.show(peer,p.getUUID(),0);
     }
 }

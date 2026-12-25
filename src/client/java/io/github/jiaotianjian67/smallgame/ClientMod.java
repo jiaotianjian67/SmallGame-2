@@ -36,12 +36,16 @@ public final class ClientMod implements ClientModInitializer {
     private static View exitingCard;
     private static long received, timerSpan, waiting, changed, retryAt;
     private static String pendingBrowse="";
-    private static int serial, attempts, delay, pendingTicks;
+    private static int serial, attempts, delay;
     private static boolean ready,visible,deferred;
     private static KeyMapping actions;
 
     private static boolean rosterChanged;
     private static boolean inventoryLocked;
+    private static net.minecraft.client.multiplayer.ClientPacketListener remote;
+    private static boolean connected(Minecraft mc){
+        return remote!=null&&mc.getConnection()==remote;
+    }
 
     public static boolean blockInventory(Screen screen) {
         if(!inventoryLocked)return false;
@@ -62,50 +66,58 @@ public final class ClientMod implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         GiftHat.register();
+        ClientPlayNetworking.registerGlobalReceiver(Wire.Hat.TYPE,(msg,ctx)->{
+            if(!ready||!connected(ctx.client()))return;
+            if(msg.style()==0)GiftHat.others.remove(msg.id());
+            else if(msg.style()<=2)GiftHat.others.put(msg.id(),msg.style());
+        });
         PanelPrefs.load(FabricLoader.getInstance().getConfigDir());
         PanelSkin.load(FabricLoader.getInstance().getConfigDir());
         CharmSet.load(FabricLoader.getInstance().getConfigDir());
         var group=KeyMapping.Category.register(Identifier.parse("smallgame:game"));
 
-        ClientPlayNetworking.registerGlobalReceiver(MusicFiles.Data.TYPE,(msg,ctx)->MusicCache.receive(msg));
-        ClientPlayNetworking.registerGlobalReceiver(Wire.Music.TYPE,(msg,ctx)->MusicPlayer.enter(msg.scene()));
+        ClientPlayNetworking.registerGlobalReceiver(MusicFiles.Data.TYPE,(msg,ctx)->{if(ready&&connected(ctx.client()))MusicCache.receive(msg);});
+        ClientPlayNetworking.registerGlobalReceiver(Wire.Music.TYPE,(msg,ctx)->{if(ready&&connected(ctx.client()))MusicPlayer.enter(msg.scene());});
 
         actions=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.smallgame.actions",71,
             group));
-        ClientPlayNetworking.registerGlobalReceiver(Wire.Tab.TYPE,(msg,ctx)->ClientTab.receive(msg));
         ClientPlayNetworking.registerGlobalReceiver(Wire.Roster.TYPE,(batch,ctx)->{
+            if(!ready||!connected(ctx.client()))return;
             rosterChanged|=CharmSet.receive(batch.offset(),batch.more(),batch.names());
         });
-        ClientPlayNetworking.registerGlobalReceiver(Wire.Gallery.TYPE,(data,ctx)->VoteImages.catalog(data,ctx.client()));
-        ClientPlayNetworking.registerGlobalReceiver(Wire.Preview.TYPE,(image,ctx)->VoteImages.receive(image,ctx.client()));
+        ClientPlayNetworking.registerGlobalReceiver(Wire.Gallery.TYPE,(data,ctx)->{if(ready&&connected(ctx.client()))VoteImages.catalog(data,ctx.client());});
+        ClientPlayNetworking.registerGlobalReceiver(Wire.Preview.TYPE,(image,ctx)->{if(ready&&connected(ctx.client()))VoteImages.receive(image,ctx.client());});
         ClientPlayNetworking.registerGlobalReceiver(Wire.Down.TYPE,(data,ctx)->receive(ctx.client(),data.data()));
         ClientPlayNetworking.registerGlobalReceiver(InventoryLock.State.TYPE,(state,ctx)->{
+            if(!connected(ctx.client())||!ClientPlayNetworking.canSend(Wire.Up.TYPE))return;
             inventoryLocked=state.locked();
             if(blockInventory(ctx.client().screen))ctx.client().setScreen(null);
         });
         ClientPlayConnectionEvents.JOIN.register((handler,sender,mc)->{
             reset(mc);
+            var server=mc.getCurrentServer();
+            if(!mc.hasSingleplayerServer()&&!mc.isLocalServer()&&(server==null||!server.isLan()))remote=handler;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler,mc)->mc.execute(()->{
-            ClientTab.clear();
             // A delayed disconnect must not release a new session's textures.
-            if(mc.getConnection()==null||mc.getConnection()==handler)reset(mc);
+            if(remote==handler)reset(mc);
         }));
         ClientTickEvents.END_CLIENT_TICK.register(mc->{
-            ClientTab.tick(mc);
-            if(mc.getConnection()==null) return;
+            if(!connected(mc)||!ClientPlayNetworking.canSend(Wire.Up.TYPE)){
+                if(ready||inventoryLocked||attempts!=0){
+                    var current=remote;
+                    reset(mc);
+                    if(current==mc.getConnection())remote=current;
+                }
+                while(actions.consumeClick()){}
+                return;
+            }
             if(ready)MusicPlayer.tick(mc);
             if(deferred && visible && mc.screen==null && !hud()) {
                 deferred=false;
                 mc.setScreen(new Panel());
             }
-            boolean channel=ClientPlayNetworking.canSend(Wire.Up.TYPE);
-            if(!ready&&++pendingTicks==100)
-                org.slf4j.LoggerFactory.getLogger("smallgame").info("SmallGame handshake pending: upstream={} offers={}",channel,attempts);
-            if(!channel){
-                if(ready){ready=false;pendingTicks=0;GameAudio.enter("");MusicPlayer.enter("");clear(mc);}
-                attempts=delay=0;
-            }else if(!ready){
+            if(!ready){
                 if(delay==0){
                     send(Frames.OFFER);
                     delay=Frames.retryDelay(++attempts);
@@ -138,21 +150,22 @@ public final class ClientMod implements ClientModInitializer {
     }
 
     private static void reset(Minecraft mc) {
+        remote=null;
         MusicCache.clear();CharmSet.disconnect();rosterChanged=false;
         VoteImages.clear(mc);
         inventoryLocked=false;
         GameAudio.enter("");MusicPlayer.enter("");
         glyphs.clear();rankSource=null;rankRows=List.of();rankText.clear();
-        GiftHat.wearing=false;
-        ready=false; serial=attempts=delay=pendingTicks=0;
+        GiftHat.wearing=false;GiftHat.others.clear();
+        ready=false; serial=attempts=delay=0;
         clear(mc);
     }
     private static void clear(Minecraft mc) {
-        visible=false; deferred=false; waiting=0;retryAt=0;pendingBrowse=""; base=null;exitingCard=null; icons.clear();
+        auditOffset=auditMax=0;visible=false; deferred=false; waiting=0;retryAt=0;pendingBrowse=""; base=null;exitingCard=null; icons.clear();
         if(mc.screen instanceof Panel) mc.setScreen(null);
     }
     private static void send(byte[] bytes) {
-        if(ClientPlayNetworking.canSend(Wire.Up.TYPE)) ClientPlayNetworking.send(new Wire.Up(bytes));
+        if(connected(Minecraft.getInstance())&&ClientPlayNetworking.canSend(Wire.Up.TYPE)) ClientPlayNetworking.send(new Wire.Up(bytes));
     }
     private static void request(int kind,String action) {
         if(base==null) return;
@@ -161,6 +174,7 @@ public final class ClientMod implements ClientModInitializer {
         } catch(IOException ex) {send(Frames.RESET);}
     }
     private static void receive(Minecraft mc,byte[] bytes) {
+        if(!connected(mc)||attempts==0)return;
         if(Arrays.equals(bytes,Frames.ACCEPT)) {
             if(!ready&&!mc.hasSingleplayerServer()&&mc.getConnection()!=null){
                 String conflict=FairPlay.conflict(FabricLoader.getInstance()::isModLoaded);
@@ -186,6 +200,7 @@ public final class ClientMod implements ClientModInitializer {
             boolean wasHud=hud();
             boolean actionAnswered=waiting!=0&&(base==null||!view().key().equals(v.key()));
             boolean navigation=base==null||!view().page().equals(v.page())||!view().title().equals(v.title());
+            if(!wasHud||!"hud".equals(v.page())){auditOffset=auditMax=0;auditWheel=0;}
             if(navigation){rankOpen=false;rankFrom=0;rankChange=0;}
             boolean pageChange=navigation||!view().key().equals(v.key());
             boolean statsPage=switch(v.page()){case "profile","history","points","playtime"->true;default->false;};
@@ -351,6 +366,8 @@ public final class ClientMod implements ClientModInitializer {
         String fit=fit(text,width);
         small(g,fit,x,y,color);
     }
+    private static long elapsedSecond=-1;
+    private static String elapsedLabel="";
     private static void header(GuiGraphicsExtractor g,int x,int y,int w,boolean winter) {
         var v=view();
         int edge=blend(GOLD,MINT,ease(changed,650));
@@ -361,20 +378,21 @@ public final class ClientMod implements ClientModInitializer {
             case "room","detail"->roomTitle(v.title(),false);
             default->v.title();
         };
-        int padding=Math.max(inset+6,v.deadline()>0?48:6);
+        boolean timed=v.deadline()>0||v.started()>0;
+        int padding=Math.max(inset+6,timed?48:6);
         if(winter&&PanelPrefs.Part.TOP.skin()!=PanelSkin.CLASSIC){
-            padding=Math.max(padding,v.deadline()>0?70:27);
-            WinterPanel.ornaments(g,x,y,w,inset==0,v.deadline()>0);
+            padding=Math.max(padding,timed?70:27);
+            WinterPanel.ornaments(g,x,y,w,inset==0,timed);
         }
         if(!winter&&PanelPrefs.Part.HUD.newYear()){
             Festival.lantern(g,x+4,y+3);
-            Festival.knot(g,x+w-(v.deadline()>0?62:16),y+6);
-            padding=Math.max(padding,v.deadline()>0?64:21);
+            Festival.knot(g,x+w-(timed?62:16),y+6);
+            padding=Math.max(padding,timed?64:21);
         }
         if(!winter&&PanelPrefs.Part.HUD.winter()){
             WinterPanel.badge(g,x+4,y+4,-1);
-            WinterPanel.twig(g,x+w-(v.deadline()>0?62:19),y+6,-1);
-            padding=Math.max(padding,v.deadline()>0?64:21);
+            WinterPanel.twig(g,x+w-(timed?62:19),y+6,-1);
+            padding=Math.max(padding,timed?64:21);
         }
         int space=w-2*padding;
         centered(g,heading,x+(w-space)/2,y,space,20,TEXT);
@@ -382,6 +400,13 @@ public final class ClientMod implements ClientModInitializer {
             long left=Math.max(0,v.deadline()-now());
             label(g,((left+19)/20)+" 秒",x+w-45,y+6,42,left<=60?GOLD:MINT);
             timerLine(g,x+2,y+20,w-4,2,left,edge);
+        }else if(v.started()>0){
+            long seconds=Math.max(0,now()-v.started())/20;
+            if(elapsedSecond!=seconds){
+                elapsedSecond=seconds;
+                elapsedLabel=String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60);
+            }
+            small(g,elapsedLabel,x+w-6-pixels(elapsedLabel),y+6,MINT);
         }
     }
     /** Decorate only the preparing room's vanilla bar, without replacing its deadline or label. */
@@ -420,6 +445,17 @@ public final class ClientMod implements ClientModInitializer {
     }
     private static void readyCard(GuiGraphicsExtractor g,View snapshot,float exit){
         var fields=snapshot.fields();
+        if(!fields.isEmpty()&&fields.getFirst().id().equals("sg_ready")){
+            for(var setting:fields)if(setting.id().equals("sg:config")){
+                int breadth=Math.min(176,canvasWidth()/2-6);
+                var lines=wrapped(setting.value(),breadth-10);
+                card(g,4,22,breadth,19+11*lines.size(),0xde112536);
+                label(g,setting.label(),9,26,breadth-10,GOLD);
+                int yLine=38;
+                for(var line:lines){small(g,line,9,yLine,TEXT);yLine+=11;}
+            }
+            fields=fields.stream().filter(q->!q.id().equals("sg:config")).toList();
+        }
         float opacity=1-exit;
         if(opacity<.03f)return;
         var font=Minecraft.getInstance().font;
@@ -442,6 +478,7 @@ public final class ClientMod implements ClientModInitializer {
     }
     private static void readyFields(GuiGraphicsExtractor g,View snapshot,float opacity,int x,int y,int width,int height){
         var fields=snapshot.fields();
+        if(!fields.isEmpty()&&fields.getFirst().id().equals("sg_ready"))fields=fields.stream().filter(q->!q.id().equals("sg:config")).toList();
         var font=Minecraft.getInstance().font;
         card(g,x,y,width,height,UiLayout.tint(Part.CARD,fade(PanelPrefs.Part.HUD.newYear()?0xf6101932:PanelPrefs.Part.HUD.winter()?0xf60d2029:0xf6101d2c,opacity)));
         WinterPanel.backgroundTint(g,x+1,y+1,width-2,height-2,fade(0xadffffff,opacity),PanelPrefs.Part.HUD);
@@ -507,7 +544,9 @@ public final class ClientMod implements ClientModInitializer {
             y+=Math.round(15*(movement.from-movement.row)*(1-Panel.motion(rankAt,170)));
         boolean header=Standings.header(f);
         int color=header?GOLD:Standings.self(f)?MINT:TEXT;
+        int podium=f.label().startsWith("#1 ")?0xee805412:f.label().startsWith("#2 ")?0xee465e75:f.label().startsWith("#3 ")?0xee75412e:0;
         WinterPanel.strip(g,x,y,width,14,header?HEADER:Standings.self(f)?PRIMARY:RANK,UiLayout.tint(Part.RIGHT,0xedffffff),PanelPrefs.Part.HUD);
+        if(podium!=0)card(g,x+1,y+1,width-2,12,UiLayout.tint(Part.RIGHT,podium));
         if(header&&PanelPrefs.Part.HUD.newYear())Festival.knot(g,x+3,y+3);
         if(header&&PanelPrefs.Part.HUD.winter())WinterPanel.twig(g,x+3,y+3,-1);
         int scoreWidth=Math.min(width/2,pixels(f.value()));
@@ -548,21 +587,27 @@ public final class ClientMod implements ClientModInitializer {
     }
     private static void drawHudContent(GuiGraphicsExtractor g) {
         var result=compactRecap(view());
-        if(result!=null){
-            readyCard(g,result,1-ease(opened,210));
-            return;
-        }
-        if(readyView(view())){
-            readyCard(g,view(),1-ease(opened,210));
+        if(result!=null||readyView(view())){
+            readyCard(g,result==null?view():result,1-ease(opened,210));
             long left=view().deadline()-now();
             if(left>0){
+                String label=result==null?"开局倒计时":"返回准备区";
+                for(var field:view().fields()){
+                    if(field.id().equals("buffer"))label="续局等候";
+                    if(field.id().equals("sg:voteclock"))label="地图投票";
+                }
                 int x=(canvasWidth()-182)/2;
-                g.pose().pushMatrix();layoutHud(g,Part.CLOCK,x,0,182,17);
-                WinterPanel.strip(g,x,0,182,14,HEADER,UiLayout.tint(Part.CLOCK,-1),PanelPrefs.Part.TIMER);
-                centered(g,"开局倒计时  "+((left+19)/20)+" 秒",x,1,182,10,TEXT);
-                timerLine(g,x,12,182,5,left,left<=60?GOLD:MINT);
-                if(PanelPrefs.Part.TIMER.newYear()){Festival.lantern(g,x+2,0);Festival.lantern(g,x+167,0);}
-                g.pose().popMatrix();
+                g.pose().pushMatrix();
+                try{
+                    layoutHud(g,Part.CLOCK,x,0,182,19);
+                    WinterPanel.strip(g,x,0,182,15,HEADER,UiLayout.tint(Part.CLOCK,-1),PanelPrefs.Part.TIMER);
+                    centered(g,label+"  "+((left+19)/20)+" 秒",x,2,182,10,left<=60?GOLD:TEXT);
+                    timerLine(g,x,14,182,5,left,left<=60?GOLD:MINT);
+                    if(PanelPrefs.Part.TIMER.newYear()){Festival.lantern(g,x+2,0);Festival.lantern(g,x+167,0);}
+                    else if(PanelPrefs.Part.TIMER.winter()){
+                        WinterPanel.twig(g,x+3,3,1);WinterPanel.twig(g,x+178,3,-1);
+                    }
+                }finally{g.pose().popMatrix();}
             }
             return;
         }
@@ -612,12 +657,7 @@ public final class ClientMod implements ClientModInitializer {
             for(var item:view().fields())if("left".equals(item.region()))lines++;
             layoutHud(g,Part.LEFT,5,leftY,rowW,Math.min(bottom-leftY,lines*21));
         }
-        for(var f:view().fields()){
-            if(!f.id().startsWith("sg:audit"))continue;
-            if(leftY+15>bottom)break;
-            hudField(g,f,5,leftY,rowW,15);
-            leftY+=15;
-        }
+        leftY=drawAudit(g,leftY,bottom,rowW);
         for(var f:view().fields()){
             if(!"left".equals(f.region())||Standings.contains(f)||f.id().startsWith("sg:audit"))continue;
             if(grant>0&&(GrantClock.end(f)>0||f.id().equals("sg:notice")))continue;
@@ -652,7 +692,15 @@ public final class ClientMod implements ClientModInitializer {
                     g.pose().pushMatrix();
                     g.pose().translate(0,rankY).scale(1,part).translate(0,-rankY);
                 }
-                if(i<ranks.size())rankRow(g,ranks.get(i),rightX,rankY,rightW);
+                if(i<ranks.size()){
+                    int index=i,slide=0;
+                    if(i>=4&&extra==0&&ranks.size()>baseRows){
+                        long ms=System.nanoTime()/1_000_000;
+                        index=4+(int)((i-4+(ms/3500)*(baseRows-4))%(ranks.size()-4));
+                        slide=(int)(20*Math.pow(Math.max(0,1-(ms%3500)/270.0),2));
+                    }
+                    rankRow(g,ranks.get(index),rightX+slide,rankY,rightW);
+                }
                 else label(g,"共 "+(ranks.size()-1)+" 项 · 再按收起",rightX+4,rankY+2,rightW-5,MINT);
                 if(part<1)g.pose().popMatrix();
                 rankY+=15;
@@ -663,6 +711,72 @@ public final class ClientMod implements ClientModInitializer {
     private static void fitRight(GuiGraphicsExtractor g,int edge,int top,float fit){
         if(fit<1)g.pose().translate(edge,top).scale(fit,fit).translate(-edge,-top);
     }
+    private static int auditOffset,auditMax;
+    private static double auditWheel;
+    public static boolean scrollAudit(double dy){
+        var mc=Minecraft.getInstance();
+        if(dy==0||!hud()||mc.screen!=null||mc.options.hideGui||auditMax==0)return false;
+        if(!com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(),org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT))return false;
+        auditWheel-=dy;
+        int step=(int)auditWheel;
+        auditWheel-=step;
+        auditOffset=Math.clamp(auditOffset+step,0,auditMax);
+        return true;
+    }
+    private static int auditHeight(Field f,int space){
+        if(pixels(f.label())+pixels(f.value())+6<=space)return 15;
+        return 4+11*(wrapped(f.label(),space).size()+wrapped(f.value(),space).size());
+    }
+    private static int drawAudit(GuiGraphicsExtractor g,int top,int bottom,int width){
+        int total=0,reserve=0;
+        for(var f:view().fields()){
+            if(f.id().startsWith("sg:audit:"))total++;
+            else if("left".equals(f.region())&&!f.id().equals("sg:audit"))reserve+=21;
+        }
+        if(total==0){auditOffset=auditMax=0;auditWheel=0;return top;}
+        int available=bottom-top-Math.min(reserve,Math.max(0,bottom-top-60));
+        if(available<42){auditMax=0;return top;}
+        int cap=Math.min(available-16,168),space=width-12;
+        int index=0,used=0,shown=0;
+        auditOffset=Math.clamp(auditOffset,0,total-1);
+        int tail=0,lastStart=total;
+        for(var f:view().fields().reversed()){
+            if(!f.id().startsWith("sg:audit:"))continue;
+            int h=auditHeight(f,space);
+            if(tail>0&&tail+h>cap)break;
+            lastStart--;tail+=h;
+        }
+        auditMax=lastStart;
+        auditOffset=Math.min(auditOffset,auditMax);
+        for(var f:view().fields()){
+            if(!f.id().startsWith("sg:audit:")||index++<auditOffset)continue;
+            int height=auditHeight(f,space);
+            if(shown>0&&used+height>cap)break;
+            var names=wrapped(f.label(),space);
+            var notes=wrapped(f.value(),space);
+            boolean single=height==15;
+            int y=top+16+used;
+            WinterPanel.strip(g,5,y,width,height-1,INFO,UiLayout.tint(Part.LEFT,0xeaffffff),PanelPrefs.Part.HUD);
+            int color=f.value().startsWith("待核实")||f.value().startsWith("模组")?GOLD:MINT;
+            if(single){
+                small(g,f.label(),10,y+2,TEXT);
+                small(g,f.value(),width-pixels(f.value()),y+2,color);
+            }else{
+                int line=y+1;
+                for(var name:names){small(g,name,10,line,TEXT);line+=11;}
+                for(var note:notes){small(g,note,10,line,color);line+=11;}
+            }
+            used+=height;shown++;
+        }
+        WinterPanel.strip(g,5,top,width,15,SELECTED,UiLayout.tint(Part.LEFT,-1),PanelPrefs.Part.HUD);
+        String title="公平监测 · 仅供核实 "+(auditOffset+1)+"–"+(auditOffset+shown)+"/"+total+(auditMax>0?" 左Alt+滚轮":"");
+        textAt(g,glyph(title).line,9,top+3,MINT,Math.min(1f,(width-8f)/Math.max(1,pixels(title))));
+        if(auditMax>0){
+            int x=width+2;
+            g.fill(x,top+16+used*auditOffset/total,x+2,top+16+used*(auditOffset+shown)/total,MINT);
+        }
+        return top+16+used;
+    }
     private static void hudField(GuiGraphicsExtractor g,Field f,int x,int y,int width,int step){
         WinterPanel.strip(g,x,y,width,step-1,f.id().equals("alive")?SELECTED:INFO,UiLayout.tint("left".equals(f.region())?Part.LEFT:Part.RIGHT,0xeaffffff),PanelPrefs.Part.HUD);
         g.fill(x+2,y+3,x+3,y+step-4,f.id().equals("alive")?GOLD:MINT);
@@ -670,12 +784,6 @@ public final class ClientMod implements ClientModInitializer {
         if(showIcon)icon(g,f.icon(),x+3,y+(step-17)/2);
         int pad=showIcon?23:6,space=width-pad-4;
         String data=value(f),text=f.label()+"  "+data;
-        if(f.id().startsWith("sg:audit")){
-            int split=Math.min(space/2,Math.max(54,pixels(f.label())+4));
-            label(g,f.label(),x+pad,y+2,split-2,TEXT);
-            label(g,data,x+pad+split,y+2,space-split,data.startsWith("待核实")||data.startsWith("模组")?GOLD:MINT);
-            return;
-        }
         if(pixels(text)>space&&!data.isBlank())text=data;
         label(g,text,x+pad,y+(step-11)/2,space,TEXT);
     }
@@ -718,8 +826,10 @@ public final class ClientMod implements ClientModInitializer {
         private boolean directory;
         private int voteFirst;
         private long voteDeadline;
-        private int voteRows(){return Math.max(1,Math.min(3,(h-36)/55));}
-        private int voteStep(){return (h-36)/voteRows();}
+        private boolean voteBack(){return view().deadline()==0&&Frames.permits(view(),"room");}
+        private int voteHeight(){return h-36-(voteBack()?24:0);}
+        private int voteRows(){return Math.max(1,Math.min(3,voteHeight()/55));}
+        private int voteStep(){return voteHeight()/voteRows();}
         private int voteAt(double sx,double sy){
             if(sx<x+11||sx>=x+w-17||sy<y+29)return -1;
             int n=(int)(sy-y-29)/voteStep();
@@ -729,6 +839,11 @@ public final class ClientMod implements ClientModInitializer {
             return view().buttons().stream().anyMatch(b->b.action().equals("vote "+id));
         }
         private void drawVote(GuiGraphicsExtractor g,int mx,int my){
+            if(voteBack()){
+                int top=y+h-28;
+                card(g,x+11,top,w-28,20,mx>=x+11&&mx<x+w-17&&my>=top&&my<top+20?0xff27536a:0xdb132b40);
+                centered(g,tr("返回准备房间 · 第 3 格地图可改选","Back to room · Slot 3 to change map"),x+11,top,w-28,20,MINT);
+            }
             int step=voteStep(),count=view().fields().size(),hover=voteAt(mx,my);
             for(int n=0;n<voteRows()&&voteFirst+n<count;n++){
                 int index=voteFirst+n,top=y+29+n*step;
@@ -885,8 +1000,9 @@ public final class ClientMod implements ClientModInitializer {
         private Api.Button cycle,pvp,profile;
         private int editing=-1;
         private String digits="";
-        private final int[] input=new int[2];
+        private final int[] input=new int[3];
         private String limitAction(int which,int n){
+            if(which==2)return "host interval "+n;
             return "limits "+(which==0?n:limits[0])+" "+(which==1?n:limits[1]);
         }
         private boolean allowed(String action){
@@ -916,7 +1032,7 @@ public final class ClientMod implements ClientModInitializer {
             for(var b:view().buttons()){
                 if(limits==null&&b.action().matches("limits [0-9]{1,3} [0-9]{1,3}")){
                     var parts=b.action().split(" ");
-                    limits=new int[]{Integer.parseInt(parts[1]),Integer.parseInt(parts[2])};
+                    limits=new int[]{Integer.parseInt(parts[1]),Integer.parseInt(parts[2]),0};
                     int half=infoW/2;
                     stepper(0,x+22,top,half-16);
                     stepper(1,x+22+half,top,half-16);
@@ -924,6 +1040,10 @@ public final class ClientMod implements ClientModInitializer {
                 if(b.action().startsWith("mode ")&&cycle==null)cycle=b;
                 if(b.action().startsWith("pvp "))pvp=b;
                 if(b.action().startsWith("species "))profile=b;
+            }
+            if(limits!=null&&view().buttons().stream().anyMatch(b->b.action().startsWith("host interval "))){
+                limits[2]=view().fields().stream().filter(q->q.id().equals("interval")).mapToInt(q->Integer.parseInt(q.value())).findFirst().orElse(5);
+                stepper(2,left,top+63,width);
             }
             int modeY=top+21;
             if(cycle!=null){
@@ -1142,7 +1262,7 @@ public final class ClientMod implements ClientModInitializer {
         }
         private Transform home(Part p){
             if(p==null||UiLayout.get(p).equals(UiLayout.DEFAULT))return UiLayout.NONE;
-            if(p==Part.PANEL?view().page().equals("settings"):!view().page().equals("lobby"))return UiLayout.NONE;
+            if(p!=Part.PANEL&&!view().page().equals("lobby"))return UiLayout.NONE;
             return UiLayout.fit(p,original(p),area(p));
         }
         private Transform controlTransform(Control c){
@@ -1929,7 +2049,10 @@ public final class ClientMod implements ClientModInitializer {
                 boolean hot=!old&&opacity>.65&&inside(mx,my)&&mx>=left&&mx<left+cw&&my>=top&&my<top+rowHeight-3;
                 WinterPanel.strip(g,left,top,cw,rowHeight-3,hot?HOVER:ROW,-1,PanelPrefs.Part.CARDS);
                 if(hot)g.fill(left+6,top+rowHeight-5,left+cw-6,top+rowHeight-4,GOLD);
-                icon(g,f.icon(),PanelPrefs.compact?left+5:left+cw/2-8,top+(PanelPrefs.compact?3:5));
+                int ix=PanelPrefs.compact?left+5:left+cw/2-8,iy=top+(PanelPrefs.compact?3:5);
+                if(f.icon().equals("minecraft:baked_potato"))g.enableScissor(ix+1,iy,ix+16,iy+16);
+                icon(g,f.icon(),ix,iy);
+                if(f.icon().equals("minecraft:baked_potato"))g.disableScissor();
                 var name=gameName(f);
                 boolean game=f.id().startsWith("game_");
                 boolean star=game&&hot&&mx>=left+cw-17&&my<top+17;
@@ -2061,7 +2184,7 @@ public final class ClientMod implements ClientModInitializer {
             }
             hall=listing&&view().page().equals("detail")?view().buttons().stream()
                 .filter(b->b.action().startsWith("hall ")).findFirst().orElse(null):null;
-            footer=view().buttons().stream().filter(b->b!=hall&&!b.action().equals("lobby")&&!back(b)&&!(players&&(b.action().startsWith("limits ")||b.action().startsWith("mode ")||b.action().startsWith("pvp ")||b.action().startsWith("species ")))&&(!listing||
+            footer=view().buttons().stream().filter(b->b!=hall&&!b.action().equals("lobby")&&!back(b)&&!(players&&(b.action().startsWith("host interval ")||b.action().startsWith("limits ")||b.action().startsWith("mode ")||b.action().startsWith("pvp ")||b.action().startsWith("species ")))&&(!listing||
                 (!b.action().startsWith("join ")&&!b.action().startsWith("occupied ")))).toList();
         }
         private void layoutLists(int bottom){
@@ -2122,7 +2245,7 @@ public final class ClientMod implements ClientModInitializer {
                 }
                 boolean interactive=switch(f.id()){
                     case "mode"->cycle!=null;case "species"->profile!=null;
-                    case "pvp"->pvp!=null;case "capacity"->limits!=null;default->false;
+                    case "interval"->limits!=null&&limits[2]>0;case "pvp"->pvp!=null;case "capacity"->limits!=null;default->false;
                 };
                 int height=f.id().equals("sg_ready")?17:21;
                 if(f.id().equals("capacity")&&limits!=null){
@@ -2252,8 +2375,11 @@ public final class ClientMod implements ClientModInitializer {
                 choose("settings");return true;
             }
             if(view().page().equals("vote")){
+                if(e.button()==0&&voteBack()&&sx>=x+11&&sx<x+w-17&&sy>=y+h-28&&sy<y+h-8){
+                    choose("room");return true;
+                }
                 int i=voteAt(sx,sy);
-                if(e.button()==0&&i>=0&&now()<view().deadline()){
+                if(e.button()==0&&i>=0&&(view().deadline()==0||now()<view().deadline())){
                     String id=view().fields().get(i).id().substring(4);
                     if(allowedVote(id))choose("vote "+id);
                 }
@@ -2268,7 +2394,10 @@ public final class ClientMod implements ClientModInitializer {
             }
             if(editor()&&e.button()==0&&layoutPress(sx,sy,(e.modifiers()&1)!=0))return true;
             if(e.button()==0&&sx>=x+8&&sx<x+29&&sy>=y+6&&sy<y+26&&gift()){
-                GiftHat.newYear=PanelPrefs.Part.TOP.newYear();GiftHat.wearing=!GiftHat.wearing;greeting=System.nanoTime();PanelPrefs.click();
+                GiftHat.newYear=PanelPrefs.Part.TOP.newYear();GiftHat.wearing=!GiftHat.wearing;
+                if(ClientPlayNetworking.canSend(Wire.Hat.TYPE)&&Minecraft.getInstance().player!=null)
+                    ClientPlayNetworking.send(new Wire.Hat(Minecraft.getInstance().player.getUUID(),GiftHat.wearing?(GiftHat.newYear?2:1):0));
+                greeting=System.nanoTime();PanelPrefs.click();
                 return true;
             }
             if(e.button()==0&&view().page().equals("settings")&&category==2){

@@ -35,6 +35,7 @@ final class GiftHat extends RenderLayer<AvatarRenderState,PlayerModel> {
         return LayerDefinition.create(mesh,48,24).bakeRoot();
     }
     private GiftHat(AvatarRenderer<?> renderer){super(renderer);}
+    static final java.util.Map<java.util.UUID,Integer> others=new java.util.HashMap<>();
     static void register(){
         LivingEntityRenderLayerRegistrationCallback.EVENT.register((type,renderer,helper,ctx)->{
             if(type==EntityType.PLAYER&&renderer instanceof AvatarRenderer<?> avatar)helper.register(new GiftHat(avatar));
@@ -42,11 +43,15 @@ final class GiftHat extends RenderLayer<AvatarRenderState,PlayerModel> {
     }
     @Override public void submit(PoseStack pose,SubmitNodeCollector output,int light,AvatarRenderState state,float yaw,float pitch){
         var player=Minecraft.getInstance().player;
-        if(!wearing||player==null||state.id!=player.getId()||state.isInvisible||player.isSpectator())return;
+        if(player==null||state.isInvisible)return;
+        var subject=player.level().getEntity(state.id);
+        if(subject==null||subject.isSpectator())return;
+        int style=subject==player?(wearing?(newYear?2:1):0):others.getOrDefault(subject.getUUID(),0);
+        if(style==0)return;
         pose.pushPose();
         getParentModel().head.translateAndRotate(pose);
         output.submitModelPart(cap,pose,RenderTypes.entityCutout(RED),light,OverlayTexture.NO_OVERLAY,null);
-        output.submitModelPart(trim,pose,RenderTypes.entityCutout(newYear?GOLD:WHITE),light,OverlayTexture.NO_OVERLAY,null);
+        output.submitModelPart(trim,pose,RenderTypes.entityCutout(style==2?GOLD:WHITE),light,OverlayTexture.NO_OVERLAY,null);
         pose.popPose();
     }
 }

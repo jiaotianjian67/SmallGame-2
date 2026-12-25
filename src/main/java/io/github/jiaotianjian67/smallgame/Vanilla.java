@@ -67,7 +67,11 @@ final class Vanilla {
                     &&seconds(view)==seconds(v)&&view.deadline()==v.deadline())return;
             view=v; actions.clear();choices.clear();box.clearContent();
             if(v.page().equals("vote")){
-                box.setItem(4,item("minecraft:clock","§b地图投票 · "+seconds(v)+" 秒","点击地图可改票"));
+                box.setItem(4,item("minecraft:clock",v.deadline()==0?"§b预选地图":"§b地图投票 · "+seconds(v)+" 秒","点击地图可改票"));
+                if(v.deadline()==0&&Frames.permits(v,"room")){
+                    box.setItem(49,item("minecraft:compass","§b返回准备房间","第 3 格地图可重新打开"));
+                    actions.put(49,"room");
+                }
                 int slot=v.fields().size()==6?19:9;
                 for(var f:v.fields()){
                     String action="vote "+f.id().substring(4);
@@ -206,7 +210,8 @@ final class Vanilla {
                     editable=true;
                     continue;
                 }
-                int slot=preparationSlot(button.action());
+                int slot=button.action().startsWith("host interval ")?(button.label().endsWith("−")?10:11):
+                    button.action().startsWith("host platform ")?15:preparationSlot(button.action());
                 String[] text=button.label().split("\n",2);
                 box.setItem(slot,item(button.icon(),"§a"+text[0],text.length==2?text[1]:"点击执行"));
                 actions.put(slot,button.action());
@@ -278,6 +283,7 @@ final class Vanilla {
             case "leave"->44;
             case "lobby"->53;
             case "refresh"->52;
+            case "maps"->16;
             case "host teams 2","host teams 3","host teams 4","host teams off"->12;
             case "host practice on","host practice off"->14;
             case "pvp on","pvp off"->PVP_SLOT;

@@ -86,7 +86,15 @@ public final class ReportCheck {
                     prev=goal;
                 }
             }
-            var next=r.nextRound(pack);
+            var guest=UUID.randomUUID();
+            r.admitGuest(guest);
+            assert r.viewers().contains(guest)&&!r.members.containsKey(guest)&&r.departure(guest)==null;
+            var awards=new AwardShow(r,new Honors(r.members,List.of(a)),10);
+            assert awards.summary.equals("冠军 · A");
+            assert !new AwardShow(r,new Honors(r.members,List.of()),10).hasWinners;
+                        var next=r.nextRound(pack);
+            assert next.guests.isEmpty()&&!next.members.containsKey(guest);
+            r.guests.remove(guest);
             assert next.match!=r.match&&next.members.isEmpty()&&next.game==null&&next.ready.isEmpty();
             assert next.minimum()==r.minimum()&&next.maximum()==r.maximum()&&next.modeLabel().equals(r.modeLabel());
             assert r.nextRound(null)==null;

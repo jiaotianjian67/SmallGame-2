@@ -8,7 +8,7 @@
     {
       "id": "speed",
       "label": "极速",
-      "description": "每 5 秒一件，缩圈更快，两分钟进入加时。",
+      "description": "按房间间隔补给，缩圈更快，两分钟进入加时。",
       "supply": {
         "phases": [
           {
@@ -1298,20 +1298,6 @@
         "label": "云朵踏板"
       },
       {
-        "id": "dice",
-        "category": "lucky",
-        "tier": 2,
-        "min": 1,
-        "max": 1,
-        "weight": 3,
-        "label": "幸运骰子",
-        "modes": [
-          "classic",
-          "speed",
-          "build"
-        ]
-      },
-      {
         "id": "rewind",
         "category": "lucky",
         "tier": 3,
@@ -1320,15 +1306,6 @@
         "weight": 3,
         "label": "回溯怀表",
         "after": 400
-      },
-      {
-        "id": "magnet",
-        "category": "lucky",
-        "tier": 3,
-        "min": 1,
-        "max": 1,
-        "weight": 3,
-        "label": "幸运磁铁"
       },
       {
         "id": "wand",

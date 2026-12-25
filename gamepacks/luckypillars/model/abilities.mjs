@@ -1,7 +1,7 @@
 import {pool,pick,Deck,weights} from './draw.mjs'
 
 export const definitions=new Map(pool.map(x=>[x.key,x]))
-const chain=new Set(['coin','dice','kit','box','hourglass','star'])
+const chain=new Set(['coin','kit','box','hourglass','star'])
 export function extra(s,{tier,building=false,exclude}={}){
   const items=s.allowed.filter(i=>(tier===undefined||i.tier===tier)&&(!building||i.category==='建筑')&&
     i.key!==exclude&&!chain.has(i.key)&&!(s.tick<400&&['swap','iron_sword','crossbow','rewind','wind_charge','water_bucket'].includes(i.key))&&
@@ -76,15 +76,6 @@ export function use(s,id,slot,{dir,safe=()=>false,blocked=()=>true,automatic=fal
     case 'coin':groups=[extra(s,{tier:s.draw(2)})];break
     case 'kit':groups=[extra(s,{building:true})];break
     case 'box':groups=Array.from({length:3},()=>extra(s));break
-    case 'dice':{
-      const target='offhand'
-      const current=p.pack.at(target)
-      if(target===slot||!current||chain.has(current.key))return false
-      groups=[extra(s,{exclude:current.key})]
-      if(!groups[0])return false
-      p.pack.take(target,current.amount)
-      break
-    }
     case 'hourglass':
       if(p.due<=s.tick+1||p.due>=(s.players.length===1?s.state.soloEnd:s.state.end))return false
       p.due=s.tick+Math.ceil((p.due-s.tick)/2)
@@ -102,14 +93,6 @@ export function use(s,id,slot,{dir,safe=()=>false,blocked=()=>true,automatic=fal
       if(p.effects.has(key))return false
       p.effects.set(key,s.tick+60)
       break
-    case 'magnet':{
-      let taken=0
-      for(const [k,d] of s.drops){
-        if(d.type==='item'&&s.claim(s.room,id,k,true)&&++taken===8)break
-      }
-      if(!taken)return false
-      break
-    }
     case 'cloud':case 'miracle':case 'wand':
       if(!construct(s,p,key,dir,blocked))return false
       break

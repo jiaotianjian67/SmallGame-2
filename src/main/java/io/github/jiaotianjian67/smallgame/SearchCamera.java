@@ -4,12 +4,12 @@ package io.github.jiaotianjian67.smallgame;
 final class SearchCamera {
     boolean flying=true,armed;
     private int held;
-    static final int HOLD=100;
+    static final int HOLD=60;
     int held(){return held;}
     String progress(){
         if(held==0)return "";
-        int bars=Math.min(20,held/5);
-        return "§e解除固定 §a"+"▰".repeat(bars)+"§7"+"▱".repeat(20-bars)+" §f"+held+"%";
+        int bars=Math.min(20,held*20/HOLD);
+        return "§e解除固定 §a"+"▰".repeat(bars)+"§7"+"▱".repeat(20-bars)+" §f"+(held*100/HOLD)+"%";
     }
     // Only a fresh request immediately after an unlock may survive a delayed ground packet.
     static final class Landing {

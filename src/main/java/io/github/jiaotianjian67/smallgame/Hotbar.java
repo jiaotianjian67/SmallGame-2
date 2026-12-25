@@ -30,7 +30,7 @@ public final class Hotbar {
         sword.set(DataComponents.USE_COOLDOWN,new net.minecraft.world.item.component.UseCooldown(15,Optional.of(BLADE_GROUP)));
     }
     private final ItemStack[] overlay=new ItemStack[9];
-    private boolean locked, playing, spectating, preparing, ready;
+    private boolean locked, playing, spectating, preparing, ready, mapMenu;
     private boolean shownCivilian;
     private net.minecraft.core.BlockPos pursuitTarget;
     private String target="";
@@ -92,6 +92,8 @@ public final class Hotbar {
 
     static void startTracking(net.minecraft.world.entity.Entity entity,ServerPlayer viewer){
         if(!(entity instanceof ServerPlayer p) || SmallGame.live==null || p==viewer)return;
+        var room=SmallGame.live.seats.get(viewer.getUUID());
+        if(room!=null&&room.holders.marked(p.getUUID()))holderFlags(p,viewer);
         var watching=SmallGame.live.sessions.get(viewer.getUUID());
         if(watching!=null&&watching.intro.active()&&SmallGame.live.seats.get(p.getUUID())==SmallGame.live.seats.get(viewer.getUUID()))
             watching.intro.mask(viewer,p);
@@ -102,6 +104,11 @@ public final class Hotbar {
         if(mask!=0)viewer.connection.send(bar.equipment(mask));
     }
 
+    static void holderFlags(ServerPlayer p,ServerPlayer viewer){
+        var flags=EntityFlags.smallgameFlags();
+        viewer.connection.send(new ClientboundSetEntityDataPacket(p.getId(),
+            List.of(DataValue.create(flags,p.getEntityData().get(flags)))));
+    }
     private ItemStack selected(){
         int slot=owner.getInventory().getSelectedSlot();
         if(slot==4&&shownGold>0)return ItemStack.EMPTY; // observers must not see a private balance
@@ -223,7 +230,8 @@ public final class Hotbar {
         boolean waiting=active&&room!=null&&!match&&!watching&&!room.building;
         boolean ending=active&&watching&&room.observerBar(p.getUUID());
         boolean marked=waiting&&room.ready.contains(p.getUUID());
-        if(!refreshStorage&&!fresh && settlement==ending && waiting==preparing && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item)
+        boolean selectMap=waiting&&room.mapMenu();
+        if(!refreshStorage&&!fresh && settlement==ending && waiting==preparing && selectMap==mapMenu && ready==marked && sameBelt && active==locked && match==playing && watching==spectating && next.equals(target) && kind.equals(item)
             && civilian==shownCivilian && currentGoods(goods) && gold==shownGold && arrows==shownArrows && Objects.equals(destination,pursuitTarget))return;
         shownGold=gold;shownArrows=arrows;shownGoods=goods;
         shownCivilian=civilian;
@@ -233,7 +241,7 @@ public final class Hotbar {
         shownBag=bag;bagRevision=bag==null?0:bag.revision;
         settlement=ending;
         maskedSlot=maskSlot;
-        shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;
+        shownRole=role;shownArea=rewardArea;shownReward=reward;preparing=waiting;ready=marked;mapMenu=selectMap;
         spectating=watching;
         if(fresh || locked!=active)InventoryLock.sync(p,active&&storage==null);
         belt=nextBelt;revision=belt==null?0:belt.revision();
@@ -250,7 +258,7 @@ public final class Hotbar {
             offhand=kind.isEmpty()||match&&room.game.roles!=null?null:new ItemStack(marker?BuiltInRegistries.ITEM.getValue(Identifier.parse(kind)):feather?Items.FEATHER:Items.SNOWBALL);
             if(!kind.isEmpty()&&room.game!=null&&room.game.pickups!=null){
                 offhand=new ItemStack(FieldPickups.icon(kind));
-                offhand.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+FieldPickups.label(kind)+" · 交换副手键使用"));
+                offhand.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+FieldPickups.label(kind)+" · 选第 8 格右键使用"));
             }else if(offhand!=null)offhand.set(DataComponents.CUSTOM_NAME,Component.literal(
                 marker?"§c持有标记 · 左键点人传出":feather?"§b二段跳羽毛 · 空中选第 1–8 格右键":"§b击退雪球 · 选第 1–8 格右键"));
             p.connection.send(new ClientboundSetPlayerInventoryPacket(40,offhand==null?p.getInventory().getItem(40):offhand));
@@ -316,9 +324,13 @@ public final class Hotbar {
                 after=new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(reward.icon)));
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b"+reward.label+" · 右键使用"));
             }
-            if(ending&&slot==6&&room.liveMatch()&&room.game.roles!=null){
+            if(ending&&slot==6&&room.liveMatch()&&room.freeCamera()){
                 after=new ItemStack(Items.ENDER_EYE);
                 after.set(DataComponents.CUSTOM_NAME,Component.literal("§b自由视角 / 返回跟拍 · 右键"));
+            }
+            if(selectMap&&slot==2){
+                after=new ItemStack(Items.MAP);
+                after.set(DataComponents.CUSTOM_NAME,Component.literal("§b选择地图 §7· 右键打开 / 改票"));
             }
             if((waiting||ending)&&(slot==4||slot==8)){
                 after=new ItemStack(slot==8?Items.BARRIER:ending?Items.REPEATER:marked?Items.ORANGE_DYE:Items.LIME_DYE);
@@ -368,6 +380,7 @@ public final class Hotbar {
                 if(slot==maskedSlot&&slot!=7)after.set(DataComponents.ITEM_MODEL,Identifier.withDefaultNamespace("air"));
                 else if(maskedSlot==-1)after.set(DataComponents.ITEM_MODEL,Identifier.parse("smallgame:tool_"+slot));
             }
+            if(slot==7&&match&&!watching&&!ending&&room.game.pickups!=null&&offhand!=null)after=offhand.copy();
             if(editor)after=MapStudio.tool(slot);
             overlay[slot]=after;
             if(refreshStorage)continue;
@@ -421,9 +434,11 @@ public final class Hotbar {
         if(packet instanceof ClientboundSetEntityDataPacket data&&data.id()!=p.getId()
                 &&SmallGame.live!=null&&p.level().getServer().isSameThread()){
             var room=SmallGame.live.seats.get(p.getUUID());
-            if(room!=null&&room.roleRuntime!=null&&room.roleRuntime.market!=null
+            boolean market=room!=null&&room.roleRuntime!=null&&room.roleRuntime.market!=null;
+            if(room!=null&&(market||room.holders.active())
                     &&p.level().getEntity(data.id()) instanceof ServerPlayer targetPlayer){
-                int extra=room.roleRuntime.market.flags(p,targetPlayer);
+                int extra=market?room.roleRuntime.market.flags(p,targetPlayer):0;
+                if(room.holders.marked(targetPlayer.getUUID()))extra|=0x40;
                 if(extra!=0){
                     var key=EntityFlags.smallgameFlags();
                     for(int i=0;i<data.packedItems().size();i++){

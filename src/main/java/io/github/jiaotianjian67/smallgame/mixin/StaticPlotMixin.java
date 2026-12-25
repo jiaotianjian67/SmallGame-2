@@ -16,6 +16,7 @@ abstract class StaticPlotMixin {
     }
     @Inject(method="tickBlock",at=@At("HEAD"),cancellable=true)
     private void smallgame$scheduled(net.minecraft.core.BlockPos pos,net.minecraft.world.level.block.Block block,CallbackInfo ci){
+        if(block instanceof net.minecraft.world.level.block.FireBlock&&SmallGame.fireProtected((ServerLevel)(Object)this,pos)){ci.cancel();return;}
         if(SmallGame.frozenPlot((ServerLevel)(Object)this,pos))ci.cancel();
     }
     @Inject(method="tickChunk",at=@At("HEAD"),cancellable=true)

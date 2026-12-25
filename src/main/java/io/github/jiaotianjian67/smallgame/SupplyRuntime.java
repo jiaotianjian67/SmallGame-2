@@ -16,6 +16,18 @@ import io.github.jiaotianjian67.smallgame.MatchStorage.Stack;
 /** One room owns the ledgers. No transferable entity, real cursor or real inventory mutation. */
 final class SupplyRuntime implements SupplyClock.Sink {
     final MatchStorage bags;
+    final PillarPlay pillars;
+    static boolean nativePlay(ServerPlayer p){
+        var s=active(p);
+        return s!=null&&s.pillars!=null&&p.level()==s.room.matchLevel;
+    }
+    Stack token(ServerPlayer p,int slot){return pillars==null?bags.get(p.getUUID(),slot):PillarPlay.token(p,slot);}
+    boolean spend(ServerPlayer p,int slot,Stack s,java.util.function.BooleanSupplier action){
+        if(pillars==null)return bags.spend(p.getUUID(),slot,s,action);
+        if(!s.equals(token(p,slot))||!action.getAsBoolean())return false;
+        p.getInventory().getItem(slot==36?40:slot).shrink(1);
+        p.inventoryMenu.broadcastChanges();return true;
+    }
     final SupplyClock clock;
     final Map<UUID,SupplyClock> clocks=new LinkedHashMap<>();
     final List<UUID> seats;
@@ -42,6 +54,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
     void count(UUID id,int index){room.game.supplyStats.computeIfAbsent(id,x->new int[11])[index]++;}
     SupplyClock clock(UUID id){return clocks.getOrDefault(id,clock);}
     boolean attract(ServerPlayer p,long now){
+        if(pillars!=null)return pillars.attract(p);
         int taken=0;
         for(var it=ground.entrySet().iterator();it.hasNext()&&taken<8;){
             var e=it.next();
@@ -60,11 +73,13 @@ final class SupplyRuntime implements SupplyClock.Sink {
     void disconnect(ServerPlayer player){
         UUID id=player.getUUID();
         if(survival!=null&&survival.gradualBorder()&&room.pvp())disconnectedHP.put(id,player.getHealth());
+        if(pillars!=null)pillars.detach(player,true);
         gravity(player,false);
         present.remove(id);
         if(lava!=null)lava.detach(id);mining.remove(id);drags.remove(id);
     }
     void resume(ServerPlayer player){
+        if(pillars!=null)pillars.enter(player,SmallGame.live.now);
         Float hp=disconnectedHP.remove(player.getUUID());
         if(hp!=null&&hp>0){player.setHealth(hp);present.put(player.getUUID(),player);}
     }
@@ -119,7 +134,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         if(r.game.board().pillars()){
             clock.interval=r.supplySeconds*20;
             for(var c:clocks.values())c.interval=clock.interval;
-            if(build!=null&&r.platformFloor)for(var pos:r.game.board().cells().keySet())
+            if(build!=null&&r.platformFloor==Room.Floor.GLASS)for(var pos:r.game.board().cells().keySet())
                 if(pos.y()==-25)build.platform(pos);
         }
         rewards=plan.rewards?new SupplyRewards(this):null;
@@ -135,12 +150,13 @@ final class SupplyRuntime implements SupplyClock.Sink {
             public boolean restore(UUID id){return true;}
         });
         for(UUID id:r.members.keySet())if(!bags.enter(id))throw new IllegalStateException("比赛背包快照未就绪");
+        pillars=r.game.board().pillars()&&survival!=null?new PillarPlay(r):null;
     }
     static SupplyRuntime active(ServerPlayer p){
         if(SmallGame.live==null)return null;
         var id=p.getUUID();
         var r=SmallGame.live.seats.get(id);
-        return r!=null&&r.supplies!=null&&r.supplies.present.get(id)==p&&r.game.alive(id)?r.supplies:null;
+        return r!=null&&r.returnAt==0&&r.supplies!=null&&r.supplies.present.get(id)==p&&r.game.alive(id)?r.supplies:null;
     }
     static int slot(int index){
         if(index>=5&&index<=8)return MatchStorage.HEAD+index-5;
@@ -161,6 +177,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         var item=new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(icon)),stack.count());
         String name=room.game.supply.labels.get(key);
         if(name!=null)item.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal(name));
+        if(pillars!=null&&PillarPlay.special(key))PillarPlay.mark(item,key);
         return item;
     }
     private record Drag(int type,long revision,Set<Integer> slots){}
@@ -211,8 +228,18 @@ final class SupplyRuntime implements SupplyClock.Sink {
     }
     public void issue(UUID id,List<Stack> groups,int tier){
         long number=++serial;
-        var result=bags.issue(id,number,groups,-1);
         var p=present.get(id);
+        var result=pillars==null?bags.issue(id,number,groups,-1):MatchStorage.Result.APPLIED;
+        if(pillars!=null){
+            if(p==null)return;
+            for(var stack:groups){
+                var item=render(stack);
+                if(PillarPlay.special(stack.key()))Platform.tell(p,"§6"+item.getHoverName().getString()+" §f"+PillarPlay.help(stack.key()));
+                p.getInventory().add(item);
+                if(!item.isEmpty())p.drop(item,false);
+            }
+            p.inventoryMenu.broadcastChanges();
+        }
         if(result==MatchStorage.Result.NOTICE_REQUIRED){
             Platform.tell(p,"暂存已满，将移除最早一份补给");
             result=bags.issue(id,number,groups,bags.oldest(id));
@@ -284,12 +311,13 @@ final class SupplyRuntime implements SupplyClock.Sink {
             var id=e.getKey();var f=e.getValue();
             if(rewards!=null){
                 var p=present.get(id);
-                if(!survival.gradualBorder()&&p!=null&&f.y()<build.bottom&&rewards.rescue(p,tick)){
+                if((pillars!=null||!survival.gradualBorder())&&p!=null&&f.y()<build.bottom&&rewards.rescue(p,tick)){
                     var v=p.position();
                     e.setValue(new Api.Foot(v.x-room.centerX(),v.y-160,v.z-room.shiftZ,true));continue;
                 }
                 if(p!=null)rewards.remember(p,tick);
             }
+            if(pillars!=null)continue;
             double peak=peaks.merge(id,f.y(),Math::max);
             if(f.grounded()){
                 peaks.put(id,f.y());
@@ -304,12 +332,15 @@ final class SupplyRuntime implements SupplyClock.Sink {
                 int amount=survival.exposure(time,e.getValue(),room.game.board().islandBoundary());
                 if(amount==0||!room.game.alive(id))continue;
                 var player=present.get(id);
-                float hp=room.pvp()?(player!=null?player.getHealth():disconnectedHP.getOrDefault(id,20f)):health.getOrDefault(id,20);
+                float hp=(pillars!=null||room.pvp())?(player!=null?player.getHealth():disconnectedHP.getOrDefault(id,20f)):health.getOrDefault(id,20);
                 float left=hp-amount;
                 if(disconnectedHP.containsKey(id))disconnectedHP.put(id,left);
                 health.put(id,Math.max(0,(int)Math.ceil(left)));
                 if(left<=0)room.game.eliminate(id,tick,amount==4?"岩浆":"圈外");
-                else if(room.pvp()&&player!=null)player.setHealth(left);
+                else if((pillars!=null||room.pvp())&&player!=null){
+                    player.setHealth(left);
+                    player.sendOverlayMessage(Component.literal("§c已在边界外 · 每秒扣 2 点生命，请向中心移动"));
+                }
             }
         }
     }
@@ -323,14 +354,18 @@ final class SupplyRuntime implements SupplyClock.Sink {
         var boundary=new net.minecraft.world.level.border.WorldBorder();
         boundary.setCenter(room.centerX()+.5,room.shiftZ+.5);boundary.setSize(2*radius);
         boundary.setWarningBlocks(2);boundary.setWarningTime(0);
+        double target=survival.radius(SmallGame.live.now-room.start+10,room.game.board().islandBoundary());
+        if(target<radius)boundary.lerpSizeBetween(2*radius,2*target,10,0);
         for(var p:present.values())if(p.level()==room.matchLevel&&!p.isChangingDimension()&&p.connection.hasClientLoaded()){
             if(bordered.put(p.getUUID(),p)!=p)p.connection.send(new net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket(boundary));
+            else if(target<radius)p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetBorderLerpSizePacket(boundary));
             else if(lastRadius!=radius)p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetBorderSizePacket(boundary));
         }
         for(var id:List.copyOf(bordered.keySet()))if(!present.containsKey(id))restoreBorder(id);
         lastRadius=radius;
     }
     void close(){
+        if(pillars!=null)pillars.close();
         for(var id:List.copyOf(bordered.keySet()))restoreBorder(id);
         if(lava!=null)lava.close();
         for(var g:ground.values())g.entity.discard();
@@ -338,6 +373,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         for(var p:present.values())gravity(p,false);
     }
     void leave(UUID id){
+        if(pillars!=null&&present.containsKey(id))pillars.detach(present.get(id),false);
         restoreBorder(id);
         mining.remove(id);drags.remove(id);
         if(lava!=null)lava.detach(id);
@@ -493,6 +529,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         }
         present.clear();
         for(var p:online)if(room.game.alive(p.getUUID())&&bags.active(p.getUUID()))present.put(p.getUUID(),p);
+        if(pillars!=null)pillars.tick(present.values(),now-room.start);
         if(build!=null){if(survival==null)build.advance(now,-24);mine(now);}
         if(build!=null)for(var p:present.values()){
             if(p.isInWater())peaks.put(p.getUUID(),p.getY()-160);
@@ -504,7 +541,8 @@ final class SupplyRuntime implements SupplyClock.Sink {
         }
         if(survival!=null)for(var p:present.values()){
             int hp=health.getOrDefault(p.getUUID(),20);
-            if(!room.pvp()&&p.getHealth()!=hp)p.setHealth(hp);
+            if(pillars==null&&!room.pvp()&&p.getHealth()!=hp)p.setHealth(hp);
+            if(pillars!=null&&now-room.start==survival.duration()/2)Platform.tell(p,"§e世界边界开始持续缩小，圈外每秒扣 2 点生命");
             if(survival.warning(now-room.start))Platform.tell(p,survival.warningText());
         }
         if(gravityEnd>=0&&now-room.start>=gravityEnd){

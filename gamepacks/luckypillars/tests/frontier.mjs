@@ -82,14 +82,14 @@ assert.equal(manifest.version,'1.0.1')
 assert(!JSON.stringify({rules,views,manifest}).includes('中央'))
 assert(!views.fields.some(x=>x.id==='center'))
 assert.deepEqual(rules.supply.initial,[])
-assert.equal(rules.supply.pool.length,122)
+assert.equal(rules.supply.pool.length,120)
 assert(rules.supply.pool.every(x=>x.min===1&&x.max===1))
 for(const mode of rules.modes){
   const supply={...rules.supply,...mode.supply}
   assert(!supply.buildReduction&&supply.initial.length===0)
   assert(supply.phases.every(p=>p.interval===100))
 }
-console.log('draft PASS 122 entries, four single-quantity modes, no central HUD')
+console.log('draft PASS 120 entries, four single-quantity modes, no central HUD')
 
 import {pillarRevision} from '../model/revision.mjs'
 import {readFileSync} from 'node:fs'
@@ -112,7 +112,7 @@ console.log('draft PASS #101 16 layouts, 136 unchanged seats, width zero')
 import {lavaRevision,eventRevision} from '../model/revision.mjs'
 for(const next of [lavaRevision(),eventRevision()]){
   assert(next.manifest.requires.includes('rules:rising_lava'))
-  assert.equal(next.rules.supply.pool.length,121)
+  assert.equal(next.rules.supply.pool.length,119)
   assert(!next.rules.supply.pool.some(x=>x.id==='hourglass'))
   for(const m of next.rules.modes){
     const effective={...next.rules.supply,...m.supply}
@@ -122,4 +122,4 @@ for(const next of [lavaRevision(),eventRevision()]){
       assert.equal(effective.eventInterval,m.id==='speed'?300:600)
   }
 }
-console.log('draft PASS #106 and #98 overrides, 121 single items')
+console.log('draft PASS #106 and #98 overrides, 119 single items')

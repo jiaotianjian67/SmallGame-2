@@ -63,9 +63,13 @@ final class ContestHost implements BuildRound.Host {
         var key=BuiltInRegistries.ITEM.getKey(stack.getItem());
         return key.getNamespace().equals("minecraft")&&!key.getPath().matches(".*(command_block|structure_block|structure_void|jigsaw|barrier|debug_stick|test_block|spawner|light$|knowledge_book).*");
     }
+    boolean editable(ServerPlayer p,BlockPos at){return nativeBuild(p)&&within(p.getUUID(),at);}
     private boolean within(UUID id,BlockPos at){
         var pos=at.subtract(center(field.plot(id)));
-        return pos.getX()>=-field.offset&&pos.getX()<field.side-field.offset&&pos.getZ()>=-field.offset&&pos.getZ()<field.side-field.offset&&pos.getY()>=0&&pos.getY()<=field.height;
+        return inside(pos,field.offset,field.side,field.height);
+    }
+    static boolean inside(BlockPos pos,int offset,int side,int height){
+        return pos.getX()>=-offset&&pos.getX()<side-offset&&pos.getZ()>=-offset&&pos.getZ()<side-offset&&pos.getY()>=0&&pos.getY()<=height;
     }
     private void decorate(ServerPlayer p,BlockHitResult hit){
         var stack=p.getMainHandItem();
@@ -130,18 +134,18 @@ final class ContestHost implements BuildRound.Host {
     private final List<BlockPos> centers=new ArrayList<>();
     private List<Map.Entry<BlockPos,BlockState>> layout;
     private int seatIndex,cellIndex,sectionIndex;
-    private final Set<Entity> falling=new HashSet<>();
+    private final Map<Entity,UUID> creations=new HashMap<>();
     static boolean allowEntity(ServerLevel level,Entity entity){
         if(entity instanceof ServerPlayer||entity instanceof Display)return true;
         var host=at(level,entity.blockPosition());
         if(host==null||host.vendors.containsValue(entity))return true;
-        if(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity&&host.creator(entity.blockPosition())!=null&&host.falling.size()<256){
-            host.falling.add(entity);return true;
-        }
-        return false;
+        UUID builder=host.creator(entity.blockPosition());
+        if(builder==null)return false;
+        host.creations.put(entity,builder);
+        return true;
     }
-    private void clearFalling(){
-        falling.forEach(Entity::discard);falling.clear();
+    private void clearCreations(){
+        creations.keySet().forEach(Entity::discard);creations.clear();
     }
     private void checkSpace(BlockPos center,int index){
         int x=center.getX()-32+(index%4)*16,z=center.getZ()-32+(index/4%4)*16;
@@ -155,7 +159,8 @@ final class ContestHost implements BuildRound.Host {
     private static final Map<ServerLevel,Map<Long,ContestHost>> active=new WeakHashMap<>();
     private static final Map<ServerLevel,Map<BlockPos,Projection>> cached=new WeakHashMap<>();
     private Projection source;
-    boolean reviewVisible(){return phase==REVIEW;}
+    boolean nativeBuild(ServerPlayer p){return wide&&building(p)&&p.isCreative();}
+    static boolean fireProtected(ServerLevel world,BlockPos pos){return at(world,pos)!=null;}
     private boolean ready(){return wide?seatIndex==centers.size():built==base.size();}
     private static ContestHost at(ServerLevel level,BlockPos pos){
         if(!level.getServer().isSameThread()||active.isEmpty())return null;
@@ -176,6 +181,9 @@ final class ContestHost implements BuildRound.Host {
         var host=at(level,pos);
         if(host==null||host.internal)return;
         var id=host.creator(pos);if(id==null)return;
+        // onPlace can synchronously replace the original state (lava + water).
+        // The outer setBlockState returns last and must not overwrite the nested result.
+        state=level.getBlockState(pos);
         host.record(pos.immutable(),state);
         host.field.observed(id,host.local(host.field.plot(id),pos),state.isAir()?PlotField.AIR:host.code(state));
     }
@@ -367,8 +375,16 @@ final class ContestHost implements BuildRound.Host {
         var c=center(plot);var pos=viewing?plot.viewer():plot.spawn();
         BlockPos to=c.offset(pos.x(),pos.y(),pos.z());
         if(!viewing)to=resumes.getOrDefault(p.getUUID(),to);
+        else if(wide){
+            // Stagger the audience so other players do not all spawn inside the camera.
+            int seat=Math.max(0,players.indexOf(p.getUUID()));
+            int cols=Math.min(8,players.size());
+            var spot=to.offset((seat%cols)*2-cols+1,(seat/cols)*2,seat/cols);
+            if(world.getBlockState(spot).isAir()&&world.getBlockState(spot.above()).isAir())to=spot;
+        }
         if(!to.closerThan(c,wide?145:45)||!world.getBlockState(to).isAir()||!world.getBlockState(to.above()).isAir())to=c.offset(0,3,15);
-        Arenas.teleport(p,world,to.getX()+.5,to.getY()+.1,to.getZ()+.5,180,viewing?24:0);
+        float yaw=viewing&&wide?180-(float)Math.toDegrees(Math.atan2(to.getX()-c.getX(),to.getZ()-c.getZ())):180;
+        Arenas.teleport(p,world,to.getX()+.5,to.getY()+.1,to.getZ()+.5,yaw,viewing?24:0);
     }
     private void empty(ServerPlayer p){
         p.closeContainer();p.inventoryMenu.setCarried(ItemStack.EMPTY);p.getInventory().clearContent();
@@ -379,7 +395,7 @@ final class ContestHost implements BuildRound.Host {
         if(on)permitted.add(id);else permitted.remove(id);
         if(p==null)return;
         empty(p);
-        p.setGameMode(on?GameType.CREATIVE:GameType.ADVENTURE);
+        p.setGameMode(on?GameType.CREATIVE:guess!=null?GameType.SPECTATOR:GameType.ADVENTURE);
         p.getAbilities().mayfly=true;p.getAbilities().invulnerable=true;p.getAbilities().flying=true;p.onUpdateAbilities();
         InventoryLock.sync(p,!on);
         if(on){
@@ -513,10 +529,22 @@ final class ContestHost implements BuildRound.Host {
         if(!p.hasDisconnected()){
             buttons.add(new Api.Button("关闭","dismiss","minecraft:barrier"));
             var session=platform.session(p);
+            var contest=SmallGame.contest(p);
+            long end=contest==null?0:contest.menuEnd();
             session.contestView=new Api.View("","contest",name,
-                List.of(new Api.Field("contest","提示",hint,"minecraft:bricks")),List.copyOf(buttons),platform.now,0,0);
+                List.of(new Api.Field("contest","提示",hint,"minecraft:bricks")),List.copyOf(buttons),platform.now,end,0);
             platform.open(p,"contest");
         }
+    }
+    private long menuEnd(){
+        if(room.awards!=null)return 0;
+        long ticks;
+        if(guess!=null){
+            var board=guess.board();
+            if(board.frozen())return 0;
+            ticks=board.remaining();
+        }else ticks=game.screen(players.getFirst()).remaining();
+        return ticks>0?owner.now+ticks:0;
     }
     private void dismiss(){
         each(p->{if(owner.session(p).page.equals("contest"))owner.close(p);});
@@ -552,6 +580,10 @@ final class ContestHost implements BuildRound.Host {
             "当前 "+(block==null?"白色陶瓦":block.getBlock().getName().getString())+" · 搜索 /sgbuild find 关键词",options);
     }
 
+    boolean createdEntity(ServerPlayer p,int entity){
+        var target=world.getEntity(entity);
+        return target!=null&&p.getUUID().equals(creations.get(target))&&editable(p,target.blockPosition());
+    }
     boolean merchant(ServerPlayer p,int entity){
         if(!building(p))return false;
         for(var e:vendors.entrySet())if(e.getValue().getId()==entity){
@@ -573,7 +605,7 @@ final class ContestHost implements BuildRound.Host {
         var vendor=vendors.get(field.plot(id).seat());
         if(vendor==null||p.distanceToSqr(vendor)>36){floorNotice(id,"请靠近自己的换底村民");return;}
         var material=palette.get(state);
-        if(guess!=null&&material!=null&&guess.isAnswerItem(id,BuiltInRegistries.BLOCK.getKey(material.getBlock()).getPath())){
+        if(!wide&&guess!=null&&material!=null&&guess.isAnswerItem(id,BuiltInRegistries.BLOCK.getKey(material.getBlock()).getPath())){
             floorNotice(id,"不能用本轮答案换底，请选其他材料");return;
         }
         if(field.floor(id,field.plot(id).seat(),state))floorNotice(id,"正在更换底板");
@@ -718,8 +750,13 @@ final class ContestHost implements BuildRound.Host {
             p.getInventory().setSelectedSlot(1);p.connection.send(new ClientboundSetHeldSlotPacket(1));
         }
     }
+    boolean guessing(){return guess!=null&&!closed;}
     private void tools(ServerPlayer p){
         if(building(p)||closed)return;
+        if(guess!=null){
+            p.setGameMode(GameType.SPECTATOR);p.setCamera(p);
+            FollowRail.controls(p);
+        }
         var inv=p.getInventory();
         var compass=new ItemStack(Items.COMPASS);
         compass.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal("§b控制面板 §7· 右键打开"));
@@ -806,8 +843,6 @@ final class ContestHost implements BuildRound.Host {
         tools(p);prompt(p);
     }
     void detach(ServerPlayer p,boolean leave){
-        var view=cameras.remove(p.getUUID());
-        if(view!=null)view.detach(p);
         if(room.awards!=null){resetPlayer(p);return;}
         UUID id=p.getUUID();
         if(building(p)){
@@ -838,7 +873,6 @@ final class ContestHost implements BuildRound.Host {
         owner.recentTopics.put(room.pack.id(),game.options.stream().map(ThemeBank.Topic::id).collect(java.util.stream.Collectors.toSet()));
     }
     private long podiumAt;
-    private final Map<UUID,SpectatorView> cameras=new HashMap<>();
     private boolean celebrate(){
         var leaders=new ArrayList<UUID>();
         var total=new HashMap<UUID,Integer>();
@@ -854,41 +888,24 @@ final class ContestHost implements BuildRound.Host {
             total.put(r.owner(),r.score());first.put(r.owner(),r.counts().getLast());second.put(r.owner(),r.raw());
         }
         leaders.removeIf(id->!room.members.containsKey(id)||room.offline.containsKey(id));
-        if(leaders.isEmpty())return true;
         var h=new Honors(room.members,leaders);
         h.best("本局 MVP",id->total.getOrDefault(id,0));
         h.best(guess==null?"好评如潮":"闪电抢答",id->first.getOrDefault(id,0));
         h.best(guess==null?"高分之作":"灵魂画手",id->second.getOrDefault(id,0));
         podiumAt=owner.now;
-        var eye=net.minecraft.world.phys.Vec3.atCenterOf(center(guess==null?field.plot(leaders.getFirst()):initialPlot).above(42));
-        room.awards=new AwardShow(owner,room,h,eye,podiumAt);
+        room.awards=new AwardShow(room,h,podiumAt);
         dismiss();bar.removeAllPlayers();
-        each(p->{
-            SpectatorView.flight(p);
-            Arenas.teleport(p,world,eye.x,eye.y-p.getEyeHeight(),eye.z,0,7);
-            var camera=new SpectatorView(owner.now,new SpectatorView.Shot(eye,0,7));
-            cameras.put(p.getUUID(),camera);
-            camera.lockAward(p,room);
-            title(p,leaders.contains(p.getUUID())?"胜利":"本局结束");
-            Platform.tell(p,"Shift 跳过颁奖镜头");
-        });
+        for(var id:room.viewers()){
+            var p=owner.player(id);
+            if(p==null||p.hasDisconnected())continue;
+            p.setCamera(p);p.setGameMode(GameType.SPECTATOR);
+            title(p,leaders.contains(id)?"胜利":"本局结束");
+            Platform.tell(p,room.awards.summary);
+        }
         return false;
     }
     private boolean showAwards(){
         long age=owner.now-podiumAt;
-        if(age<100){
-            each(p->{
-                var v=cameras.get(p.getUUID());
-                if(v==null)return;
-                v.awardPath(p,room.awards,age);
-                if(p.getLastClientInput().shift()){v.detach(p);cameras.remove(p.getUUID());}
-                else if(age==40)v.showStage(p,room.awards.stage);
-            });
-            if(cameras.isEmpty())return true;
-        }
-        if(age==100){
-            cameras.forEach((id,v)->v.detach(owner.player(id)));cameras.clear();
-        }
         room.awards.tick(owner,room,owner.now);
         return age>=SpectatorView.SETTLEMENT;
     }
@@ -932,8 +949,14 @@ final class ContestHost implements BuildRound.Host {
     boolean tick(){
         if(room.awards!=null)return showAwards();
         if(closed)return true;
-        if(!falling.isEmpty()){
-            if(permitted.isEmpty())clearFalling();else falling.removeIf(Entity::isRemoved);
+        if(!creations.isEmpty()){
+            if(permitted.isEmpty())clearCreations();
+            else creations.entrySet().removeIf(entry->{
+                var entity=entry.getKey();
+                if(entity.isRemoved())return true;
+                if(entity.level()==world&&permitted.contains(entry.getValue())&&within(entry.getValue(),entity.blockPosition()))return false;
+                entity.discard();return true;
+            });
         }
         if(!ready()){if(wide)printPlots();else prepare();}
         if(guess!=null)return guessTick();
@@ -1077,8 +1100,8 @@ final class ContestHost implements BuildRound.Host {
         }
         int limit=switch(s.phase()){case PICK->300;case BUILD->rotation.modes.get(room.modes.indexOf(room.selectedMode())).seconds()*20;
             case LOCK->60;case REVEAL->120;default->100;};
-        raceHud("第 "+s.round()+" 轮 · "+switch(s.phase()){case PICK->"建筑师选题";case BUILD->"猜中 "+s.hits()+"/"+s.eligible();
-            case REVEAL->"答案 "+s.revealed();default->"轮换中";},s.remaining(),limit,s);
+        raceHud(s.frozen()?"等待建筑师重连":"第 "+s.round()+" 轮 · "+switch(s.phase()){case PICK->"建筑师选题";case BUILD->"猜中 "+s.hits()+"/"+s.eligible();
+            case REVEAL->"答案 "+s.revealed();default->"轮换中";},s.frozen()?0:s.remaining(),limit,s);
         bar.setProgress(Math.min(1,s.remaining()/(float)limit));
         if(current!=null)each(p->{
             var c=center(current);
@@ -1131,8 +1154,7 @@ final class ContestHost implements BuildRound.Host {
     }
     void close(){
         if(closed)return;
-        closed=true;clearFalling();clearOrnaments();
-        cameras.forEach((id,v)->v.detach(owner.player(id)));cameras.clear();
+        closed=true;clearCreations();clearOrnaments();
         if(!completed()){if(guess==null)game.cancel();else guess.cancel();}
         if(guess!=null)field.freeze();
         each(this::resetPlayer);bar.removeAllPlayers();

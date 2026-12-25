@@ -136,7 +136,15 @@ final class SearchDisplay {
         boolean critical=p.fallDistance>0&&!p.onGround()&&!p.isSprinting()&&!p.onClimbable()&&!p.isInWater()
             &&!p.isPassenger()&&!p.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
         p.resetAttackStrengthTicker();
+        Vec3 impact=target>=0&&!action.decoy&&round.hiding(target)&&player(target)!=null
+            ?corner(target,false).add(.5,.55,.5):null;
         Hit result=round.strike(i,target,action.decoy,action.distance,strength,critical);
+        if(impact!=null&&(result==Hit.DAMAGED||result==Hit.FOUND)){
+            world.sendParticles(p,new net.minecraft.core.particles.DustParticleOptions(0xff2525,1.3f),true,true,
+                impact.x,impact.y,impact.z,18,.42,.36,.42,0);
+            world.sendParticles(p,net.minecraft.core.particles.ParticleTypes.DAMAGE_INDICATOR,true,true,
+                impact.x,impact.y+.5,impact.z,4,.2,.12,.2,.05);
+        }
         if(result==Hit.DAMAGED){
             int hp=(int)Math.ceil(round.seats[target].health);
             note(p,"命中 · 剩余 "+hp+" / 20");
@@ -223,7 +231,7 @@ final class SearchDisplay {
         }
         if(!round.copy(i,source)){note(p,round.copyError(i,source));return;}
         p.connection.send(new ClientboundSetActionBarTextPacket(Component.literal("已复制 ")
-            .append(block(source).getBlock().getName()).append(round.tick<700?" · 躲藏阶段不限次数":" · 剩余 0 次")));
+            .append(block(source).getBlock().getName()).append(round.tick<RELEASE?" · 躲藏阶段不限次数":" · 剩余 0 次")));
     }
     void use(int i,ServerPlayer p){
         int slot=p.getInventory().getSelectedSlot();
@@ -327,7 +335,7 @@ final class SearchDisplay {
             if(!p.isSpectator()){release(i);return;}
             FollowRail.controls(p);
             Arenas.teleport(p,world,top.x,top.y,top.z,p.getYRot(),p.getXRot());
-            feedback.put(i,new Feedback(round.tick+40,"自由观察 · 再按 Shift 返回 · 持续 5 秒解除固定"));
+            feedback.put(i,new Feedback(round.tick+40,"自由观察 · 再按 Shift 返回 · 持续 3 秒解除固定"));
             return;
         }
         if(p.getCamera()!=p)p.setCamera(p);
@@ -420,19 +428,44 @@ final class SearchDisplay {
                 else Arenas.teleport(p,world,center.getX()+.5,center.getY()+7,center.getZ()-39.5,180,0);
                 note(p,"等待放行");
             }else if(role==Role.SEEK){
+                if(round.infection)for(int j=0;j<round.seats.length;j++)if(i!=j&&round.seeking(j)&&player(j)!=null){
+                    var mate=player(j);
+                    p.connection.send(new ClientboundRemoveEntitiesPacket(mate.getId()));
+                    mate.connection.send(new ClientboundRemoveEntitiesPacket(p.getId()));
+                }
                 if(room.copy!=null&&prev==Role.WAIT)moveTo(p,hunterPad(i));else spawn(i,p);
             }else if(role==Role.WATCH)p.setGameMode(GameType.SPECTATOR);
         }
-        if(role==Role.WATCH&&!room.spectators.containsKey(p.getUUID()))for(int j=0;j<round.seats.length;j++)if(round.seeking(j)&&player(j)!=null){
-            if(p.getCamera()!=player(j))p.setCamera(player(j));
-            break;
+    }
+    long revealUntil;
+    private final Map<Integer,Vec3> finalPositions=new HashMap<>();
+    void overview(long now){
+        revealUntil=now+120;
+        for(var e:round.finalHides.entrySet()){
+            var cell=e.getValue().fixed();
+            var p=player(e.getKey());
+            if(cell!=null)finalPositions.put(e.getKey(),Vec3.atLowerCornerOf(pos(cell)));
+            else if(p!=null)finalPositions.put(e.getKey(),p.position().add(-.5,0,-.5));
+        }
+        for(int i:List.copyOf(occupied.keySet()))release(i);
+        for(var id:room.viewers()){
+            var p=world.getServer().getPlayerList().getPlayer(id);
+            if(p==null||p.level()!=world)continue;
+            var view=room.spectators.remove(id);
+            if(view!=null)view.detach(p);
+            p.closeContainer();p.setCamera(p);p.setGameMode(GameType.SPECTATOR);
+            p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();
+            RoleRuntime.title(p,"§b全图观战",finalPositions.isEmpty()?"所有躲藏者均已被找到":"金色高亮标记最后的藏点");
+            render(-1,p);
         }
     }
     void render(int i,ServerPlayer viewer){
         var slots=models.computeIfAbsent(viewer.getUUID(),k->new HashMap<>());
         var keep=new HashSet<Integer>();
         for(int j=0;j<round.seats.length;j++){
-            var v=i<0?round.publicView(j):round.view(i,j);
+            boolean finale=revealUntil!=0;
+            var v=finale?round.finalHides.get(j):i<0?round.publicView(j):round.view(i,j);
+            if(finale&&!finalPositions.containsKey(j))continue;
             if(v==null||player(j)==null)continue;
             for(int pass=0;pass<2;pass++){
                 Echo echo=round.seats[j].echo;
@@ -440,7 +473,7 @@ final class SearchDisplay {
                 int key=j+16*pass;
                 keep.add(key);
                 Shape shape=pass==0?v.shape():echo.shape();
-                Vec3 at=corner(j,pass==1);
+                Vec3 at=finale?finalPositions.get(j):corner(j,pass==1);
                 var e=slots.get(key);
                 boolean item=usesItem(shape);
                 if(item)at=at.add(.5,.5,.5);
@@ -472,7 +505,10 @@ final class SearchDisplay {
                         viewer.connection.send(ClientboundEntityPositionSyncPacket.of(e));
                     }
                 }else ((Display.BlockDisplay)e).setBlockState(block(shape));
-                e.setGlowingTag(i!=j&&v.marked()&&pass==0);
+                boolean hit=pass==0&&round.flashing(i,j);
+                int glow=finale?0xffcc22:hit?0xff2525:-1;
+                if(e.getGlowColorOverride()!=glow)e.setGlowColorOverride(glow);
+                e.setGlowingTag(finale||hit||i!=j&&v.marked()&&pass==0);
                 var data=e.getEntityData().packDirty();
                 if(data!=null)viewer.connection.send(new ClientboundSetEntityDataPacket(e.getId(),data));
             }
@@ -509,7 +545,17 @@ final class SearchDisplay {
         var q=room.copy==null?match.town.spawns.get(i):ArenaGeometry.spawn(room.game.board(),i,match.ids.size());
         moveTo(p,new BlockPos(q.x(),q.y(),q.z()));
     }
+    private void announceRelease(ServerPlayer p,int seconds){
+        if(seconds<0)return;
+        p.connection.send(new ClientboundSetTitlesAnimationPacket(1,seconds==0?30:15,4));
+        p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(seconds==0?"":"猎人即将放行")));
+        p.connection.send(new ClientboundSetTitleTextPacket(Component.literal(seconds==0?"猎人已出动":Integer.toString(seconds))
+            .withColor(seconds<=3?0xff5555:0xffcc55)));
+    }
+    private int lastCueTick=-1;
     void tick(){
+        int cue=lastCueTick==round.tick?-1:round.releaseCue();
+        lastCueTick=round.tick;
         for(int i=0;i<round.seats.length;i++){
             var p=player(i);
             if(p==null){release(i);continue;}
@@ -561,6 +607,7 @@ final class SearchDisplay {
         }
         for(int i=0;i<round.seats.length;i++)if(player(i)!=null){
             transition(i,player(i));
+            announceRelease(player(i),cue);
             render(i,player(i));
         }
         for(var id:room.guests){
@@ -570,6 +617,7 @@ final class SearchDisplay {
                 var q=e.getKey();
                 p.connection.send(new ClientboundBlockUpdatePacket(center.offset(q.x(),q.y(),q.z()),block(e.getValue())));
             }
+            announceRelease(p,cue);
             render(-1,p);
         }
     }
@@ -589,6 +637,10 @@ final class SearchDisplay {
         for(var q:match.decor.keySet())p.connection.send(new ClientboundBlockUpdatePacket(world,center.offset(q.x(),q.y(),q.z())));
     }
     void close(){
+        for(var id:List.copyOf(models.keySet())){
+            var viewer=world.getServer().getPlayerList().getPlayer(id);
+            if(viewer!=null&&!match.ids.contains(id))detach(viewer);
+        }
         for(int i=0;i<round.seats.length;i++)if(player(i)!=null)detach(player(i));
         for(int i:List.copyOf(occupied.keySet()))release(i);
     }

@@ -47,13 +47,12 @@ public final class GuessRound {
         check(tick>=0&&seats.size()>=3&&seats.size()<=32,"参赛人数或时间无效");
         for(var id:seats){check(id!=null&&online.add(id),"重复席位");stats.put(id,new Stats());}
         order=new ArrayList<>(online);Collections.shuffle(order,random);
-        order.sort(Comparator.comparingLong(id->lastBuild.getOrDefault(id,Long.MIN_VALUE)));
         if(order.getFirst().equals(previousFirst))Collections.swap(order,0,1);
         now=tick;next();
     }
     private void next(){
         while(index<order.size()&&!online.contains(order.get(index)))index++;
-        if(index==order.size()||round>=8||online.size()<2){phase=Phase.DONE;builder=null;return;}
+        if(index==order.size()||online.size()<2){phase=Phase.DONE;builder=null;return;}
         builder=order.get(index++);round++;
         hits.clear();eligible.clear();nextChat.clear();lastHit=-1;
         phase=Phase.PICK;end=now+300;rerolled=false;draw();
@@ -89,14 +88,13 @@ public final class GuessRound {
     public boolean canBuild(UUID id){return phase==Phase.BUILD&&frozen<0&&online.contains(id)&&id.equals(builder);}
     public static int award(int h,int n){
         check(h>=0&&h<=n&&n<=31,"命中数无效");
-        return h==0?0:h==n?12:h*4>=3*n?10:h*2>=n?8:h*4>=n?5:3;
+        return h;
     }
     private void reveal(){
         frozen=-1;options=List.of();token++;
         if(topic!=null){
             var s=stats.get(builder);s.builds++;
             if(!hits.isEmpty())s.solvedBuilds++;
-            s.build+=award(hits.size(),eligible.size());
         }
         phase=Phase.REVEAL;end=now+120;
     }
@@ -163,11 +161,11 @@ public final class GuessRound {
         if(outcome==GuessPlan.Verdict.NEAR)return List.of(personal(id,"很接近"));
         if(outcome==GuessPlan.Verdict.WRONG)return List.of(new Delivery(Channel.ROOM,Set.copyOf(online),raw));
         if(now!=lastHit){rank=hits.size()+1;lastHit=now;}
-        hits.add(id);int score=rank==1?10:rank==2?8:rank==3?6:4;
+        hits.add(id);stats.get(builder).build++;int score=rank==1?10:rank==2?8:rank==3?6:4;
         var s=stats.get(id);s.hits++;s.guess+=score;s.elapsed+=now-started;
         if(rank==1)s.first++;
         if(hits.size()==eligible.size()){phase=Phase.LOCK;end=now+60;}
-        return List.of(personal(id,"猜对了"),new Delivery(Channel.ROOM,Set.copyOf(online),"第 "+rank+" 名猜中，+"+score+" 分"));
+        return List.of(personal(id,"猜对了"),new Delivery(Channel.ROOM,Set.copyOf(online),"第 "+rank+" 名猜中，+"+score+" 分 · 建筑师 +1 分"));
     }
     public List<Result> results(){
         var ids=new ArrayList<>(stats.keySet());ids.sort((a,b)->stats.get(a).compare(stats.get(b)));

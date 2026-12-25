@@ -106,10 +106,10 @@ export class Session {
     this.drops.set(key,{type,at:[...at],groups,expires,round:this.tick})
     return key
   }
-  claim(room,id,key,magnet=false){
+  claim(room,id,key){
     const p=this.players[id],d=this.drops.get(key)
     if(!d||room!==this.room||!this.valid(p)||d.expires<=this.tick||!this.inBounds(d.at))return false
-    if(Math.hypot(...d.at.map((v,i)=>v-p.position[i]))>(magnet&&d.type==='item'?6:1.5))return false
+    if(Math.hypot(...d.at.map((v,i)=>v-p.position[i]))>1.5)return false
     if(d.type==='gift'&&p.gifts.has(d.round))return false
     if(d.type==='gift'){
       if(!award(this,p,d.groups,'drop-'+key))return false

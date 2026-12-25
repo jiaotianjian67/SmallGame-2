@@ -20,7 +20,6 @@ final class TabSummary {
         State(String label,ChatFormatting color){this.label=label;this.color=color;}
     }
     record Row(String place,String name,State state){
-        String clientText(){return "§7["+place+"] §f"+name+" "+state.color+state.label;}
         Component display(){
             return Component.empty().append(Component.literal("["+place+"] ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(name).withStyle(ChatFormatting.WHITE))
@@ -37,7 +36,14 @@ final class TabSummary {
         // The death hotbar uses client-side adventure mode. Allow these clients to see
         // invisible spectator heads without assigning real teams on the server.
         Set<String> names=Set.of();
-        if(r!=null&&r.observing(viewer.getUUID())&&r.observerBar(viewer.getUUID())){
+        if(r!=null&&r.contest!=null&&r.contest.guessing()&&r.members.containsKey(viewer.getUUID())){
+            var peers=new HashSet<String>();
+            for(var id:r.members.keySet()){
+                var other=platform.player(id);
+                if(other!=null)peers.add(other.getScoreboardName());
+            }
+            names=peers;
+        }else if(r!=null&&r.observing(viewer.getUUID())&&r.observerBar(viewer.getUUID())){
             var peers=new HashSet<String>();
             for(var id:r.spectators.keySet())addObserver(platform,r,id,peers);
             for(var id:r.guests)addObserver(platform,r,id,peers);
@@ -64,22 +70,50 @@ final class TabSummary {
         var player=platform.player(id);
         if(player!=null&&player.isSpectator()&&room.observing(id))names.add(player.getScoreboardName());
     }
+    private static final ChatFormatting[] COLORS={ChatFormatting.RED,ChatFormatting.AQUA,ChatFormatting.GREEN,ChatFormatting.YELLOW};
+    private static void teams(ServerPlayer viewer,Platform.Session session,Map<String,Integer> sides){
+        if(session.tabSides.equals(sides))return;
+        var board=new Scoreboard();
+        for(var side:new HashSet<>(session.tabSides.values()))
+            viewer.connection.send(ClientboundSetPlayerTeamPacket.createRemovePacket(board.addPlayerTeam("sg_side_"+side)));
+        for(var name:session.tabSides.keySet()){
+            var old=viewer.level().getScoreboard().getPlayersTeam(name);
+            if(old!=null)viewer.connection.send(ClientboundSetPlayerTeamPacket.createPlayerPacket(old,name,ClientboundSetPlayerTeamPacket.Action.ADD));
+        }
+        var fresh=new Scoreboard();
+        for(var side:new HashSet<>(sides.values())){
+            var team=fresh.addPlayerTeam("sg_side_"+side);
+            team.setColor(COLORS[side%COLORS.length]);
+            for(var e:sides.entrySet())if(e.getValue().equals(side))fresh.addPlayerToTeam(e.getKey(),team);
+            viewer.connection.send(ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(team,true));
+        }
+        session.tabSides=sides;
+    }
     static void refresh(Platform platform,List<ServerPlayer> online){
+        var group=new HashMap<Room,Map<String,Integer>>();
         var changed=new ArrayList<ServerPlayer>();
         boolean initial=false;
         for(var p:online){
             var id=p.getUUID();
             var s=platform.session(p);
-            // Spread periodic repairs over three seconds instead of refreshing everybody at once.
-            if(Math.floorMod(p.getId(),12)==Math.floorMod(platform.now/5,12))s.tabFull=true;
             var room=platform.seats.get(id);
             var scope=room!=null&&room.competitor(id)?room:null;
             if(s.tabScope!=scope){s.tabFull=true;s.tabScope=scope;}
+            teams(p,s,room!=null&&room.liveMatch()?group.computeIfAbsent(room,r->{
+                var sides=new HashMap<String,Integer>();
+                for(var member:r.members.keySet()){
+                    int side=r.side(member);
+                    var player=platform.player(member);
+                    if(side>=0&&player!=null&&r.competitor(member))sides.put(player.getScoreboardName(),side);
+                }
+                return sides;
+            }):Map.of());
             heads(platform,p,s,room);
             initial|=s.tabFull;
             var hall=room==null?platform.catalog.get(platform.arenas.hall(id)):null;
             var next=row(room,hall==null?"":hall.name(),p.getGameProfile().name());
-            if(!next.equals(s.tabRow)){
+            if(!next.equals(s.tabRow)||room!=s.tabRoom){
+                s.tabRoom=room;
                 s.tabRow=next;
                 changed.add(p);
             }
@@ -94,38 +128,50 @@ final class TabSummary {
         for(var viewer:online){
             var s=platform.session(viewer);
             var updates=new ArrayList<ClientboundPlayerInfoUpdatePacket.Entry>();
+            var listing=new ArrayList<ClientboundPlayerInfoUpdatePacket.Entry>();
+            boolean joining=!s.tabInitialized;
+            s.tabInitialized=true;
             for(var target:s.tabFull?online:changed){
                 var id=target.getUUID();
                 var entry=entries.get(id);
+                var batch=joining||!s.tabFull||changed.contains(target)?updates:listing;
                 if(s.tabScope!=null&&!s.tabScope.members.containsKey(id)&&!s.tabScope.guests.contains(id)){
-                    updates.add(new ClientboundPlayerInfoUpdatePacket.Entry(id,target.getGameProfile(),false,0,
+                    batch.add(new ClientboundPlayerInfoUpdatePacket.Entry(id,target.getGameProfile(),false,0,
                         target.gameMode.getGameModeForPlayer(),entry.displayName(),true,0,null));
                     continue;
                 }
-                updates.add(entry);
-                Wire.Tab.send(viewer,target.getUUID(),platform.session(target).tabRow.clientText());
+                batch.add(entry);
             }
             s.tabFull=false;
-            if(updates.isEmpty())continue;
-            // Listing is per viewer. Keep entity tracking, profile and game mode intact.
-            var packet=new ClientboundPlayerInfoUpdatePacket(
-                EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME,ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED),List.of());
-            ((RoleInfo)packet).smallgameEntries(updates);
-            viewer.connection.send(packet);
+            sendRows(viewer,updates,true);
+            sendRows(viewer,listing,false);
         }
+    }
+    private static void sendRows(ServerPlayer viewer,List<ClientboundPlayerInfoUpdatePacket.Entry> rows,boolean names){
+        if(rows.isEmpty())return;
+        // Scope changes only toggle listing. Preserve display names rewritten by the proxy.
+        var actions=EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED);
+        if(names)actions.add(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME);
+        var packet=new ClientboundPlayerInfoUpdatePacket(actions,List.of());
+        ((RoleInfo)packet).smallgameEntries(rows);
+        viewer.connection.send(packet);
     }
     static String round(Room room,UUID id,long now){
         if(room.returnAt!=0)return "结算 · "+Timers.seconds(now,0,room.returnAt)+" 秒后返回准备区";
         if(room.contest!=null)return "比赛中";
         if(room.game!=null&&!room.building){
+            if(room.safeUntil>now)return "开局保护 · "+Timers.seconds(now,0,room.safeUntil)+" 秒";
             long end=room.game.deadline();
+            if(room.game.releasing())return "猎人放行 · "+Timers.seconds(now,0,end)+" 秒";
+            if(end==0&&room.start>0)return (room.observerBar(id)||room.guests.contains(id)?"旁观":"比赛中")+" · 已进行 "+Timers.seconds(now,room.start,0)+" 秒";
             return (room.observerBar(id)||room.guests.contains(id)?"旁观":"比赛中")+
                 (end>now&&room.game.roles==null&&room.game.ownership()==null?" · 剩余 "+Timers.seconds(now,0,end)+" 秒":"");
         }
-        String state=room.ballot!=null&&room.game==null?"选图中":room.building?"即将开始":
+        long waiting=room.waitingDeadline(now);
+        String state=room.bufferUntil>now?"续局等候":room.ballot!=null&&room.game==null?"选图中":room.building?"即将开始":
             room.ready.contains(id)?"已准备":"未准备";
         return room.members.size()+" 人 · 至少 "+room.minimum()+" 人 · 准备 "+room.ready.size()+"/"+room.members.size()
-            +"\n"+(id.equals(room.leader())?"房主 · ":"")+state+(room.countdown>now?" · "+Timers.seconds(now,0,room.countdown)+" 秒":"");
+            +"\n"+(id.equals(room.leader())?"房主 · ":"")+state+(waiting>now?" · "+Timers.seconds(now,0,waiting)+" 秒":"");
     }
     static void send(Platform platform,ServerPlayer p,Platform.Session session,long now){
         var id=p.getUUID();var room=platform.seats.get(id);
@@ -160,9 +206,7 @@ final class TabSummary {
             }
         }
         String key=title.isEmpty()?"":title+"\n"+body;
-        if(key.equals(session.lastTab)&&now-session.lastTabTick<60)return;
-        session.lastTabTick=now;
-        Wire.Tab.send(p,new UUID(0,0),"§b"+title+"\u0000"+body);
+        if(key.equals(session.lastTab))return;
         session.lastTab=key;
         p.connection.send(new ClientboundTabListPacket(Component.literal(title.isEmpty()?"":"§b"+title),Component.literal(body)));
     }

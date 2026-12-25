@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs'
 const rules=JSON.parse(readFileSync(new URL('../model/legacy/rules.json',import.meta.url)))
 assert.deepEqual(rules.modes.map(m=>m.id),modes)
 assert.equal(pool.length,new Set(pool.map(x=>x.key)).size)
-assert.equal(pool.filter(x=>x.kind==='能力').length,15)
+assert.equal(pool.filter(x=>x.kind==='能力').length,13)
 for(const x of pool){
   assert(x.min>0&&x.min<=x.max&&x.max<=64&&x.weight>0)
   assert(x.tier>=0&&x.tier<=4&&/^[csrb]+$/.test(x.allowed))
@@ -64,6 +64,7 @@ assert(!world.place(7,0,15,0,clock('classic',5400)))
 assert.equal(limits(layout(16),clock('classic',5400)).move,2)
 for(const mode of modes){
   const items=catalog(mode)
+  assert(!items.some(x=>['dice','magnet'].includes(x.key)))
   if(mode==='sync')assert(!items.some(x=>['coin','star','dice','hourglass','box','kit'].includes(x.key)))
   if(mode==='build')assert(!items.some(x=>['防御','恢复'].includes(x.category)||x.key.endsWith('sword')))
   const {soloEnd,end}=clock(mode,0)
