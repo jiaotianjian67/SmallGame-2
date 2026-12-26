@@ -22,7 +22,7 @@ public final class GuessCycleCheck {
         assert catalog.all().size()==3:result;
         var plan=GuessPlan.read(catalog.all().get("buildguess"),catalog.all().values());
         var all=plan.pool(plan.modes.getFirst());
-        assert all.size()==1000;
+        assert all.size()>=800&&all.stream().noneMatch(x->Set.of("方块","农场","红石","工程").contains(x.category()));
         var unique=new HashSet<String>();
         for(var c:all){
             assert !c.answers().contains("ai")&&!c.answers().contains("改"):c.title();
@@ -32,7 +32,7 @@ public final class GuessCycleCheck {
             for(String a:c.near())assert plan.classify(c.key(),a)==NEAR:a;
             for(String a:c.deny())assert plan.classify(c.key(),a)!=HIT:a;
         }
-        for(String pair:List.of("汉堡 汉堡包","西红柿 蕃茄","海狮 海狗","手风琴 口风琴","红石比较器 红石比较猫")){
+        for(String pair:List.of("汉堡 汉堡包","西红柿 蕃茄","海狮 海狗","手风琴 口风琴")){
             var s=pair.split(" ");
             var card=all.stream().filter(c->c.title().equals(s[0])).findFirst().orElseThrow();
             assert plan.classify(card.key(),s[1])==(s[0].equals("汉堡")||s[0].equals("西红柿")?HIT:NEAR):pair;
@@ -47,14 +47,14 @@ public final class GuessCycleCheck {
         assert other.pick(builder,q.token(),0,1)&&other.board().phase()==GuessRound.Phase.PICK;
         assert !other.prompt(builder).titles().contains(q.titles().getFirst());
         var fresh=new GuessCycle(file);
-        assert fresh.count()==1&&fresh.remaining(all).size()==999;
+        assert fresh.count()==1&&fresh.remaining(all).size()==all.size()-1;
         var reroll=room(plan,fresh,ids);
         var before=reroll.prompt(builder).titles();
         assert reroll.pick(builder,reroll.prompt(builder).token(),-1,1)&&fresh.count()==1;
         assert Collections.disjoint(before,reroll.prompt(builder).titles());
         assert !reroll.prompt(builder).reroll();
         assert plan.classify("cat","一只猫")==HIT;
-        assert plan.classify("iron_farm","刷铁几")==NEAR;
+        assert plan.classify("pop_001","这个应该是一键三连对吗")==HIT;
         for(var mode:plan.modes){
             var pool=plan.pool(mode);
             var cycle=new GuessCycle(null);

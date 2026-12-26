@@ -1,3 +1,11 @@
+# 1.2.1 服务端更新
+
+dev 基于 8968dd9，客户端保留 1.0.0。累计增量含核心和 13 个玩法包，建筑两包的共享题库摘要必须同步更新。前置仍为 1.0.0 晚间版的地图、预建区和索引。已核对本机 25585 空闲、保存、停服和逐文件备份（.local/sg120/backup-120，2251 文件，backup-121trial，2252 文件）。最终包与运行服逐项 SHA-256 一致。未上传远端服务器。
+
+复现范围包括射空死亡不掉弓、丢金、旧题库与模糊词、绝杀计时、墙形、停圈和保底。首次 verifyRuleKitCheck 退出 1，绝杀变量改用小写。verifyGuessCycleCheck 退出 1，修正分类泄题并改为按当前题量断言。verifySupplyCheck 退出 1，调整缩圈终点至加时开始。复测 clean assemble verifyFinaleCheck verifySupplyCheck verifyPlatformCheck paths build --continue 通过 56 项，物品池 1427 项含 67 种刷怪蛋。解压后 595 组开局及密室杀手六图通过，色盲派对减少一个模式共少 17 组。
+
+旧增强端测试角色完成 PvP 三档设置、柱体底部六种参数切换。首轮练习角色在 38.55 秒死亡，未确定具体伤害源。后续仅给测试角色加临时抗性检查环境。已修正单人获胜条件和补给预告。最终包极速练习 135 秒完成，原版指令核对玻璃底、圆墙轴向和斜角、缩圈撤墙、半径 10 停圈，两次检测到一条龙且位置有变化。结算后龙、基岩和玻璃均清除，退出后 13 款在线，0 房间 0 席位。真人满员、无抗性绝杀平衡、各底部实际跑图及密室水中多人接弓待验。
+
 # 1.2.0 连续派对
 
 保留 1.0.0 客户端，入口 /sg series。默认 13 款，沿用好友队入座、房间、战绩、断线保护和颁奖效果。派对总榜只在内存保留，重启清空。首次 assemble verifySeriesCheck verifyPolicyCheck verifyPlatformCheck paths --continue 因指令树未同步退出 1，补齐后 clean assemble verifyPlatformCheck verifySeriesCheck paths build --continue 通过 55 项检查。累计包解压验证 612 组开局及密室杀手六图通过。

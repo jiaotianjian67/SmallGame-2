@@ -10,6 +10,7 @@ final class SupplyClock {
     private Event pending,previous;
     interface Sink {
         default void event(Event event,long tick){}
+        default SupplyPlan.Award prepare(UUID id,SupplyPlan.Award raw,long due,Event event){return raw;}
         void issue(UUID id,List<Stack> groups,int tier);
         void preview(UUID id,int tier,long due);
     }
@@ -33,7 +34,7 @@ final class SupplyClock {
         if(elapsed<=last)return;
         last=elapsed;
         if(elapsed>=due){
-            lock();
+            prepare(sink);
             if(pending!=null){sink.event(pending,due);previous=pending;pending=null;}
             decks.forEach((id,deck)->{
                 if(!online.contains(id))return;
@@ -45,7 +46,7 @@ final class SupplyClock {
             due=elapsed+(interval>0?interval:plan.phase(elapsed).interval());
         }
         if(elapsed>=due-40&&locked.isEmpty()){
-            lock();
+            prepare(sink);
             decks.forEach((id,deck)->{
                 if(online.contains(id))sink.preview(id,locked.get(deck).tier(),due);
             });
@@ -60,6 +61,15 @@ final class SupplyClock {
         if(plan.eventInterval!=0||plan.shared||due<=now+1||due>=end)return false;
         due=now+(due-now+1)/2;
         return true;
+    }
+    private void prepare(Sink sink){
+        if(!locked.isEmpty())return;
+        lock();
+        if(plan.shared){
+            var id=order.getFirst();
+            var deck=decks.get(id);
+            locked.put(deck,sink.prepare(id,locked.get(deck),due,pending));
+        }else decks.forEach((id,deck)->locked.put(deck,sink.prepare(id,locked.get(deck),due,pending)));
     }
     private void lock(){
         if(!locked.isEmpty())return;

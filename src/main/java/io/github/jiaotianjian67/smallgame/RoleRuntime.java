@@ -40,20 +40,6 @@ final class RoleRuntime {
     private int cursor;
     private long nextBatch;
     private record Drop(RoomDrop entity,UUID token,long expires,Set<UUID> glow,UUID owner,long unlock){}
-    void toss(ServerPlayer p,boolean all){
-        var id=p.getUUID();
-        if(!MatchItems.present(room,id)||p.level()!=world||drops.size()>=512)return;
-        int count=Math.min(round.gold(id),all?64:1);
-        if(count==0)return;
-        round.spend(id,count,()->{
-            var dir=p.getLookAngle();
-            var at=p.getEyePosition().add(0,-.3,0);
-            var item=new RoomDrop(world,at,new net.minecraft.world.item.ItemStack(Items.GOLD_INGOT,count),dir.scale(.3).add(0,.1,0));
-            if(!world.addFreshEntity(item))return false;
-            drops.add(new Drop(item,null,round.tick+1200,new HashSet<>(),id,round.tick+30));
-            return true;
-        });
-    }
     private record Shot(UUID owner,Vec3 pos,Vec3 velocity,int age,FlightDisplay display){}
     private final Map<UUID,String> names;
     private final Set<UUID> drowned=new HashSet<>();
@@ -189,7 +175,7 @@ final class RoleRuntime {
     }
     private boolean bowChanged;
     BlockPos fallenBow(ServerPlayer p){
-        if(!round.alive(p.getUUID())||round.role(p.getUUID())!=CIVILIAN)return null;
+        if(!round.alive(p.getUUID())||round.role(p.getUUID())==ATTACKER)return null;
         BlockPos result=null;double nearest=Double.POSITIVE_INFINITY;
         for(var drop:drops)if(drop.token!=null&&!drop.entity.isRemoved()){
             double distance=p.distanceToSqr(drop.entity);
@@ -410,6 +396,29 @@ final class RoleRuntime {
             }
         }
     }
+    private Vec3 bowSpot(Vec3 at){
+        var base=BlockPos.containing(at).below();
+        BlockPos best=null;
+        double distance=Double.MAX_VALUE;
+        for(int r=0;r<=8;r++){
+            for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
+                if(Math.max(Math.abs(dx),Math.abs(dz))!=r)continue;
+                for(int dy=-4;dy<=5;dy++){
+                    var q=base.offset(dx,dy,dz);
+                    double sq=q.distSqr(base);
+                    if(sq<distance&&room.copy.allowsFoot(q.subtract(center))&&world.hasChunkAt(q)&&Arenas.safe(world,q)){
+                        best=q;distance=sq;
+                    }
+                }
+            }
+            if(distance<=(r+1)*(r+1))break;
+        }
+        if(best==null)for(var local:points){
+            var q=center.offset(local);
+            if(q.distSqr(base)<distance&&world.hasChunkAt(q)&&Arenas.safe(world,q)){best=q;distance=q.distSqr(base);}
+        }
+        return (best==null?at:Vec3.atBottomCenterOf(best.above())).add(0,.12,0);
+    }
     private void spawn(Vec3 at,UUID token){
         var drop=new RoomDrop(world,at,token==null?Items.GOLD_INGOT:Items.BOW);
         if(!world.addFreshEntity(drop))throw new IllegalStateException("掉落物创建失败");
@@ -456,14 +465,21 @@ final class RoleRuntime {
         }
     }
     private void pickup(){
-        for(var it=drops.iterator();it.hasNext();){
+        for(var it=drops.listIterator();it.hasNext();){
             Drop d=it.next();var item=d.entity;
             if(round.tick>=d.expires||item.isRemoved()){
                 if(d.token==null&&room.rolePlan.field()!=null){
                     var q=item.blockPosition().below().subtract(center);
                     if(visibleGold.remove(q,item))pendingGold.add(q);
                 }
-                if(d.token!=null)bowChanged=true;
+                if(d.token!=null&&round.droppedBow(d.token)){
+                    var replacement=new RoomDrop(world,bowSpot(item.position()),Items.BOW);
+                    if(world.addFreshEntity(replacement)){
+                        it.set(new Drop(replacement,d.token,Long.MAX_VALUE,new HashSet<>(),null,0));
+                        bowChanged=true;
+                    }
+                    continue;
+                }
                 item.discard();it.remove();continue;
             }
             double best=2.25;int ties=0;
@@ -476,7 +492,7 @@ final class RoleRuntime {
                 if(d.token==null&&(!eligible||!round.canCollect(id)))continue;
                 double distance=p.position().distanceToSqr(item.position());
                 if(d.token!=null){
-                    boolean visible=eligible&&round.role(id)==CIVILIAN;
+                    boolean visible=eligible&&round.role(id)!=ATTACKER;
                     if(visible?d.glow.add(id):d.glow.remove(id)){
                         var flags=EntityFlags.smallgameFlags();
                         byte value=item.getEntityData().get(flags);
@@ -499,7 +515,7 @@ final class RoleRuntime {
                 else item.setItem(item.getItem().copyWithCount(remaining));
                 var p=player(winner);
                 if(!hadBlade&&round.unlocked(winner)){
-                    note(p,"§a已用 10 金解锁飞刀 · 本局免费使用 · 持剑长按右键 1 秒");
+                    note(p,"§a已用 "+room.rolePlan.pursuit().bladeCost()+" 金解锁飞刀 · 本局免费使用 · 持剑长按右键 1 秒");
                     bladeHud(p,true);
                 }else note(p,round.pickupNotice(winner,d.token!=null,hadBow));
                 p.connection.send(new ClientboundSoundPacket(net.minecraft.core.Holder.direct(SoundEvents.ITEM_PICKUP),SoundSource.PLAYERS,
@@ -530,6 +546,8 @@ final class RoleRuntime {
                 if(!held(p)){drawing.remove(id);round.cancelCharge(id);}
                 else if(round.role(id)==ATTACKER&&tick-drawing.get(id)>=20){drawing.remove(id);launch(p,true,1.25);}
             }
+            if(round.detectiveBow(id)&&round.arrows(id)==0&&tick%10==0)
+                p.sendOverlayMessage(Component.literal("§e"+round.arrowStatus(id)+" · /sg arrows"));
             if(round.unlocked(id))bladeHud(p,false);
             if(round.guide()&&!round.tracking(id)&&round.role(id)==ATTACKER){
                 positions.keySet().stream().filter(other->round.alive(other)&&round.role(other)!=ATTACKER)
@@ -550,8 +568,8 @@ final class RoleRuntime {
             resume(id);
             var at=positions.get(id);
             if(round.droppedBow(id)&&!room.game.done()){
-                announce("侦探已倒下，平民可拾取侦探弓");
-                spawn(at.add(0,.12,0),id);bowChanged=true;
+                announce("侦探已倒下，守方可拾取侦探弓");
+                spawn(bowSpot(at),id);bowChanged=true;
             }
             figures.put(id,new RoleFigure(world,profiles.get(id),positions.get(id),true));
         }
@@ -571,7 +589,7 @@ final class RoleRuntime {
                 if(round.tick==plan.swordDelay()||round.tracking(id)&&(round.tick%5==0||round.end()-round.tick==plan.compassTicks()))
                     SmallGame.live.display(p);
             }
-            if(round.alive(id)&&round.role(id)==CIVILIAN&&(bowChanged||round.tick%5==0))
+            if(round.alive(id)&&round.role(id)!=ATTACKER&&(bowChanged||round.tick%5==0))
                 SmallGame.live.display(p);
             for(var f:figures.values())f.show(p);
         }

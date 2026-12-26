@@ -23,8 +23,8 @@ public final class GuessPlan {
     private final Map<String,Card> cards=new LinkedHashMap<>();
     private final Map<String,String> answers=new HashMap<>();
     private static final Pattern CLEAN=Pattern.compile("(?U)[\\s\\p{P}\\p{Cf}\\p{S}]+");
-    private static final Pattern INTRO=Pattern.compile("^(?:我觉得是|我猜是|我猜|我认为是|应该是|是不是|看起来像|好像是|这是|答案是|是)?(?:一个|一只|一辆|一把|一座|一张|一台|一条|一棵)?");
-    private static final Pattern END=Pattern.compile("[吧吗呢呀啊]$");
+    private static final Pattern INTRO=Pattern.compile("^(?:我觉得这是|这个应该是|这应该是|我猜这个是|我觉得是|这是不是|这就是|这个是|那是|难道是|我猜它是|我猜是|我猜|我认为是|应该是|是不是|看起来像|好像是|这是|答案是|是)?(?:一个|一只|一辆|一把|一座|一张|一台|一条|一棵|一杯|一间|一架|一艘|一块|一根|一朵|一瓶|一套|一颗|一双|一部|一匹|一头|一串)?");
+    private static final Pattern END=Pattern.compile("(?:对不对|对吗|没错吧|[吧吗呢呀啊啦哦嘛哇]+)$");
     static String norm(String s){
         return CLEAN.matcher(Normalizer.normalize(s,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)).replaceAll("");
     }
@@ -126,6 +126,12 @@ public final class GuessPlan {
         if(c.near.contains(clean))return Verdict.NEAR;
         for(var a:c.answers)if(s.contains(a))return Verdict.PRIVATE;
         if(c.deny.contains(clean)||answers.containsKey(clean))return Verdict.WRONG;
+        for(var a:c.answers)if(a.length()>=3&&Math.abs(a.length()-clean.length())==1){
+            String longer=a.length()>clean.length()?a:clean,shorter=longer==a?clean:a;
+            int at=0;
+            while(at<shorter.length()&&shorter.charAt(at)==longer.charAt(at))at++;
+            if(longer.regionMatches(at+1,shorter,at,shorter.length()-at))return Verdict.NEAR;
+        }
         for(var a:c.answers)if(a.length()>=3&&a.length()==clean.length()){
             int diff=0;
             for(int i=0;i<a.length()&&diff<2;i++)if(a.charAt(i)!=clean.charAt(i))diff++;

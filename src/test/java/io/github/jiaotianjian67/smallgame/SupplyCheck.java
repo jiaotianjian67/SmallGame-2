@@ -257,7 +257,7 @@ public final class SupplyCheck {
         var flat=SurvivalPlan.read(flatSpec,true);
         assert flat.shrinkOnly()&&!flat.risingLava()&&flat.gradualBorder();
         assert flat.warning(2300)&&!flat.warning(4700)&&flat.bottom(5400)==-24;
-        assert flat.radius(2400,30)==30&&flat.radius(3900,30)==16&&flat.radius(5400,30)==2;
+        assert flat.radius(2400,30)==30&&flat.radius(3600,30)==16&&flat.radius(4800,30)==2&&flat.radius(5400,30)==2;
         assert flat.exposure(3900,edge,30)==0&&flat.exposure(3901,edge,30)==0;
         assert flat.exposure(3900,new Api.Foot(16.5,-24,.5,true),30)==0;
         assert flat.exposure(3900,new Api.Foot(30.5,-24.01,.5,false),30)==0;

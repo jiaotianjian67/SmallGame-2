@@ -21,8 +21,8 @@ record RolePlan(MapVote.Policy maps,Map<String,Counts> modes,Map<String,List<Ste
             keys(o,"swordDelay compassTicks bladeCost bladeUnlock sourceTitles");
             boolean unlock=o.has("bladeUnlock");
             if(unlock)check(o.get("bladeUnlock") instanceof JsonPrimitive f&&f.isBoolean()&&f.getAsBoolean()
-                &&exact(o,"bladeCost",1,99)==10&&exact(o,"swordDelay",0,clock.reveal()+clock.protect())==200,
-                "bladeUnlock 须为 true，bladeCost=10 且 swordDelay=200");
+                &&Set.of(5,10).contains(exact(o,"bladeCost",1,99))&&exact(o,"swordDelay",0,clock.reveal()+clock.protect())==200,
+                "bladeUnlock 须为 true，bladeCost=5 或 10 且 swordDelay=200");
             var titles=new HashMap<String,String>();
             if(o.has("sourceTitles")){
                 var map=o.getAsJsonObject("sourceTitles");

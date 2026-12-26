@@ -61,7 +61,7 @@
   "pursuit": {
     "swordDelay": 200,
     "compassTicks": 8400,
-    "bladeCost": 10,
+    "bladeCost": 5,
     "bladeUnlock": true
   },
   "field": {

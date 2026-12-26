@@ -17,7 +17,7 @@ public final class Game {
     private final Random random;
     private Board board;
     int graceTicks;
-    private int timeBonus;
+    private int timeBonus,suddenRound;
     private final Cover cover;
     private final int reference;
     Cover cover(){return cover;}
@@ -165,6 +165,8 @@ public final class Game {
         buttons=views.getAsJsonArray("buttons").asList().stream().map(JsonElement::getAsJsonObject)
             .map(o -> new Button(str(o,"label"),str(o,"action"),str(o,"icon"))).toList();
         var rules=data.getAsJsonObject("rules");
+        var vars=rules.getAsJsonObject("variables");
+        if(vars!=null&&vars.has("sudden_round"))suddenRound=vars.get("sudden_round").getAsInt();
         var rulePlan=RuleKit.read(rules);
         if(rulePlan!=null){
             kit=new RuleKit(rulePlan,players,mode==null?"":mode.id());
@@ -212,7 +214,7 @@ public final class Game {
         supply=rules.has("supply")?SupplyPlan.read(rules,mode==null?"":mode.id(),arena.has("pillars")):null;
         supplySeed=seed;
         if(supply!=null&&supply.survival!=null)
-            limit=start+supply.survival.duration()+(soloGoal()?0:supply.survival.overtime());
+            limit=start+supply.survival.duration()+(soloGoal()&&!supply.survival.shrinkOnly()?0:supply.survival.overtime());
         if(template!=null&&rules.has("targets"))layout=new EnclosedLayout(template);
         targets=rules.has("targets")?new TargetMatch(TargetMatch.parse(rules,TargetMatch.spec(rules,mode==null?null:mode.id())),layout,players,seed):null;
         if(targets!=null&&rules.has("targetProfiles")){
@@ -509,6 +511,8 @@ public final class Game {
                     JsonPrimitive after=a.getAsJsonPrimitive("after");
                     int ticks=after.isString()?variables.get(after.getAsString()):after.getAsInt();
                     if(after.isString()&&a.get("show").getAsBoolean())ticks+=timeBonus;
+                    // Keep ten ticks with holes open to register a fall before repainting.
+                    if(suddenRound>0&&rounds>=suddenRound)ticks=a.get("show").getAsBoolean()?20:10;
                     check(ticks>0 && ticks<=72000,"定时器时长越界");
                     due=now+ticks;
                     deadline=a.get("show").getAsBoolean()?due:0;
@@ -708,7 +712,7 @@ public final class Game {
                 case "alive" -> (roster.size()-eliminated.size())+" / "+roster.size();
                 case "time" -> String.format(Locale.ROOT,"%02d:%02d",score(player)/1200,score(player)/20%60);
                 case "stage" -> supply==null?Integer.toString(variables.get(id)):
-                    supply.survival!=null&&now-start>=supply.survival.duration()?"加时":
+                    supply.survival!=null&&now-start>=supply.survival.duration()?(supply.survival.shrinkOnly()?"末影龙绝杀":"加时"):
                     "阶段 "+(1+supply.phases.indexOf(supply.phase(now-start)));
                 case "center" -> supply==null?Integer.toString(variables.get(id)):nextCenter<0?"已结束":
                     Math.max(0,(nextCenter-now+start+19)/20)+" 秒";

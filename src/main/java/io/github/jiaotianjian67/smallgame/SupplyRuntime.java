@@ -230,6 +230,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
         var result=pillars==null?bags.issue(id,number,groups,-1):MatchStorage.Result.APPLIED;
         if(pillars!=null){
             if(p==null)return;
+            if(tier>=0)pillars.recordAward(id,groups.getFirst().key());
             for(var stack:groups){
                 var item=render(stack);
                 if(PillarPlay.special(stack.key()))Platform.tell(p,"§6"+item.getHoverName().getString()+" §f"+PillarPlay.help(stack.key()));
@@ -262,6 +263,9 @@ final class SupplyRuntime implements SupplyClock.Sink {
         }
         String label=result==MatchStorage.Result.QUEUED?"暂存 ":"获得 ";
         notices.put(id,Notice.merge(notices.get(id),label+String.join(" · ",parts),SmallGame.live.now));
+    }
+    public SupplyPlan.Award prepare(UUID id,SupplyPlan.Award award,long due,SupplyClock.Event event){
+        return pillars==null?award:pillars.draw(id,award,due,event);
     }
     public void preview(UUID id,int tier,long due){
         room.game.previewTier.put(id,colors.get(tier));
@@ -342,29 +346,8 @@ final class SupplyRuntime implements SupplyClock.Sink {
             }
         }
     }
-    private final Map<UUID,ServerPlayer> bordered=new HashMap<>();
-    private double lastRadius=-1;
-    private void restoreBorder(UUID id){
-        var p=bordered.remove(id);
-        if(p!=null&&!p.hasDisconnected())p.connection.send(new net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket(p.level().getWorldBorder()));
-    }
-    private void border(double radius){
-        var boundary=new net.minecraft.world.level.border.WorldBorder();
-        boundary.setCenter(room.centerX()+.5,room.shiftZ+.5);boundary.setSize(2*radius);
-        boundary.setWarningBlocks(2);boundary.setWarningTime(0);
-        double target=survival.radius(SmallGame.live.now-room.start+10,room.game.board().islandBoundary());
-        if(target<radius)boundary.lerpSizeBetween(2*radius,2*target,10,0);
-        for(var p:present.values())if(p.level()==room.matchLevel&&!p.isChangingDimension()&&p.connection.hasClientLoaded()){
-            if(bordered.put(p.getUUID(),p)!=p)p.connection.send(new net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket(boundary));
-            else if(target<radius)p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetBorderLerpSizePacket(boundary));
-            else if(lastRadius!=radius)p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetBorderSizePacket(boundary));
-        }
-        for(var id:List.copyOf(bordered.keySet()))if(!present.containsKey(id))restoreBorder(id);
-        lastRadius=radius;
-    }
     void close(){
         if(pillars!=null)pillars.close();
-        for(var id:List.copyOf(bordered.keySet()))restoreBorder(id);
         if(lava!=null)lava.close();
         for(var g:ground.values())g.entity.discard();
         ground.clear();
@@ -372,7 +355,6 @@ final class SupplyRuntime implements SupplyClock.Sink {
     }
     void leave(UUID id){
         if(pillars!=null&&present.containsKey(id))pillars.detach(present.get(id),false);
-        restoreBorder(id);
         mining.remove(id);drags.remove(id);
         if(lava!=null)lava.detach(id);
         if(present.containsKey(id)){gravity(present.get(id),false);}
@@ -533,10 +515,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
             if(p.isInWater())peaks.put(p.getUUID(),p.getY()-160);
         }
         if(lava!=null)lava.frame(now-room.start,present,survival);
-        else if(survival!=null&&survival.shrinkOnly()&&(now-room.start)%10==0){
-            double radius=survival.radius(now-room.start,room.game.board().islandBoundary());
-            border(radius);
-        }
+
         if(survival!=null)for(var p:present.values()){
             int hp=health.getOrDefault(p.getUUID(),20);
             if(pillars==null&&!room.pvp()&&p.getHealth()!=hp)p.setHealth(hp);

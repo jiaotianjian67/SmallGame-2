@@ -42,7 +42,7 @@ final class CommandGuide {
                     "host private|设为私房，生成新口令","host public|恢复公开",
                     "host invite <玩家>|邀请入房，60 秒有效","host transfer <玩家>|转交房主","host kick <玩家>|移出准备房",
                     "host watch <on/off>|允许观战","host late <on/off>|允许中途加入","host countdown <秒>|准备倒计时 5–60 秒",
-                    "host teams <2/3/4/off>|自动分队或关闭","host practice <on/off>|练习局不计战绩","host start|满足人数时启动倒计时");
+                    "host floor <类型>|柱体底部 none/glass/bedrock/stone/trapdoor/vines","host teams <2/3/4/off>|自动分队或关闭","host practice <on/off>|练习局不计战绩","host start|满足人数时启动倒计时");
                 case "friend"->add(rows,false,"friend add <玩家>|添加好友","friend accept <玩家>|同意申请","friend reject <玩家>|拒绝申请",
                     "friend remove <玩家>|解除好友","friend invite <玩家>|邀请好友入房","friend watch <玩家>|观战好友，遵循房间权限");
                 case "series"->add(rows,false,

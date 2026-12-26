@@ -177,8 +177,21 @@ final class Room {
     final Map<UUID,Honors.Motion> motion=new HashMap<>();
     private int minimum,maximum;
     private boolean pvp;
-    boolean pvp(){return pvp;}
-    String pvpLabel(){return pvp?"允许":"禁止";}
+    boolean timedCombat;
+    int suddenRound(){
+        var vars=targetRules.getAsJsonObject("variables");
+        return vars!=null&&vars.has("sudden_round")?vars.get("sudden_round").getAsInt():0;
+    }
+    boolean pvp(){return timedCombat?game!=null&&game.round()>=suddenRound():pvp;}
+    String nextCombat(){return timedCombat?"on":pvp?"off":suddenRound()>0?"auto":"on";}
+    String pvpLabel(){return timedCombat?"第"+suddenRound()+"轮绝杀开启":pvp?"允许":"禁止";}
+    enum Floor {
+        NONE("虚空"),GLASS("玻璃"),BEDROCK("基岩"),STONE("石头"),TRAPDOOR("活板门"),VINES("垂泪藤");
+        final String label;
+        Floor(String label){this.label=label;}
+        Floor next(){return values()[(ordinal()+1)%values().length];}
+    }
+    Floor floor=Floor.NONE;
     int side(UUID id){
         if(game==null||!members.containsKey(id))return -1;
         if(teams!=null)return teams.index(id);
@@ -188,7 +201,7 @@ final class Room {
     }
     boolean allied(UUID a,UUID b){int n=side(a);return n>=0&&n==side(b);}
     boolean canFight(UUID from,UUID target){
-        return pvp&&!allied(from,target)&&(game==null||game.search==null)&&opening==null&&!from.equals(target)
+        return pvp()&&!allied(from,target)&&(game==null||game.search==null)&&opening==null&&!from.equals(target)
             &&(game==null||game.ownership()==null||!game.ownership().holds(from))
             &&MatchItems.present(this,from)&&MatchItems.present(this,target);
     }
@@ -196,7 +209,7 @@ final class Room {
         if(rolePlan!=null)throw new IllegalStateException("阵营比赛由规则判定命中");
         if(game!=null||building||finished||!id.equals(leader()))
             throw new IllegalStateException("仅首位在线成员可在建场前调整 PvP");
-        pvp=enabled;
+        timedCombat=false;pvp=enabled;
     }
     private final com.google.gson.JsonObject targetRules;
     private String grouping(Mode mode){
@@ -277,7 +290,7 @@ final class Room {
         mapPolicy=pack.searchPool()?SearchMatch.policy(pack):rolePlan==null?null:rolePlan.maps();
         profiles=TargetProfiles.read(targetRules);
         if(profiles!=null)profile=profiles.choices().get(profiles.initial());
-        modes=modes(pack);
+        modes=modes(pack);timedCombat=suddenRound()>0;
         selected=modes.isEmpty()?null:modes.getFirst();
     }
     Room nextRound(Pack current){
@@ -286,7 +299,7 @@ final class Room {
         next.continuation=true;next.automatic=false;next.waitingSince=waitingSince;
         next.minimum=minimum;
         next.maximum=maximum;
-        next.pvp=pvp;
+        next.pvp=pvp;next.timedCombat=timedCombat;next.floor=floor;
         next.teamCount=teamCount;next.practice=practice;
         next.audience=audience;next.late=late;next.prepareTicks=prepareTicks;next.hostClock=hostClock;next.supplySeconds=supplySeconds;
         next.excluded.addAll(excluded);

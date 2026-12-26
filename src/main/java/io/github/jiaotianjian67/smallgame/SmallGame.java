@@ -294,7 +294,7 @@ public final class SmallGame implements ModInitializer {
         if(room!=null&&room.roleRuntime!=null&&p.containerMenu==p.inventoryMenu&&p.getInventory().getSelectedSlot()==4
             &&(action==net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ITEM
             ||action==net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS)){
-            room.roleRuntime.toss(p,action==net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS);
+            // Gold is a room balance. Reject both drop actions and resync the predicted slot.
             live.display(p);live.session(p).bar.resendSelected(p);
             return true;
         }
@@ -945,7 +945,7 @@ final class Platform {
     private static void answer(CommandSourceStack src,String text){src.sendSuccess(()->Component.literal(text),false);}
     Collection<String> suggestions(String key){
         return switch(key){
-            case "toggle"->List.of("on","off");
+            case "toggle"->List.of("on","off","auto");
             case "id"->catalog.keySet();
             case "alias"->catalog.values().stream().map(Pack::alias).toList();
             case "room"->catalog.keySet().stream().flatMap(id->java.util.stream.IntStream.rangeClosed(1,4).mapToObj(i->id+":"+i)).toList();
@@ -1131,6 +1131,12 @@ final class Platform {
             case "watch","late"->{
                 Social.require(value.equals("on")||value.equals("off"),"使用 on 或 off");
                 if(a[1].equals("watch"))r.audience=value.equals("on");else r.late=value.equals("on");
+            }
+            case "floor"->{
+                Social.require(r.pack.arenaHas("pillars")&&r.game==null&&!r.building&&r.countdown==0,"仅在柱体准备阶段设置底部");
+                r.floor=Arrays.stream(Room.Floor.values()).filter(x->x.name().equalsIgnoreCase(value)).findFirst()
+                    .orElseThrow(()->new IllegalArgumentException("底部可选 none/glass/bedrock/stone/trapdoor/vines"));
+                announce(r,"底部 · "+r.floor.label);
             }
             case "interval"->{
                 Social.require(r.pack.arenaHas("pillars")&&r.game==null&&!r.building&&r.countdown==0,"仅限独立柱体准备阶段");
@@ -1562,7 +1568,7 @@ final class Platform {
             if(Lobby.socialPage(s.page))open(p,seats.containsKey(p.getUUID())&&op.startsWith("quick")?"room":"social");
             return;
         }
-        if(action.matches("host (teams (2|3|4|off)|practice (on|off)|interval ([1-9]|[1-5][0-9]|60))")){
+        if(action.matches("host (teams (2|3|4|off)|practice (on|off)|floor (none|glass|bedrock|stone|trapdoor|vines)|interval ([1-9]|[1-5][0-9]|60))")){
             Social.require(session(p).page.equals("room"),"请重新打开房间面板");
             hostCommand(p,action.split(" "));
             return;
@@ -1576,6 +1582,13 @@ final class Platform {
         Session s=session(p);
         if(!page.equals("settings"))s.access.resetClicks();
         if(!s.page.equals(page)){
+            var ready=seats.get(p.getUUID());
+            if(page.equals("room")&&ready!=null&&ready.pack.arenaHas("pillars")&&ready.game==null&&p.getUUID().equals(ready.leader())&&!ready.series){
+                var message=Component.literal("§e点击设置底部 ");
+                for(var floor:Room.Floor.values())message.append(Component.literal("§b["+floor.label+"] ").withStyle(style->
+                    style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/sg host floor "+floor.name().toLowerCase(Locale.ROOT)))));
+                p.sendSystemMessage(message);
+            }
             if(s.page.equals("confirm"))s.pending="";
             if((page.equals("room")||page.equals("controls"))&&!s.page.equals("confirm"))
                 s.roomParent=Lobby.roomParent(s.page);
@@ -1714,11 +1727,11 @@ final class Platform {
                 open(p,"room");update(r);
             }
             case "pvp"->{
-                if(r==null||a.length!=2||!Set.of("on","off").contains(a[1]))
-                    throw new IllegalArgumentException("入房后使用 /sg pvp on 或 /sg pvp off");
-                boolean before=r.pvp();
-                r.pvp(id,a[1].equals("on"));r.resetBuffer(now);r.automatic=false;
-                if(before!=r.pvp())announce(r,"本局 PvP 已"+r.pvpLabel());
+                if(r==null||a.length!=2||!(Set.of("on","off").contains(a[1])||a[1].equals("auto")&&r.suddenRound()>0))
+                    throw new IllegalArgumentException("使用 /sg pvp on 或 off，绝杀玩法可选 auto");
+                String before=r.pvpLabel();
+                r.pvp(id,a[1].equals("on"));r.timedCombat=a[1].equals("auto");r.resetBuffer(now);r.automatic=false;
+                if(!before.equals(r.pvpLabel()))announce(r,"本局 PvP · "+r.pvpLabel());
                 open(p,"room");update(r);
             }
             case "species"->{
@@ -2563,7 +2576,10 @@ final class Platform {
             }
         }
         if(r.roleRuntime!=null)r.roleRuntime.before(now-r.start);
+        int previousRound=r.game.round();
         r.game.tick(now,feet,arenas.effects(r.pack.id(),r.slot));
+        if(previousRound!=r.game.round()&&r.game.round()==r.suddenRound())
+            announce(r,"绝杀时间 · 每 1.5 秒换色 · PvP "+(r.pvp()?"开启":"关闭"));
         if(r.roleRuntime!=null)r.roleRuntime.after();
         if(r.game.territory!=null&&r.game.territory.tools!=null){
             for(UUID id:feet.keySet()){

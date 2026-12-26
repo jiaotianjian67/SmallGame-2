@@ -39,14 +39,14 @@ record SurvivalPlan(boolean risingLava,boolean shrinkOnly,boolean damage,boolean
     }
     double radius(long tick,int outer){
         int start=gradualBorder()?duration/2:duration;
-        return outer-(outer-finalRadius)*Math.clamp((tick-start)/(double)(duration+overtime-start),0,1);
+        return outer-(outer-finalRadius)*Math.clamp((tick-start)/(double)(duration+(shrinkOnly?0:overtime)-start),0,1);
     }
     int exposure(long tick,Api.Foot f,int outer){
         if(!risingLava||tick<protection||tick%20!=0||f.y()<-24)return 0;
         if(risingLava&&f.y()<bottom(tick))return 4;
         return distance(f)>radius(tick,outer)+1e-6?2:0;
     }
-    private double distance(Api.Foot f){return shrinkOnly?Math.max(Math.abs(f.x()-.5),Math.abs(f.z()-.5)):Math.hypot(f.x()-.5,f.z()-.5);}
+    private double distance(Api.Foot f){return Math.hypot(f.x()-.5,f.z()-.5);}
     String danger(long tick,Api.Foot f,int outer){
         if(f.y()<bottom(tick))return "虚空";
         return distance(f)>radius(tick,outer)+1e-6?"越界":"";

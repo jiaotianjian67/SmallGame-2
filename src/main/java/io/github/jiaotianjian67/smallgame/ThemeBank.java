@@ -8,7 +8,7 @@ import java.text.Normalizer;
 
 public final class ThemeBank {
     public record Topic(String id,String category,String title,int level,int weight,boolean enabled,String group,String hint){}
-    private static final List<String> CATEGORIES=List.of("生物 物品 结构 生存 红石 农场 工程 生电日常 联机 趣味 建筑 节日".split(" "));
+    private static final List<String> CATEGORIES=List.of("生物 物品 结构 生存 红石 农场 工程 生电日常 联机 趣味 建筑 节日 动漫文化 弹幕文化".split(" "));
     private static final List<Set<String>> SLOTS=List.of(Set.of("生物","物品"),Set.of("结构","生存"),
         Set.of("红石","农场","工程","生电日常"),Set.of("联机","趣味"));
     public final List<Topic> rows;
@@ -64,6 +64,7 @@ public final class ThemeBank {
     private boolean select(List<Topic> pool,List<Topic> out,Random rng,Set<String> recent,int[] budget){
         if(out.size()==5)return true;
         var slot=mode.equals("普通")&&out.size()<4?SLOTS.get(out.size()):categories;
+        if(mode.equals("普通")&&out.size()==2&&rows.stream().anyMatch(x->x.category.equals("动漫文化")))slot=Set.of("动漫文化","弹幕文化");
         var valid=new ArrayList<Topic>();
         int total=0;
         for(var t:pool)if(slot.contains(t.category)&&out.stream().noneMatch(x->x.group.equals(t.group))){

@@ -2,7 +2,7 @@
   "format": 1,
   "level": "L1",
   "id": "buildguess",
-  "version": "0.0.0",
+  "version": "1.2.1",
   "alias": "buildguess",
   "name": "建筑猜猜乐",
   "mode": "经典",

@@ -8,7 +8,7 @@
     {
       "id": "speed",
       "label": "极速",
-      "description": "按房间间隔补给，缩圈更快，两分钟进入加时。",
+      "description": "按房间间隔补给，缩圈更快，两分钟后进入末影龙绝杀。",
       "supply": {
         "phases": [
           {
@@ -62,7 +62,7 @@
           "protection": 100,
           "duration": 2400,
           "overtime": 300,
-          "finalRadius": 2,
+          "finalRadius": 10,
           "curve": [
             {
               "tick": 0,
@@ -96,7 +96,7 @@
           "protection": 200,
           "duration": 4800,
           "overtime": 600,
-          "finalRadius": 2,
+          "finalRadius": 10,
           "curve": [
             {
               "tick": 0,
@@ -137,7 +137,7 @@
       "protection": 200,
       "duration": 4800,
       "overtime": 600,
-      "finalRadius": 2,
+      "finalRadius": 10,
       "curve": [
         {
           "tick": 0,

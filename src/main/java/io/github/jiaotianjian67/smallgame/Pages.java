@@ -25,7 +25,7 @@ final class Pages {
         return false;
     }
     static String goal(Room r){
-        if(r.pack.arenaHas("pillars"))return "每 "+r.supplySeconds+" 秒一件 · 脚下虚空";
+        if(r.pack.arenaHas("pillars"))return "每 "+r.supplySeconds+" 秒一件 · 底部"+r.floor.label;
         return captureMode(r)?"落点中心抢格，满池可互抢":goal(r.pack);}
     static String objective(Room r){
         if(captureMode(r))return goal(r);
@@ -53,6 +53,7 @@ final class Pages {
         return victory(r.pack);
     }
     static String victory(Pack pack){
+        if(pack.arenaHas("pillars"))return "单人坚持至绝杀结束，多人活到最后";
         if(pack.scoreWin())return "个人积分最高，并列同胜";
         if(pack.ruleHas("guess"))return "累计得分最高者获胜，同分依次比较首猜、猜中次数与用时";
         if(pack.arenaHas("plots"))return "按作品评审得分排名";
@@ -88,7 +89,7 @@ final class Pages {
         var fields=new ArrayList<>(hallSidebar(r.pack,now).fields());
         fields.add(new Field("sg:config","房间设置",r.modeLabel()+" · "+r.minimum()+"–"+r.maximum()+" 人 · PvP "+r.pvpLabel()
             +(r.teamCount>0?" · "+r.teamCount+" 队":"")+(r.practice?" · 练习":"")
-            +(r.pack.arenaHas("pillars")?" · "+r.supplySeconds+" 秒 · 脚下虚空":""),"","left"));
+            +(r.pack.arenaHas("pillars")?" · "+r.supplySeconds+" 秒 · 底部"+r.floor.label:""),"","left"));
         fields.add(1,f("room_rules","房间规则",fields.getLast().value()
             +" · 准备 "+r.preparation()/20+" 秒 · "+(r.audience&&r.late?"可观战":"禁止中途观战")));
         fields.set(0,f("sg_ready","位置",r.slot+" 号房准备区"));
@@ -632,6 +633,7 @@ final class Pages {
             buttons.add(b(r.ballot==null?"预选地图":"切换地图","maps","map"));
         if(id.equals(r.leader())&&r.countdown==0&&!r.building&&r.game==null&&!r.finished){
             if(r.pack.arenaHas("pillars")){
+                buttons.add(b("底部 · "+r.floor.label+" → "+r.floor.next().label,"host floor "+r.floor.next().name().toLowerCase(Locale.ROOT),"glass"));
                 buttons.add(b("物品 · "+r.supplySeconds+" 秒 −","host interval "+(r.supplySeconds==1?60:r.supplySeconds-1),"red_dye"));
                 buttons.add(b("物品 · "+r.supplySeconds+" 秒 +","host interval "+(r.supplySeconds%60+1),"lime_dye"));
             }
@@ -652,9 +654,9 @@ final class Pages {
             buttons.add(b(label,"mode "+next.id(),"repeater"));
         }
         if(r.rolePlan==null&&id.equals(r.leader())){
-            String target=r.pvp()?"off":"on";
+            String target=r.nextCombat();
             String title="PvP · "+r.pvpLabel();
-            if(!enhanced)title+="\n点击"+(r.pvp()?"禁止":"允许")+"同房原版对战（致死淘汰）";
+            if(!enhanced)title+="\n点击切换至 "+target;
             buttons.add(b(title,"pvp "+target,r.pvp()?"diamond_sword":"iron_sword"));
         }
         r.members.forEach((u,n)->fields.add(new Field("p"+fields.size(),n,r.offline.containsKey(u)?"掉线":r.ready.contains(u)?"已准备":"等待中",r.ready.contains(u)?"minecraft:lime_dye":"minecraft:gray_dye")));

@@ -295,7 +295,9 @@ public final class RoleRoundCheck {
             assert r.launch(d)&&r.arrows(d)==0;
             r.impact(d,null);
             r.impact(civ,null);
-            assert r.settle().equals(List.of(d))&&!r.droppedBow(d)&&!r.inherit(civ,d);
+            assert r.settle().equals(List.of(d))&&r.droppedBow(d)&&!r.inherit(a,d);
+            var successor=ids.stream().filter(x->!x.equals(civ)&&r.role(x)==CIVILIAN).findFirst().orElseThrow();
+            assert r.inherit(successor,d)&&r.detectiveBow(successor)&&r.arrowStatus(successor).contains("5 秒后");
             var loaded=new RoleRound(plan,mode,ids,new Random(13),Map.of());
             var officerId=ids.stream().filter(x->loaded.role(x)==INVESTIGATOR).findFirst().orElseThrow();
             var killer=ids.stream().filter(x->loaded.role(x)==ATTACKER).findFirst().orElseThrow();
@@ -322,7 +324,7 @@ public final class RoleRoundCheck {
             r.impact(civ,null);
             assert r.charge(a)&&!r.launch(a);
             r.begin(320);assert r.launch(a)&&!r.melee(a,civ,1);r.impact(a,null);
-            r.begin(420);r.settle();
+            r.begin(420);r.settle();assert r.arrows(successor)==1;
             assert r.arrows(d)==0&&!r.refilled(d)&&!r.droppedBow(d);
             assert !r.launch(civ)&&r.bow(civ)&&r.arrows(civ)==0;
             for(int i=0;i<10;i++)assert r.collect(civ);

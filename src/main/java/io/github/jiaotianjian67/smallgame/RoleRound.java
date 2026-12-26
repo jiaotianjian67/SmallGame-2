@@ -175,10 +175,11 @@ final class RoleRound {
     }
     boolean droppedBow(UUID id){return dropped.containsKey(id);}
     boolean inherit(UUID id,UUID token){
-        if(outcome!=Outcome.OPEN||!alive(id)||hits.contains(id)||role(id)!=Role.CIVILIAN)return false;
+        if(outcome!=Outcome.OPEN||!alive(id)||hits.contains(id)||role(id)==Role.ATTACKER)return false;
         var item=dropped.remove(token);
         if(item==null)return false;
         Seat s=roster.get(id);
+        item.update(tick);
         item.arrows+=arrows(id);
         s.bow=item;
         s.role=Role.INVESTIGATOR;s.inherited=true;return true;
@@ -267,7 +268,7 @@ final class RoleRound {
             var s=roster.get(id);
             if(s.dead)continue;
             s.dead=true;clearBlade(s);bags.remove(id);down.add(id);
-            if(s.bow!=null&&s.bow.detective&&!s.left&&s.bow.arrows>0)dropped.put(id,s.bow);
+            if(s.bow!=null&&s.bow.detective&&!s.left)dropped.put(id,s.bow);
             s.bow=null;
         }
         hits.clear();

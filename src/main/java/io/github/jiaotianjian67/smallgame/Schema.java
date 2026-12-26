@@ -758,6 +758,10 @@ final class Schema {
             TargetProfiles.read(r);
             check(!r.getAsJsonObject("variables").has("points"),"捕捉积分占用 points");
         }
+        if(r.has("variables")&&r.getAsJsonObject("variables").has("sudden_round")){
+            check(arena.has("materialStages"),"绝杀轮次仅用于材质地板");
+            exact(r.getAsJsonObject("variables"),"sudden_round",2,100);
+        }
         boolean grants=modes(r,required,arena);
         var plan=RuleKit.read(r);
         if(plan!=null){

@@ -27,9 +27,15 @@ final class PillarPlay {
     final Set<Entity> entities=new HashSet<>();
     final Map<UUID,List<ItemStack>> saved=new HashMap<>();
     final Set<UUID> entered=new HashSet<>();
+    private final PillarFinale finale;
+    private final Random rng;
+    private final Map<UUID,Integer> dry=new HashMap<>();
+    private long sharedAt=-1;
     boolean internal,closed;
     PillarPlay(Room room){
         this.room=room;level=room.matchLevel;radius=room.game.board().islandBoundary();
+        rng=new Random(room.game.supplySeed^0x4914);
+        finale=room.game.supply.survival.shrinkOnly()?new PillarFinale(this):null;
         live.computeIfAbsent(level,key->new ArrayList<>()).add(this);
     }
     static PillarPlay at(ServerLevel level,BlockPos at){
@@ -44,7 +50,7 @@ final class PillarPlay {
     static boolean guard(ServerLevel level,BlockPos pos){
         var plot=at(level,pos);
         if(plot==null||plot.internal)return false;
-        if(!plot.inside(pos)||plot.glass.contains(pos))return true;
+        if(!plot.inside(pos)||plot.glass.contains(pos)||plot.finale!=null&&plot.finale.wall.containsKey(pos))return true;
         if(plot.original.containsKey(pos))return false;
         if(plot.original.size()>=16384||level.getBlockState(pos).hasBlockEntity())return true;
         plot.original.put(pos.immutable(),level.getBlockState(pos));
@@ -54,7 +60,9 @@ final class PillarPlay {
         if(e instanceof ServerPlayer||e instanceof net.minecraft.world.entity.Display||e instanceof RoomDrop)return true;
         var plot=at(level,e.blockPosition());
         if(plot==null)return true;
-        if(plot.closed||plot.entities.size()>=512)return false;
+        if(plot.closed||plot.entities.size()>=512&&!(e instanceof PillarFinale.Dragon))return false;
+        if(e instanceof net.minecraft.world.entity.Mob&&!(e instanceof PillarFinale.Dragon)
+                &&plot.entities.stream().filter(x->x instanceof net.minecraft.world.entity.Mob).limit(32).count()>=32)return false;
         plot.entities.add(e);return true;
     }
     void enter(ServerPlayer p,long now){
@@ -91,6 +99,7 @@ final class PillarPlay {
             return false;
         });
         if(time>=COUNT&&!glass.isEmpty())open();
+        if(finale!=null)finale.tick(players,time);
         for(var p:players){
             enter(p,room.start+time);
             if(p.getFoodData().getSaturationLevel()>0)p.getFoodData().setSaturation(0);
@@ -118,6 +127,7 @@ final class PillarPlay {
             if(player!=null)detach(player,false);
         }
         open();internal=true;
+        if(finale!=null)finale.close();
         try{
             for(var entry:original.entrySet()){
                 var pos=entry.getKey();
@@ -129,6 +139,46 @@ final class PillarPlay {
             var list=live.get(level);list.remove(this);if(list.isEmpty())live.remove(level);
             original.clear();entities.clear();saved.clear();
         }
+    }
+    private static final class Catalogue {
+        static final Set<String> excluded=Set.of("air","barrier","light","bedrock","structure_block","structure_void","jigsaw","debug_stick",
+            "test_block","test_instance_block","knowledge_book","spawner","trial_spawner","vault","end_portal_frame","end_crystal",
+            "dragon_egg","reinforced_deepslate","nether_portal","nether_star","elytra","chorus_fruit","ender_pearl","ominous_bottle",
+            "filled_map","map","writable_book","written_book","sculk_catalyst","sculk_shrieker","respawn_anchor","fire_charge",
+            "flint_and_steel","lava_bucket","tnt","tnt_minecart","firework_rocket","piston","sticky_piston","moving_piston");
+        static final List<String> pool=BuiltInRegistries.ITEM.keySet().stream()
+            .filter(k->k.getNamespace().equals("minecraft")).map(k->k.getPath())
+            .filter(k->!excluded.contains(k)&&!special(k)&&!k.contains("command_block")&&!k.endsWith("_bed")
+                &&!k.matches("(ender_dragon|wither|warden|ghast|happy_ghast|evoker|ravager|vex|creaking|breeze|blaze|phantom|enderman|shulker|allay|villager|pillager|vindicator|iron_golem|zombie_villager)_spawn_egg"))
+            .sorted().toList();
+    }
+    static List<String> catalogue(){return Catalogue.pool;}
+    static boolean guarantee(int misses,int roll){return misses>=9||roll<3;}
+    void recordAward(UUID id,String name){
+        if(room.game.supply.shared){
+            if(sharedAt==SmallGame.live.now)return;
+            sharedAt=SmallGame.live.now;id=null;
+        }
+        dry.put(id,special(name)?0:dry.getOrDefault(id,0)+1);
+    }
+    SupplyPlan.Award draw(UUID id,SupplyPlan.Award rolled,long due,SupplyClock.Event event){
+        var plan=room.game.supply;
+        var key=plan.shared?null:id;
+        int misses=dry.getOrDefault(key,0);
+        if(event==SupplyClock.Event.SAME||event==SupplyClock.Event.BUILD){
+            if(misses<9)return rolled;
+        }
+        if(guarantee(misses,rng.nextInt(100))){
+            var choices=plan.entries.stream().filter(e->special(e.key())&&e.after()<=due&&due<e.until()).toList();
+            if(!choices.isEmpty()){
+                var e=choices.get(rng.nextInt(choices.size()));
+                rolled=new SupplyPlan.Award(new Stack(e.key(),1),e.tier());
+            }
+        }else if(special(rolled.stack().key())||!SupplyRuntime.solid(rolled.stack().key())&&rng.nextBoolean()){
+            var pool=catalogue();
+            rolled=new SupplyPlan.Award(new Stack(pool.get(rng.nextInt(pool.size())),1),0);
+        }
+        return rolled;
     }
     static boolean special(String key){return SupplyPlan.powers.contains(key)||SupplyPlan.effects.contains(key);}
     static void mark(ItemStack item,String key){

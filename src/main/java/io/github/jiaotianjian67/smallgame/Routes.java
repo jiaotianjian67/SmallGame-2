@@ -48,7 +48,7 @@ final class Routes {
         new Route("game <alias>","未入房时进入该游戏大厅并选房，已入房时查看详情",false),
         new Route("join <room>","加入房间，已开赛则观战，格式为 游戏ID:房号（1–4）",false),
         new Route("room","打开房间面板，准备区第 5 格切换准备、第 9 格离开",false),
-        new Route("pvp <toggle>","首位在线成员在建场前设置同房原版对战，on 允许，off 禁止（默认）",false),
+        new Route("pvp <toggle>","首位在线成员在建场前设置同房原版对战，on 允许，off 禁止，绝杀玩法可选 auto",false),
         new Route("species <profile>","房主切换目标外观，保留玩法与准备状态",false),
         new Route("mode <preset>","首位在线成员在建场前选择模式，保留准备状态和倒计时",false),
         new Route("limits <min> <max>","首位在线成员设置最低开局人数和上限，范围 1–128，不能挤出已占席位",false),
@@ -173,6 +173,7 @@ final class Routes {
             });
         }else if(words.length==2&&!route.admin){
             switch(words[0]){
+                case "floor"->options.addAll(List.of("none","glass","bedrock","stone","trapdoor","vines"));
                 case "teams"->options.addAll(List.of("off","2","3","4"));
                 case "watch","practice","late"->{if(key.equals("operation..."))options.addAll(List.of("on","off"));else options.addAll(src.getOnlinePlayerNames());}
                 case "add","accept","reject","remove","invite","transfer","kick"->options.addAll(src.getOnlinePlayerNames());
