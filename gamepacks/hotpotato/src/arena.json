@@ -1,4 +1,5 @@
 {
+  "searchPool": {"pool": "blockhide", "voteTicks": 200},
   "shape": "circle",
   "layers": 1,
   "spacing": 4,

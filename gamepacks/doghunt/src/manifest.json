@@ -9,11 +9,11 @@
   "description": "房主可选 NChacker汪、萧沄喵、茂茂狐、老咸鱼或涩口涩口。四格内空手瞄准，左右键均可捕捉。限时 90 秒，末 15 秒加快补充。积分最高者胜，同分先达到者胜。稀有目标有光柱与描边，铃铛可标出周围 12 格目标。",
   "icon": "minecraft:bone",
   "min": 1,
-  "max": 16,
+  "max": 32,
   "countdown": 5,
   "grace": 5,
   "requires": [
-    "core:1",
+    "core:1", "room:large",
     "arena:enclosure",
     "targets:wolf",
     "targets:capture",

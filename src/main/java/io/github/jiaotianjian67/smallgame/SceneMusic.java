@@ -29,12 +29,16 @@ final class SceneMusic {
             case CHRISTMAS->"event.christmas";case NEW_YEAR->"event.newyear";default->"hall.hub";
         };
     }
-    void tick(ServerPlayer p,Room room,long now){
-        if(now%5==0||room!=owner){
+    private final Carol carol=new Carol();
+    private boolean welcoming;
+    void tick(ServerPlayer p,Room room,long now,boolean hub,boolean ready){
+        boolean playing=carol.play(p,hub,ready);
+        if(now%5==0||room!=owner||playing!=welcoming){
+            welcoming=playing;
             own=Wire.enhanced(p)&&net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(p,Wire.Music.TYPE);
             if(own){
                 if(current!=null){p.connection.send(new ClientboundStopSoundPacket(current,SoundSource.RECORDS));current=null;}
-                String key=scene(p,room);
+                String key=playing?"":scene(p,room);
                 if(!sent.equals(key)){
                     net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p,new Wire.Music(key));
                     sent=key;

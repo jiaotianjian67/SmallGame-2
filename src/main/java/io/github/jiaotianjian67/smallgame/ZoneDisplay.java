@@ -106,6 +106,7 @@ final class ZoneDisplay implements Zones.Sink {
         next.forEach((p,red)->{if(!red.equals(colors.get(p)))delta.add(tint(p,red));});
         colors.clear();colors.putAll(next);
         var sounded=new HashSet<SoundEvent>();
+        int particles=32;
         for(var p:landed){
             var pos=floor(p);
             if(!config.pool().isEmpty()){
@@ -114,6 +115,8 @@ final class ZoneDisplay implements Zones.Sink {
                     SoundEvents.POINTED_DRIPSTONE_LAND:state.getSoundType().getBreakSound();
                 if(sounded.add(tone))delta.add(new ClientboundSoundPacket(net.minecraft.core.Holder.direct(tone),
                     SoundSource.BLOCKS,pos.getX()+.5,pos.getY()+1,pos.getZ()+.5,2f,1f,tick));
+                // Keep impact particles within the original 32-cell wave budget.
+                if(particles--<=0)continue;
                 delta.add(new ClientboundLevelParticlesPacket(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK,state),
                     false,false,pos.getX()+.5,pos.getY()+1.15,pos.getZ()+.5,.22f,.12f,.22f,.08f,6));
                 continue;

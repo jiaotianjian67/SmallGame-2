@@ -117,7 +117,33 @@ public final class LargeCheck {
         }
     }
 
+    private static void bundledRooms() throws Exception {
+        for(String folder:List.of("blockhide","doghunt","hotpotato","blockrain","colorparty","tntrun","dropzone",
+                "paintwar","snowfight","luckypillars","buildmaster","buildguess","shadowmanor")){
+            var data=new JsonObject();
+            for(String key:List.of("manifest","arena","rules","views"))
+                data.add(key,Schema.parse(Files.readString(Path.of("gamepacks",folder,"src",key+".json"))));
+            var pack=Schema.validate(data,"capacity");
+            assert pack.max()==32:folder;
+            var room=new Room(pack,1);
+            var host=new UUID(1,0);
+            for(int i=0;i<32;i++)room.add(new UUID(1,i),"P"+i,pack);
+            room.validateLimits(host,room.minimum(),32);
+            try{room.validateLimits(host,room.minimum(),33);throw new AssertionError(folder);}
+            catch(IllegalArgumentException expected){}
+            try{room.add(new UUID(1,32),"extra",pack);throw new AssertionError(folder);}
+            catch(IllegalStateException expected){}
+            if(pack.mapped()||pack.arenaHas("plots"))continue;
+            for(var id:room.members.keySet())room.ready(id,true,5);
+            room.begin(1221);
+            var board=room.game.board();
+            ArenaGeometry.validate(board);
+            var starts=new HashSet<Pos>();
+            for(int i=0;i<32;i++)assert starts.add(ArenaGeometry.spawn(board,i,32)):folder;
+        }
+    }
     public static void main(String[] args) throws Exception {
+        bundledRooms();
         timedFinish();
         reload();
         var d=sample();
@@ -240,6 +266,6 @@ public final class LargeCheck {
             other.remove(ids.getLast(),101);
             assert other.game.board().radius()==radii[n]&&other.game.board()!=board;
         }
-        System.out.println("LargeCheck PASS 2..16, radius steps, spawns, margins, ranks, room isolation, invalid inputs");
+        System.out.println("LargeCheck PASS 13 packs x32, legacy 2..16, radius steps, spawns, margins, ranks, room isolation, invalid inputs");
     }
 }

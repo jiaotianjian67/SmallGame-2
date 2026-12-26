@@ -179,6 +179,12 @@ final class Zones {
             if(include)cells.add(p);
             if(cells.size()>=budget)break;
         }
+        // Visit balancing can keep selecting the same trapped cluster forever.
+        // Remove surrounded cells before validation so rejected waves cannot starve the clock.
+        if(pattern.equals("scatter"))for(var it=cells.iterator();it.hasNext();){
+            var p=it.next();
+            if(exits.get(p).stream().allMatch(cells::contains))it.remove();
+        }
         return Collections.unmodifiableSet(cells);
     }
     // One reaction window, then one cardinal step after the preceding impact.
@@ -198,13 +204,15 @@ final class Zones {
         return true;
     }
     private boolean schedule(long t,Stage s,Sink sink){
-        int budget=Math.min(32,64-active.stream().mapToInt(b->b.cells.size()).sum());
+        // Dense static waves overlap at most twice. Keep terrain-editing waves on the original budget.
+        int cap=terrain.isEmpty()&&s.percent>=25&&s.warning<=2*s.interval?Math.min(56,s.percent+8):32;
+        int budget=Math.min(cap,2*cap-active.stream().mapToInt(b->b.cells.size()).sum());
         if(active.size()>=8||budget<=0||floor.isEmpty())return false;
         budget=Math.min(budget,(floor.size()*s.percent+99)/100);
         for(int attempt=0;attempt<8;attempt++){
             var cells=sample(s,budget);
             if(cells.isEmpty())continue;
-            var b=new Batch(t,t+s.warning,s.descent,cells);
+            var b=new Batch(t,t+Math.max(16,s.warning),s.descent,cells);
             var plan=new ArrayList<>(active);
             plan.add(b);
             if(!safe(plan,previous))continue;
@@ -235,7 +243,7 @@ final class Zones {
         }
         if(allowNew&&t>=next){
             Stage s=config.stages.get(stage);
-            next=t+s.interval;
+            next=t+Math.max(8,s.interval);
             if(sink==null||!schedule(t,s,sink))skipped++;
         }
         if(sink==null)return Set.of();

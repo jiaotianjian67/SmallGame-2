@@ -14,16 +14,32 @@ final class RoleRound {
             role==Role.INVESTIGATOR?1:Math.min(10,investigate+1));}
     }
     static final Weight DEFAULT=new Weight(1,1);
+    // The actual match item moves between the inventory and the floor. Only its owner changes.
+    private static final class Bow {
+        final boolean detective;
+        int arrows=1;
+        long refillAt,refilledAt=-1;
+        Bow(boolean detective){this.detective=detective;}
+        void supply(){arrows++;refillAt=0;}
+        void shoot(long now){if(--arrows==0&&detective)refillAt=now+100;}
+        void update(long now){
+            if(refillAt>0&&now>=refillAt){
+                supply();refilledAt=now;
+            }
+        }
+    }
     private static final class Seat {
         Role role;
         boolean inherited,bladeUnlocked;
-        int gold,arrows,collected,hitsLanded;
-        boolean bow,dead,left;
+        int gold,collected,hitsLanded;
+        Bow bow;
+        boolean dead,left;
         long melee,throwAt,charge=-1;
-        Seat(Role role){this.role=role;if(role==Role.INVESTIGATOR)arrows=1;}
+        Seat(Role role){this.role=role;if(role==Role.INVESTIGATOR)bow=new Bow(true);}
     }
     private final Map<UUID,Seat> roster=new LinkedHashMap<>();
-    private final Set<UUID> hits=new LinkedHashSet<>(),tokens=new HashSet<>();
+    private final Set<UUID> hits=new LinkedHashSet<>();
+    private final Map<UUID,Bow> dropped=new HashMap<>();
     private final Set<UUID> flying=new HashSet<>();
     private final Set<UUID> projectiles=new HashSet<>();
     final RolePlan.Clock clock;
@@ -114,13 +130,26 @@ final class RoleRound {
     }
     boolean guide(){return active()&&end()-tick<=600&&tick<end()&&(end()-tick)%100==0;}
     int gold(UUID id){return roster.get(id).gold;}
-    boolean bow(UUID id){return alive(id)&&(role(id)==Role.INVESTIGATOR||roster.get(id).bow);}
-    int arrows(UUID id){return roster.get(id).arrows;}
+    boolean bow(UUID id){return alive(id)&&roster.get(id).bow!=null;}
+    boolean detectiveBow(UUID id){return bow(id)&&roster.get(id).bow.detective;}
+    int arrows(UUID id){var item=roster.get(id).bow;return item==null?0:item.arrows;}
+    static final String ARROW_HELP="侦探弓射空后 5 秒补 1 支箭，普通弓不自动补箭";
+    boolean refilled(UUID id){return bow(id)&&roster.get(id).bow.refilledAt==tick;}
+    String arrowStatus(UUID id){
+        if(!bow(id)||outcome!=Outcome.OPEN)return ARROW_HELP;
+        var item=roster.get(id).bow;
+        if(!item.detective)return "普通弓 · 箭矢 "+item.arrows+" 支 · 十金补箭，无自动补箭";
+        return "侦探弓 · 箭矢 "+item.arrows+" 支 · "+(item.refillAt>tick?((item.refillAt-tick+19)/20)+" 秒后补 1 支":"射空后 5 秒补 1 支");
+    }
     private void exchange(Seat s){
-        if(s.role!=Role.ATTACKER&&s.gold>=10){s.gold-=10;s.bow=true;s.arrows++;}
+        if(s.role!=Role.ATTACKER&&s.gold>=10){
+            s.gold-=10;
+            if(s.bow==null)s.bow=new Bow(false);
+            else s.bow.supply();
+        }
     }
     String pickupNotice(UUID id,boolean inherited,boolean hadBow){
-        String message=inherited?"已继承侦探弓":"金锭 +1";
+        String message=inherited?"已继承侦探弓 · 射空后 5 秒补箭 · /sg arrows":"金锭 +1";
         if(!inherited&&bow(id)&&gold(id)==0)message+=hadBow?" · 已用 10 金补箭 +1":" · 已用 10 金兑换弓箭";
         if(bow(id))message+=" · 箭矢 "+arrows(id);
         return message+" · 余额 "+gold(id);
@@ -144,11 +173,14 @@ final class RoleRound {
         if(!activate.getAsBoolean())return false;
         roster.get(id).gold-=cost;return true;
     }
+    boolean droppedBow(UUID id){return dropped.containsKey(id);}
     boolean inherit(UUID id,UUID token){
-        if(outcome!=Outcome.OPEN||!alive(id)||role(id)!=Role.CIVILIAN||!tokens.remove(token))return false;
+        if(outcome!=Outcome.OPEN||!alive(id)||hits.contains(id)||role(id)!=Role.CIVILIAN)return false;
+        var item=dropped.remove(token);
+        if(item==null)return false;
         Seat s=roster.get(id);
-        var previous=roster.get(token);
-        s.arrows+=previous.arrows;previous.arrows=0;
+        item.arrows+=arrows(id);
+        s.bow=item;
         s.role=Role.INVESTIGATOR;s.inherited=true;return true;
     }
     String reveal(Map<UUID,String> names){
@@ -191,12 +223,15 @@ final class RoleRound {
             if(!unlockMode())s.gold-=pursuit.bladeCost();
             s.charge=-1;s.throwAt=tick+(unlockMode()?300:160);projectiles.add(id);return true;
         }
-        if(!bow(id)||s.arrows<=0)return false;
-        s.arrows--;
+        if(s.bow==null||s.bow.arrows<=0)return false;
+        s.bow.shoot(tick);
         projectiles.add(id);return true;
     }
     void failedArrow(UUID id){
-        if(role(id)!=Role.ATTACKER&&projectiles.remove(id))roster.get(id).arrows++;
+        if(role(id)!=Role.ATTACKER&&projectiles.remove(id)){
+            var item=roster.get(id).bow;
+            if(item!=null)item.supply();
+        }
     }
     void impact(UUID from,UUID to){
         if(!projectiles.remove(from))return;
@@ -232,7 +267,8 @@ final class RoleRound {
             var s=roster.get(id);
             if(s.dead)continue;
             s.dead=true;clearBlade(s);bags.remove(id);down.add(id);
-            if(s.role==Role.INVESTIGATOR)tokens.add(id);
+            if(s.bow!=null&&s.bow.detective&&!s.left&&s.bow.arrows>0)dropped.put(id,s.bow);
+            s.bow=null;
         }
         hits.clear();
         int attackers=0,defenders=0;
@@ -241,6 +277,8 @@ final class RoleRound {
         }
         if(defenders==0)outcome=attackers==0?Outcome.DRAW:Outcome.ATTACKERS;
         else if(attackers==0||tick>=end())outcome=Outcome.DEFENDERS;
+        // Resolve deaths and gold exchanges before awarding a free arrow.
+        else for(var s:roster.values())if(s.bow!=null&&!s.left)s.bow.update(tick);
         return down;
     }
     boolean won(UUID id){

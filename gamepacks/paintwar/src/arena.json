@@ -18,7 +18,23 @@
     "magenta_wool": "13号·品红",
     "brown_wool": "14号·棕",
     "light_gray_wool": "15号·浅灰",
-    "gray_wool": "16号·灰"
+    "gray_wool": "16号·灰",
+    "red_concrete": "17号·红混凝土",
+    "green_concrete": "18号·绿混凝土",
+    "lime_concrete": "19号·黄绿混凝土",
+    "yellow_concrete": "20号·黄混凝土",
+    "purple_concrete": "21号·紫混凝土",
+    "orange_concrete": "22号·橙混凝土",
+    "cyan_concrete": "23号·青混凝土",
+    "pink_concrete": "24号·粉混凝土",
+    "black_concrete": "25号·黑混凝土",
+    "white_concrete": "26号·白混凝土",
+    "blue_concrete": "27号·蓝混凝土",
+    "light_blue_concrete": "28号·浅蓝混凝土",
+    "magenta_concrete": "29号·品红混凝土",
+    "brown_concrete": "30号·棕混凝土",
+    "light_gray_concrete": "31号·浅灰混凝土",
+    "gray_concrete": "32号·灰混凝土"
   },
   "territory": {
     "shape": "circle",
@@ -57,7 +73,23 @@
       "magenta_wool",
       "brown_wool",
       "light_gray_wool",
-      "gray_wool"
+      "gray_wool",
+      "red_concrete",
+      "green_concrete",
+      "lime_concrete",
+      "yellow_concrete",
+      "purple_concrete",
+      "orange_concrete",
+      "cyan_concrete",
+      "pink_concrete",
+      "black_concrete",
+      "white_concrete",
+      "blue_concrete",
+      "light_blue_concrete",
+      "magenta_concrete",
+      "brown_concrete",
+      "light_gray_concrete",
+      "gray_concrete"
     ]
   }
 }

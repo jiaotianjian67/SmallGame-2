@@ -448,6 +448,7 @@ final class SearchDisplay {
             else if(p!=null)finalPositions.put(e.getKey(),p.position().add(-.5,0,-.5));
         }
         for(int i:List.copyOf(occupied.keySet()))release(i);
+        var batch=new Visual[2*round.seats.length];
         for(var id:room.viewers()){
             var p=world.getServer().getPlayerList().getPlayer(id);
             if(p==null||p.level()!=world)continue;
@@ -456,27 +457,35 @@ final class SearchDisplay {
             p.closeContainer();p.setCamera(p);p.setGameMode(GameType.SPECTATOR);
             p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();
             RoleRuntime.title(p,"§b全图观战",finalPositions.isEmpty()?"所有躲藏者均已被找到":"金色高亮标记最后的藏点");
-            render(-1,p);
+            render(-1,p,batch);
         }
     }
-    void render(int i,ServerPlayer viewer){
+    // One snapshot per target per render pass. Visibility and glow remain viewer-specific.
+    private record Visual(Vec3 at,BlockState state,boolean item,float yaw){}
+    private Visual visual(int j,boolean echo,Shape shape,boolean finale){
+        Vec3 at=finale?finalPositions.get(j):corner(j,echo);
+        boolean item=usesItem(shape);
+        float yaw=item?switch(shape.facing()){case "west"->90;case "north"->180;case "east"->-90;default->0;}:0;
+        return new Visual(item?at.add(.5,.5,.5):at,block(shape),item,yaw);
+    }
+    private void render(int i,ServerPlayer viewer,Visual[] batch){
         var slots=models.computeIfAbsent(viewer.getUUID(),k->new HashMap<>());
-        var keep=new HashSet<Integer>();
+        long visible=0;
         for(int j=0;j<round.seats.length;j++){
             boolean finale=revealUntil!=0;
             var v=finale?round.finalHides.get(j):i<0?round.publicView(j):round.view(i,j);
             if(finale&&!finalPositions.containsKey(j))continue;
-            if(v==null||player(j)==null)continue;
+            if(v==null||batch[j]==null&&player(j)==null)continue;
             for(int pass=0;pass<2;pass++){
                 Echo echo=round.seats[j].echo;
                 if(pass==1&&echo==null)continue;
-                int key=j+16*pass;
-                keep.add(key);
-                Shape shape=pass==0?v.shape():echo.shape();
-                Vec3 at=finale?finalPositions.get(j):corner(j,pass==1);
+                int key=j+round.seats.length*pass;
+                visible|=1L<<key;
+                var image=batch[key];
+                if(image==null)batch[key]=image=visual(j,pass==1,pass==0?v.shape():echo.shape(),finale);
+                var at=image.at;
                 var e=slots.get(key);
-                boolean item=usesItem(shape);
-                if(item)at=at.add(.5,.5,.5);
+                boolean item=image.item;
                 if(e!=null&&item!=(e instanceof Display.ItemDisplay)){
                     viewer.connection.send(new ClientboundRemoveEntitiesPacket(e.getId()));
                     e=null;
@@ -489,22 +498,17 @@ final class SearchDisplay {
                     slots.put(key,e);
                     viewer.connection.send(new ClientboundAddEntityPacket(e.getId(),e.getUUID(),at.x,at.y,at.z,0,0,e.getType(),0,Vec3.ZERO,0));
                 }
-                if(!e.position().equals(at)){
-                    e.snapTo(at.x,at.y,at.z,e.getYRot(),0);
+                if(!e.position().equals(at)||e.getYRot()!=image.yaw){
+                    e.snapTo(at.x,at.y,at.z,image.yaw,0);
                     viewer.connection.send(ClientboundEntityPositionSyncPacket.of(e));
                 }
                 if(e instanceof Display.ItemDisplay model){
-                    var type=block(shape).getBlock().asItem();
+                    var type=image.state.getBlock().asItem();
                     if(!model.getItemStack().is(type)){
                         model.setItemStack(new net.minecraft.world.item.ItemStack(type));
                         model.setItemTransform(net.minecraft.world.item.ItemDisplayContext.NONE);
                     }
-                    float yaw=switch(shape.facing()){case "west"->90;case "north"->180;case "east"->-90;default->0;};
-                    if(e.getYRot()!=yaw){
-                        e.setYRot(yaw);
-                        viewer.connection.send(ClientboundEntityPositionSyncPacket.of(e));
-                    }
-                }else ((Display.BlockDisplay)e).setBlockState(block(shape));
+                }else ((Display.BlockDisplay)e).setBlockState(image.state);
                 boolean hit=pass==0&&round.flashing(i,j);
                 int glow=finale?0xffcc22:hit?0xff2525:-1;
                 if(e.getGlowColorOverride()!=glow)e.setGlowColorOverride(glow);
@@ -513,8 +517,9 @@ final class SearchDisplay {
                 if(data!=null)viewer.connection.send(new ClientboundSetEntityDataPacket(e.getId(),data));
             }
         }
+        long mask=visible;
         slots.entrySet().removeIf(entry->{
-            if(keep.contains(entry.getKey()))return false;
+            if((mask&(1L<<entry.getKey()))!=0)return false;
             viewer.connection.send(new ClientboundRemoveEntitiesPacket(entry.getValue().getId()));
             return true;
         });
@@ -605,10 +610,13 @@ final class SearchDisplay {
             }
             match.reveal=positions.toString();
         }
-        for(int i=0;i<round.seats.length;i++)if(player(i)!=null){
-            transition(i,player(i));
-            announceRelease(player(i),cue);
-            render(i,player(i));
+        var batch=new Visual[2*round.seats.length];
+        for(int i=0;i<round.seats.length;i++){
+            var viewer=player(i);
+            if(viewer==null)continue;
+            transition(i,viewer);
+            announceRelease(viewer,cue);
+            render(i,viewer,batch);
         }
         for(var id:room.guests){
             var p=world.getServer().getPlayerList().getPlayer(id);
@@ -618,7 +626,7 @@ final class SearchDisplay {
                 p.connection.send(new ClientboundBlockUpdatePacket(center.offset(q.x(),q.y(),q.z()),block(e.getValue())));
             }
             announceRelease(p,cue);
-            render(-1,p);
+            render(-1,p,batch);
         }
     }
     void detach(ServerPlayer p){

@@ -962,6 +962,14 @@ final class Platform {
     boolean lobbyHelp(){return serverLobby;}
     void command(CommandSourceStack src,String input){
         String[] a=input.split("\\s+",4);
+        if(a[0].equals("arrows")){
+            var p=src.getPlayer();
+            if(p==null){answer(src,RoleRound.ARROW_HELP);return;}
+            var r=seats.get(p.getUUID());
+            tell(p,r!=null&&r.liveMatch()&&r.game!=null&&r.game.roles!=null
+                ?r.game.roles.arrowStatus(p.getUUID()):RoleRound.ARROW_HELP);
+            return;
+        }
         if(a[0].equals("ranks")){
             var player=src.getPlayer();if(player==null)return;
             RoomHud.showRanks(this,player);return;
@@ -1891,7 +1899,7 @@ final class Platform {
     }
     private boolean openMapMenu(ServerPlayer p,Room r){
         if(!r.mapMenu())return false;
-        if(r.ballot==null&&r.selection(arenas.scenes.playable(r.pack.id())).size()<2)return false;
+        if(r.ballot==null&&r.selection(arenas.scenes.playable(r.pack.id())).size()<(r.rolePlan==null?1:2))return false;
         open(p,"vote");
         return true;
     }
@@ -2203,7 +2211,8 @@ final class Platform {
             }
             if(now%4==0)Wire.syncRoster(p,roster);
             Wire.audioContext(p,audioRoom);
-            s.music.tick(p,audioRoom,now);
+            boolean inMainHub=inHub(p);
+            s.music.tick(p,audioRoom,now,inMainHub,s.canOpen(p,now));
             s.feel.readyPrompt(p,audioRoom,now,audioRoom!=null&&!s.activity.warning(now)&&s.canOpen(p,now));
             s.feel.flush(p,audioRoom,now);
             display(p);
@@ -2211,7 +2220,7 @@ final class Platform {
                 double height=s.jump.sample(travel,p.onGround(),p.getY());
                 if(height>0)SmallGame.LOG.info("Jump trial {} peak_mm={}",travel,Math.round(height*1000));
             }
-            s.visit(inHub(p));
+            s.visit(inMainHub);
             if(s.arrivalPanel&&s.canOpen(p,now)){
                 if(!s.page.isEmpty()&&!s.page.equals("hud"))s.arrivalPanel=false;
                 else if(p.containerMenu==p.inventoryMenu){

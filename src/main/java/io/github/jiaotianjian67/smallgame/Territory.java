@@ -48,7 +48,7 @@ final class Territory {
         for(var raw:steps){
             var step=raw.getAsJsonObject();
             keys(step,"from size");
-            last=exact(step,"from",last+1,last==0?1:16);
+            last=exact(step,"from",last+1,last==0?1:32);
             previous=exact(step,"size",Math.max(11,previous+2),circle?51:45);
             check(previous%2==1,"领地边长或直径必须为奇数");
         }
@@ -56,7 +56,7 @@ final class Territory {
         var set=new HashSet<String>();
         set.add(str(spec,"base"));
         for(var raw:spec.getAsJsonArray("colors"))check(set.add(raw.getAsString()),"领地材质重复");
-        check(set.size()>max&&set.size()<=17&&palette.keySet().containsAll(set),"缺少领地色板");
+        check(set.size()>max&&set.size()<=33&&palette.keySet().containsAll(set),"缺少领地色板");
     }
     static void validateMode(JsonObject spec){
         keys(spec,"policy teams duration festival expandFromSpawn");

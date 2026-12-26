@@ -416,7 +416,7 @@ final class Pages {
                         if(ok)buttons.add(b("选择 "+card.title(),"vote "+card.id(),"map"));
                     }
                     if(fields.isEmpty())return null;
-                    title="选择地图 · "+fields.size()+" 张 · 全员准备后可改票";
+                    title=fields.size()==1?"地图预览 · 准备后自动选择":"选择地图 · "+fields.size()+" 张 · 全员准备后可改票";
                     buttons.add(b("返回准备房间","room","compass"));
                     break;
                 }
@@ -603,7 +603,7 @@ final class Pages {
             }
             fields.add(f("hunters","捕捉者",hunters.toString()));
         }
-        r.game.standings(r.members).append(fields,viewer);
+        if(r.game.roles==null)r.game.standings(r.members).append(fields,viewer);
     }
     static void publicScores(Room r,List<Field> fields){
         long alive=r.members.keySet().stream().filter(r.game::alive).count();

@@ -79,15 +79,14 @@ final class IntroShot {
     private boolean enabled=true;
     void enabled(ServerPlayer p,boolean on){enabled=on;if(!on)stop(p);}
     private final Set<Integer> hidden=new HashSet<>();
-    private boolean awarding;
-    boolean active(){return anchor!=null||awarding;}
-    void podium(ServerPlayer p,Room room){
-        awarding=true;
-        hide(p,room);
-    }
+    private StageDisplay podium;
+    private AwardShow lastShow;
+    Vec3 awardSparks;
+    boolean active(){return anchor!=null||podium!=null;}
     void unmask(ServerPlayer p){
-        if(!awarding)return;
-        awarding=false;
+        if(podium==null)return;
+        if(p!=null&&!p.hasDisconnected())p.connection.send(new ClientboundSetCameraPacket(p));
+        podium.clear(p);podium=null;awardSparks=null;
         if(p!=null&&!p.hasDisconnected()){
             p.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.CHANGE_GAME_MODE,p.gameMode().getId()));
             p.onUpdateAbilities();
@@ -129,6 +128,7 @@ final class IntroShot {
         return state.isAir()||state.is(net.minecraft.world.level.block.Blocks.BARRIER);
     }
     void stop(ServerPlayer p){
+        unmask(p);
         if(anchor==null)return;
         var old=anchor;anchor=null;
         if(accent!=null){accent.clear(p);accent=null;}
@@ -145,6 +145,19 @@ final class IntroShot {
         p.connection.send(new ClientboundRemoveEntitiesPacket(old.getId()));
     }
     void tick(ServerPlayer p,Room room,long now){
+        var show=room==null||room.finished?null:room.awards;
+        if(podium!=null&&(show==null||show!=lastShow||!show.showing(now)||p.getLastClientInput().shift()))unmask(p);
+        if(show==null)lastShow=null;
+        if(show!=null&&show.showing(now)&&!p.isChangingDimension()&&p.connection.hasClientLoaded()){
+            if(lastShow!=show){
+                stop(p);lastShow=show;
+                podium=new StageDisplay();
+                awardSparks=show.show(p,room,podium);
+                if(awardSparks==null)unmask(p);
+                else Platform.tell(p,"颁奖台 · Shift 返回原地旁观");
+            }
+            return;
+        }
         if(room!=null&&!room.building&&room.returnAt==0&&room.game!=null&&!room.game.done()
                 &&room.members.containsKey(p.getUUID())&&room.game.alive(p.getUUID())){
             long left=room.game.roundEnd()-now;

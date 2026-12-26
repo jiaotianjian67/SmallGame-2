@@ -111,7 +111,7 @@ final class TargetMatch {
     final EventScores scores;
     final int[] captures;
     private final List<Map<String,Integer>> categories=new ArrayList<>();
-    private final int[] previous=new int[16],chain=new int[16],peak=new int[16];
+    private final int[] previous,chain,peak;
     List<String> breakdown(int seat){
         var lines=new ArrayList<String>();
         lines.add("最高连击 "+peak[seat]+" · 间隔不超过 2 秒");
@@ -126,8 +126,8 @@ final class TargetMatch {
     private final List<CaptureRound.Request> pending=new ArrayList<>();
     private int last=-1;
     private boolean filling=true;
-    private final String[] feedback=new String[16];
-    private final int[] feedbackEnd=new int[16];
+    private final String[] feedback;
+    private final int[] feedbackEnd;
     String feedback(UUID id,int tick){
         int seat=seats.indexOf(id);
         return seat>=0&&tick<feedbackEnd[seat]?feedback[seat]:"";
@@ -155,18 +155,25 @@ final class TargetMatch {
         check(!teams() || seats.size()>=2,"两队模式至少需要两人");
         check(!settings.grouping.equals("solo") || seats.size()==1,"单人模式仅允许一人");
         scores=new EventScores(teams()?2:seats.size(),settings.duration);
-        personal=new int[seats.size()];
+        int count=seats.size();
+        tools=new CaptureTools(count);
+        previous=new int[count];
+        chain=new int[count];
+        peak=new int[count];
+        feedback=new String[count];
+        feedbackEnd=new int[count];
+        personal=new int[count];
         contributions=new int[seats.size()];
         captures=new int[seats.size()];
         for(int i=0;i<seats.size();i++)categories.add(new LinkedHashMap<>());
         round=new CaptureRound(seats.size(),settings.duration,settings.cooldown,settings.reachTenths/10.0);
     }
     void offer(CaptureRound.Request r){
-        if(r!=null && pending.size()<48 && pending.stream().filter(x->x.seat()==r.seat()).count()<3)pending.add(r);
+        if(r!=null && r.seat()>=0 && r.seat()<seats.size() && pending.size()<3*seats.size() && pending.stream().filter(x->x.seat()==r.seat()).count()<3)pending.add(r);
     }
     private String event="";
     private int until;
-    final CaptureTools tools=new CaptureTools();
+    final CaptureTools tools;
     private Template choose(boolean allowGiant){
         String desired=!allowGiant&&event.equals("giant")?"":event;
         if(desired.equals("giant")&&active.values().stream().anyMatch(t->t.tag.equals("giant")))desired="";

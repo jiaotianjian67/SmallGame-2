@@ -36,11 +36,15 @@ final class LandingArena {
         return geometry(size,height,3);
     }
     static List<Pos> geometry(int size,int height,int width){
+        return geometry(size,height,width,2);
+    }
+    static List<Pos> geometry(int size,int height,int width,int rows){
+        if(rows<2||rows>4)throw new IllegalArgumentException("跳台深度越界");
         if(width<3||width>size)throw new IllegalArgumentException("跳台宽度越界");
         var list=new ArrayList<Pos>();
         for(int x=0;x<size;x++) for(int z=0;z<size;z++) list.add(new Pos(x,-1,z));
         int left=size/2-(width-1)/2;
-        for(int i=left;i<left+width;i++) for(int depth=1;depth<=2;depth++) {
+        for(int i=left;i<left+width;i++) for(int depth=1;depth<=rows;depth++) {
             list.add(new Pos(i,height-1,-depth));
             list.add(new Pos(size+depth-1,height-1,i));
             list.add(new Pos(i,height-1,size+depth-1));
@@ -59,7 +63,7 @@ final class LandingArena {
     }
     void cancel(){ if(state!=State.CLEARED) state=State.CLEARING; }
     boolean reset(int seat,Side side,long tick) {
-        if(seat<0 || seat>=16 || tick!=last || state!=State.READY || moved.get(seat) || !site.ready(this))
+        if(seat<0 || seat>=32 || tick!=last || state!=State.READY || moved.get(seat) || !site.ready(this))
             return false;
         moved.set(seat);
         return site.reset(seat,spawn(side));

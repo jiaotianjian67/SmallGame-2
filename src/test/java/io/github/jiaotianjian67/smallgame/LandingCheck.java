@@ -25,8 +25,8 @@ public final class LandingCheck {
         assert a.step(1)==State.CLEARED && site.cells.isEmpty();
         a=new LandingArena(11,40,site);
         assert a.step(0)==State.BUILDING && a.step(1)==State.READY;
-        for(int i=0;i<16;i++) assert a.reset(i,Side.values()[i%4],1);
-        assert !a.reset(0,Side.W,1) && !a.reset(16,Side.N,1);
+        for(int i=0;i<32;i++) assert a.reset(i,Side.values()[i%4],1);
+        assert !a.reset(0,Side.W,1) && !a.reset(32,Side.N,1);
         site.loaded=false;
         for(int i=2;i<=100;i++) assert a.step(i)==State.BUILDING;
         assert a.step(101)==State.CLEARING && a.step(102)==State.CLEARED;
@@ -196,7 +196,7 @@ public final class LandingCheck {
         contest(true);
         contest(false);
         clocks();
-        for(int n=1;n<=16;n++) exhaust(n);
-        System.out.println("OFFLINE landing 1–16, 121 cells, arbitration and clocks passed");
+        for(int n=1;n<=32;n++) exhaust(n);
+        System.out.println("OFFLINE landing 1–32, 121 cells, arbitration and clocks passed");
     }
 }

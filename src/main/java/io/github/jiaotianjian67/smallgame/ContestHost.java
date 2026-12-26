@@ -890,6 +890,9 @@ final class ContestHost implements BuildRound.Host {
         }
         leaders.removeIf(id->!room.members.containsKey(id)||room.offline.containsKey(id));
         var h=new Honors(room.members,leaders);
+        if(guess!=null){
+            for(var row:guess.results())if(row.total()>0)h.place(row.id(),row.rank());
+        }else for(var row:game.results())if(row.score()>0)h.place(row.owner(),row.rank());
         h.best("本局 MVP",id->total.getOrDefault(id,0));
         h.best(guess==null?"好评如潮":"闪电抢答",id->first.getOrDefault(id,0));
         h.best(guess==null?"高分之作":"灵魂画手",id->second.getOrDefault(id,0));

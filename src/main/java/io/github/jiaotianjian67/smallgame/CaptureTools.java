@@ -29,9 +29,14 @@ final class CaptureTools {
     }
     String event="";
     Area area;
-    final Item[] held=new Item[16];
-    final int[] slow=new int[16];
-    final int[][] until=new int[16][Item.values().length];
+    final Item[] held;
+    final int[] slow;
+    final int[][] until;
+    CaptureTools(int seats){
+        held=new Item[seats];
+        slow=new int[seats];
+        until=new int[seats][Item.values().length];
+    }
     private final BitSet requested=new BitSet();
     boolean active(int seat,Item item,int tick){return tick<until[seat][item.ordinal()];}
     boolean highlight(int seat,int tick,boolean rare,double distanceSquared){
@@ -57,7 +62,7 @@ final class CaptureTools {
             held[seat]=null;
         }
         requested.clear();
-        for(var r:pending)if(r.seat()>=0 && r.seat()<16 && !nets.get(r.seat())){
+        for(var r:pending)if(r.seat()>=0 && r.seat()<held.length && !nets.get(r.seat())){
             if(active(r.seat(),Item.REACH,tick))r=new Request(r.seat(),r.target(),Button.EXTENDED,r.empty(),r.visible(),r.distance());
             inputs.add(r);
         }

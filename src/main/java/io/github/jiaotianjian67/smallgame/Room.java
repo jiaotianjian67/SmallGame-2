@@ -30,7 +30,7 @@ final class Room {
             &&c.large()==(rolePlan==null||rolePlan.field()!=null)).toList();
     }
     boolean mapMenu(){
-        return mapPolicy!=null&&mapPolicy.all()&&rolePlan!=null&&game==null&&!building&&!finished&&returnAt==0;
+        return mapPolicy!=null&&mapPolicy.all()&&(rolePlan!=null||selected!=null&&selected.ownership()!=null)&&game==null&&!building&&!finished&&returnAt==0;
     }
     List<MapVote.Entry> selection(MapLibrary.Catalog maps){
         if(!mapMenu())return List.of();
@@ -251,13 +251,14 @@ final class Room {
         var arena=pack.data().getAsJsonObject("arena");
         if(arena.has("territory")&&(min<2||max>arena.getAsJsonObject("territory").getAsJsonArray("colors").size()))
             throw new IllegalArgumentException("领地模式至少两人且不能超出色板");
+        if(pack.searchPool()&&(min<pack.min()||max>pack.max()))throw new IllegalArgumentException("人数超出地图出生点范围");
         if(pack.ruleHas("search")&&min<2)throw new IllegalArgumentException("阵营至少需两人");
         if(arena.has("landing")&&arena.getAsJsonObject("landing").has("seatSeals")
                 &&max>arena.getAsJsonObject("landing").getAsJsonArray("seatSeals").size())
             throw new IllegalArgumentException("人数超过封格材质数量");
-        if(arena.has("landing")&&max>16)throw new IllegalArgumentException("跳台最多16人");
-        if(arena.has("islands")&&max>16)throw new IllegalArgumentException("独立柱体最多支持16人");
-        if(arena.has("enclosure") && max>arena.getAsJsonObject("enclosure").getAsJsonArray("starts").size())
+        if((arena.has("landing")||pack.max()==32)&&max>32)throw new IllegalArgumentException("该玩法最多32人");
+        if(arena.has("islands")&&max>arena.getAsJsonArray("islands").size())throw new IllegalArgumentException("独立柱体布局不足");
+        if(!pack.searchPool()&&arena.has("enclosure") && max>arena.getAsJsonObject("enclosure").getAsJsonArray("starts").size())
             throw new IllegalArgumentException("封闭场地出生点不足，请降低上限");
         if(grouping(selected).equals("pairs")&&max<2)throw new IllegalArgumentException("两队模式至少需要两人");
         if(max>pack.max()&&max>16){

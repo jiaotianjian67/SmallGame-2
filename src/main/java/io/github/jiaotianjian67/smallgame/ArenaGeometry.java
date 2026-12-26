@@ -159,7 +159,7 @@ final class ArenaGeometry {
         if(board.islandBoundary()!=0){
             if(board.islandBoundary()<19 || board.islandBoundary()>37 || (!board.pillars()&&board.size()!=2*(board.islandBoundary()-11)+1)
                     || board.radius()!=0 || board.layers()!=1 || !board.underlay().isEmpty()
-                    || board.starts().isEmpty() || board.starts().size()>16 || board.cells().size()>(board.pillars()?320:2961)
+                    || board.starts().isEmpty() || board.starts().size()>(board.pillars()?32:16) || board.cells().size()>(board.pillars()?640:2961)
                     || !board.cells().keySet().containsAll(board.starts()))
                 throw new IllegalArgumentException("柱体场地越界");
             return;
@@ -169,14 +169,14 @@ final class ArenaGeometry {
             if(board.layers()!=1||!board.underlay().isEmpty()||board.size()%2==0||board.size()<11||
                 (radius==0?board.size()>45:radius>25||radius!=board.size()/2)||
                 board.cells().size()!=(radius==0?board.size()*board.size():count(radius))||
-                board.starts().size()>16||!board.cells().keySet().containsAll(board.starts()))
+                board.starts().size()>32||!board.cells().keySet().containsAll(board.starts()))
                 throw new IllegalArgumentException("外围出生场地非法");
             return;
         }
         if(!board.starts().isEmpty()){
             if(board.layers()!=1 || board.size()<9 || board.size()>63 || board.size()%2==0
                     || board.radius()!=0 || board.outerMargin()!=0 || board.innerMargin()!=0 || !board.underlay().isEmpty()
-                    || board.cells().size()>6144 || board.starts().size()>16
+                    || board.cells().size()>6144 || board.starts().size()>32
                     || !board.cells().keySet().containsAll(board.starts()))
                 throw new IllegalArgumentException("封闭场地规模越界");
             return;

@@ -14,8 +14,8 @@ final class IslandPlan {
         this(players,radius,width,centers,false);
     }
     private IslandPlan(int players,int radius,int width,List<Pos> centers,boolean pillars) {
-        if (players < 1 || players > 16 || centers.size() != players)
-            throw new IllegalArgumentException("arena.islands 出生点须与 1–16 人逐一对应");
+        if (players < 1 || players > (pillars?32:16) || centers.size() != players)
+            throw new IllegalArgumentException("arena.islands 出生点须与 参赛者逐一对应");
         if (radius < 7 || radius > 25 || (pillars ? width!=0 : width < 5 || width > 9 || width % 2 == 0))
             throw new IllegalArgumentException("arena.islands 半径 7–25，中心边长 5、7 或 9");
         boundary = pillars?30:radius + 12;
@@ -44,7 +44,7 @@ final class IslandPlan {
 
     static IslandPlan read(com.google.gson.JsonObject arena,int n) {
         var configs=arena.getAsJsonArray("islands");
-        if(configs.size()!=16 || n<1 || n>16)throw new IllegalArgumentException("arena.islands 需要 1–16 人各一份布局");
+        if((configs.size()!=16 && !(arena.has("pillars")&&configs.size()==32)) || n<1 || n>configs.size())throw new IllegalArgumentException("arena.islands 需逐人数提供完整布局");
         var config=configs.get(n-1).getAsJsonObject();
         Schema.keys(config,"radius width seats");
         var centers=new ArrayList<Pos>();

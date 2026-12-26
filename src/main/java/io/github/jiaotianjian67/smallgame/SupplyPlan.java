@@ -154,7 +154,7 @@ final class SupplyPlan {
     }
     List<Stack> initial(int seat){
         var items=new ArrayList<>(initial);
-        bySeat.forEach((index,row)->items.set(index,row.get(seat)));
+        bySeat.forEach((index,row)->items.set(index,row.get(seat%row.size())));
         return List.copyOf(items);
     }
     Phase phase(long t){

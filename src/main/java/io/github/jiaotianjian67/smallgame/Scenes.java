@@ -98,7 +98,7 @@ final class Scenes {
         var targets=new ArrayList<MapLibrary.Target>();
         if(SmallGame.live!=null)for(var pack:SmallGame.live.catalog.values())if(pack.mapped()&&arenas.binding(pack.id())>0)
             targets.add(new MapLibrary.Target(pack.id(),pack.mapPool(),arenas.binding(pack.id()),pack.searchPool()||pack.ruleHas("field"),
-                !pack.searchPool()&&!RolePlan.read(pack).waterDeath().isEmpty(),pack.searchPool()));
+                !pack.searchPool()&&!RolePlan.read(pack).waterDeath().isEmpty(),pack.searchPool(),pack.max()));
         var previous=pools;
         var lastStage=awards;
         var oldImages=force?Map.<String,MapPreview.Image>of():previews;

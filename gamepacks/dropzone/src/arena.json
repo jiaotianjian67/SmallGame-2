@@ -20,7 +20,23 @@
     "light_gray_wool": "席位13",
     "gray_wool": "席位14",
     "light_blue_wool": "席位15",
-    "gold_block": "席位16"
+    "gold_block": "席位16",
+    "red_concrete": "席位17",
+    "green_concrete": "席位18",
+    "lime_concrete": "席位19",
+    "yellow_concrete": "席位20",
+    "purple_concrete": "席位21",
+    "orange_concrete": "席位22",
+    "cyan_concrete": "席位23",
+    "pink_concrete": "席位24",
+    "black_concrete": "席位25",
+    "white_concrete": "席位26",
+    "blue_concrete": "席位27",
+    "light_blue_concrete": "席位28",
+    "magenta_concrete": "席位29",
+    "brown_concrete": "席位30",
+    "light_gray_concrete": "席位31",
+    "gray_concrete": "席位32"
   },
   "landing": {
     "height": 40,
@@ -43,7 +59,23 @@
       "light_gray_wool",
       "gray_wool",
       "light_blue_wool",
-      "gold_block"
+      "gold_block",
+      "red_concrete",
+      "green_concrete",
+      "lime_concrete",
+      "yellow_concrete",
+      "purple_concrete",
+      "orange_concrete",
+      "cyan_concrete",
+      "pink_concrete",
+      "black_concrete",
+      "white_concrete",
+      "blue_concrete",
+      "light_blue_concrete",
+      "magenta_concrete",
+      "brown_concrete",
+      "light_gray_concrete",
+      "gray_concrete"
     ]
   }
 }

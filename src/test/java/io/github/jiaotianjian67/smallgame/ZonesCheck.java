@@ -77,6 +77,26 @@ public final class ZonesCheck {
     }
     public static void main(String[] args)throws Exception{
         largeStatic();
+        var rain=new JsonObject();
+        for(var key:List.of("manifest","arena","rules","views"))
+            rain.add(key,Schema.parse(Files.readString(Path.of("gamepacks/blockrain/src",key+".json"))));
+        var storm=Schema.validate(rain,"rain");
+        for(int n:new int[]{2,16}){
+            var ids=java.util.stream.IntStream.range(0,n).mapToObj(i->new UUID(0,i)).toList();
+            var game=new Game(storm,ids,0,1);
+            int[] totals=new int[5];
+            var sink=new Probe(){
+                public boolean reserve(Zones.Batch b){assert b.cells().size()<=56;return true;}
+                public void frame(long t,List<Zones.Batch> batches,Set<Pos> hits){
+                    assert batches.stream().mapToInt(b->b.cells().size()).sum()<=112;
+                    if(t>=1800)totals[Math.min(4,(int)(t-1800)/600)]+=hits.size();
+                }
+            };
+            game.project(sink);
+            for(int i=1;i<4800;i++)game.tick(i,Map.of(),null);
+            for(int i=1;i<4;i++)assert totals[i]>totals[i-1]:Arrays.toString(totals);
+            assert totals[4]>3500:Arrays.toString(totals);
+        }
         assert ArenaGeometry.count(51)==8173;
         assert ArenaGeometry.safeCount(48,17,19,6)==60;
         assert ArenaGeometry.safeCount(16,17,21,6)==25;

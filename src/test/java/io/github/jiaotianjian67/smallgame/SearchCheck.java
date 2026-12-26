@@ -125,7 +125,7 @@ public final class SearchCheck {
         var directions=new HashSet<String>();
         for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)directions.add(bearing(x,z));
         assert directions.size()==9&&bearing(1,-1).equals("东北");
-        for(int n=2;n<=16;n++)for(boolean infection:List.of(false,true)){
+        for(int n=2;n<=32;n++)for(boolean infection:List.of(false,true)){
             var r=new SearchRound(n,infection,n,List.of(wood));
             var seekers=new ArrayList<Integer>();
             var hidden=new ArrayList<Integer>();
@@ -185,14 +185,15 @@ public final class SearchCheck {
                 assert r.scheduled(c,true);
                 advance(r,1900);
                 assert r.scheduled(c,false);
-                advance(r,4900);
-                assert r.probe(a,true,64)==1&&r.probe(a,true,1)==-1;
+                advance(r,4500);
                 for(int j=1;j<hidden.size()-1;j++){
                     advance(r,r.tick+10);
                     assert r.inspect(a,hidden.get(j),false,1,true)==Hit.DAMAGED;
                     advance(r,r.tick+20);
                     assert r.inspect(a,hidden.get(j),false,1,true)==Hit.FOUND;
                 }
+                advance(r,Math.max(4900,r.tick));
+                assert r.probe(a,true,64)==1&&r.probe(a,true,1)==-1;
                 advance(r,5480);
                 assert r.inspect(a,hidden.getLast(),false,1,true)==Hit.DAMAGED;
                 advance(r,5500);

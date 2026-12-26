@@ -11,7 +11,7 @@ final class LandingMatch {
     static final Set<String> FIELDS=Set.of("points","lives","remaining","attempt","side","rank","streak","sequence","progress");
     final List<UUID> seats;
     final LandingRound round;
-    final int size,height,half,width;
+    final int size,height,half,width,rows;
     final String seal;
     final List<String> seatSeals;
     private final Set<Pos> decks=new HashSet<>();
@@ -46,7 +46,7 @@ final class LandingMatch {
         keys(l,"height pool platform seal seatSeals");
         if(l.has("seatSeals")){
             var colors=l.getAsJsonArray("seatSeals");
-            check(!colors.isEmpty()&&colors.size()<=16,"seatSeals 需 1–16 项");
+            check(!colors.isEmpty()&&colors.size()<=32,"seatSeals 需 1–32 项");
             var seen=new HashSet<String>();
             for(var color:colors){
                 String key=text(color,32,"seatSeals");
@@ -65,12 +65,13 @@ final class LandingMatch {
         size=arena.get("size").getAsInt();
         height=spec.get("height").getAsInt();
         half=size/2;
-        width=Math.max(3,(ids.size()+1)/2);
+        width=Math.min(size,Math.max(3,(ids.size()+1)/2));
+        rows=Math.max(2,Math.ceilDiv(ids.size(),width));
         seal="minecraft:"+str(spec,"seal");
         seatSeals=spec.has("seatSeals")?spec.getAsJsonArray("seatSeals").asList().stream()
             .map(e->"minecraft:"+e.getAsString()).toList():List.of();
         check(seatSeals.isEmpty()||seatSeals.size()>=ids.size(),"封格材质不足");
-        for(var p:LandingArena.geometry(size,height,width)){
+        for(var p:LandingArena.geometry(size,height,width,rows)){
             if(p.y()!=-1)decks.add(new Pos(p.x()-half,height,p.z()-half));
             floor.put(new Pos(p.x()-half,p.y()+1,p.z()-half),"minecraft:"+str(spec,p.y()==-1?"pool":"platform"));
         }

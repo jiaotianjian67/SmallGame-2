@@ -107,7 +107,7 @@ final class RoleRuntime {
             String names=String.join("、",room.members.keySet().stream().filter(other->round.visible(id,other)&&!other.equals(id)).map(room.members::get).toList());
             String mission=switch(round.role(id)){
                 case CIVILIAN->"平民 · 首十金换弓箭，之后每十金补一箭";
-                case INVESTIGATOR->"侦探 · 每十金补一箭，避免误伤";
+                case INVESTIGATOR->"侦探 · 射空后 5 秒补 1 箭，十金可额外补箭 · /sg arrows 查询 · 避免误伤";
                 case ATTACKER->"杀手 · 清除守方"+(names.isEmpty()?"":" · 同伴 "+names);
             };
             note(p,mission);
@@ -275,6 +275,8 @@ final class RoleRuntime {
             arrow.setCritArrow(speed>=3);
             if(!world.addFreshEntity(arrow)){round.failedArrow(id);arrow.discard();return;}
             arrows.put(id,arrow);
+            if(round.detectiveBow(id)&&round.arrows(id)==0)
+                p.sendOverlayMessage(Component.literal("§e箭已射完 · 5 秒后自动补 1 支"));
             sound(at,SoundEvents.ARROW_SHOOT,1f/(p.getRandom().nextFloat()*.4f+1.2f)+(float)speed/6);
         }
         SmallGame.live.display(p);
@@ -547,10 +549,8 @@ final class RoleRuntime {
             resetBlade(player(id));
             resume(id);
             var at=positions.get(id);
-            if(round.role(id)==INVESTIGATOR&&!room.game.done()){
+            if(round.droppedBow(id)&&!room.game.done()){
                 announce("侦探已倒下，平民可拾取侦探弓");
-                if(drowned.contains(id)||!Arenas.safe(world,BlockPos.containing(at).below()))
-                    at=Vec3.atBottomCenterOf(center.offset(points.getFirst()).above());
                 spawn(at.add(0,.12,0),id);bowChanged=true;
             }
             figures.put(id,new RoleFigure(world,profiles.get(id),positions.get(id),true));
@@ -558,6 +558,10 @@ final class RoleRuntime {
         for(var id:room.viewers()){
             var p=player(id);
             if(p==null)continue;
+            if(round.refilled(id)){
+                SmallGame.live.display(p);
+                p.sendOverlayMessage(Component.literal("§a侦探弓 · 已补充 1 支箭"));
+            }
             if(market!=null&&round.alive(id)){
                 var session=SmallGame.live.sessions.get(id);
                 if(session!=null&&!session.bar.currentGoods(round.bag(id)))SmallGame.live.display(p);

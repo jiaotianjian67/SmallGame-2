@@ -1,8 +1,8 @@
 # SmallGame
 
-**Minecraft 26.1.2 · Fabric · Java 25 · 1.0.0**
+**Minecraft 26.1.2 · Fabric · Java 25 · 服务端 1.0.1 · 兼容增强端 1.0.0**
 
-同一台服务器上运行 13 款小游戏。原版客户端可以直接参加，安装同版本模组后可使用增强面板、主题和地图预览。进服输入 `/sg` 选择游戏和房间。
+同一台服务器上运行 13 款小游戏。原版客户端可以直接参加，安装 1.0.0 客户端模组后可使用增强面板、主题和地图预览。进服输入 `/sg` 选择游戏和房间。
 
 [玩家指令](指令树.md) · [更新记录](CHANGELOG.md) · [功能文档](docs/INDEX.md) · [开发入口](project/START_HERE.md) · [当前交接](HANDOFF.md)
 
@@ -12,19 +12,19 @@
 
 | 玩法 | 人数 | 默认模式 |
 | --- | ---: | --- |
-| [方块躲猫猫](gamepacks/blockhide/src/) | 2–16 | 经典 |
-| [天降方块](gamepacks/blockrain/src/) | 1–16 | 经典 |
+| [方块躲猫猫](gamepacks/blockhide/src/) | 2–32 | 经典 |
+| [天降方块](gamepacks/blockrain/src/) | 1–32 | 经典 |
 | [建筑猜猜乐](gamepacks/buildguess/src/) | 3–32 | 经典 |
 | [建筑大师](gamepacks/buildmaster/src/) | 4–32 | 单人匿名建筑赛 |
-| [色盲派对](gamepacks/colorparty/src/) | 2–8 | 淘汰 |
-| [疯狂抓捕](gamepacks/doghunt/src/) | 1–16 | 经典 |
-| [极限跳水](gamepacks/dropzone/src/) | 1–16 | 经典 |
-| [烫手山芋](gamepacks/hotpotato/src/) | 2–16 | 经典 |
-| [幸运之柱](gamepacks/luckypillars/src/) | 2–16 | 经典 |
-| [涂色大战](gamepacks/paintwar/src/) | 2–16 | 经典 |
+| [色盲派对](gamepacks/colorparty/src/) | 2–32 | 淘汰 |
+| [疯狂抓捕](gamepacks/doghunt/src/) | 1–32 | 经典 |
+| [极限跳水](gamepacks/dropzone/src/) | 1–32 | 经典 |
+| [烫手山芋](gamepacks/hotpotato/src/) | 2–32 | 经典 |
+| [幸运之柱](gamepacks/luckypillars/src/) | 2–32 | 经典 |
+| [涂色大战](gamepacks/paintwar/src/) | 2–32 | 经典 |
 | [密室杀手](gamepacks/shadowmanor/src/) | 4–32 | 经典 |
-| [雪球大战](gamepacks/snowfight/src/) | 2–16 | 经典 |
-| [TNT Run](gamepacks/tntrun/src/) | 2–8 | 生存 |
+| [雪球大战](gamepacks/snowfight/src/) | 2–32 | 经典 |
+| [TNT Run](gamepacks/tntrun/src/) | 2–32 | 生存 |
 
 建筑猜猜乐仍使用测试标识，需与建筑大师一起安装。
 

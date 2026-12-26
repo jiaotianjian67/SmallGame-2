@@ -367,7 +367,11 @@ public final class Hotbar {
                     after=new ItemStack(Items.IRON_SWORD);
                     if(kind.equals("blade_ready"))bladeInput(after);
                 }
-                if(kind.equals("bow")&&slot==0)after=new ItemStack(Items.BOW);
+                if(kind.equals("bow")&&slot==0){
+                    after=new ItemStack(Items.BOW);
+                    if(room.game.roles.detectiveBow(p.getUUID()))
+                        after.set(DataComponents.CUSTOM_NAME,Component.literal("§b侦探弓 · 射空后 5 秒补箭"));
+                }
                 if(kind.equals("bow")&&slot==1){
                     after=arrows==0?ItemStack.EMPTY:new ItemStack(Items.ARROW,Math.min(64,arrows));
                     if(arrows>64)after.set(DataComponents.CUSTOM_NAME,Component.literal("箭矢 · 共 "+arrows+" 支"));

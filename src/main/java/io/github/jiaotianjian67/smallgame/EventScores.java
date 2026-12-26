@@ -11,7 +11,7 @@ final class EventScores {
     private final Set<Long> processed=new HashSet<>();
     private int last=-1;
     EventScores(int teams,int duration) {
-        if(teams<1 || teams>16 || duration<1 || duration>1800)
+        if(teams<1 || teams>32 || duration<1 || duration>1800)
             throw new IllegalArgumentException("scores 参数无效");
         this.duration=duration;
         score=new int[teams];

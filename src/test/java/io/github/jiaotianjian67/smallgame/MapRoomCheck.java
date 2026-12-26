@@ -364,11 +364,10 @@ public final class MapRoomCheck {
                         assert retry.poll(maps,null,205)&&retry.copy==a;
                         retry.begin(205);
                         var scores=new ArrayList<Api.Field>();Pages.scoreBoard(retry,host,scores);
-                        assert scores.stream().anyMatch(f->Standings.self(f)&&host.equals(Standings.player(f)));
-                        for(var row:scores)if(Standings.contains(row)&&!Standings.header(row)){
-                            assert retry.members.containsKey(Standings.player(row));
-                            assert row.label().matches("#[0-9]+ seat")&&row.value().matches("[0-9]+ 分");
-                        }
+                        assert scores.stream().noneMatch(Standings::contains);
+                        assert scores.stream().anyMatch(f->f.id().equals("alive"));
+                        scores.clear();Pages.scoreBoard(retry,null,scores);
+                        assert scores.stream().noneMatch(Standings::contains);
                     }else assert retry.members.size()<retry.minimum();
                 }
                 var cleanup=room.cancelMapBuild();

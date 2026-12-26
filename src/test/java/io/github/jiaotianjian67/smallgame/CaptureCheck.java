@@ -30,7 +30,7 @@ public final class CaptureCheck {
         assert scores.stepTotals(1,new int[]{-34,0});
         assert !scores.stepTotals(1,new int[]{34,0});
         assert scores.points(0)==0&&scores.points(1)==1;
-        var tools=new CaptureTools();
+        var tools=new CaptureTools(32);
         var calls=new ArrayList<Integer>();
         tools.area=new CaptureTools.Area(){
             public List<Request> near(int seat){return List.of();}
@@ -106,14 +106,15 @@ public final class CaptureCheck {
         assert g.step(1800,both,List.of(a),removed::add).isEmpty();
     }
     static void fairness() {
-        for(int seats=2;seats<=16;seats++) for(int interval:new int[]{6,7}) {
-            var g=new CaptureRound(seats,1800,6,2);
+        for(int seats=2;seats<=32;seats++) for(int interval:new int[]{6,7}) {
+            int duration=15*seats*interval;
+            var g=new CaptureRound(seats,duration,6,2);
             var present=new HashSet<Integer>();
             var wins=new int[seats];
             for(int i=0;i<seats;i++) present.add(i);
             for(int n=0;n<15*seats;n++){
                 UUID id=UUID.randomUUID();
-                g.register(id,1,1800);
+                g.register(id,1,duration);
                 var inputs=new ArrayList<Request>();
                 for(int i=0;i<seats;i++) inputs.add(new Request(i,id,Button.ATTACK,true,true,2));
                 var events=g.step(n*interval,present,n%2==0?inputs:inputs.reversed(),x->true);

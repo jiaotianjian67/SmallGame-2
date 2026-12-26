@@ -63,6 +63,16 @@ public final class PlatformCheck {
         assert location.direct()&&location.slot()==2&&location.equals(HubGates.Gate.parse(location.line()));
         assert !HubGates.Gate.parse("sample board 2 13 3 30").direct();
         var props=new Properties();
+        var carol=new Carol();
+        assert !carol.step(true,true,Carol.START.minusSeconds(1),false);
+        assert !carol.step(true,true,Carol.START,false);
+        assert !carol.step(false,true,null,false);
+        assert !carol.step(true,false,Carol.START,false);
+        for(int i=0;i<320;i++)assert carol.step(true,true,null,false);
+        assert !carol.step(true,true,null,false);
+        assert !new Carol().step(true,true,Carol.START,true);
+        assert !new Carol().step(true,true,Carol.END,false);
+        assert new Carol().step(true,true,Carol.END.minusSeconds(1),false);
         var calendar=HubShow.Config.read(props);
         var midnight=java.time.ZonedDateTime.of(2027,1,1,0,0,0,0,calendar.zone());
         for(int left:new int[]{600,60,10,1,0,-5,-10}){

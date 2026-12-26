@@ -70,12 +70,13 @@ final class CaptureRound {
     }
     boolean available(int seat,int tick){return seat>=0 && seat<ready.length && tick>=ready[seat] && tick<duration;}
     private boolean overBudget(List<Request> inputs){
-        return inputs.size()>128 || inputs.size()>48 && inputs.stream().filter(r->r.button!=Button.NET).count()>48;
+        int normal=3*Math.max(16,ready.length);
+        return inputs.size()>Math.max(128,5*ready.length) || inputs.size()>normal && inputs.stream().filter(r->r.button!=Button.NET).count()>normal;
     }
     int count(){return targets.size();}
 
     CaptureRound(int seats,int duration,int cooldown,double reach) {
-        if(seats<1 || seats>16 || duration<1 || duration>72000 || cooldown<0 || cooldown>40
+        if(seats<1 || seats>32 || duration<1 || duration>72000 || cooldown<0 || cooldown>40
                 || !Double.isFinite(reach) || reach<0.5 || reach>4)
             throw new IllegalArgumentException("targets.capture 参数越界");
         ready=new int[seats];

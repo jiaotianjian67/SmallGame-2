@@ -84,7 +84,7 @@ final class LandingRound {
         this.keepLifeOnBadLanding=keepLifeOnBadLanding;
         if(penalty<0||penalty>100)throw new IllegalArgumentException("landing.penalty 范围 0–100");
         this.penalty=penalty;
-        if(size<3 || size>15 || size%2==0 || height<30 || height>50 || players<1 || players>16
+        if(size<3 || size>15 || size%2==0 || height<30 || height>50 || players<1 || players>32
                 || window<20 || window>600 || lives<0 || lives>16
                 || (lives==0 ? limit<20 || limit>72000 : limit!=0))
             throw new IllegalArgumentException("rules.landing 场地、人数、时钟或次数非法");
@@ -136,7 +136,7 @@ final class LandingRound {
 
     Map<Integer,Reason> step(int tick,List<Input> inputs) {
         if(ended || tick<=now) return Map.of();
-        if(tick!=now+1 || inputs.size()>16) throw new IllegalArgumentException("landing.tick 须连续且最多 16 个输入");
+        if(tick!=now+1 || inputs.size()>32) throw new IllegalArgumentException("landing.tick 须连续且最多 32 个输入");
         var actions=new TreeMap<Integer,Action>();
         for(Input in:inputs) {
             if(in.seat<0 || in.seat>=seats.size()) continue;

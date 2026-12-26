@@ -88,7 +88,7 @@ final class SearchRound {
     SearchRound(int count,boolean infection,long seed,List<Shape> pool,boolean scored,boolean extra){
         this.scored=scored;
         this.extra=extra;
-        if(count<2||count>16||pool.isEmpty()||pool.size()>64||new HashSet<>(pool).size()!=pool.size())
+        if(count<2||count>32||pool.isEmpty()||pool.size()>64||new HashSet<>(pool).size()!=pool.size())
             throw new IllegalArgumentException("阵营人数或外观池无效");
         pool=List.copyOf(pool);
         this.infection=infection;

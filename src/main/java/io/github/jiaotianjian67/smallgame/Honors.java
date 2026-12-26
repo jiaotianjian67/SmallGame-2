@@ -25,6 +25,10 @@ final class Honors {
     }
     private final Map<UUID,String> names;
     final List<UUID> winners;
+    final Map<UUID,Integer> places=new LinkedHashMap<>();
+    void place(UUID id,int rank){
+        if(names.containsKey(id)&&rank>=1&&rank<=3)places.put(id,rank);
+    }
     final List<String> lines=new ArrayList<>();
     Honors(Map<UUID,String> names,List<UUID> winners){
         this.names=names;
@@ -44,6 +48,10 @@ final class Honors {
         var h=new Honors(r.members,reports.entrySet().stream().filter(e->e.getValue().result()==MatchReport.Result.WIN)
             .map(Map.Entry::getKey).toList());
         var g=r.game;
+        if(r.teams==null&&g.roles==null&&g.search==null&&!h.winners.isEmpty()){
+            var rank=g.snapshotRanks();
+            reports.keySet().forEach(id->h.place(id,rank.applyAsInt(id)));
+        }
         if(g.roles!=null){
             h.best("本局 MVP",id->g.roles.landed(id)*1000L+g.roles.collected(id));
             h.best("黄金收藏家",g.roles::collected);

@@ -220,13 +220,13 @@ public final class Game {
         }else if(landing!=null){
             int duration=landing.round.duration();
             if(duration>0)limit=Math.addExact(start,duration);
-            size+=4;
+            size+=2*landing.rows;
             starts=java.util.stream.IntStream.range(0,players.size()).mapToObj(landing::spawn).toList();
         }else if(islands!=null){
             floor.putAll(islands.blocks(arena));
             starts=islands.seats;
         }else if(template!=null){
-            starts=template.starts().stream().map(q->new Pos(q.getX(),q.getY(),q.getZ())).toList();
+            starts=template.starts().stream().limit(players.size()<=16?16:32).map(q->new Pos(q.getX(),q.getY(),q.getZ())).toList();
         }else if(arena.has("enclosure")){
             var town=layout;
             starts=town.spawns;
@@ -604,7 +604,7 @@ public final class Game {
                 }
                 var reason=supply.survival.danger(now-start,f,board.islandBoundary());
                 if(!reason.isEmpty())eliminate(id,now,reason);
-            }else if(f.y()<(board.islandBoundary()>0?-24:-(board.layers()-1)*board.spacing()-2)) {
+            }else if(f.y()<(copy!=null?copy.blocks().bounds.low().getY()-2:board.islandBoundary()>0?-24:-(board.layers()-1)*board.spacing()-2)) {
                 emit("fall",id,null,effects,feet);
             } else if(f.grounded()&&events.containsKey("step")&&(retained==null||!retained.ghost(id,now))) {
                 Pos p=support(f);

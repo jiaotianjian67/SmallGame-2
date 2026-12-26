@@ -41,6 +41,12 @@ final class MatchItems {
     }
 
     static AABB bounds(Room room){
+        if(room.copy!=null){
+            var bounds=room.copy.blocks().bounds;
+            var origin=room.mapOrigin();
+            var min=origin.offset(bounds.low());var max=origin.offset(bounds.high());
+            return new AABB(min.getX(),min.getY()-2,min.getZ(),max.getX()+1,max.getY()+10,max.getZ()+1);
+        }
         return bounds(room.slot,room.game.board()).move(room.shiftX,0,room.shiftZ);
     }
     static AABB bounds(int slot,Api.Board board){
@@ -64,6 +70,7 @@ final class MatchItems {
     }
 
     static boolean inside(Room r,AABB area,Vec3 point){
+        if(r.copy!=null)return area.contains(point)&&r.copy.allowsFoot(net.minecraft.core.BlockPos.containing(point).below().subtract(r.mapOrigin()));
         return area.contains(point)&&ArenaGeometry.inside(r.game.board(),point.x-r.centerX(),point.z-r.shiftZ);
     }
 

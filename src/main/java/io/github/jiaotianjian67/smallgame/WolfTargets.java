@@ -484,7 +484,7 @@ final class WolfTargets implements AutoCloseable, CaptureRound.World, CaptureToo
         this.base=base.immutable();
         this.layout=Objects.requireNonNull(layout);
         this.budget=budget;
-        if(players<1 || players>16 || perSeat<1 || perSeat>64) throw new IllegalArgumentException("targets.population");
+        if(players<1 || players>32 || perSeat<1 || perSeat>64) throw new IllegalArgumentException("targets.population");
         limit=Math.min(64,players*perSeat);
         thread();
         budget.reserve(limit);

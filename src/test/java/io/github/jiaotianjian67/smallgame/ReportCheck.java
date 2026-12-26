@@ -220,6 +220,11 @@ public final class ReportCheck {
             assert r.game.done()&&r.finish()&&!r.finish();
             var one=MatchReport.create(r,a,3);
             var two=MatchReport.create(r,b,3);
+            var honors=Honors.match(r,Map.of(a,one,b,two));
+            assert honors.places.equals(tie?Map.of():Map.of(a,2,b,1)):honors.places;
+            var show=new AwardShow(r,honors,3);
+            assert !show.showing(67)&&show.showing(68)&&show.showing(207)&&!show.showing(208);
+            assert show.hasWinners==!tie;
             var inbox=new MatchReport.Inbox();
             inbox.save(a,one,4);
             assert inbox.take(b,5)==null;

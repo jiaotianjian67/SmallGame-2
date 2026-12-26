@@ -44,7 +44,10 @@ final class MapLibrary {
             return copies.values().stream().anyMatch(c->c.entry.pool().equals(pool));
         }
     }
-    record Target(String game,String pool,int dimension,boolean large,boolean water,boolean search){
+    record Target(String game,String pool,int dimension,boolean large,boolean water,boolean search,int capacity){
+        Target(String game,String pool,int dimension,boolean large,boolean water,boolean search){
+            this(game,pool,dimension,large,water,search,16);
+        }
         Target(String game,String pool,int dimension,boolean large,boolean water){this(game,pool,dimension,large,water,false);}
     }
     static Catalog playable(Path world,Target target,Catalog next,Catalog previous){
@@ -56,6 +59,11 @@ final class MapLibrary {
             try{
                 if(map.large()||map.prebuilt())for(int slot=1;slot<=4;slot++)
                     Prebuilt.lookup(world,target.game,target.dimension,slot,map,target.water);
+                if(target.search&&target.capacity==32&&map.entry.max()==16&&map.starts.size()==16){
+                    var old=previous.copies().get(id);
+                    map=old!=null&&old.blocks==map.blocks&&old.entry.revision().equals(map.entry.revision())
+                        &&old.starts.size()==32?old:expandStarts(map);
+                }
                 ready.put(id,map);
             }catch(IllegalArgumentException invalid){
                 var old=previous.copies().get(id);
@@ -69,6 +77,43 @@ final class MapLibrary {
             }
         }
         return new Catalog(Collections.unmodifiableMap(ready),Map.copyOf(pending));
+    }
+    // Only traverse empty, level stone paths connected to the original spawn points.
+    private static Copy expandStarts(Copy map){
+        var starts=new ArrayList<>(map.starts);
+        var queue=new ArrayDeque<>(starts);
+        var seen=new HashSet<>(starts);
+        var options=new ArrayList<BlockPos>();
+        while(!queue.isEmpty()&&seen.size()<65536){
+            var q=queue.remove();
+            for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                var p=q.relative(dir);
+                if(!seen.add(p))continue;
+                var state=map.blocks.get(p);
+                if(state==null||!(state.is(Blocks.STONE)||state.is(Blocks.STONE_BRICKS))
+                    ||map.blocks.containsKey(p.above())||map.blocks.containsKey(p.above(2))||!map.allowsFoot(p))continue;
+                queue.add(p);
+                options.add(p);
+            }
+        }
+        var distances=new double[options.size()];
+        Arrays.fill(distances,Double.MAX_VALUE);
+        int checked=0;
+        while(starts.size()<32){
+            int best=-1;
+            for(int i=0;i<options.size();i++){
+                var p=options.get(i);
+                if(checked==0)distances[i]=p.distSqr(map.spectator);
+                for(int j=checked;j<starts.size();j++)distances[i]=Math.min(distances[i],p.distSqr(starts.get(j)));
+                if(distances[i]>=16&&(best<0||distances[i]>distances[best]))best=i;
+            }
+            if(best<0)return map;
+            checked=starts.size();
+            starts.add(options.get(best));
+        }
+        var e=map.entry;
+        return new Copy(new MapVote.Entry(e.pool(),e.card(),e.min(),32,e.revision(),e.enabled()),map.blocks,
+            map.markers,List.copyOf(starts),map.pickups,map.spectator,map.locked,map.devices,map.wet,map.large,map.prebuilt,map.geometry);
     }
     private final Path dir;
     private record Cached(Projection model,String text,String water,Copy copy){}
@@ -160,13 +205,13 @@ final class MapLibrary {
         boolean spread=p.containsKey("spread");
         check(!spread||"true".equals(p.getProperty("spread"))&&"true".equals(p.getProperty("large"))&&!p.containsKey("search"),
             "分散点序仅支持大型身份地图");
-        check(min>=1&&min<=max&&max<=(spread?32:24),"地图人数不符");
+        check(min>=1&&min<=max&&max<=(spread||p.containsKey("search")?32:24),"地图人数不符");
         var rotation=SceneDraft.rotation(Integer.parseInt(p.getProperty("rotation","0")));
         var origin=pos(p.getProperty("offset","0 0 0").split(" +"),0);
         boolean large=Boolean.parseBoolean(p.getProperty("large","false"));
         boolean search=p.containsKey("search");
-        check(!search||"true".equals(p.getProperty("search"))&&large&&min>=1&&max<=16&&water.isBlank()
-            &&!p.containsKey("pickupFloor"),"寻找地图须为 1–16 人大型干地图");
+        check(!search||"true".equals(p.getProperty("search"))&&large&&min>=1&&max<=32&&water.isBlank()
+            &&!p.containsKey("pickupFloor"),"寻找地图须为 1–32 人大型干地图");
         check(!model.exact()||large&&"true".equals(p.getProperty("prebuilt"))&&rotation==net.minecraft.world.level.block.Rotation.NONE&&!p.containsKey("bounds")&&water.isBlank(),"完整投影仅支持原尺寸静态预建区");
         check(model.blocks().size()<=(model.exact()?2400000:large?1800000:65536),"比赛副本格数超限");
         Zone clip=null;
@@ -262,8 +307,8 @@ final class MapLibrary {
                 default->throw new IllegalArgumentException();
             }
         }
-        if(search)check(starts.size()>=max&&starts.size()<=16&&spectator!=null&&drops.isEmpty()&&devices.isEmpty(),
-            "寻找地图须有足够出生点（最多 16）和一个观战点，无资源点与身份设施");
+        if(search)check(starts.size()>=max&&starts.size()<=32&&spectator!=null&&drops.isEmpty()&&devices.isEmpty(),
+            "寻找地图须有足够出生点（最多 32）和一个观战点，无资源点与身份设施");
         else check(starts.size()>=max&&spectator!=null&&!drops.isEmpty(),"出生点、观战点或资源点不足");
         for(var e:devices.entrySet()){
             var q=e.getValue().target();

@@ -155,7 +155,11 @@ final class Schema {
         check(Collections.disjoint(required,BuildPlan.EXTRA),"建筑赛能力需要 plots");
         check(required.contains("arena:search_pool")==a.has("searchPool"),"寻找地图池能力不匹配");
         if(a.has("searchPool")){
-            check(a.has("enclosure")&&!a.has("mapPool")&&(data.getAsJsonObject("rules").has("search")||data.getAsJsonObject("rules").has("targets")),"投影地图需要寻找或捕捉玩法");
+            boolean chase=a.has("shape")&&required.contains("rules:ownership")&&pack.max()<=32
+                &&pack.ruleHas("modes")&&!data.getAsJsonObject("rules").getAsJsonArray("modes").isEmpty()
+                &&data.getAsJsonObject("rules").getAsJsonArray("modes").asList().stream().allMatch(v->v.isJsonObject()&&v.getAsJsonObject().has("ownership"))
+                &&!a.has("cover")&&!a.has("underlay");
+            check(!a.has("mapPool")&&(chase||a.has("enclosure")&&(pack.ruleHas("search")||pack.ruleHas("targets"))),"投影地图需要寻找、捕捉或限时归属玩法");
             SearchMatch.policy(pack);
         }
         if(a.has("mapPool")){
@@ -178,7 +182,7 @@ final class Schema {
             "扩展街巷须声明大场地并启用寻找阵营");
         boolean stepped=a.has("radiusSteps"),covered=a.has("cover");
         if(a.has("shape")){
-            keys(a,"shape radius radiusSteps maxLayers outerMargin innerMargin layers spacing palette underlay cover startDelay");
+            keys(a,"shape radius radiusSteps maxLayers outerMargin innerMargin layers spacing palette underlay cover startDelay searchPool");
             if(a.has("startDelay"))check(exact(a,"startDelay",100,100)==100&&"tnt".equals(str(a,"underlay")),"开场保护仅适用 TNT 地板");
             check(required.contains("arena:circle") && str(a,"shape").equals("circle"),"圆形需声明 arena:circle");
             if(stepped){
@@ -203,11 +207,11 @@ final class Schema {
         }else{
             if(a.has("territory")){
                 keys(a,"territory layers spacing palette");
-                check(min>=2&&max<=16&&exact(a,"layers",1,1)==1&&required.contains("arena:territory"),"领地需 arena:territory，2–16人");
+                check(min>=2&&max<=32&&exact(a,"layers",1,1)==1&&required.contains("arena:territory"),"领地需 arena:territory，2–32人");
                 Territory.validate(a,max);
             }else if(a.has("landing")){
                 keys(a,"size layers spacing palette landing");
-                check(max<=16&&exact(a,"layers",1,1)==1&&required.contains("arena:landing"),"跳台需 arena:landing、单层、至多16席");
+                check(max<=32&&exact(a,"layers",1,1)==1&&required.contains("arena:landing"),"跳台需 arena:landing、单层、至多32席");
                 LandingMatch.validate(a);
                 if(a.getAsJsonObject("landing").has("seatSeals")){
                     check(required.contains("arena:seat_seals"),"缺少 arena:seat_seals");
@@ -218,8 +222,8 @@ final class Schema {
                     keys(a,"islands pillars palette layers spacing");
                     check(required.contains("arena:pillars")&&new JsonPrimitive(true).equals(a.get("pillars")),"单格柱须声明 arena:pillars 并启用");
                 }else keys(a,"islands center body tops palette layers spacing");
-                check(required.contains("arena:islands")&&max<=16 && exact(a,"layers",1,1)==1,
-                        "柱群需声明 arena:islands 且最多16人");
+                check(required.contains("arena:islands")&&max<=(a.has("pillars")?32:16) && exact(a,"layers",1,1)==1,
+                        "柱群需声明 arena:islands，单柱最多32人，岛屿最多16人");
                 if(!a.has("pillars")){
                     var palette=a.getAsJsonObject("palette");
                     check(palette.has(str(a,"center")) && palette.has(str(a,"body")),"柱身或中心材质不在色板");
@@ -235,11 +239,11 @@ final class Schema {
                 check(!rules.has("zones")&&!rules.has("targets")&&Zones.goal(rules),"柱群需要独立生存终局");
             }else if(a.has("enclosure")){
                 keys(a,"size layers spacing palette enclosure searchPool");
-                check(required.contains("arena:enclosure") && exact(a,"layers",1,1)==1 && max<=16,
-                        "封闭场地需 arena:enclosure、单层、最多16人");
+                check(required.contains("arena:enclosure") && exact(a,"layers",1,1)==1 && max<=(a.has("searchPool")?32:16),
+                        "封闭场地需 arena:enclosure、单层，投影最多32人，内置场地最多16人");
                 check(!data.getAsJsonObject("rules").has("zones"),"封闭场地禁止区域陷阱");
                 check(exact(a,"size",9,expanded?63:39)<=25||required.contains("arena:large_enclosure"),"大场地需 arena:large_enclosure");
-                var plan=enclosure(a,max,expanded);
+                var plan=enclosure(a,Math.min(max,16),expanded);
                 var rule=data.getAsJsonObject("rules");
                 if(plan.terrain.size()!=plan.roads.size())
                     check(rule.has("targets")&&required.contains("targets:wander")
@@ -264,7 +268,7 @@ final class Schema {
             check(size%2==1,"arena.size 需要奇数");
             if(a.has("shapePool")){
                 check(a.has("sizeSteps")&&required.contains("arena:shape_pool")&&required.contains("arena:patterns")
-                    &&max<=16&&a.get("shapePool").isJsonArray(),"arena.shapePool 需要单层人数图案地板及 arena:shape_pool，最多 16 人");
+                    &&max<=32&&a.get("shapePool").isJsonArray(),"arena.shapePool 需要单层人数图案地板及 arena:shape_pool，最多 32 人");
                 var pool=a.getAsJsonArray("shapePool");
                 var used=new HashSet<String>();
                 check(pool.size()>0&&pool.size()<=4,"arena.shapePool 需 1–4 个轮廓");
@@ -299,8 +303,8 @@ final class Schema {
             var cover=a.getAsJsonObject("cover");
             keys(cover,"material min max cooldownTicks lowerLayers holdTicks layersPerHarvest relief baseLayers terrain plan");
             if(cover.has("plan")){
-                check(cover.has("terrain")&&cover.get("plan").isJsonObject()&&pack.max()<=16,
-                    "多轮廓需立体地形、plan 对象、最多 16 人");
+                check(cover.has("terrain")&&cover.get("plan").isJsonObject()&&pack.max()<=32,
+                    "多轮廓需立体地形、plan 对象、最多 32 人");
                 var plan=CoverPlan.read(a);
                 if(plan.schedule()!=null){
                     var end=pack.data().getAsJsonObject("rules").get("end");
@@ -352,7 +356,7 @@ final class Schema {
         if(a.has("territory")){
             cells=2025;
         }else if(a.has("islands")){
-            for(int n=1;n<=16;n++)cells=Math.max(cells,IslandPlan.read(a,n).cells.size());
+            for(int n=1;n<=Math.max(max,16);n++)cells=Math.max(cells,IslandPlan.read(a,n).cells.size());
         }else for(int n=min;n<=max;n++){
             int layers=effectiveLayers(a,n);
             ArenaGeometry.validateHeight(a.has("shape"),layers,spacing);
@@ -369,7 +373,7 @@ final class Schema {
         JsonObject palette = a.getAsJsonObject("palette");
         check(!palette.isEmpty(),"arena.palette 为空");
         for(String key:palette.keySet()) {
-            check(covered?key.equals("snow"):BLOCKS.contains(key) || backed && Set.of("sand","gravel").contains(key), "不支持的地板 "+key);
+            check(covered?key.equals("snow"):BLOCKS.contains(key) || (a.has("landing")||a.has("territory"))&&key.endsWith("_concrete")&&BLOCKS.contains(key.replace("_concrete","_wool")) || backed && Set.of("sand","gravel").contains(key), "不支持的地板 "+key);
             text(palette.get(key),20,key);
         }
         if(a.has("materialStages")){

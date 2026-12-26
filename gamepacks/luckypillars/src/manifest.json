@@ -9,7 +9,7 @@
   "description": "房主可调整补给间隔。搭桥抢位，边界逐渐收缩，跌入虚空即淘汰。",
   "icon": "minecraft:gold_block",
   "min": 2,
-  "max": 16,
+  "max": 32,
   "countdown": 5,
   "grace": 10,
   "requires": [
