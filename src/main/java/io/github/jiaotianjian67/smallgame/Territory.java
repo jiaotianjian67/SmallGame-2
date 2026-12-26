@@ -7,6 +7,7 @@ import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** 房间私有。一次命中只消耗一席的本刻输入额度。 */
 final class Territory {
+    SpecialEvents randomEvents;
     record Hit(UUID seat,Pos cell,double distance){}
     record Change(Pos cell,int before,int after){}
     final List<UUID> seats;
@@ -164,7 +165,7 @@ final class Territory {
             int prior=owners.getOrDefault(cell,-1);
             if(expansion&&(prior!=-1||!adjacent(cell,owner(hit.seat))))continue;
             if(prior!=-1&&tools!=null&&tools.protectedAt(cell)&&!touched.contains(cell))continue;
-            if(prior!=-1&&!steal&&!touched.contains(cell)&&prior!=owner(hit.seat))continue;
+            if(prior!=-1&&(!steal||randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.FREEZE))&&!touched.contains(cell)&&prior!=owner(hit.seat))continue;
             Hit best=nearest.get(cell);
             if(best==null||hit.distance<best.distance){
                 nearest.put(cell,hit);

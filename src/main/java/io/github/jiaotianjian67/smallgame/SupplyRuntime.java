@@ -127,6 +127,7 @@ final class SupplyRuntime implements SupplyClock.Sink {
             (BuildLedger.World)arenas.effects(r.pack.id(),r.slot),r.game.board().pillars()):null;
         seats=List.copyOf(r.members.keySet());
         clock=new SupplyClock(plan,seats,r.game.supplySeed);
+        clock.settings=r.events.settings;
         if(!plan.shared&&plan.eventInterval==0){
             var rng=new Random(r.game.supplySeed);
             for(UUID id:seats)clocks.put(id,new SupplyClock(plan,List.of(id),rng.nextLong()));
@@ -230,7 +231,10 @@ final class SupplyRuntime implements SupplyClock.Sink {
         var result=pillars==null?bags.issue(id,number,groups,-1):MatchStorage.Result.APPLIED;
         if(pillars!=null){
             if(p==null)return;
-            if(tier>=0)pillars.recordAward(id,groups.getFirst().key());
+            if(tier>=0){
+                pillars.recordAward(id,groups.getFirst().key());
+                if(room.events.is(SpecialEvents.Kind.TRIPLE))groups=Collections.nCopies(3,groups.getFirst());
+            }
             for(var stack:groups){
                 var item=render(stack);
                 if(PillarPlay.special(stack.key()))Platform.tell(p,"§6"+item.getHoverName().getString()+" §f"+PillarPlay.help(stack.key()));

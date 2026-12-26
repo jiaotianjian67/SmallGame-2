@@ -156,7 +156,9 @@ public final class LobbyCheck {
         var initial=new ArrayList<Field>();
         Pages.preparation(a,id,initial,before,false);
         assert initial.size()==2&&initial.getFirst().id().equals("rules");
-        assert initial.getFirst().value().equals(Pages.WIN);
+        assert initial.getFirst().value().equals(a.events.status(a.pack)+" · "+Pages.WIN);
+        assert before.stream().anyMatch(btn->btn.action().equals("eventmenu page 0"));
+        assert Vanilla.preparationSlot("eventmenu page 0")==46;
         assert before.stream().noneMatch(btn->Set.of("ready","unready").contains(btn.action()));
         assert a.needsReady(id)&&!a.needsReady(UUID.randomUUID());
         a.offline.put(id,5L);

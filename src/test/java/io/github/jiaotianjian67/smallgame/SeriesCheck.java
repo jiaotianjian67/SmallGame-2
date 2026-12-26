@@ -147,6 +147,12 @@ public final class SeriesCheck {
         Room room=new Room(pack,1);
         for(int i=1;i<=32;i++)room.add(id(i),"P"+i,pack);
         room.series=true;
+        for(boolean enhanced:List.of(true,false)){
+            var buttons=new ArrayList<Api.Button>();
+            Pages.preparation(room,A,new ArrayList<>(),buttons,enhanced);
+            assert buttons.stream().noneMatch(b->Set.of("ready","unready","mode","limits","pvp","species","host","eventmenu").contains(b.action().split(" ")[0]));
+            assert buttons.stream().anyMatch(b->b.action().equals("leave"));
+        }
         for(int i=3;i<=32;i++)room.remove(id(i),1);
         assert !room.permits(C,1,false)&&!room.accepts(new Room(pack,2),1,true);
         for(UUID id:room.members.keySet())room.ready(id,true,5);

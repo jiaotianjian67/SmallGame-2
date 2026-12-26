@@ -869,6 +869,11 @@ final class ContestHost implements BuildRound.Host {
     void start(){
         room.matchLevel=world;
         each(this::arrive);
+        var challenge=room.events.settings.pick(SpecialEvents.applicable(room.pack),new Random(room.match.getLeastSignificantBits()));
+        if(challenge!=null){
+            if(guess!=null)guess.challenge=challenge;else game.challenge=challenge;
+            SpecialEvents.announce(room,"全场建筑挑战 · "+challenge.label);
+        }
         if(guess!=null)return;
         phase=VOTE;
         owner.recentTopics.put(room.pack.id(),game.options.stream().map(ThemeBank.Topic::id).collect(java.util.stream.Collectors.toSet()));

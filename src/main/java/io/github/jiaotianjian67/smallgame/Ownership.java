@@ -5,6 +5,7 @@ import java.util.*;
 
 /** Per-match timed ownership. All inputs and deadlines use the server tick. */
 final class Ownership {
+    SpecialEvents randomEvents;
     private final int initial,decrease,minimum,randomMin,range,cooldown,immunity,duelImmunity,speed;
     record Assist(double horizontal,double vertical,int rewind,int angle,boolean overlapLock,int feedbackTicks){
         Assist(JsonObject a){
@@ -54,11 +55,11 @@ final class Ownership {
     boolean holds(UUID id){return tokens.containsKey(id);}
     boolean expired(UUID id){return expired.contains(id);}
     int round(){return round;}
-    int rangeTenths(){return range;}
+    int rangeTenths(){return randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.LONG)?Math.min(60,range+10):range;}
     int speedPercent(){return speed;}
     String item(){return item;}
-    boolean hidden(){return hidden;}
-    long visibleDeadline(){return hidden?0:deadline;}
+    boolean hidden(){return hidden||randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.HIDE);}
+    long visibleDeadline(){return hidden()?0:deadline;}
     int danger(long now){
         if(tokens.isEmpty())return 0;
         int level=0;
@@ -111,7 +112,7 @@ final class Ownership {
     boolean transfer(UUID from,UUID to,long tick){
         if(to==null||!refusal(from,to,tick).isEmpty())return false;
         tokens.remove(from);
-        tokens.put(to,tick+Math.max(1,cooldown));
+        tokens.put(to,tick+Math.max(1,randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.PASS)?cooldown/2:cooldown));
         passes.merge(from,1,Integer::sum);
         if(deadline-tick<=20)clutch.merge(from,1,Integer::sum);
         protectedUntil.put(from,tick+(active.size()==2?duelImmunity:immunity));

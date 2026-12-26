@@ -88,13 +88,15 @@ final class HolderDisplay {
         }
         return nearest;
     }
+    private int lastRange=-1;
     boolean sync(Room r,long now){return sync(r,now,null);}
     boolean sync(Room r,long now,ServerPlayer receiver){
         var state=r.game.ownership();
         if(state==null)return false;
         var owners=state.holders();
         int level=state.danger(now);
-        boolean changed=level!=danger||round!=state.round()||!owners.equals(last);
+        boolean rangeChanged=lastRange!=state.rangeTenths();lastRange=state.rangeTenths();
+        boolean changed=rangeChanged||level!=danger||round!=state.round()||!owners.equals(last);
         boolean pulse=!owners.isEmpty()&&now%5==0&&particleTick!=now;
         boolean beat=!r.game.done()&&soundTick!=now&&state.warningBeat(now);
         if(!changed&&!pulse&&!beat&&!r.game.done())return false;
@@ -120,6 +122,7 @@ final class HolderDisplay {
         for(var p:viewers){
             UUID id=p.getUUID();
             if(owners.contains(id)){
+                if(rangeChanged&&boosted.get(id)==p)reach(p.getAttribute(Attributes.ENTITY_INTERACTION_RANGE),state.rangeTenths());
                 if(boosted.get(id)!=p&&(state.speedPercent()>0||state.rangeTenths()>30)){
                     remove(id);
                     boosted.put(id,p);

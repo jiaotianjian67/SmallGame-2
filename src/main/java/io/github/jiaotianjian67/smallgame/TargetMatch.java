@@ -7,6 +7,7 @@ import static io.github.jiaotianjian67.smallgame.Api.Pos;
 
 /** One capture session. Seat ids remain stable through disconnects and quits. */
 final class TargetMatch {
+    SpecialEvents randomEvents;
     record Status(String kind,int ticks,int damage,int slowPercent){
         static Status read(JsonObject cfg,String effect){
             keys(cfg,"kind ticks damage slowPercent");
@@ -190,11 +191,14 @@ final class TargetMatch {
         boolean rush=settings.rushTicks>0 && tick>=settings.duration-settings.rushTicks;
         if(tick>=until || rush || tick>=settings.duration)event="";
         if(!rush && tick>0 && tick<settings.duration && settings.eventInterval>0 && tick%settings.eventInterval==0){
-            event=settings.events.get(random.nextInt(settings.events.size()));
-            until=tick+settings.eventTicks;
-            notices.add(CaptureTools.title(event));
-            lastNotice=tick-40;
-            filling=true;
+            var enabled=randomEvents==null?settings.events:settings.events.stream().filter(k->randomEvents.settings.allowed(SpecialEvents.hunt(k))).toList();
+            if(!enabled.isEmpty()){
+                event=enabled.get(random.nextInt(enabled.size()));
+                until=tick+settings.eventTicks;
+                notices.add(CaptureTools.title(event));
+                lastNotice=tick-40;
+                filling=true;
+            }
         }
         tools.event=event;
         if(rush && tick==settings.duration-settings.rushTicks){

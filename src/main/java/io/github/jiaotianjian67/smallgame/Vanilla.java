@@ -283,6 +283,7 @@ final class Vanilla {
             case "leave"->44;
             case "lobby"->53;
             case "refresh"->52;
+            case "eventmenu page 0"->46;
             case "maps"->16;
             case "host teams 2","host teams 3","host teams 4","host teams off"->12;
             case "host practice on","host practice off"->14;

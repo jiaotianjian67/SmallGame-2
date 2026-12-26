@@ -6,6 +6,7 @@ import static io.github.jiaotianjian67.smallgame.Schema.check;
 
 /** One immutable roster. Resolve all hits before choosing a winning faction. */
 final class RoleRound {
+    SpecialEvents randomEvents;
     enum Role { ATTACKER, INVESTIGATOR, CIVILIAN }
     enum Outcome { OPEN, ATTACKERS, DEFENDERS, DRAW }
     record Weight(int attack,int investigate){
@@ -108,6 +109,8 @@ final class RoleRound {
     }
     long combatStart(){return clock.reveal()+clock.protect();}
     long end(){return combatStart()+clock.play();}
+    void bonusArrow(UUID id){if(detectiveBow(id))roster.get(id).bow.supply();}
+    private boolean locked(){return randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.LOCK);}
     boolean active(){return outcome==Outcome.OPEN&&tick>=combatStart()&&tick<=end();}
     boolean sword(UUID id){
         return outcome==Outcome.OPEN&&alive(id)&&role(id)==Role.ATTACKER&&tick>=pursuit.swordDelay();
@@ -199,7 +202,7 @@ final class RoleRound {
     }
     boolean melee(UUID from,UUID to,double distance){return melee(from,to,distance,20);}
     boolean melee(UUID from,UUID to,double distance,int delay){
-        if(delay<1||delay>200)return false;
+        if(locked()||delay<1||delay>200)return false;
         if(!active()||!alive(from)||!alive(to)||role(from)!=Role.ATTACKER||role(to)==Role.ATTACKER
             ||!pursuit.bladeUnlock()&&flying.contains(from)||!(distance>=0&&distance<=3))return false;
         var s=roster.get(from);
@@ -211,13 +214,13 @@ final class RoleRound {
     long bladeRemaining(UUID id){return Math.max(0,roster.get(id).throwAt-tick);}
     private boolean canPay(Seat s){return unlockMode()?s.bladeUnlocked:s.gold>=pursuit.bladeCost();}
     boolean charge(UUID id){
-        if(!active()||!alive(id)||role(id)!=Role.ATTACKER||flying.contains(id))return false;
+        if(locked()||!active()||!alive(id)||role(id)!=Role.ATTACKER||flying.contains(id))return false;
         var s=roster.get(id);
         if(!sword(id)||tick<s.throwAt||s.charge>=0||!canPay(s))return false;
         s.charge=tick;return true;
     }
     boolean launch(UUID id){
-        if(!active()||!alive(id)||projectiles.contains(id))return false;
+        if(locked()||!active()||!alive(id)||projectiles.contains(id))return false;
         var s=roster.get(id);
         if(s.role==Role.ATTACKER){
             if(s.charge<0||tick-s.charge<20||!canPay(s)||!flying.add(id))return false;

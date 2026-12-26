@@ -13,7 +13,7 @@ final class CommandGuide {
         new Group("play","大厅与匹配",false,"help lobby game quick random exit"),
         new Group("games","游戏目录",false,""),
         new Group("room","入房与准备",false,"join unlock room ready unready leave confirm cancel"),
-        new Group("host","房主设置",false,"host mode species limits pvp"),
+        new Group("host","房主设置",false,"host mode species limits pvp events"),
         new Group("social","好友与组队",false,"social friend party series"),
         new Group("watch","观战与战绩",false,"view report profile ranks arrows skill points history"),
         new Group("gate","NPC 与出生点",true,"gate setspawn spawninfo resetspawn"),
@@ -38,6 +38,7 @@ final class CommandGuide {
                     "map go|传送至编辑区","map set <字段> <值>|名称、作者、说明和人数","map device <类型>|passage / lift / drink",
                     "map undo|撤销","map check|校验当前草稿","map enable|保存并启用","map drafts|我的草稿","map resume <地图ID>|继续编辑","map exit|自动保存并返回");
                 case "unlock"->add(rows,false,"unlock <游戏ID:房号> <数字口令>|进入私房");
+                case "events"->add(rows,false,"events <选项>|房主设置 off/normal/fun/chaos 或 all/none/reset，单项可在聊天中点击");
                 case "host"->add(rows,false,
                     "host private|设为私房，生成新口令","host public|恢复公开",
                     "host invite <玩家>|邀请入房，60 秒有效","host transfer <玩家>|转交房主","host kick <玩家>|移出准备房",

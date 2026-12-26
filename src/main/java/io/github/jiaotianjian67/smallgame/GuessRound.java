@@ -34,6 +34,7 @@ public final class GuessRound {
     private final GuessCycle cycle;
     private final List<GuessPlan.Card> pool;
     private final Map<UUID,Long> nextChat=new HashMap<>();
+    SpecialEvents.Kind challenge;
     private Phase phase;
     private int round,index,rank;
     private long token,now,end,started,lastHit=-1,frozen=-1;
@@ -99,7 +100,10 @@ public final class GuessRound {
         }
         topic=selection;options=List.of();token++;
         eligible.addAll(online);eligible.remove(builder);
-        started=now;end=now+mode.seconds()*20L;phase=Phase.BUILD;
+        int seconds=mode.seconds();
+        if(challenge==SpecialEvents.Kind.SHORT)seconds=seconds*3/4;
+        if(challenge==SpecialEvents.Kind.EXTRA)seconds+=30;
+        started=now;end=now+seconds*20L;phase=Phase.BUILD;
         if(eligible.isEmpty())reveal();
     }
     public boolean canBuild(UUID id){return phase==Phase.BUILD&&frozen<0&&online.contains(id)&&id.equals(builder);}
@@ -198,16 +202,17 @@ public final class GuessRound {
     public Board board(){
         long remaining=Math.max(0,end-(frozen>=0?frozen:now));
         var hints=new ArrayList<String>();
-        if(phase==Phase.BUILD){
+        if(phase==Phase.BUILD&&challenge!=SpecialEvents.Kind.BLIND){
+            long hintTime=remaining-(challenge==SpecialEvents.Kind.EARLY?300:0);
             var thresholds=mode.remaining();int n=topic.title().codePointCount(0,topic.title().length());
-            if(remaining<=20L*thresholds.get(0))hints.add(n+" 字");
-            if(remaining<=20L*thresholds.get(1))hints.add(topic.category());
-            if(remaining<=20L*thresholds.get(2)&&n>1){
+            if(hintTime<=20L*thresholds.get(0))hints.add(n+" 字");
+            if(hintTime<=20L*thresholds.get(1))hints.add(topic.category());
+            if(hintTime<=20L*thresholds.get(2)&&n>1){
                 int mid=Math.floorMod(topic.key().hashCode()+round,n);
                 hints.add("□".repeat(mid)+Character.toString(topic.title().codePointAt(topic.title().offsetByCodePoints(0,mid)))+"□".repeat(n-mid-1));
             }
-            if(remaining<=20L*thresholds.get(3))hints.add(topic.direction());
-            if(remaining<=20L*thresholds.get(4))hints.add(topic.clue());
+            if(hintTime<=20L*thresholds.get(3))hints.add(topic.direction());
+            if(hintTime<=20L*thresholds.get(4))hints.add(topic.clue());
         }
         return new Board(phase,round,builder,remaining,frozen>=0,hits.size(),eligible.size(),List.copyOf(hints),
             phase==Phase.REVEAL&&topic!=null?topic.title():"",results());

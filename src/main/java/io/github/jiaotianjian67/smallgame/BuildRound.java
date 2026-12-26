@@ -55,6 +55,7 @@ public final class BuildRound {
         check(phase==Phase.END||phase==Phase.CANCELLED,"比赛尚未结束");
         return field.restore();
     }
+    SpecialEvents.Kind challenge;
     private int remaining,index,podium;
     private List<Result> results=List.of();
 
@@ -130,7 +131,7 @@ public final class BuildRound {
             case PREPARE->{
                 if(!field.prepared())return;
                 for(var p:seats)if(active(p))field.grant(p);
-                start(Phase.BUILD,plan.buildTicks());field.timeLeft(remaining);
+                start(Phase.BUILD,challenge==SpecialEvents.Kind.RUSH?plan.buildTicks()*3/4:challenge==SpecialEvents.Kind.LEISURE?plan.buildTicks()+600:plan.buildTicks());field.timeLeft(remaining);
             }
             case BUILD->{
                 remaining--;

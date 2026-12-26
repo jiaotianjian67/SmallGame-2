@@ -176,13 +176,20 @@ final class Room {
     final MatchSounds sounds=new MatchSounds();
     final Map<UUID,Honors.Motion> motion=new HashMap<>();
     private int minimum,maximum;
+    final SpecialEvents events=new SpecialEvents();
+    void eventItem(net.minecraft.server.level.ServerPlayer p,String key,long tick){
+        var id=p.getUUID();
+        if(game.retained!=null)game.retained.bags.computeIfAbsent(id,k->new RetainedPool.Bag()).give(RetainedPool.Kind.valueOf(key),true,tick);
+        else if(game.pickups==null&&item(id).isEmpty())charges.put(id,key);
+        SmallGame.live.display(p);
+    }
     private boolean pvp;
     boolean timedCombat;
     int suddenRound(){
         var vars=targetRules.getAsJsonObject("variables");
         return vars!=null&&vars.has("sudden_round")?vars.get("sudden_round").getAsInt():0;
     }
-    boolean pvp(){return timedCombat?game!=null&&game.round()>=suddenRound():pvp;}
+    boolean pvp(){if(events.is(SpecialEvents.Kind.TRUCE))return false;return timedCombat?game!=null&&game.round()>=suddenRound():pvp;}
     String nextCombat(){return timedCombat?"on":pvp?"off":suddenRound()>0?"auto":"on";}
     String pvpLabel(){return timedCombat?"第"+suddenRound()+"轮绝杀开启":pvp?"允许":"禁止";}
     enum Floor {
@@ -299,7 +306,7 @@ final class Room {
         next.continuation=true;next.automatic=false;next.waitingSince=waitingSince;
         next.minimum=minimum;
         next.maximum=maximum;
-        next.pvp=pvp;next.timedCombat=timedCombat;next.floor=floor;
+        next.events.settings.copy(events.settings);next.pvp=pvp;next.timedCombat=timedCombat;next.floor=floor;
         next.teamCount=teamCount;next.practice=practice;
         next.audience=audience;next.late=late;next.prepareTicks=prepareTicks;next.hostClock=hostClock;next.supplySeconds=supplySeconds;
         next.excluded.addAll(excluded);
@@ -538,7 +545,7 @@ final class Room {
     }
     void harvested(UUID id){
         var belt=belt(id);
-        if(belt!=null)belt.harvest();
+        if(belt!=null){belt.harvest();if(events.is(SpecialEvents.Kind.HARVEST))belt.harvest();}
     }
     void offlineItems(UUID id){
         if(game!=null&&game.pickups!=null)game.pickups.remove(id);
@@ -628,6 +635,14 @@ final class Room {
             teams=new TeamRound(members.keySet(),teamCount,parties,match.getMostSignificantBits());
             game.teams=teams;
         }
+        game.eventsRuntime=events;
+        if(game.roles!=null)game.roles.randomEvents=events;
+        if(game.ownership()!=null)game.ownership().randomEvents=events;
+        if(game.targets!=null)game.targets.randomEvents=events;
+        if(game.zones!=null)game.zones.randomEvents=events;
+        if(game.landing!=null)game.landing.round.randomEvents=events;
+        if(game.search!=null)game.search.round.randomEvents=events;
+        if(game.territory!=null)game.territory.randomEvents=events;
         if(game.kit!=null)game.bindKit(id->MatchItems.present(this,id),this::give);
         if(hasLoadout())for(UUID id:members.keySet())belts.put(id,new Loadout.Belt(selected.loadout()));
     }

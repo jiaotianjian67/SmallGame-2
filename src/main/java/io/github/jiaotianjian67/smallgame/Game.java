@@ -33,6 +33,7 @@ public final class Game {
     private UUID winner;
     final TargetMatch targets;
     final LandingMatch landing;
+    SpecialEvents eventsRuntime;
     RoleRound roles;
     MapLibrary.Copy copy;
     boolean waterHazard;
@@ -501,7 +502,12 @@ public final class Game {
             switch(str(a,"op")) {
                 case "erase" -> {
                     check(scheduled.size()<2048,"延时队列超限");
-                    scheduled.putIfAbsent(pos,now+a.get("delay").getAsInt());
+                    int delay=a.get("delay").getAsInt();
+                    if(eventsRuntime!=null){
+                        if(eventsRuntime.is(SpecialEvents.Kind.FAST))delay=Math.max(1,delay/2);
+                        if(eventsRuntime.is(SpecialEvents.Kind.DELAY))delay=Math.min(200,delay*2);
+                    }
+                    scheduled.putIfAbsent(pos,now+delay);
                 }
                 case "particle" -> effects.particle(pos);
                 case "sound" -> effects.sound(pos,str(a,"sound"));

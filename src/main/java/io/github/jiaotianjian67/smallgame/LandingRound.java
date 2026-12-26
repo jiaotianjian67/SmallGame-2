@@ -5,6 +5,7 @@ import static io.github.jiaotianjian67.smallgame.LandingArena.Side;
 
 /** One instance per match. Server supplies one authoritative event per seat per tick. */
 final class LandingRound {
+    SpecialEvents randomEvents;
     record Feet(double x,double y,double z) {
         Feet {
             if(!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
@@ -201,10 +202,10 @@ final class LandingRound {
             Player p=player(id);
             if(reason==Reason.SUCCESS) {
                 p.hits++;
-                p.points++;
+                p.points+=!capture&&randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.DOUBLE)?2:1;
                 p.best=Math.max(p.best,++p.streak);
                 p.highest=height;
-            } else if(reason==Reason.RETRY) p.retries++;
+            } else if(reason==Reason.RETRY||randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.RETRY)) p.retries++;
             else {
                 p.failures++;
                 p.streak=0;

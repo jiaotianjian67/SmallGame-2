@@ -7,6 +7,7 @@ import static io.github.jiaotianjian67.smallgame.Schema.*;
 
 /** Relative match ticks. Never consult player positions while sampling a warning. */
 final class Zones {
+    SpecialEvents randomEvents;
     record Stage(int from,String label,int interval,int warning,int descent,int percent,List<String> patterns){}
     record Config(int height,int heightTenths,String material,String reason,List<Stage> stages,List<String> pool){}
     record Batch(long start,long due,int descent,Set<Pos> cells){
@@ -163,6 +164,10 @@ final class Zones {
         order.sort(Comparator.comparingInt(p->visits.getOrDefault(p,0)));
         Pos origin=order.getFirst();
         String pattern=s.patterns.get(random.nextInt(s.patterns.size()));
+        if(randomEvents!=null){
+            if(randomEvents.is(SpecialEvents.Kind.CROSS))pattern="cross";
+            if(randomEvents.is(SpecialEvents.Kind.SWEEP))pattern="sweep";
+        }
         boolean rotate=random.nextBoolean();
         int stripe=sweep%board.size()-board.size()/2;
         if(pattern.equals("sweep"))sweep++;
@@ -243,7 +248,7 @@ final class Zones {
         }
         if(allowNew&&t>=next){
             Stage s=config.stages.get(stage);
-            next=t+Math.max(8,s.interval);
+            next=t+Math.max(6,randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.RAIN)?s.interval*2/3:Math.max(8,s.interval));
             if(sink==null||!schedule(t,s,sink))skipped++;
         }
         if(sink==null)return Set.of();

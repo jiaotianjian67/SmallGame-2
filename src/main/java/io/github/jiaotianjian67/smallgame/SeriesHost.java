@@ -18,6 +18,7 @@ final class SeriesHost {
     private static final class Party {
         final int number;
         final Series game;
+        final SpecialEvents.Settings events=new SpecialEvents.Settings();
         final Map<UUID,String> names=new HashMap<>();
         final Map<UUID,Long> disconnected=new HashMap<>();
         final Map<String,Long> retry=new HashMap<>();
@@ -28,6 +29,17 @@ final class SeriesHost {
         Party(int number,Series game){this.number=number;this.game=game;}
     }
     SeriesHost(Platform platform){this.platform=platform;}
+    boolean eventMenu(ServerPlayer p,String[] args){
+        var party=joined.get(p.getUUID());
+        if(party==null)return false;
+        var allowed=EnumSet.noneOf(SpecialEvents.Kind.class);
+        for(String id:party.game.pool){
+            var pack=platform.catalog.get(id);
+            if(pack!=null)allowed.addAll(SpecialEvents.applicable(pack));
+        }
+        party.events.menu(p,args,allowed,p.getUUID().equals(party.game.host())&&party.room==null);
+        return true;
+    }
     boolean contains(UUID id){return joined.containsKey(id);}
     private void say(Party party,String message){
         for(var id:party.game.members()){
@@ -115,7 +127,7 @@ final class SeriesHost {
                 require(party!=null,"派对不存在");
             }
             add(party,id,team.roster(id));
-            if(create){rooms.put(party.number,party);tell(p,"准备好后 /sg series start · 其他人用 /sg series join "+party.number);}
+            if(create){rooms.put(party.number,party);SpecialEvents.link(p);tell(p,"准备好后 /sg series start · 其他人用 /sg series join "+party.number);}
             return;
         }
         require(party!=null,"请先 /sg series 查看可加入的派对");
@@ -139,6 +151,7 @@ final class SeriesHost {
             case "status" -> {
                 tell(p,"派对 #"+party.number+" · 房主 "+party.names.get(g.host())+" · "+g.completed()+"/"+g.rounds+" 局 · "+g.pool);
                 tell(p,total(party,32));
+                if(id.equals(g.host()))SpecialEvents.link(p);
                 if(!g.choices().isEmpty())choices(p,party);
             }
             default -> tell(p,"使用 /sg series list 查看帮助");
@@ -235,6 +248,7 @@ final class SeriesHost {
         var key=game+":"+free.get(game);
         try{
             party.room=platform.enterSeries(List.copyOf(g.members()),key);
+            party.room.events.settings.copy(party.events);
             party.scores.clear();
             party.started=now;
             say(party,"第 "+(g.completed()+1)+"/"+g.rounds+" 局 · "+party.room.pack.name());

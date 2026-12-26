@@ -588,6 +588,7 @@ final class Platform {
         String page="",detail="",pending="",key="";
         List<UUID> previewTeam=List.of();
         String previewMode="",previewHash="";
+        int eventPage;
         String roomParent="detail",confirmParent="lobby";
         MatchReport report;
         int offset,occupiedOffset;
@@ -963,6 +964,18 @@ final class Platform {
     boolean lobbyHelp(){return serverLobby;}
     void command(CommandSourceStack src,String input){
         String[] a=input.split("\\s+",4);
+        if(a[0].equals("events")){
+            var p=src.getPlayer();if(p==null)return;
+            try{
+                if(series.eventMenu(p,a))return;
+                var r=seats.get(p.getUUID());
+                Social.require(r!=null,"请先加入房间或连续派对");
+                boolean edit=SpecialEvents.editable(r,p.getUUID());
+                r.events.settings.menu(p,a,SpecialEvents.applicable(r.pack),edit);
+                if(a.length>1)update(r);
+            }catch(IllegalArgumentException|IllegalStateException ex){tell(p,ex.getMessage());}
+            return;
+        }
         if(a[0].equals("series")){
             var p=src.getPlayer();if(p==null)return;
             try{series.command(p,input);}
@@ -1583,14 +1596,15 @@ final class Platform {
         if(!page.equals("settings"))s.access.resetClicks();
         if(!s.page.equals(page)){
             var ready=seats.get(p.getUUID());
-            if(page.equals("room")&&ready!=null&&ready.pack.arenaHas("pillars")&&ready.game==null&&p.getUUID().equals(ready.leader())&&!ready.series){
+            if(!Wire.enhanced(p)&&page.equals("room")&&ready!=null&&ready.game==null&&p.getUUID().equals(ready.leader())&&!ready.series)SpecialEvents.link(p);
+            if(!Wire.enhanced(p)&&page.equals("room")&&ready!=null&&ready.pack.arenaHas("pillars")&&ready.game==null&&p.getUUID().equals(ready.leader())&&!ready.series){
                 var message=Component.literal("§e点击设置底部 ");
                 for(var floor:Room.Floor.values())message.append(Component.literal("§b["+floor.label+"] ").withStyle(style->
                     style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/sg host floor "+floor.name().toLowerCase(Locale.ROOT)))));
                 p.sendSystemMessage(message);
             }
             if(s.page.equals("confirm"))s.pending="";
-            if((page.equals("room")||page.equals("controls"))&&!s.page.equals("confirm"))
+            if((page.equals("room")||page.equals("controls"))&&!s.page.equals("confirm")&&!s.page.equals("events"))
                 s.roomParent=Lobby.roomParent(s.page);
             if(page.equals("confirm"))s.confirmParent=s.page;
             s.invalidate();
@@ -1712,6 +1726,18 @@ final class Platform {
             }
             case "hall"->{
                 visitHall(p,a[1],r);
+            }
+            case "eventmenu"->{
+                Social.require(SpecialEvents.editable(r,id),"仅房主能在准备阶段修改");
+                var words=action.split(" ");
+                Social.require(words.length==3,"无效操作");
+                var pool=SpecialEvents.applicable(r.pack);
+                int page=Integer.parseInt(words[2]);
+                Social.require(page>=0&&page<SpecialEvents.pages(pool),"事件页码无效");
+                if(!words[1].equals("page"))r.events.settings.change(words[1],pool,true);
+                s.eventPage=page;
+                if(!s.page.equals("events"))open(p,"events");
+                else update(r);
             }
             case "room","cancel"->{
                 if(r==null&&s.page.equals("confirm")&&a[0].equals("cancel")){open(p,"lobby");return;}
@@ -2026,6 +2052,7 @@ final class Platform {
     private void remove(Room r,UUID id,ServerPlayer p){remove(r,id,p,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall){remove(r,id,p,toHall,false);}
     private void remove(Room r,UUID id,ServerPlayer p,boolean toHall,boolean transferring){
+        r.events.release(id);
         if(p!=null)session(p).intro.stop(p);
         if(r.contest!=null&&p!=null){
             if(r.guests.contains(id))r.contest.leaveObserver(p);else r.contest.detach(p,true);
@@ -2181,6 +2208,7 @@ final class Platform {
                 return;
             }
             if(r!=null && r.wolves!=null)r.wolves.reset(p);
+            if(r!=null)r.events.release(id);
             if(r!=null&&r.roleRuntime!=null)r.roleRuntime.disconnect(p);
             if(r!=null&&r.supplies!=null){r.supplies.disconnect(p);}
             var anchor=r!=null&&r.search!=null?r.search.anchor(id):null;
@@ -2341,6 +2369,7 @@ final class Platform {
         if(r.wolves!=null){r.wolves.close();r.wolves=null;}
     }
     private void settleMatch(Room r){
+        r.events.clear();
         if(r.roleRuntime!=null)r.roleRuntime.reveal();
         closeTargets(r);
         r.returnAt=now+Math.max(SpectatorView.SETTLEMENT,r.rolePlan==null?0:r.rolePlan.clock().result());
@@ -2539,6 +2568,7 @@ final class Platform {
             }
             update(r);
         }
+        r.events.tick(r,now);
         if(r.finaleThreshold<0){
             int threshold=switch(IntroShot.Cut.of(r.pack)){case RUN->2;case RISE->3;default->0;};
             r.finaleThreshold=r.members.size()>threshold?threshold:0;
@@ -2787,6 +2817,7 @@ final class Platform {
         }
     }
     void finish(Room r,boolean success){
+        r.events.clear();
         if(r.finished)return;
         boolean contest=r.contest!=null;
         if(r.series)series.roundEnd(r,success);

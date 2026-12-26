@@ -81,13 +81,13 @@ final class Pages {
         if(r.profile()!=null)fields.add(f("species","目标",r.profile().label()));
         if(r.pack.arenaHas("pillars"))fields.add(f("interval","刷新秒",Integer.toString(r.supplySeconds)));
         if(sidebar)return fields;
-        fields.add(f("rules","规则",goal(r)));
+        fields.add(f("rules","规则",r.events.status(r.pack)+" · "+goal(r)));
         fields.add(f("win","获胜条件",victory(r)));
         return fields;
     }
     static View readySidebar(Room r,long now){
         var fields=new ArrayList<>(hallSidebar(r.pack,now).fields());
-        fields.add(new Field("sg:config","房间设置",r.modeLabel()+" · "+r.minimum()+"–"+r.maximum()+" 人 · PvP "+r.pvpLabel()
+        fields.add(new Field("sg:config","房间设置",r.events.status(r.pack)+" · "+r.modeLabel()+" · "+r.minimum()+"–"+r.maximum()+" 人 · PvP "+r.pvpLabel()
             +(r.teamCount>0?" · "+r.teamCount+" 队":"")+(r.practice?" · 练习":"")
             +(r.pack.arenaHas("pillars")?" · "+r.supplySeconds+" 秒 · 底部"+r.floor.label:""),"","left"));
         fields.add(1,f("room_rules","房间规则",fields.getLast().value()
@@ -429,6 +429,11 @@ final class Pages {
                 }
                 deadline=r.ballot.deadline;
             }
+            case "events"->{
+                if(!SpecialEvents.editable(r,id))return null;
+                title="随机事件";
+                r.events.panel(r.pack,s.eventPage,fields,buttons);
+            }
             case "room"->{
                 if(r==null)return null;
                 title=r.pack.name()+" · "+r.slot+" 号房";
@@ -578,7 +583,7 @@ final class Pages {
         }
         if(!platform.career.healthy()&&Set.of("profile","history","points","playtime").contains(s.page))
             fields.add(f("warning","战绩存储异常","记录可能不完整，请联系管理员"));
-        if(!s.page.equals("queued")&&!s.page.equals("lobby")&&!s.page.equals("hud")&&!(s.page.equals("result")&&r!=null&&r.returnAt!=0))
+        if(!s.page.equals("events")&&!s.page.equals("queued")&&!s.page.equals("lobby")&&!s.page.equals("hud")&&!(s.page.equals("result")&&r!=null&&r.returnAt!=0))
             buttons.add(b("返回上一层","back","arrow"));
         if(r!=null&&!r.building&&r.returnAt==0&&r.game!=null&&r.game.releasing()&&s.page.equals("hud")){
             title="猎人放行";
@@ -589,7 +594,7 @@ final class Pages {
         }
         if(r!=null&&Wire.enhanced(p)&&!s.page.equals("confirm")&&!r.building&&!r.finished&&deadline==0)
             deadline=r.game==null?r.waitingDeadline(platform.now):r.game.alive(id)?r.game.deadline():0;
-        if(!s.page.equals("hud"))buttons.add(b("返回主城","lobby","compass"));
+        if(!s.page.equals("hud")&&!s.page.equals("events"))buttons.add(b("返回主城","lobby","compass"));
         return new View("",s.page,title,fields,buttons,platform.now,deadline,started);
     }
     static void scoreBoard(Room r,UUID viewer,List<Field> fields){
@@ -614,24 +619,26 @@ final class Pages {
         if(r.game.roles==null)r.game.standings(r.members).append(fields,null);
     }
     static void preparation(Room r,UUID id,List<Field> fields,List<Button> buttons,boolean enhanced){
+        boolean host=!r.series&&id.equals(r.leader());
         if(enhanced){
             fields.addAll(parameters(r,false));
             String hint=r.selectedMode()==null?r.pack.description():r.selectedMode().description();
             fields.set(2,f("mode","模式",r.modeLabel()+"\n"+wording(hint)));
-            if(id.equals(r.leader())){
+            if(host){
                 buttons.add(b("当前人数","limits "+r.minimum()+" "+r.maximum(),"paper"));
             }
-            buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
+            if(!r.series)buttons.add(r.ready.contains(id)?b("取消准备","unready","orange_dye"):b("准备","ready","lime_dye"));
         }else{
             // The projected fifth slot owns the toggle. Keep menu actions stable across ready changes.
-            fields.add(f("rules",goal(r),victory(r)));
+            fields.add(f("rules",goal(r),r.events.status(r.pack)+" · "+victory(r)));
             buttons.add(b("刷新房间","refresh","clock"));
-            if(id.equals(r.leader())&&!r.fixedSeats())
+            if(host&&!r.fixedSeats())
                 buttons.add(b("当前人数","limits "+r.minimum()+" "+r.maximum(),"paper"));
         }
+        if(SpecialEvents.editable(r,id))buttons.add(b("随机事件","eventmenu page 0","bell"));
         if(r.mapMenu())
             buttons.add(b(r.ballot==null?"预选地图":"切换地图","maps","map"));
-        if(id.equals(r.leader())&&r.countdown==0&&!r.building&&r.game==null&&!r.finished){
+        if(host&&r.countdown==0&&!r.building&&r.game==null&&!r.finished){
             if(r.pack.arenaHas("pillars")){
                 buttons.add(b("底部 · "+r.floor.label+" → "+r.floor.next().label,"host floor "+r.floor.next().name().toLowerCase(Locale.ROOT),"glass"));
                 buttons.add(b("物品 · "+r.supplySeconds+" 秒 −","host interval "+(r.supplySeconds==1?60:r.supplySeconds-1),"red_dye"));
@@ -644,16 +651,16 @@ final class Pages {
                 "host practice "+(r.practice?"off":"on"),"target"));
         }
         var profile=r.nextProfile();
-        if(profile!=null&&id.equals(r.leader()))
+        if(profile!=null&&host)
             buttons.add(b("目标 · "+r.profile().label()+" → "+profile.label(),"species "+profile.id(),"name_tag"));
         var next=r.nextMode();
-        if(next!=null&&id.equals(r.leader())){
+        if(next!=null&&host){
             String label="切换至 "+next.label();
             if(!enhanced)label="模式 · "+r.modeLabel()+" → "+label+"\n"+wording(r.selectedMode().description())
                 +"\n下一项 · "+next.label()+"\n"+wording(next.description());
             buttons.add(b(label,"mode "+next.id(),"repeater"));
         }
-        if(r.rolePlan==null&&id.equals(r.leader())){
+        if(r.rolePlan==null&&host){
             String target=r.nextCombat();
             String title="PvP · "+r.pvpLabel();
             if(!enhanced)title+="\n点击切换至 "+target;

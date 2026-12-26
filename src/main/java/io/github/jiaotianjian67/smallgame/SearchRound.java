@@ -4,6 +4,7 @@ import java.util.*;
 
 /** 单房单局。由服务端提供已校验的世界碰撞和眼点射线，席位索引不接受客户端输入。 */
 final class SearchRound {
+    SpecialEvents randomEvents;
     enum Role { WAIT, SEEK, HIDE, WATCH, LEFT }
     enum Hit { REJECT, MISS, DECOY, FOUND, DAMAGED }
     record Cell(int x,int y,int z){}
@@ -185,6 +186,7 @@ final class SearchRound {
         else if(edge&&legal&&free(p))s.fixed=p;
     }
     Hit strike(int i,int target,boolean echo,double distance,float strength,boolean critical){
+        if(randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.PAUSE))return Hit.REJECT;
         if(target<0||echo)return inspect(i,target,echo,distance,true);
         if(finish>=0||!seeking(i)||!hiding(target)||!(distance>=0&&distance<=3)||!(strength>=0&&strength<=1))return Hit.REJECT;
         Seat victim=seats[target];
@@ -207,6 +209,7 @@ final class SearchRound {
         return capture(hunter,victim);
     }
     Hit inspect(int i,int target,boolean echo,double distance,boolean clear){
+        if(randomEvents!=null&&randomEvents.is(SpecialEvents.Kind.PAUSE))return Hit.REJECT;
         if(finish>=0||!seeking(i)||!clear||!(distance>=0&&distance<=3))return Hit.REJECT;
         Seat s=seats[i];
         if(s.energy==0||s.nextCheck>tick)return Hit.REJECT;

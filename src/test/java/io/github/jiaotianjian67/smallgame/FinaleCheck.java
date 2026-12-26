@@ -11,9 +11,45 @@ public final class FinaleCheck {
             data.add(k,Schema.parse(Files.readString(Path.of("gamepacks",id,"src",k+".json"))));
         return Schema.validate(data,"regression");
     }
+    private static void eventControls()throws Exception{
+        var all=EnumSet.noneOf(SpecialEvents.Kind.class);
+        try(var paths=Files.list(Path.of("gamepacks"))){
+            for(var path:paths.filter(p->Files.exists(p.resolve("src/manifest.json"))).toList()){
+                var pack=read(path.getFileName().toString());
+                var options=SpecialEvents.applicable(pack);all.addAll(options);
+                var s=new SpecialEvents.Settings();var rng=new Random(34);
+                assert s.pick(options,rng)==null;
+                for(var k:options){
+                    s.change("none",options,true);
+                    assert !s.allowed(k);
+                    s.change("chaos",options,true);
+                    assert s.pick(options,rng)==null;
+                    s.change(k.name(),options,true);
+                    assert s.allowed(k);
+                    if(!k.nativeEvent())assert s.pick(options,rng)==k;
+                }
+                var a=new Room(pack,1);var b=new Room(pack,2);
+                a.events.settings.copy(s);
+                var seen=new HashSet<String>();
+                for(int page=0;page<SpecialEvents.pages(options);page++){
+                    var buttons=new ArrayList<Api.Button>();
+                    a.events.panel(pack,page,new ArrayList<>(),buttons);
+                    assert buttons.size()<=6&&buttons.getLast().action().equals("room");
+                    buttons.stream().map(Api.Button::action).filter(op->op.startsWith("eventmenu ")).forEach(op->seen.add(op.split(" ")[1]));
+                }
+                for(var k:options)assert seen.contains(k.name().toLowerCase(Locale.ROOT));
+                s.change("reset",options,true);
+                assert b.events.settings.rate==SpecialEvents.Rate.OFF&&a.events.settings.rate==SpecialEvents.Rate.CHAOS;
+                try{s.change("all",options,false);throw new AssertionError();}catch(IllegalArgumentException|IllegalStateException expected){}
+                assert s.rate==SpecialEvents.Rate.OFF;
+            }
+        }
+        assert all.size()==SpecialEvents.Kind.values().length:EnumSet.complementOf(all);
+    }
     public static void main(String[] args)throws Exception{
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
+        eventControls();
         var pack=read("colorparty");
         var ids=java.util.stream.IntStream.range(0,32).mapToObj(i->new UUID(1,i)).toList();
         var r=new Room(pack,1);
