@@ -7,6 +7,7 @@ import static java.nio.file.StandardCopyOption.*;
 
 /** Shared by rooms on the server thread. Only committed picks advance the cycle. */
 final class GuessCycle {
+    static final int MAX_ROWS=1280; // Even 48-character keys plus CRLF fit the 64 KiB history.
     private final Path file;
     private final Set<String> seen=new LinkedHashSet<>();
     GuessCycle(Path file){
@@ -30,7 +31,7 @@ final class GuessCycle {
             if(pool.stream().anyMatch(c->!seen.contains(c.key())))return false;
             seen.clear();
         }
-        if(seen.size()>=1024){
+        if(seen.size()>=MAX_ROWS){
             var active=new HashSet<String>();
             for(var c:pool)active.add(c.key());
             seen.retainAll(active);

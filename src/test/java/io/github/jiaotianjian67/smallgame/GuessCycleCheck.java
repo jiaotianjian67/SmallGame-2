@@ -22,7 +22,13 @@ public final class GuessCycleCheck {
         assert catalog.all().size()==3:result;
         var plan=GuessPlan.read(catalog.all().get("buildguess"),catalog.all().values());
         var all=plan.pool(plan.modes.getFirst());
-        assert all.size()>=800&&all.stream().noneMatch(x->Set.of("方块","农场","红石","工程").contains(x.category()));
+        assert all.size()==1057&&all.stream().noneMatch(x->Set.of("方块","农场","红石","工程").contains(x.category()));
+        var pop=plan.pool(plan.modes.getLast());
+        assert pop.size()==245;
+        for(var card:pop.subList(35,pop.size())){
+            assert card.answers().size()>=2&&!card.near().isEmpty();
+            for(var word:card.answers())assert plan.classify(card.key(),"我猜是"+word+"吧")==HIT:word;
+        }
         var unique=new HashSet<String>();
         for(var c:all){
             assert !c.answers().contains("ai")&&!c.answers().contains("改"):c.title();
@@ -37,6 +43,10 @@ public final class GuessCycleCheck {
             var card=all.stream().filter(c->c.title().equals(s[0])).findFirst().orElseThrow();
             assert plan.classify(card.key(),s[1])==(s[0].equals("汉堡")||s[0].equals("西红柿")?HIT:NEAR):pair;
         }
+        var largeFile=root.resolve("large.txt");
+        Files.write(largeFile,all.stream().limit(1024).map(GuessPlan.Card::key).toList());
+        var large=new GuessCycle(largeFile);
+        assert large.mark(all,all.get(1024))&&new GuessCycle(largeFile).remaining(all).size()==all.size()-1025;
         var ids=List.of(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());
         var file=root.resolve("seen.txt");
         var history=new GuessCycle(file);

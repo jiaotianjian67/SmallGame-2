@@ -50,7 +50,8 @@ final class Schema {
             case BEGIN_ARRAY -> {
                 JsonArray out = new JsonArray();
                 int cap=switch(r.getPath()){
-                    case "$.topics.rows","$.guess.rows"->1024;
+                    case "$.topics.rows"->1024;
+                    case "$.guess.rows"->GuessCycle.MAX_ROWS;
                     case "$.supply.pool"->150;
                     case "$.enclosure.obstacles","$.search.compact.enclosure.obstacles"->96;
                     case "$.search.decor","$.search.compact.decor"->192;

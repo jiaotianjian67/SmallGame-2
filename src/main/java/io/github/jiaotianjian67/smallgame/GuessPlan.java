@@ -23,8 +23,9 @@ public final class GuessPlan {
     private final Map<String,Card> cards=new LinkedHashMap<>();
     private final Map<String,String> answers=new HashMap<>();
     private static final Pattern CLEAN=Pattern.compile("(?U)[\\s\\p{P}\\p{Cf}\\p{S}]+");
-    private static final Pattern INTRO=Pattern.compile("^(?:我觉得这是|这个应该是|这应该是|我猜这个是|我觉得是|这是不是|这就是|这个是|那是|难道是|我猜它是|我猜是|我猜|我认为是|应该是|是不是|看起来像|好像是|这是|答案是|是)?(?:一个|一只|一辆|一把|一座|一张|一台|一条|一棵|一杯|一间|一架|一艘|一块|一根|一朵|一瓶|一套|一颗|一双|一部|一匹|一头|一串)?");
-    private static final Pattern END=Pattern.compile("(?:对不对|对吗|没错吧|[吧吗呢呀啊啦哦嘛哇]+)$");
+    private static final Pattern PHRASE=Pattern.compile("^(?:我觉得这是|这个应该是|这应该是|我猜这个是|我觉得是|这是不是|这就是|这个是|那是|难道是|我猜它是|我猜是|我猜|我认为是|应该是|是不是|看起来像|好像是|这是|答案是|是)");
+    private static final Pattern UNIT=Pattern.compile("^(?:一个|一只|一辆|一把|一座|一张|一台|一条|一棵|一杯|一间|一架|一艘|一块|一根|一朵|一瓶|一套|一颗|一双|一部|一匹|一头|一串)");
+    private static final Pattern END=Pattern.compile("(?:对不对|对吗|没错吧|[吧吗呢呀啊啦哦嘛哇]{1,3})$");
     static String norm(String s){
         return CLEAN.matcher(Normalizer.normalize(s,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)).replaceAll("");
     }
@@ -121,8 +122,15 @@ public final class GuessPlan {
         String s=norm(raw);
         if(s.isEmpty())return Verdict.PRIVATE;
         if(c.answers.contains(s))return Verdict.HIT;
-        String clean=END.matcher(INTRO.matcher(s).replaceFirst("")).replaceFirst("");
-        if(c.answers.contains(clean))return Verdict.HIT;
+        String phrase=PHRASE.matcher(s).replaceFirst("");
+        String clean=UNIT.matcher(phrase).replaceFirst("");
+        for(String candidate:List.of(phrase,clean)){
+            if(c.answers.contains(candidate))return Verdict.HIT;
+            var end=END.matcher(candidate);
+            if(end.find())for(int i=end.start();i<candidate.length();i++)
+                if(c.answers.contains(candidate.substring(0,i)))return Verdict.HIT;
+        }
+        clean=END.matcher(clean).replaceFirst("");
         if(c.near.contains(clean))return Verdict.NEAR;
         for(var a:c.answers)if(s.contains(a))return Verdict.PRIVATE;
         if(c.deny.contains(clean)||answers.containsKey(clean))return Verdict.WRONG;
