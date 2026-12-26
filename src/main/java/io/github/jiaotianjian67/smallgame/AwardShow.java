@@ -35,7 +35,7 @@ final class AwardShow {
         if(fire==null)fire=p.getEyePosition().add(p.getLookAngle().scale(4));
         p.level().sendParticles(p,ParticleTypes.FIREWORK,false,false,fire.x,fire.y,fire.z,22,1,.45,.25,.1);
     }
-    boolean showing(long now){return now-start>=65&&now-start<205;}
+    boolean showing(long now){return hasWinners&&now-start>=65&&now-start<205;}
     // The packet camera stays in the local chunk column. Real spectators never move.
     Vec3 show(ServerPlayer viewer,Room room,StageDisplay stage){
         var layout=SmallGame.live.arenas.scenes.awards;

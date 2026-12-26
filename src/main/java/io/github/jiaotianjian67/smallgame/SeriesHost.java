@@ -255,7 +255,7 @@ final class SeriesHost {
         if(g.roles!=null||g.search!=null||r.teams!=null||g.targets!=null&&g.targets.teams()||g.territory!=null&&g.territory.teams>0){
             return Series.outcome(result==MatchReport.Result.WIN,result==MatchReport.Result.DRAW);
         }
-        return Series.rankPoints(g.rank(id),g.participants());
+        return result==MatchReport.Result.DRAW?Series.outcome(false,true):Series.rankPoints(g.rank(id),g.participants());
     }
     void roundEnd(Room r,boolean success){
         if(!r.series)return;

@@ -223,7 +223,9 @@ public final class ReportCheck {
             var honors=Honors.match(r,Map.of(a,one,b,two));
             assert honors.places.equals(tie?Map.of():Map.of(a,2,b,1)):honors.places;
             var show=new AwardShow(r,honors,3);
-            assert !show.showing(67)&&show.showing(68)&&show.showing(207)&&!show.showing(208);
+            assert !show.showing(67)&&show.showing(68)==!tie&&show.showing(207)==!tie&&!show.showing(208);
+            assert SeriesHost.points(r,a,one.result())==(tie?50:0);
+            assert SeriesHost.points(r,b,two.result())==(tie?50:100);
             assert show.hasWinners==!tie;
             var inbox=new MatchReport.Inbox();
             inbox.save(a,one,4);

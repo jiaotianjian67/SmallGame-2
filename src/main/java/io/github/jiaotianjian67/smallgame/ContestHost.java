@@ -1128,6 +1128,10 @@ final class ContestHost implements BuildRound.Host {
     }
     void seriesScores(Map<UUID,Integer> scores){
         int count=players.size();
+        if(room.awards!=null&&!room.awards.hasWinners){
+            for(var id:room.members.keySet())scores.put(id,Series.outcome(false,true));
+            return;
+        }
         if(guess!=null){
             for(var row:guess.results())scores.put(row.id(),Series.rankPoints(row.rank(),count));
         }else for(var row:game.results())scores.put(row.owner(),Series.rankPoints(row.rank(),count));
