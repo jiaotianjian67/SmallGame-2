@@ -15,7 +15,7 @@ final class CommandGuide {
         new Group("room","入房与准备",false,"join unlock room ready unready leave confirm cancel"),
         new Group("host","房主设置",false,"host mode species limits pvp"),
         new Group("social","好友与组队",false,"social friend party"),
-        new Group("watch","观战与战绩",false,"view report profile ranks arrows points history"),
+        new Group("watch","观战与战绩",false,"view report profile ranks arrows skill points history"),
         new Group("gate","NPC 与出生点",true,"gate setspawn spawninfo resetspawn"),
         new Group("scene","投影与地图",true,"scene map"),
         new Group("edit","游戏包编辑",true,"edit"),

@@ -10,9 +10,7 @@ final class Room {
     record Mode(String id,String label,String description,int from,int every,int intervalTicks,List<String> pool,
                 int repeatFrom,List<Stage> sparseStages,Loadout loadout,com.google.gson.JsonObject ownership) {
         boolean grants(int round){
-            if(from==0||round<from)return false;
-            int base=repeatFrom==0?from:repeatFrom;
-            return round==from||round>=base&&(round-base)%every==0;
+            return RuleKit.scheduled(round,from,repeatFrom,every);
         }
     }
     final List<Mode> modes;
@@ -208,7 +206,7 @@ final class Room {
     boolean practice;
     TeamRound teams;
     private boolean customTeams(Mode mode){
-        if(rolePlan!=null||!grouping(mode).equals("individual")||targetRules==null||targetRules.has("search"))return false;
+        if(rolePlan!=null||pack.scoreWin()||!grouping(mode).equals("individual")||targetRules==null||targetRules.has("search"))return false;
         if(mode!=null&&targetRules.has("modes"))for(var raw:targetRules.getAsJsonArray("modes")){
             var m=raw.getAsJsonObject();
             if(m.get("id").getAsString().equals(mode.id())&&m.has("territory")&&
@@ -437,10 +435,30 @@ final class Room {
         if(grouping(next).equals("pairs")&&maximum<2)throw new IllegalArgumentException("两队模式至少需要两人");
         selected=next;
     }
+    private boolean kitGrant;
+    private void give(UUID id,String item){
+        charges.put(id,item);
+        kitGrant=true;
+    }
+    String skill(UUID id,String key,long tick){
+        if(!liveMatch()||safeUntil>0||!MatchItems.present(this,id)||game.kit==null)return "当前不可使用技能";
+        var kit=game.kit;
+        if(key.isEmpty())return "个人积分 "+kit.points(id)+" · /sg skill 技能名 · "+String.join("、",kit.skills());
+        if(!kit.skills().contains(key))return "未知技能";
+        long elapsed=tick-start;
+        if(!kit.use(id,key,elapsed,this::give))return "冷却剩余 "+Math.ceilDiv(kit.remaining(id,key,elapsed),20)+" 秒";
+        return "已使用 "+key+" · 个人积分 "+kit.points(id);
+    }
     void grantItems(){grantItems(start);}
     boolean grantItems(long now){
         if(game==null||finished||game.done()){charges.clear();notices.clear();belts.clear();return false;}
-        if(building||selected==null)return false;
+        if(building)return false;
+        if(game.kit!=null){
+            game.runKit(now);
+            boolean issued=kitGrant;kitGrant=false;
+            return issued;
+        }
+        if(selected==null)return false;
         if(!belts.isEmpty())belts.keySet().removeIf(id->!game.alive(id));
         if(!charges.isEmpty())charges.keySet().removeIf(id->!game.alive(id));
         if(selected.intervalTicks()>0){
@@ -471,7 +489,7 @@ final class Room {
         if(game!=null&&game.retained!=null)return game.retained.plan.grant();
         if(supplies!=null&&game.board().pillars())return supplySeconds*20;
         if(supplies!=null)return game.supply.phase(supplies.clock(id).last).interval();
-        return selected.intervalTicks();
+        return selected==null?0:selected.intervalTicks();
     }
     long nextGrant(UUID id){
         if(game!=null&&game.retained!=null&&MatchItems.present(this,id)){
@@ -521,7 +539,7 @@ final class Room {
     }
     boolean consumeItem(UUID id,long tick){
         if(item(id).isEmpty()||tick<=consumed.getOrDefault(id,Long.MIN_VALUE))return false;
-        if(selected.intervalTicks()>0&&tick<start+lastPeriod*selected.intervalTicks())return false;
+        if(selected!=null&&selected.intervalTicks()>0&&tick<start+lastPeriod*selected.intervalTicks())return false;
         charges.remove(id);consumed.put(id,tick);
         return true;
     }
@@ -592,6 +610,7 @@ final class Room {
             teams=new TeamRound(members.keySet(),teamCount,parties,match.getMostSignificantBits());
             game.teams=teams;
         }
+        if(game.kit!=null)game.bindKit(id->MatchItems.present(this,id),this::give);
         if(hasLoadout())for(UUID id:members.keySet())belts.put(id,new Loadout.Belt(selected.loadout()));
     }
     Career.Entry departure(UUID id){

@@ -59,7 +59,7 @@ final class Honors {
             h.best("最佳侦探",id->g.roles.role(id)==RoleRound.Role.INVESTIGATOR?g.roles.landed(id):0);
         }else{
             var cut=IntroShot.Cut.of(r.pack);
-            h.best("本局 MVP",g.targets!=null||g.landing!=null||g.territory!=null||g.search!=null?g::rankingPoints:g::score);
+            h.best("本局 MVP",g.scoreWin||g.targets!=null||g.landing!=null||g.territory!=null||g.search!=null?g::rankingPoints:g::score);
             if(g.search!=null){
                 var s=g.search;
                 h.best("王牌猎人",id->s.round.stats(s.index(id)).found());

@@ -53,6 +53,7 @@ final class Pages {
         return victory(r.pack);
     }
     static String victory(Pack pack){
+        if(pack.scoreWin())return "个人积分最高，并列同胜";
         if(pack.ruleHas("guess"))return "累计得分最高者获胜，同分依次比较首猜、猜中次数与用时";
         if(pack.arenaHas("plots"))return "按作品评审得分排名";
         if(pack.mapped()&&!pack.searchPool())return "杀手消灭守方获胜，守方需存活到时或消灭杀手";

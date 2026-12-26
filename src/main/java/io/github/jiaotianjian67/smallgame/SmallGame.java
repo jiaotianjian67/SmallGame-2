@@ -962,6 +962,12 @@ final class Platform {
     boolean lobbyHelp(){return serverLobby;}
     void command(CommandSourceStack src,String input){
         String[] a=input.split("\\s+",4);
+        if(a[0].equals("skill")){
+            var p=src.getPlayer();if(p==null)return;
+            var r=seats.get(p.getUUID());
+            tell(p,r==null?"请先参加游戏":r.skill(p.getUUID(),a.length==2?a[1]:"",now));
+            return;
+        }
         if(a[0].equals("arrows")){
             var p=src.getPlayer();
             if(p==null){answer(src,RoleRound.ARROW_HELP);return;}

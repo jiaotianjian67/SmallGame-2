@@ -13,6 +13,7 @@ public final class Api {
         boolean mapped(){return data.has("arena")&&(arenaHas("mapPool")||searchPool());}
         boolean arenaHas(String name){return data.getAsJsonObject("arena").has(name);}
         boolean ruleHas(String name){return data.getAsJsonObject("rules").has(name);}
+        boolean scoreWin(){return RuleKit.scoreWin(data.getAsJsonObject("rules"));}
         boolean capture(){return data.getAsJsonObject("rules")!=null && data.getAsJsonObject("rules").has("targets");}
         int soloTicks(){
             var rules=data.getAsJsonObject("rules");

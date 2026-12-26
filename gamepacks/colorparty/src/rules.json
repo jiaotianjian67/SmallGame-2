@@ -1,4 +1,9 @@
 {
+  "kit": {
+    "events": [
+      {"on":"round","mode":"party","from":11,"repeatFrom":16,"every":3,"grant":"knockback_snowball"}
+    ]
+  },
   "variables": {
     "round": 0,
     "duration": 120
@@ -142,12 +147,6 @@
     {
       "id": "party",
       "label": "派对",
-      "grant": {
-        "item": "knockback_snowball",
-        "from": 11,
-        "repeatFrom": 16,
-        "every": 3
-      },
       "sparseStages": [
         {
           "from": 1,

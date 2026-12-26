@@ -110,6 +110,17 @@ public final class Game {
     private final List<Room.Stage> stages;
     private final List<UUID> distanceOrder;
     private final Random distanceRandom;
+    RuleKit kit;
+    boolean scoreWin;
+    private Set<UUID> withdrawn;
+    private java.util.function.Predicate<UUID> eligible;
+    private java.util.function.BiConsumer<UUID,String> grant=(id,item)->{};
+    void bindKit(java.util.function.Predicate<UUID> present,java.util.function.BiConsumer<UUID,String> send){
+        eligible=present;grant=send;
+    }
+    boolean runKit(long tick){
+        return kit!=null&&kit.tick(tick-start,round(),eligible==null?this::alive:eligible,grant);
+    }
     private BitSet commonTargets;
     private String currentPattern;
     String pattern(){return currentPattern;}
@@ -153,6 +164,12 @@ public final class Game {
         buttons=views.getAsJsonArray("buttons").asList().stream().map(JsonElement::getAsJsonObject)
             .map(o -> new Button(str(o,"label"),str(o,"action"),str(o,"icon"))).toList();
         var rules=data.getAsJsonObject("rules");
+        var rulePlan=RuleKit.read(rules);
+        if(rulePlan!=null){
+            kit=new RuleKit(rulePlan,players,mode==null?"":mode.id());
+            scoreWin=rulePlan.scoreWin();
+            if(scoreWin)withdrawn=new HashSet<>();
+        }
         goal=Zones.goal(rules);
         finishOnLastAlive=rules.get("end").isJsonObject()&&rules.getAsJsonObject("end").has("finishOnLastAlive")
             &&rules.getAsJsonObject("end").get("finishOnLastAlive").getAsBoolean();
@@ -295,6 +312,7 @@ public final class Game {
         return standings;
     }
     String metric(){
+        if(scoreWin)return "个人积分";
         if(roles!=null)return "本局积分";
         if(territory!=null)return "占领格数";
         if(landing!=null)return landing.round.capture?"持有格数":"落点积分";
@@ -303,6 +321,7 @@ public final class Game {
         return "生存 · 2秒+1";
     }
     long rankingPoints(UUID id){
+        if(scoreWin)return kit.points(id);
         if(roles!=null)return roles.role(id)==RoleRound.Role.ATTACKER?10L*roles.landed(id):score(id)/200*2;
         if(territory!=null)return territory.points(id);
         if(landing!=null)return landing.player(id).points;
@@ -315,17 +334,18 @@ public final class Game {
     }
     // Survival ties use raw elapsed ticks, including eliminated players who left the room.
     java.util.function.ToIntFunction<UUID> snapshotRanks(){
-        if(search!=null||roles!=null){
+        if(scoreWin||search!=null||roles!=null){
             var scores=new HashMap<UUID,Long>();
-            var values=new long[roster.size()];
+            var values=new long[roster.size()-(scoreWin?withdrawn.size():0)];
             int at=0;
             for(var id:roster){
+                if(scoreWin&&withdrawn.contains(id))continue;
                 long value=rankingPoints(id);
                 scores.put(id,value);
                 values[at++]=value;
             }
             Arrays.sort(values);
-            return id->1+values.length-upperBound(values,scores.get(id));
+            return id->scores.containsKey(id)?1+values.length-upperBound(values,scores.get(id)):values.length+1;
         }
         if(territory!=null||landing!=null||targets!=null)return this::rank;
         if(eliminated.isEmpty())return id->1;
@@ -348,7 +368,8 @@ public final class Game {
         return lo;
     }
     int rank(UUID id){
-        if(search!=null)return 1+(int)roster.stream().filter(o->rankingPoints(o)>rankingPoints(id)).count();
+        if(scoreWin&&withdrawn.contains(id))return roster.size()-withdrawn.size()+1;
+        if(scoreWin||search!=null)return 1+(int)roster.stream().filter(o->(!scoreWin||!withdrawn.contains(o))&&rankingPoints(o)>rankingPoints(id)).count();
         if(territory!=null)return 1+(int)roster.stream().filter(this::alive)
             .filter(o->territory.points(o)>territory.points(id)).map(territory::owner).distinct().count();
         if(landing!=null){
@@ -372,6 +393,7 @@ public final class Game {
     public List<Button> buttons() {return buttons;}
     public void quit(UUID id,long tick) {
         standings=null; // An already eliminated spectator may also leave.
+        if(scoreWin&&!done&&roster.contains(id))withdrawn.add(id);
         if(roles!=null)roles.leave(id);
         eliminate(id,tick,"离开比赛");
     }
@@ -379,6 +401,7 @@ public final class Game {
         if(done||!alive(id))return;
         standings=null;
         eliminated.put(id,goal&&limit!=0?Math.min(tick,limit):tick);
+        if(kit!=null)kit.eliminate(id);
         reasons.put(id,reason);
         if(search!=null)search.round.leave(search.index(id));
         if(ownership!=null)ownership.leave(id,tick);
@@ -624,13 +647,18 @@ public final class Game {
         }
         if(writes>0&&effects!=null)effects.flushRemovals();
         if(ownership!=null)for(UUID id:ownership.advance(now))eliminated.put(id,now);
+        if(kit!=null)runKit(now);
         int survivors=roster.size()-eliminated.size();
         // Resolve only after all eliminations for this tick. A duel can have a winner
         // before it ends; later falls never revoke the result.
-        if(targets==null&&roster.size()>1&&survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
-        if(soloGoal()&&survivors==1&&now>=limit)winner=roster.iterator().next();
+        if(!scoreWin&&targets==null&&roster.size()>1&&survivors==1&&winner==null)winner=roster.stream().filter(this::alive).findFirst().orElseThrow();
+        if(!scoreWin&&soloGoal()&&survivors==1&&now>=limit)winner=roster.iterator().next();
         if(survivors==0 || (targets==null && survivors==1 && roster.size()>1 && (goal||finishOnLastAlive||ownership!=null||roster.size()!=2)) || (limit!=0 && now>=limit)) {
             done=true;
+            if(scoreWin){
+                champions=kit.winners(id->!withdrawn.contains(id));
+                winner=champions.size()==1?champions.getFirst():null;
+            }
             if(targets!=null){
                 var eligible=new HashSet<>(roster);
                 eligible.removeAll(eliminated.keySet());

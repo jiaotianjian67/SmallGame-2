@@ -38,6 +38,8 @@ final class Routes {
         new Route("profile","个人信息与分游戏统计",false),
         new Route("history","最近 100 局历史战绩",false),
         new Route("ranks","查看本局已公开的完整排名",false),
+        new Route("skill","查看当前技能和积分",false),
+        new Route("skill <ability>","使用本局配置的技能",false),
         new Route("arrows","查看自己的箭数和倒计时，侦探弓射空后 5 秒补 1 支",false),
         new Route("points","大厅总积分排名",false),
         new Route("lobby","返回主城（也可用 /hub），立即退房",false),

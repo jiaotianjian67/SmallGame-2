@@ -111,6 +111,12 @@ record MatchReport(String ticket,long expires,String room,String title,String ou
                     outcome,place,game.score(id)/20.0+" 秒",personal,
                     targets.seats.size()==1?Result.SOLO:winners.isEmpty()?Result.DRAW:winners.contains(id)?Result.WIN:Result.LOSS,targets.breakdown(seat));
         }
+        if(game.scoreWin){
+            boolean won=game.champions.contains(id);
+            return new MatchReport(UUID.randomUUID().toString(),now+6000,r.key,r.pack.name()+" · "+r.modeLabel(),
+                game.champions.isEmpty()?"无人获胜":"积分赛结束","第 "+game.rank(id)+" 名",game.score(id)/20.0+" 秒",
+                game.kit.points(id)+" 分",game.champions.isEmpty()?Result.DRAW:won?Result.WIN:Result.LOSS,List.of());
+        }
         UUID winner=game.winner();
         Result result=winner==null?(game.soloGoal()?Result.LOSS:Result.DRAW):winner.equals(id)?Result.WIN:Result.LOSS;
         long time=game.score(id);

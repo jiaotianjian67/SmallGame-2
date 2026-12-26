@@ -1,5 +1,21 @@
 # 规则解释与调度
 
+## 局内事件与技能（服务端 1.1.0）
+
+通用地板玩法可在 manifest.requires 增加 rules:kit，在 rules.json 添加 kit 对象。专属场地、区域事件、专用物资、原有模式 grant 或 loadout 不与它混用。事件只影响本局，每局 1–16 条，技能至多 8 个。以下为配置片段，发放物品须声明 items:knockback_snowball 或 items:double_jump_feather。
+
+```json
+{"kit":{"scoreWin":true,"events":[
+  {"on":"start","points":1},
+  {"on":"skill","id":"boost","cooldown":100,"grant":"knockback_snowball"},
+  {"on":"survive","every":20,"points":1},
+  {"on":"eliminate","points":-2}
+]}}
+```
+
+start 在开赛时触发。timer 用 after 指定首次刻数，every 可选。survive 每隔 every 刻触发。round 按 from 开始，repeatFrom 可指定重复起点，every 表示间隔轮数。eliminate 只结算本人积分。skill 使用 /sg skill 技能名，冷却按人按技能独立。/sg skill 查看技能和个人分。mode 限定模式。时间单位为刻，after 为 1–72000，时间间隔和冷却为 20–72000。每次积分变化限非零整数 −100 至 100，累计限制在正负一百万。同刻同一虚拟物品槽按最后一次发放为准，离线不补发，禁止脚本和命令。scoreWin 默认关闭，开启后沿用原终局时机，按个人积分判定并列冠军，主动退出者不参评。
+
+
 [模块索引](INDEX.md) · [包格式](../packs/format.md) · [可运行示例](../packs/examples.md)
 
 Game 为每场比赛保存玩家集合、局变量、地板状态、玩家淘汰时间、随机数和计时器。arena.layers 可填写整数或受限算式。左项为 players 或非负整数，可接一次 +、- 或 * 和非负整数，数字至多四位。校验时遍历 min 到 max 的人数，方形结果须在 1–16，圆形按[单独上限](../packs/format.md#rc4-圆形场地与定时道具)裁剪。开赛人数一经确定，本局层数固定。按层打乱调色板，让每种颜色都出现且格数最多相差一格。
