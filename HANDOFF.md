@@ -1,3 +1,9 @@
+# 1.2.0 连续派对
+
+保留 1.0.0 客户端，入口 /sg series。默认 13 款，沿用好友队入座、房间、战绩、断线保护和颁奖效果。派对总榜只在内存保留，重启清空。首次 assemble verifySeriesCheck verifyPolicyCheck verifyPlatformCheck paths --continue 因指令树未同步退出 1，补齐后 clean assemble verifyPlatformCheck verifySeriesCheck paths build --continue 通过 55 项检查。累计包解压验证 612 组开局及密室杀手六图通过。
+
+本机 25585 旧版增强端自动测试角色实机完成三局投票、局间零分补位。最终包双人好友队随机三局，首局颁奖掉线者局间重连，继续两局，总榜并列 200，查询逐局分一致。测试端均已退出，房间席位清零，13 款已加载。保留本机服，控制文件 .local/sg120control.cmds，分阶段备份见 .local/sg120/backup-*。远端未部署，原版端派对、两款建筑长局、真人 32 人及多房负载待实测，需核对换局、总分和满载延迟。
+
 # 1.1.0 通用局内规则
 
 兼容增强端 1.0.0。服务端先更新核心再加载新版色盲派对，旧版仍支持。首次 build paths 变量 plan 与地形同名，退出 1，改名后 verifyRuleKitCheck、verifyLargeCheck 和 verifyModesCheck 通过。自定义技能用 /sg skill，原版与增强端共用。复核修正退赛后积分排名和胜负文案，54 项检查、增量包 612 组与六图离线验证通过，1.0.0 归档增强端已连接、进入色盲派对并返回。真人满载待验。

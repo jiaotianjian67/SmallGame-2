@@ -491,7 +491,7 @@ final class Pages {
                     title="本局结束 · "+s.report.result().label;
                     fields.add(f("rank","排名",s.report.place()));
                     fields.add(f("score","成绩",s.report.personal()));
-                    fields.add(f("next","回准备区",Math.max(0,(r.returnAt-platform.now+19)/20)+" 秒 · 续局需重新准备"));
+                    fields.add(f("next",r.series?"派对结算":"回准备区",Math.max(0,(r.returnAt-platform.now+19)/20)+(r.series?" 秒 · 自动结算":" 秒 · 续局需重新准备")));
                     fields.add(f("bar","快捷栏",r.freeCamera()?"1 面板 · 5 换人 · 7 自由 · 9 退出":"1 面板 · 5 视角 · 9 退出"));
                     break;
                 }

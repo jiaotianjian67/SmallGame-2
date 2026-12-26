@@ -511,6 +511,7 @@ final class Platform {
     long now;
     Map<String,Pack> catalog=Map.of();
     final Map<String,Room> rooms=new HashMap<>();
+    private final SeriesHost series=new SeriesHost(this);
     private final Map<String,String> previousFootprints=new HashMap<>();
     private final Map<String,String> previousMaps=new HashMap<>();
     final Set<String> blocked=new HashSet<>();
@@ -962,6 +963,13 @@ final class Platform {
     boolean lobbyHelp(){return serverLobby;}
     void command(CommandSourceStack src,String input){
         String[] a=input.split("\\s+",4);
+        if(a[0].equals("series")){
+            var p=src.getPlayer();if(p==null)return;
+            try{series.command(p,input);}
+            catch(NumberFormatException ex){tell(p,"局数或房号须为整数");}
+            catch(IllegalArgumentException|IllegalStateException ex){tell(p,ex.getMessage());}
+            return;
+        }
         if(a[0].equals("skill")){
             var p=src.getPlayer();if(p==null)return;
             var r=seats.get(p.getUUID());
@@ -1281,6 +1289,7 @@ final class Platform {
         var id=captain.getUUID();
         Social.require(!social.grouped(id)||social.leader(id),"请由队长匹配");
         var team=List.copyOf(social.roster(id));
+        Social.require(team.stream().noneMatch(series::contains),"请先 /sg series leave 退出连续派对");
         Social.require(team.stream().noneMatch(seats::containsKey),"请全队先返回大厅");
         queue.remove(id);
         var ticket=new Ticket(team,random,filter,mode,now+1200);
@@ -1356,12 +1365,24 @@ final class Platform {
         return options.isEmpty()?null:Social.pick(options,size,ticket.random,java.util.concurrent.ThreadLocalRandom.current()).room();
     }
     private void partyJoin(List<UUID> group,String key){partyJoin(group,key,null,false);}
+    void cancelQueue(UUID id){queue.values().removeIf(ticket->ticket.team.contains(id));}
+    boolean admitted(UUID id,String game){
+        var p=player(id);
+        return p!=null&&!p.hasDisconnected()&&!seats.containsKey(id)&&!arenas.hub.editing(p)&&session(p).fair.denied(policy,game).isEmpty();
+    }
+    void leaveSeriesRoom(ServerPlayer p,Room r){remove(r,p.getUUID(),p,false);}
+    Room enterSeries(List<UUID> group,String key){return seatGroup(group,key,"",false,true);}
     private void partyJoin(List<UUID> group,String key,String mode,boolean openMatch){
+        seatGroup(group,key,mode,openMatch,false);
+    }
+    private Room seatGroup(List<UUID> group,String key,String mode,boolean openMatch,boolean rotation){
+        Social.require(rotation||group.stream().noneMatch(series::contains),"请先 /sg series leave 退出连续派对");
         int slot=Lobby.targetSlot(key);
         var pack=catalog.get(key.substring(0,key.indexOf(':')));
         Social.require(pack!=null&&reason(pack,slot).isEmpty(),"该房间不可加入");
         var existing=rooms.get(key);
         var room=existing!=null?existing:mode==null?new Room(pack,slot):Room.publicRoom(pack,slot,mode,now);
+        if(rotation)Social.require(existing==null&&!room.fixedSeats()&&group.size()>=room.minimum(),"派对房间或人数变化");
         Social.require(room.game==null&&room.countdown==0&&room.members.size()+group.size()<=room.maximum(),"队伍无法完整加入");
         if(mode!=null&&existing!=null)Social.require(room.accepts(Room.publicRoom(pack,slot,mode,now),group.size(),openMatch),"匹配条件变化");
         var members=new ArrayList<ServerPlayer>();
@@ -1388,6 +1409,7 @@ final class Platform {
             }
             throw failure;
         }
+        room.series=rotation;
         rooms.put(key,room);
         for(var p:members)seats.put(p.getUUID(),room);
         for(var p:members){
@@ -1397,6 +1419,7 @@ final class Platform {
             if(!openMapMenu(p,room))open(p,Wire.enhanced(p)||p.containerMenu instanceof Vanilla.Menu?"room":"hud");
         }
         update(room);
+        return room;
     }
     int online(){return server.getPlayerCount();}
     int capacity(){return server.getMaxPlayers();}
@@ -1575,6 +1598,9 @@ final class Platform {
         if(SmallGame.watching(p,true)&&!Set.of("leave","exit","lobby").contains(action))return;
         Session s=session(p);UUID id=p.getUUID();Room r=seats.get(id);
         String[] a=action.split(" ",2);
+        if(r!=null&&r.series&&Set.of("mode","limits","ready","unready","pvp","species","host","practice").contains(a[0])){
+            tell(p,"派对自动准备 · /sg series 查看总分 · /sg series leave 退出");return;
+        }
         switch(a[0]){
             case "open"->open(p,r!=null&&r.ballot!=null&&r.game==null&&r.countdown>now?"vote":r!=null&&r.returnAt!=0?(r.guests.contains(id)?"hud":"result"):Pages.panel(Wire.enhanced(p),r!=null&&r.game!=null&&!r.building,r!=null,catalog.containsKey(s.detail)));
             case "back"->{
@@ -1815,6 +1841,7 @@ final class Platform {
         if(!issue.isEmpty())throw new IllegalStateException(issue);
     }
     private void join(ServerPlayer p,String target,Room from){
+        Social.require(!series.contains(p.getUUID()),"请先 /sg series leave 退出连续派对");
         int slot=Lobby.targetSlot(target);
         Pack pack=catalog.get(target.substring(0,target.indexOf(':')));
         if(pack==null)throw new IllegalStateException("玩法已停用");
@@ -2006,6 +2033,7 @@ final class Platform {
         cancelDig(id);seats.remove(id);r.items.remove(id);r.holders.remove(id);r.contact.remove(id);
         if(p!=null){RoomHud.clear(session(p));session(p).activity.clear();}
         boolean observer=r.guests.remove(id);
+        if(!observer&&r.series&&(p!=null||!r.retainSeriesSeat(id)))series.depart(id);
         if(!observer)r.remove(id,r.game!=null&&r.game.ownership()!=null?now+1:now);
         try{
             if(p!=null&&!transferring){
@@ -2129,7 +2157,7 @@ final class Platform {
                 r.contest.leaveObserver(p);remove(r,id,null);arenas.disconnect(p);return;
             }
             if(r!=null&&r.contest!=null){
-                r.contest.detach(p,false);r.offline.put(id,now+20L*r.pack.grace());arenas.disconnect(p);return;
+                r.contest.detach(p,false);r.offline.put(id,r.retainSeriesSeat(id)?Long.MAX_VALUE:now+20L*r.pack.grace());arenas.disconnect(p);return;
             }
             if(r!=null&&r.liveMatch())reconnectViews.put(id,r);
             if(r!=null&&r.guests.contains(id)){
@@ -2147,7 +2175,9 @@ final class Platform {
             if(r!=null&&r.projection!=null)r.projection.disconnect(id);
             if(r!=null){r.items.remove(id);r.offlineItems(id);}
             boolean standing=r!=null&&r.roleRuntime!=null&&r.liveMatch()&&r.game.alive(id);
-            if(r!=null&&r.returnAt==0&&!r.building&&(r.pack.grace()>0||standing&&r.rolePlan.retainFigure())&&(r.game==null||r.game.alive(id)||r.roleRuntime!=null)){
+            if(r!=null&&r.retainSeriesSeat(id)){
+                r.offline.put(id,Long.MAX_VALUE);
+            }else if(r!=null&&r.returnAt==0&&!r.building&&(r.pack.grace()>0||standing&&r.rolePlan.retainFigure())&&(r.game==null||r.game.alive(id)||r.roleRuntime!=null)){
                 if(r.game!=null)r.suspended.put(id,anchor!=null?anchor:arenas.foot(p,r.pack.id(),r.slot));
                 r.offline.put(id,standing?r.rolePlan.disconnectUntil(now,r.pack.grace(),true):now+20L*r.pack.grace());
                 r.ready.remove(id);r.countdown=0;r.ballot=null;r.votingMaps=null;
@@ -2162,6 +2192,7 @@ final class Platform {
         arenas.scenes.tick();
         long t=System.nanoTime();
         if(now%200==0)reports.expire(now);
+        series.tick();
         if(now%20==0&&!queue.isEmpty())retryMatches();
         if(!arrivals.isEmpty()){
             var joined=List.copyOf(arrivals);
@@ -2313,6 +2344,7 @@ final class Platform {
             results.add(new Career.Entry(id,r.members.get(id),report.result().label,
                 r.playTicks.getOrDefault(id,0L),report.place()+" · "+report.personal()));
         }
+        if(r.series)series.capture(r,receipts);
         saveResults(r,results);
         r.awards=new AwardShow(r,Honors.match(r,receipts),now);
         for(var id:r.guests)watch(r,id,shot,null);
@@ -2741,6 +2773,7 @@ final class Platform {
     void finish(Room r,boolean success){
         if(r.finished)return;
         boolean contest=r.contest!=null;
+        if(r.series)series.roundEnd(r,success);
         if(contest){
             var host=r.contest;
             endAudience(r);
@@ -2757,7 +2790,7 @@ final class Platform {
         closeTargets(r);
         if(!r.finish())return;
         rooms.remove(r.key);
-        Room next=success&&!stopped?r.nextRound(catalog.get(r.pack.id())):null;
+        Room next=success&&!stopped&&!r.series?r.nextRound(catalog.get(r.pack.id())):null;
         SmallGame.LOG.info("Finish {} {} {} tick={}",r.key,r.match,!success?"中止":contest?"建筑赛完成":r.game.winner()==null && r.game.champions.isEmpty()?"无人获胜":"有冠军",now);
         for(UUID id:r.members.keySet()){
             seats.remove(id);
@@ -2774,7 +2807,7 @@ final class Platform {
                     seats.put(id,next);
                     rooms.put(next.key,next);
                     display(p);
-                }else returnFromRoom(p,r,success);
+                }else returnFromRoom(p,r,success&&!r.series);
                 if(success&&contest){s.report=null;tell(p,"建筑赛结束 · 战绩已结算");}
                 else if(success){
                     if(s.report==null)s.report=MatchReport.create(r,id,now);

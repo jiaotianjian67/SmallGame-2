@@ -14,7 +14,7 @@ final class CommandGuide {
         new Group("games","游戏目录",false,""),
         new Group("room","入房与准备",false,"join unlock room ready unready leave confirm cancel"),
         new Group("host","房主设置",false,"host mode species limits pvp"),
-        new Group("social","好友与组队",false,"social friend party"),
+        new Group("social","好友与组队",false,"social friend party series"),
         new Group("watch","观战与战绩",false,"view report profile ranks arrows skill points history"),
         new Group("gate","NPC 与出生点",true,"gate setspawn spawninfo resetspawn"),
         new Group("scene","投影与地图",true,"scene map"),
@@ -45,6 +45,14 @@ final class CommandGuide {
                     "host teams <2/3/4/off>|自动分队或关闭","host practice <on/off>|练习局不计战绩","host start|满足人数时启动倒计时");
                 case "friend"->add(rows,false,"friend add <玩家>|添加好友","friend accept <玩家>|同意申请","friend reject <玩家>|拒绝申请",
                     "friend remove <玩家>|解除好友","friend invite <玩家>|邀请好友入房","friend watch <玩家>|观战好友，遵循房间权限");
+                case "series"->add(rows,false,
+                    "series list|列出连续派对房",
+                    "series create <局数> <vote/random> [游戏池]|创建 3、5 或 10 局派对，游戏 ID 用英文逗号分隔，默认全选",
+                    "series join <房号>|个人或队长带队加入，局间补位从零分开始",
+                    "series start|房主开始派对",
+                    "series vote <游戏ID>|投票选择下一局，平票随机",
+                    "series results|查看上次派对总榜和本人各局得分",
+                    "series leave|退出本场派对，不可重入");
                 case "party"->add(rows,false,"party create|创建队伍","party invite <玩家>|邀请队员","party accept <队长>|加入队伍",
                     "party reject <队长>|拒绝邀请","party transfer <队员>|转让队长","party kick <队员>|移除队员",
                     "party chat <消息>|队内聊天","party leave|离队","party disband|解散队伍");

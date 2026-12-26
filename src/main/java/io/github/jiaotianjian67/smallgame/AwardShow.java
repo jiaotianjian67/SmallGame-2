@@ -31,6 +31,10 @@ final class AwardShow {
         heading=room.pack.name()+" · "+(hasWinners?honors.winners.size()>3?"获胜队伍 · "+honors.winners.size()+" 人":"荣誉时刻":
             room.members.size()==1?"个人挑战":"本局结束");
     }
+    static void sparks(ServerPlayer p,Vec3 fire){
+        if(fire==null)fire=p.getEyePosition().add(p.getLookAngle().scale(4));
+        p.level().sendParticles(p,ParticleTypes.FIREWORK,false,false,fire.x,fire.y,fire.z,22,1,.45,.25,.1);
+    }
     boolean showing(long now){return now-start>=65&&now-start<205;}
     // The packet camera stays in the local chunk column. Real spectators never move.
     Vec3 show(ServerPlayer viewer,Room room,StageDisplay stage){
@@ -80,9 +84,8 @@ final class AwardShow {
                 var fire=host.session(p).intro.awardSparks;
                 if(fire==null)RoleRuntime.title(p,"§6荣誉时刻",summary);
                 if(!honor.isEmpty())Platform.tell(p,"§6"+honor);
-                if(fire==null)fire=p.getEyePosition().add(p.getLookAngle().scale(4));
-                p.level().sendParticles(p,ParticleTypes.FIREWORK,false,false,fire.x,fire.y,fire.z,22,1,.45,.25,.1);
-            }else Platform.tell(p,room.guests.contains(id)?"观战即将结束 · 返回大厅":"即将返回准备厅 · 续局请重新准备 · 预留 15 秒调整 · 第 9 格退出");
+                sparks(p,fire);
+            }else Platform.tell(p,room.guests.contains(id)?"观战即将结束 · 返回大厅":room.series?"即将返回大厅 · 派对自动结算 · /sg series 查看总榜":"即将返回准备厅 · 续局请重新准备 · 预留 15 秒调整 · 第 9 格退出");
         }
     }
 }

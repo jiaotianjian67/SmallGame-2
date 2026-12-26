@@ -9,6 +9,7 @@ import static io.github.jiaotianjian67.smallgame.Schema.*;
 public final class Game {
     private final Map<UUID,Long> eliminated = new HashMap<>();
     private final Set<UUID> roster;
+    int participants(){return roster.size();}
     private final Map<String,Integer> variables = new HashMap<>();
     private final Map<String,JsonObject> events = new HashMap<>();
     private final Map<Pos,Long> scheduled = new HashMap<>();

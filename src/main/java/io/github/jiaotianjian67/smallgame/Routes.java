@@ -28,6 +28,8 @@ final class Routes {
         new Route("view <camera>","next 下一位、prev 上一位、free 自由飞行",false),
         new Route("friend","查看好友与在线状态",false),
         new Route("friend <action...>","add、accept、reject、remove、invite 或 watch 后接玩家名",false),
+        new Route("series","连续派对 · 查看状态与总榜",false),
+        new Route("series <operation...>","list / create 3|5|10 vote|random [游戏ID,游戏ID] / join 房号 / start / vote 游戏ID / leave",false),
         new Route("party","查看队伍成员与队长",false),
         new Route("party <action...>","create、leave、disband，invite、accept、reject、kick、transfer 后接玩家名，chat 后接消息",false),
         new Route("quick","优先加入有人的准备房，组队时由队长操作",false),
@@ -145,6 +147,10 @@ final class Routes {
                 String root=route.path.split(" ")[0];
                 for(var row:list(List.of(),admin(src)))if(row.path.startsWith(root+" "))options.add(row.path.split(" ")[1]);
             }
+        }else if(route.path.startsWith("series ")){
+            if(words[0].equals("create")&&words.length==2)options.addAll(List.of("3","5","10"));
+            if(words[0].equals("create")&&words.length==3)options.addAll(List.of("vote","random"));
+            if(words[0].equals("vote")&&words.length==2)options.addAll(SmallGame.suggestions("id"));
         }else if(route.path.startsWith("map ")&&SmallGame.live!=null){
             if(words[0].equals("new")){
                 if(words.length==2)SmallGame.live.catalog.values().stream().filter(Pack::mapped).map(Pack::id).forEach(options::add);

@@ -1126,6 +1126,12 @@ final class ContestHost implements BuildRound.Host {
         }
         owner.career.record(new Career.Batch(room.match,System.currentTimeMillis(),room.pack.id(),room.pack.name(),room.modeLabel(),room.slot,List.copyOf(entries)));
     }
+    void seriesScores(Map<UUID,Integer> scores){
+        int count=players.size();
+        if(guess!=null){
+            for(var row:guess.results())scores.put(row.id(),Series.rankPoints(row.rank(),count));
+        }else for(var row:game.results())scores.put(row.owner(),Series.rankPoints(row.rank(),count));
+    }
     boolean completed(){return guess==null?game.phase()==END:guess.board().phase()==GuessRound.Phase.DONE;}
     public void award(UUID match,String topic,int count,BuildRound.Result result){}
     private void recordScores(){

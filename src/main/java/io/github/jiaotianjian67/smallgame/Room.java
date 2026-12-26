@@ -107,6 +107,10 @@ final class Room {
     int centerX(){return slot*512+shiftX;}
     final String key;
     final Map<UUID,String> members=new LinkedHashMap<>();
+    boolean series;
+    boolean retainSeriesSeat(UUID id){
+        return series&&members.containsKey(id)&&(returnAt!=0||awards!=null||game!=null&&!building&&out(id));
+    }
     private boolean continuation;
     boolean autoReady(){return automatic&&!continuation;}
     boolean automatic;
@@ -124,7 +128,7 @@ final class Room {
         return accepts(desired,count,false);
     }
     boolean accepts(Room desired,int count,boolean openMatch){
-        return contest==null&&!restricted()&&!practice&&!finished&&!building&&game==null&&countdown==0
+        return !series&&contest==null&&!restricted()&&!practice&&!finished&&!building&&game==null&&countdown==0
             &&offline.isEmpty()&&members.size()+count<=maximum()&&pack.hash().equals(desired.pack.hash())
             &&(openMatch||(continuation||automatic&&members.size()==ready.size())&&Objects.equals(selected,desired.selected));
     }
@@ -217,7 +221,7 @@ final class Room {
     int minimum(){
         int floor=practice&&pack.soloTicks()>0&&rolePlan==null&&grouping(selected).equals("individual")
             &&!targetRules.has("search")&&(selected==null||selected.ownership()==null)?1:baseMinimum();
-        return Math.max(teamCount,floor);
+        return Math.max(series?Math.max(2,teamCount):teamCount,floor);
     }
     int nextTeamCount(){
         if(!customTeams(selected)||maximum()<2)return -1;
@@ -359,10 +363,11 @@ final class Room {
     // Only the server's reconnect index can prove prior admission to this exact round.
     boolean resumeWatch(UUID id){return liveMatch()&&audience&&late&&!excluded.contains(id);}
     boolean permits(UUID id,long now,boolean watch){
-        return (contest==null||watch&&watchable())&&!excluded.contains(id)&&(!watch||audience&&late)
+        return (!series||watch||members.containsKey(id))&&(contest==null||watch&&watchable())&&!excluded.contains(id)&&(!watch||audience&&late)
             &&(!restricted()||members.containsKey(id)||invites.getOrDefault(id,-1L)>now);
     }
     void requireHost(UUID id){
+        Social.require(!series,"派对比赛由房间自动管理");
         Social.require(id.equals(leader())&&game==null&&!building&&!finished&&countdown==0,"仅房主可在准备阶段操作");
     }
     void host(UUID id,UUID other){

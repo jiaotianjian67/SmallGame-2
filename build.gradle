@@ -1,7 +1,7 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.16.3'
 }
-version = '1.1.0'
+version = '1.2.0'
 group = 'io.github.jiaotianjian67'
 tasks.named('jar') { archiveBaseName = '[PWT小游戏] SmallGame' }
 loom {
@@ -49,7 +49,7 @@ file('gamepacks').listFiles().findAll { it.isDirectory() && new File(it,'src').i
     catalog.configure { dependsOn gameZip }
 }
 assemble.dependsOn catalog
-def checks=['RuleKitCheck','PolicyCheck','GuessCycleCheck','RosterCheck','SocialCheck','BuildMaterialCheck','ArenaBorderCheck','SceneRecoveryCheck','SceneCheck','MapVoteCheck','RoleRoundCheck','MapRoomCheck','CareerCheck','ArenaLeaseCheck','MaterialsCheck','ZonesCheck','HandsCheck','LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
+def checks=['SeriesCheck','RuleKitCheck','PolicyCheck','GuessCycleCheck','RosterCheck','SocialCheck','BuildMaterialCheck','ArenaBorderCheck','SceneRecoveryCheck','SceneCheck','MapVoteCheck','RoleRoundCheck','MapRoomCheck','CareerCheck','ArenaLeaseCheck','MaterialsCheck','ZonesCheck','HandsCheck','LargeCheck','CoverCheck','LoadoutCheck','PacksCheck','WireCheck','PlatformCheck','RoundLayoutsCheck','ModesCheck','MatchItemsCheck','CapabilitiesCheck',
             'ArenaGeometryCheck','TimedItemsCheck','GrantDisplayCheck','TimedArenaCheck','RoundOptionsCheck','LobbyCheck','DimensionCheck','StandingsCheck','ReportCheck','FootCheck','OverlayCheck','ShapeCheck','OwnershipCheck','InsetCheck','ContactCheck','RelayCheck','EnclosedLayoutCheck','CaptureCheck','EnclosedPackCheck','MatchFoundationCheck','IslandPackCheck','SupplyCheck','BuildingCheck','LandingCheck','LandingPackCheck','TerritoryCheck','SearchCheck']
 checks.each { name ->
     def runCheck=tasks.register("verify${name}",JavaExec) {
